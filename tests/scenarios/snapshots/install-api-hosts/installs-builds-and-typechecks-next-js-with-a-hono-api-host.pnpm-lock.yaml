@@ -399,6 +399,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@acme/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@acme/trpc':
         specifier: workspace:*
         version: link:../../packages/trpc
