@@ -805,7 +805,7 @@ describe("gitignore addon", () => {
 		);
 
 		const folders = [...staticLines, ...frameworkLines]
-			.filter((line) => line.endsWith("/"))
+			.filter((line) => line.endsWith("/") && !line.startsWith(".forge/"))
 			.map((line) => line.slice(0, -1));
 
 		expect(new Set(folders)).toEqual(new Set(GITIGNORED_MODULE_DIRS));

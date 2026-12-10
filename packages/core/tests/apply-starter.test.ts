@@ -1,11 +1,10 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
-import { Effect, FileSystem, Layer, Schema } from "effect";
+import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	Apply,
-	ApplyError,
 	type ApplyOptions,
 	type ApplyPlan,
 	CliVersion,
@@ -14,7 +13,7 @@ import {
 	type PlannedWrite,
 	State,
 } from "../src/index";
-import { hashContent, readJson, withTempDir, writeText } from "./harness";
+import { hashContent, readLockfile, withTempDir, writeText } from "./harness";
 
 const coreLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
@@ -72,7 +71,7 @@ function apply(directory: string, plan: ApplyPlan, options: ApplyOptions = {}) {
 }
 
 async function lockArtifact(directory: string, id: string) {
-	const lock = await readJson<Lockfile>(join(directory, ".forge/lock.json"));
+	const lock = await readLockfile(directory);
 	return lock.artifacts[id];
 }
 
@@ -81,57 +80,6 @@ async function ownStarter(directory: string) {
 	await writeText(join(directory, starter), "mine\n");
 	await apply(directory, await planOf([starterFile("v2\n")]));
 }
-
-const PreMarkLockfileSchema = Schema.fromJsonString(
-	Schema.Struct({
-		schemaVersion: Schema.Literal(1),
-		artifacts: Schema.Record(
-			Schema.String,
-			Schema.Struct({
-				base: Schema.optional(
-					Schema.Struct({
-						hash: Schema.String,
-						mergeKind: Schema.Literals([
-							"json",
-							"lines",
-							"env",
-							"yaml",
-							"opaque",
-						]),
-						origin: Schema.optional(Schema.Literal("adopted")),
-						semanticsVersion: Schema.Finite,
-					}),
-				),
-				generated: Schema.optional(Schema.Literal(true)),
-				kind: Schema.Literals(["file", "surface"]),
-				definitionIds: Schema.Array(Schema.String),
-				hash: Schema.String,
-				path: Schema.String,
-			}),
-		),
-	}),
-);
-
-const preMarkReader = Layer.effect(
-	State,
-	Effect.gen(function* () {
-		const state = yield* State;
-		const fs = yield* FileSystem.FileSystem;
-
-		return State.of({
-			...state,
-			readLockfile: (projectRoot: string) =>
-				fs
-					.readFileString(join(projectRoot, ".forge/lock.json"))
-					.pipe(
-						Effect.flatMap(Schema.decodeEffect(PreMarkLockfileSchema)),
-						Effect.orDie,
-					),
-		});
-	}),
-);
-
-const preMarkLayer = preMarkReader.pipe(Layer.provideMerge(coreLayer));
 
 describe("starter files", () => {
 	it.each(["untouched", "edited", "owned"])(
@@ -282,13 +230,11 @@ describe("starter files", () => {
 			await writeText(join(directory, starter), "mine\n");
 			await Effect.runPromise(
 				State.writeLockfile(directory, {
-					schemaVersion: 1,
 					artifacts: {
 						[starterId]: {
 							base: {
 								hash: await hashContent("v1\n"),
 								mergeKind: "opaque",
-								semanticsVersion: 1,
 							},
 							definitionIds: ["email"],
 							hash: await hashContent("mine\n"),
@@ -427,41 +373,6 @@ describe("starter files", () => {
 			]);
 
 			expect((await lockArtifact(directory, starterId))?.owner).toBe("user");
-		});
-	});
-
-	it("refuses naming the starter when a reader that predates the mark meets it", async () => {
-		await withTempDir("apply-starter-pre-mark", async (directory) => {
-			await ownStarter(directory);
-
-			const read = await Effect.runPromise(
-				State.readLockfile(directory).pipe(Effect.provide(preMarkLayer)),
-			);
-
-			expect(read.artifacts[starterId]).toEqual({
-				definitionIds: ["email"],
-				hash: await hashContent("v1\n"),
-				kind: "file",
-				path: starter,
-			});
-
-			const error = await Effect.runPromise(
-				Apply.applyPlan(
-					directory,
-					await planOf([{ id: starterId, path: starter, content: "v3\n" }]),
-				).pipe(Effect.provide(preMarkLayer)),
-			).then(
-				() => undefined,
-				(cause: unknown) => cause,
-			);
-
-			expect(error).toBeInstanceOf(ApplyError);
-			expect(error).toMatchObject({
-				path: starter,
-				reason: "managed-file-modified",
-			});
-
-			expect(await readFile(join(directory, starter), "utf-8")).toBe("mine\n");
 		});
 	});
 });

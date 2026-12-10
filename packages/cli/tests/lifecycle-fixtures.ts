@@ -163,7 +163,6 @@ export function managedProject(options?: {
 	return {
 		config: options?.config ?? { slug: "acme", web: "nextjs" },
 		manifest: {
-			schemaVersion: 1,
 			config: {},
 			installs: [...(options?.installs ?? [])],
 			modules: {},

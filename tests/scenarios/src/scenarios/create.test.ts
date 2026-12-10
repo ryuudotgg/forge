@@ -5,6 +5,7 @@ import {
 	createProject,
 	pathExists,
 	readJson,
+	readLockfile,
 	runForge,
 	tryRunForge,
 	withScenarioWorkspace,
@@ -271,9 +272,11 @@ describe("create", () => {
 				expect(admin.scripts.dev).toBe(
 					"pnpm with-env vite dev --port 3002 --strictPort",
 				);
+
 				expect(web.scripts.dev).toBe(
 					"pnpm with-env vite dev --port 3000 --strictPort",
 				);
+
 				expect(await readJson(join(webRoot, "forge.json"))).toHaveProperty(
 					"role",
 					"primary",
@@ -533,9 +536,7 @@ describe("create", () => {
 				modules: Record<string, { root?: string }>;
 			}>(join(workspace.projectRoot, ".forge/manifest.json"));
 
-			const lockfile = await readJson<{
-				artifacts: Record<string, { path: string }>;
-			}>(join(workspace.projectRoot, ".forge/lock.json"));
+			const lockfile = await readLockfile(workspace.projectRoot);
 
 			const gitignore = await readFile(
 				join(workspace.projectRoot, ".gitignore"),
@@ -553,7 +554,18 @@ describe("create", () => {
 			}>(join(workspace.projectRoot, "packages/ui/forge.json"));
 
 			expect(manifest.config.slug).toBe("acme");
-			expect(gitignore).not.toContain(".forge/");
+
+			for (const line of [".forge", ".forge/", ".forge/*"])
+				expect(gitignore.split("\n")).not.toContain(line);
+
+			expect(gitignore.split("\n")).toEqual(
+				expect.arrayContaining([
+					".forge/state.json",
+					".forge/.staging-*",
+					".forge/declined/",
+				]),
+			);
+
 			expect(
 				manifest.installs.map((entry) => entry.definitionId).sort(),
 			).toEqual([
@@ -816,6 +828,7 @@ describe("create", () => {
 			expect(output).not.toMatch(
 				/Generation Failed|--accept-forge|--keep-user/,
 			);
+
 			expect(await snapshotTree(workspace.projectRoot)).toEqual(before);
 		});
 	}, 120_000);

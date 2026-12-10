@@ -1,0 +1,602 @@
+import { Effect, Option, Schema, SchemaTransformation } from "effect";
+import { ModuleIdSchema } from "./config";
+import { packageManagers, runtimes } from "./environment";
+import { StateError, UNKNOWN_STATE_VERSION_MESSAGE } from "./errors";
+import {
+	decodeJsonValue,
+	type FormattedSchemaIssue,
+	parseJsonString,
+} from "./json";
+
+const STATE_SCHEMA_VERSION = 2;
+
+const knownStateVersion = {
+	message: UNKNOWN_STATE_VERSION_MESSAGE,
+	messageMissingKey: UNKNOWN_STATE_VERSION_MESSAGE,
+};
+
+const StateSchemaVersion = Schema.Literals([1, STATE_SCHEMA_VERSION])
+	.annotate(knownStateVersion)
+	.pipe(
+		Schema.annotateKey({
+			messageMissingKey: UNKNOWN_STATE_VERSION_MESSAGE,
+		}),
+	);
+
+const StateFileVersionSchema = Schema.Struct({
+	schemaVersion: StateSchemaVersion,
+});
+
+const StateBundleVersionSchema = Schema.Struct({
+	lockfile: StateFileVersionSchema,
+	manifest: StateFileVersionSchema,
+});
+
+export const ManifestCliVersionSchema = Schema.Struct({
+	cliVersion: Schema.String,
+});
+
+export const StateBundleCliVersionSchema = Schema.Struct({
+	manifest: ManifestCliVersionSchema,
+});
+
+export function recordedCliVersion(
+	raw: string,
+	schema: typeof ManifestCliVersionSchema | typeof StateBundleCliVersionSchema,
+): string | undefined {
+	const header = Schema.decodeUnknownOption(Schema.fromJsonString(schema))(raw);
+	if (Option.isNone(header)) return undefined;
+
+	return "cliVersion" in header.value
+		? header.value.cliVersion
+		: header.value.manifest.cliVersion;
+}
+
+const ModuleRecordSchema = Schema.Struct({
+	root: Schema.optional(Schema.String),
+	definitionIds: Schema.Array(Schema.String).pipe(
+		Schema.withDecodingDefault(Effect.succeed([])),
+	),
+});
+
+export type ModuleRecord = typeof ModuleRecordSchema.Type;
+
+const ConfigSnapshotSchema = Schema.Record(Schema.String, Schema.Unknown);
+
+const InstallTargetSchema = Schema.Union([
+	Schema.Struct({ kind: Schema.Literal("project") }),
+	Schema.Struct({
+		kind: Schema.Literal("module"),
+		moduleId: ModuleIdSchema,
+	}),
+]);
+
+export type InstallTarget = typeof InstallTargetSchema.Type;
+
+const InstallRecordSchema = Schema.Struct({
+	definitionId: Schema.String,
+	targets: Schema.Array(InstallTargetSchema),
+	versions: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				name: Schema.String,
+				root: Schema.String,
+				section: Schema.Literals([
+					"dependencies",
+					"devDependencies",
+					"optionalDependencies",
+					"peerDependencies",
+				]),
+				specifier: Schema.String,
+				version: Schema.optional(Schema.String),
+			}),
+		),
+	),
+});
+
+export type InstallRecord = typeof InstallRecordSchema.Type;
+
+const LockfileArtifactKindSchema = Schema.Literals(["file", "surface"]);
+export type LockfileArtifactKind = typeof LockfileArtifactKindSchema.Type;
+
+const SurfaceMergeKindSchema = Schema.Literals(["json", "lines", "env"]);
+export type SurfaceMergeKind = typeof SurfaceMergeKindSchema.Type;
+
+const FileMergeKindSchema = Schema.Literal("yaml");
+export type FileMergeKind = typeof FileMergeKindSchema.Type;
+
+const ArtifactMergeKindSchema = Schema.Union([
+	SurfaceMergeKindSchema,
+	FileMergeKindSchema,
+	Schema.Literal("opaque"),
+]);
+
+export type ArtifactMergeKind = typeof ArtifactMergeKindSchema.Type;
+
+const baseFields = {
+	mergeKind: ArtifactMergeKindSchema,
+	origin: Schema.optional(Schema.Literal("adopted")),
+};
+
+const ArtifactBaseSchema = Schema.Struct({
+	hash: Schema.String,
+	...baseFields,
+});
+
+export type ArtifactBase = typeof ArtifactBaseSchema.Type;
+
+const artifactFields = {
+	definitionIds: Schema.Array(Schema.String),
+	generated: Schema.optional(Schema.Literal(true)),
+	hash: Schema.String,
+	owner: Schema.optional(Schema.Literal("user")),
+	update: Schema.optional(Schema.Literal("starter")),
+};
+
+const LockfileArtifactSchema = Schema.Struct({
+	...artifactFields,
+	base: Schema.optional(ArtifactBaseSchema),
+	kind: LockfileArtifactKindSchema,
+	path: Schema.String,
+});
+
+export type LockfileArtifact = typeof LockfileArtifactSchema.Type;
+
+export function artifactDescriptorValid(artifact: LockfileArtifact): boolean {
+	if (artifact.base === undefined) return true;
+
+	return artifact.kind === "surface"
+		? artifact.base.mergeKind !== "yaml"
+		: artifact.base.mergeKind === "opaque" ||
+				artifact.base.mergeKind === "yaml";
+}
+
+export function fittedArtifact(artifact: LockfileArtifact): LockfileArtifact {
+	return artifact.base === undefined || artifactDescriptorValid(artifact)
+		? artifact
+		: { ...artifact, base: { ...artifact.base, mergeKind: "opaque" } };
+}
+
+export function artifactMatchesId(
+	id: string,
+	artifact: LockfileArtifact,
+): boolean {
+	const parts = artifactIdParts(id);
+	return (
+		parts !== undefined &&
+		parts.kind === artifact.kind &&
+		(parts.kind === "surface" || parts.rest === artifact.path)
+	);
+}
+
+const LockfileModelSchema = Schema.toType(
+	Schema.Struct({
+		artifacts: Schema.Record(Schema.String, LockfileArtifactSchema).check(
+			Schema.makeFilter(
+				(artifacts) =>
+					Object.entries(artifacts).every(([id, artifact]) =>
+						artifactMatchesId(id, artifact),
+					),
+				{
+					expected: "artifact ids that name each artifact's kind and file path",
+				},
+			),
+			Schema.makeFilter(
+				(artifacts) => Object.values(artifacts).every(artifactDescriptorValid),
+				{ expected: "a merge kind that fits each artifact's kind" },
+			),
+		),
+	}),
+);
+
+export type Lockfile = typeof LockfileModelSchema.Type;
+
+const ARTIFACT_ID_PATTERN = /^(project|module:[^:]+):(file|surface):(.+)$/s;
+export function artifactIdParts(id: string):
+	| {
+			readonly target: string;
+			readonly kind: LockfileArtifactKind;
+			readonly rest: string;
+	  }
+	| undefined {
+	const [, target, kind, rest] = ARTIFACT_ID_PATTERN.exec(id) ?? [];
+	if (target === undefined || rest === undefined) return undefined;
+
+	return kind === "file" || kind === "surface"
+		? { target, kind, rest }
+		: undefined;
+}
+
+function migratedArtifactId(
+	id: string,
+	artifact: LockfileArtifact,
+): string | undefined {
+	const parts = artifactIdParts(id);
+	if (parts === undefined) return undefined;
+
+	const migrated =
+		parts.kind === "file" ? `${parts.target}:file:${artifact.path}` : id;
+
+	return artifactIdParts(migrated) === undefined ? undefined : migrated;
+}
+
+const LockfileV1Schema = Schema.Struct({
+	schemaVersion: Schema.Literal(1),
+	artifacts: Schema.Record(Schema.String, LockfileArtifactSchema)
+		.check(
+			Schema.makeFilter(
+				(artifacts) => {
+					const ids = Object.entries(artifacts).map(([id, artifact]) =>
+						migratedArtifactId(id, artifact),
+					);
+
+					return (
+						ids.every((id) => id !== undefined) &&
+						new Set(ids).size === ids.length
+					);
+				},
+				{
+					expected:
+						"artifact ids such as project:file:<path>, one per file path",
+				},
+			),
+		)
+		.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+});
+
+const StoredArtifactSchema = Schema.Struct({
+	...artifactFields,
+	base: Schema.optional(
+		Schema.Struct({ hash: Schema.optional(Schema.String), ...baseFields }),
+	),
+	path: Schema.optional(Schema.String),
+});
+
+type StoredArtifact = typeof StoredArtifactSchema.Type;
+
+function storedArtifactFits(id: string, artifact: StoredArtifact): boolean {
+	const parts = artifactIdParts(id);
+	if (parts === undefined) return false;
+
+	return parts.kind === "surface"
+		? artifact.path !== undefined
+		: artifact.path === undefined || artifact.path === parts.rest;
+}
+
+const LockfileV2Schema = Schema.Struct({
+	schemaVersion: Schema.Literal(STATE_SCHEMA_VERSION),
+	artifacts: Schema.Record(Schema.String, StoredArtifactSchema)
+		.check(
+			Schema.makeFilter(
+				(artifacts) =>
+					Object.entries(artifacts).every(([id, artifact]) =>
+						storedArtifactFits(id, artifact),
+					),
+				{
+					expected:
+						"artifact ids such as project:file:<path>, with a path on every surface",
+				},
+			),
+		)
+		.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+});
+
+type StoredLockfile = typeof LockfileV2Schema.Type;
+
+function storedArtifact(
+	id: string,
+	artifact: LockfileArtifact,
+): StoredArtifact {
+	const { base, kind, path, ...fields } = artifact;
+	const parts = artifactIdParts(id);
+	if (parts === undefined || parts.kind !== kind)
+		throw new Error(`Invalid Artifact Id: ${id}`);
+
+	if (kind === "file" && parts.rest !== path)
+		throw new Error(`Artifact Path Mismatch: ${id} holds ${path}`);
+
+	return {
+		...fields,
+		...(base === undefined
+			? {}
+			: {
+					base: {
+						...(base.hash === artifact.hash ? {} : { hash: base.hash }),
+						mergeKind: base.mergeKind,
+						...(base.origin === undefined ? {} : { origin: base.origin }),
+					},
+				}),
+		...(kind === "surface" ? { path } : {}),
+	};
+}
+
+function modelArtifact(id: string, artifact: StoredArtifact): LockfileArtifact {
+	const { base, path, ...fields } = artifact;
+	const parts = artifactIdParts(id);
+	if (parts === undefined) throw new Error(`Invalid Artifact Id: ${id}`);
+
+	return {
+		...fields,
+		...(base === undefined
+			? {}
+			: {
+					base: {
+						hash: base.hash ?? artifact.hash,
+						mergeKind: base.mergeKind,
+						...(base.origin === undefined ? {} : { origin: base.origin }),
+					},
+				}),
+		kind: parts.kind,
+		path: path ?? parts.rest,
+	};
+}
+
+function byId<T>(
+	[left]: readonly [string, T],
+	[right]: readonly [string, T],
+): number {
+	return left < right ? -1 : left > right ? 1 : 0;
+}
+
+export function encodeLockfile(lockfile: Lockfile): StoredLockfile {
+	return {
+		schemaVersion: STATE_SCHEMA_VERSION,
+		artifacts: Object.fromEntries(
+			Object.entries(lockfile.artifacts)
+				.sort(byId)
+				.map(([id, artifact]) => [id, storedArtifact(id, artifact)]),
+		),
+	};
+}
+
+function migrateLockfileV1(lockfile: typeof LockfileV1Schema.Type): Lockfile {
+	return {
+		artifacts: Object.fromEntries(
+			Object.entries(lockfile.artifacts).flatMap(([id, artifact]) => {
+				const parts = artifactIdParts(id);
+				const migrated = migratedArtifactId(id, artifact);
+				return parts === undefined || migrated === undefined
+					? []
+					: [[migrated, fittedArtifact({ ...artifact, kind: parts.kind })]];
+			}),
+		),
+	};
+}
+
+function lockfileFromStored(lockfile: StoredLockfile): Lockfile {
+	return {
+		artifacts: Object.fromEntries(
+			Object.entries(lockfile.artifacts).map(([id, artifact]) => [
+				id,
+				modelArtifact(id, artifact),
+			]),
+		),
+	};
+}
+
+export const LockfileSchema = Schema.Union([
+	LockfileV1Schema,
+	LockfileV2Schema,
+]).pipe(
+	Schema.decodeTo(
+		LockfileModelSchema,
+		SchemaTransformation.transform<
+			Lockfile,
+			typeof LockfileV1Schema.Type | StoredLockfile
+		>({
+			decode: (stored) =>
+				stored.schemaVersion === 1
+					? migrateLockfileV1(stored)
+					: lockfileFromStored(stored),
+			encode: encodeLockfile,
+		}),
+	),
+);
+
+const RUN_CONFIG_KEYS = new Set(["path", "installDeps", "gitInit"]);
+
+const environmentTables = {
+	packageManager: packageManagers,
+	runtime: runtimes,
+} satisfies Readonly<
+	Record<string, Readonly<Record<string, { readonly displayName: string }>>>
+>;
+
+function environmentTable(key: string) {
+	return Object.entries(environmentTables).find(
+		([tableKey]) => tableKey === key,
+	)?.[1];
+}
+
+function storedConfigValue(key: string, value: unknown): unknown {
+	const table = environmentTable(key);
+	if (table === undefined) return value;
+
+	return (
+		Object.entries(table).find(
+			([, entry]) => entry.displayName === value,
+		)?.[0] ?? value
+	);
+}
+
+function modelConfigValue(key: string, value: unknown): unknown {
+	const table = environmentTable(key);
+	if (table === undefined) return value;
+
+	return (
+		Object.entries(table).find(([id]) => id === value)?.[1].displayName ?? value
+	);
+}
+
+function settledConfig(
+	config: Readonly<Record<string, unknown>>,
+	value: (key: string, value: unknown) => unknown,
+): Record<string, unknown> {
+	return Object.fromEntries(
+		Object.entries(config)
+			.filter(([key]) => !RUN_CONFIG_KEYS.has(key))
+			.map(([key, entry]) => [key, value(key, entry)]),
+	);
+}
+
+const manifestFields = {
+	cliVersion: Schema.optional(Schema.String),
+	config: ConfigSnapshotSchema.pipe(
+		Schema.withDecodingDefault(Effect.succeed({})),
+	),
+	modules: Schema.Record(ModuleIdSchema, ModuleRecordSchema),
+	installs: Schema.Array(InstallRecordSchema).pipe(
+		Schema.withDecodingDefault(Effect.succeed([])),
+	),
+};
+
+const ManifestModelSchema = Schema.toType(
+	Schema.Struct({
+		...manifestFields,
+		registries: Schema.optional(Schema.Array(Schema.String)),
+	}),
+);
+
+export type Manifest = Omit<typeof ManifestModelSchema.Type, "registries">;
+
+const ManifestFileSchema = Schema.Struct({
+	...manifestFields,
+	schemaVersion: StateSchemaVersion,
+	registries: Schema.optional(Schema.Array(Schema.String)),
+});
+
+export function encodeManifest(
+	manifest: Manifest,
+): typeof ManifestFileSchema.Type {
+	return {
+		schemaVersion: STATE_SCHEMA_VERSION,
+		...(manifest.cliVersion === undefined
+			? {}
+			: { cliVersion: manifest.cliVersion }),
+		config: settledConfig(manifest.config, storedConfigValue),
+		installs: manifest.installs,
+		modules: manifest.modules,
+	};
+}
+
+export const ManifestSchema = ManifestFileSchema.pipe(
+	Schema.decodeTo(
+		ManifestModelSchema,
+		SchemaTransformation.transform({
+			decode: ({ schemaVersion: _schemaVersion, config, ...fields }) => ({
+				...fields,
+				config: settledConfig(config, modelConfigValue),
+			}),
+			encode: ({ registries: _registries, ...manifest }) =>
+				encodeManifest(manifest),
+		}),
+	),
+);
+
+export interface StateBundle {
+	readonly lockfile: Lockfile;
+	readonly manifest: Manifest;
+}
+
+const StateBundleSchema = Schema.Struct({
+	lockfile: LockfileSchema,
+	manifest: ManifestSchema,
+});
+
+export function encodeStateBundle(bundle: StateBundle) {
+	return {
+		lockfile: encodeLockfile(bundle.lockfile),
+		manifest: encodeManifest(bundle.manifest),
+	};
+}
+
+export function defaultManifest(): Manifest {
+	return { config: {}, installs: [], modules: {} };
+}
+
+export function defaultLockfile(): Lockfile {
+	return { artifacts: {} };
+}
+
+function decodeStateFile<
+	V extends Schema.Constraint,
+	S extends Schema.Constraint,
+>(
+	raw: string,
+	path: string,
+	versionSchema: V,
+	schema: S,
+	reasons: {
+		readonly parse:
+			| "manifest-parse-failed"
+			| "lockfile-parse-failed"
+			| "state-bundle-parse-failed";
+		readonly invalid:
+			| "manifest-invalid"
+			| "lockfile-invalid"
+			| "state-bundle-invalid";
+		readonly versionAt: (issuePath: ReadonlyArray<PropertyKey>) => boolean;
+	},
+) {
+	const handlers = {
+		onParseError: (detail: string, cause: unknown) =>
+			new StateError({ filePath: path, reason: reasons.parse, detail, cause }),
+		onValidationError: (
+			issues: ReadonlyArray<string>,
+			cause: unknown,
+			structuredIssues: ReadonlyArray<FormattedSchemaIssue>,
+		) =>
+			new StateError({
+				filePath: path,
+				reason: structuredIssues.some((issue) => reasons.versionAt(issue.path))
+					? "schema-version-unknown"
+					: reasons.invalid,
+				issues,
+				cause,
+			}),
+	};
+
+	return parseJsonString(raw, handlers.onParseError).pipe(
+		Effect.tap((parsed) =>
+			decodeJsonValue(parsed, versionSchema, handlers.onValidationError),
+		),
+		Effect.flatMap((parsed) =>
+			decodeJsonValue(parsed, schema, handlers.onValidationError),
+		),
+	);
+}
+
+const versionAtRoot = (issuePath: ReadonlyArray<PropertyKey>) =>
+	issuePath[0] === "schemaVersion";
+
+export function decodeManifest(raw: string, path: string) {
+	return decodeStateFile(raw, path, StateFileVersionSchema, ManifestSchema, {
+		parse: "manifest-parse-failed",
+		invalid: "manifest-invalid",
+		versionAt: versionAtRoot,
+	});
+}
+
+export function decodeLockfile(raw: string, path: string) {
+	return decodeStateFile(raw, path, StateFileVersionSchema, LockfileSchema, {
+		parse: "lockfile-parse-failed",
+		invalid: "lockfile-invalid",
+		versionAt: versionAtRoot,
+	});
+}
+
+export function decodeStateBundle(raw: string, path: string) {
+	return decodeStateFile(
+		raw,
+		path,
+		StateBundleVersionSchema,
+		StateBundleSchema,
+		{
+			parse: "state-bundle-parse-failed",
+			invalid: "state-bundle-invalid",
+			versionAt: (issuePath) =>
+				(issuePath[0] === "manifest" || issuePath[0] === "lockfile") &&
+				issuePath[1] === "schemaVersion",
+		},
+	);
+}

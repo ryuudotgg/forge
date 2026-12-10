@@ -134,7 +134,7 @@ async function semanticFixture(directory: string) {
 
 	const baseHash = hashContent(base);
 	const artifact: LockfileArtifact = {
-		base: { hash: baseHash, mergeKind: "json", semanticsVersion: 1 },
+		base: { hash: baseHash, mergeKind: "json" },
 		definitionIds: ["root"],
 		hash: baseHash,
 		kind: "surface",
@@ -168,7 +168,6 @@ async function semanticFixture(directory: string) {
 					base: {
 						hash: incomingHash,
 						mergeKind: "json",
-						semanticsVersion: 1,
 					},
 					hash: incomingHash,
 				},
@@ -188,7 +187,7 @@ async function repeatedLineFixture(directory: string) {
 	const base = "# Sec\nkeep\nshared\nmid\nshared\ntail\n";
 	const baseHash = hashContent(base);
 	const artifact: LockfileArtifact = {
-		base: { hash: baseHash, mergeKind: "lines", semanticsVersion: 1 },
+		base: { hash: baseHash, mergeKind: "lines" },
 		definitionIds: ["gitignore"],
 		hash: baseHash,
 		kind: "surface",
@@ -223,7 +222,6 @@ async function repeatedLineFixture(directory: string) {
 						base: {
 							hash: incomingHash,
 							mergeKind: "lines",
-							semanticsVersion: 1,
 						},
 						hash: incomingHash,
 					},
@@ -575,40 +573,6 @@ describe("interactive resolution", () => {
 				expect(promptMocks.logSuccess).not.toHaveBeenCalled();
 				expect(promptMocks.logError).toHaveBeenCalledWith(
 					expect.stringContaining("Semantic merge conflicts were found:"),
-				);
-			});
-		} finally {
-			exit.mockRestore();
-			restoreTTY();
-		}
-	});
-
-	it("does not prompt for stale merge semantics", async () => {
-		const restoreTTY = setTTY(true);
-		vi.stubEnv("CI", "");
-		const exit = vi
-			.spyOn(process, "exit")
-			.mockImplementation((code?: string | number | null): never => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
-
-		try {
-			await withTempDir("interactive-stale-semantics", async (directory) => {
-				const { plan } = await semanticFixture(directory);
-				const lockPath = join(directory, ".forge/lock.json");
-				const lock = await readFile(lockPath, "utf-8");
-				await writeText(
-					lockPath,
-					lock.replace('"semanticsVersion": 1', '"semanticsVersion": 99'),
-				);
-
-				await expect(applyLifecyclePlan(directory, plan, {})).rejects.toThrow(
-					"exit:1",
-				);
-
-				expect(promptMocks.select).not.toHaveBeenCalled();
-				expect(promptMocks.logError).toHaveBeenCalledWith(
-					"We couldn't apply this change. Forge cannot safely update these files:\npackage.json was modified after Forge last managed it.\nNeither flag resolves package.json, so move it out of the way first.",
 				);
 			});
 		} finally {

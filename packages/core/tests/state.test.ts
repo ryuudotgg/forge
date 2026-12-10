@@ -124,7 +124,7 @@ describe("project state", () => {
 				State.readLockfile(directory).pipe(Effect.provide(projectLayer)),
 			);
 
-			expect(lockfile).toEqual({ artifacts: {}, schemaVersion: 1 });
+			expect(lockfile).toEqual({ artifacts: {} });
 		});
 	});
 
@@ -143,7 +143,7 @@ describe("project state", () => {
 				await readJson(join(directory, ".forge/manifest.json")),
 			).toMatchObject({
 				cliVersion: "test-cli-version",
-				schemaVersion: 1,
+				schemaVersion: 2,
 			});
 		});
 	});
@@ -303,7 +303,6 @@ describe("project state", () => {
 	it("writes and reads manifest and lockfile", async () => {
 		await withTempDir("state", async (directory) => {
 			const manifest: Manifest = {
-				schemaVersion: 1,
 				config: { slug: "acme" },
 				installs: [{ definitionId: "root", targets: [{ kind: "project" }] }],
 				modules: {
@@ -312,13 +311,11 @@ describe("project state", () => {
 			};
 
 			const lockfile: Lockfile = {
-				schemaVersion: 1,
 				artifacts: {
 					"project:surface:rootPackageJson": {
 						base: {
 							hash: "abc",
 							mergeKind: "json",
-							semanticsVersion: 1,
 						},
 						definitionIds: ["root"],
 						hash: "abc",
@@ -358,11 +355,20 @@ describe("project state", () => {
 			expect(await readJson(join(directory, ".forge/manifest.json"))).toEqual({
 				...manifest,
 				cliVersion: "test-cli-version",
+				schemaVersion: 2,
 			});
 
-			expect(await readJson(join(directory, ".forge/lock.json"))).toEqual(
-				lockfile,
-			);
+			expect(await readJson(join(directory, ".forge/lock.json"))).toEqual({
+				artifacts: {
+					"project:surface:rootPackageJson": {
+						base: { mergeKind: "json" },
+						definitionIds: ["root"],
+						hash: "abc",
+						path: "package.json",
+					},
+				},
+				schemaVersion: 2,
+			});
 		});
 	});
 
@@ -387,24 +393,21 @@ describe("project state", () => {
 			).toBe("pure render\n");
 
 			const lockfile: Lockfile = {
-				schemaVersion: 1,
 				artifacts: {
 					"project:surface:rootPackageJson": {
 						base: {
 							hash: keptHash,
 							mergeKind: "json",
-							semanticsVersion: 1,
 						},
 						definitionIds: ["root"],
 						hash: keptHash,
 						kind: "surface",
 						path: "package.json",
 					},
-					"project:file:opaque": {
+					"project:file:opaque.txt": {
 						base: {
 							hash: keptHash,
 							mergeKind: "opaque",
-							semanticsVersion: 1,
 						},
 						definitionIds: ["root"],
 						hash: "user-content",
@@ -1109,7 +1112,6 @@ describe("project state", () => {
 				config: {},
 				installs: [],
 				modules: {},
-				schemaVersion: 1,
 			});
 		});
 	});
@@ -1172,22 +1174,20 @@ describe("project state", () => {
 			config: {},
 			installs: [],
 			modules: { abcde: { definitionIds: [] } },
-			schemaVersion: 1,
 		});
 
 		const lockfile = Schema.encodeSync(LockfileSchema)({
 			artifacts: {},
-			schemaVersion: 1,
 		});
 
 		expect(manifest).toEqual({
 			config: {},
 			installs: [],
 			modules: { abcde: { definitionIds: [] } },
-			schemaVersion: 1,
+			schemaVersion: 2,
 		});
 
-		expect(lockfile).toEqual({ artifacts: {}, schemaVersion: 1 });
+		expect(lockfile).toEqual({ artifacts: {}, schemaVersion: 2 });
 	});
 
 	it("rejects a manifest with invalid field values", async () => {
@@ -1228,7 +1228,7 @@ describe("project state", () => {
 			const versionMessage =
 				"We can't read this project's metadata because it was saved by a different version of Forge.";
 
-			for (const schemaVersion of [undefined, "garbage", 2, 99]) {
+			for (const schemaVersion of [undefined, "garbage", 3, 99]) {
 				await writeJson(join(directory, ".forge/manifest.json"), {
 					modules: {},
 					schemaVersion,
@@ -1317,14 +1317,13 @@ describe("project state", () => {
 				config: {},
 				installs: [],
 				modules: {},
-				schemaVersion: 1,
 			});
 
 			const lockfile = await Effect.runPromise(
 				State.readLockfile(directory).pipe(Effect.provide(projectLayer)),
 			);
 
-			expect(lockfile).toEqual({ artifacts: {}, schemaVersion: 1 });
+			expect(lockfile).toEqual({ artifacts: {} });
 		});
 	});
 
@@ -1358,7 +1357,6 @@ describe("project state", () => {
 
 	it("indexes artifacts by id, path, and definition", () => {
 		const index = buildArtifactIndex({
-			schemaVersion: 1,
 			artifacts: {
 				"project:file:package.json": {
 					definitionIds: ["root"],

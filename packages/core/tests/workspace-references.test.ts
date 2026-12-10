@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, PlatformError } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Lockfile } from "../src/state";
+import type { Lockfile } from "../src/state-format";
 import {
 	dependencyDeclarations,
 	previousRender,
@@ -49,16 +49,13 @@ function managed(path: string, content: string, base = true): Lockfile {
 	if (base) bases.set(hash, content);
 
 	return {
-		schemaVersion: 1,
 		artifacts: {
 			[`project:file:${path}`]: {
 				definitionIds: ["root"],
 				hash,
 				kind: "surface",
 				path,
-				...(base
-					? { base: { hash, mergeKind: "json", semanticsVersion: 1 } }
-					: {}),
+				...(base ? { base: { hash, mergeKind: "json" } } : {}),
 			},
 		},
 	};
@@ -311,13 +308,7 @@ describe("readUserReferences", () => {
 		);
 
 		const { names } = await run((fs) =>
-			readUserReferences(
-				fs,
-				readBase,
-				projectRoot,
-				{ schemaVersion: 1, artifacts: {} },
-				[],
-			),
+			readUserReferences(fs, readBase, projectRoot, { artifacts: {} }, []),
 		);
 
 		expect([...names]).toEqual(["deep"]);
@@ -338,7 +329,6 @@ describe("readUserReferences", () => {
 				readBase,
 				projectRoot,
 				{
-					schemaVersion: 1,
 					artifacts: {
 						"project:file:apps/gone/package.json": {
 							...artifact,
@@ -365,13 +355,7 @@ describe("readUserReferences", () => {
 		await writeProjectFile("libs/c/package.json", manifest({ sea: "1" }));
 
 		const { names } = await run((fs) =>
-			readUserReferences(
-				fs,
-				readBase,
-				projectRoot,
-				{ schemaVersion: 1, artifacts: {} },
-				[],
-			),
+			readUserReferences(fs, readBase, projectRoot, { artifacts: {} }, []),
 		);
 
 		expect([...names].sort()).toEqual(["bee", "one"]);
@@ -398,7 +382,7 @@ describe("readUserReferences", () => {
 				}),
 				readBase,
 				"/project",
-				{ schemaVersion: 1, artifacts: {} },
+				{ artifacts: {} },
 				[],
 			),
 		);
@@ -416,21 +400,17 @@ describe("readUserReferences", () => {
 			"services/api-1/package.json",
 			manifest({ one: "1" }),
 		);
+
 		await writeProjectFile(
 			"services/api-3/package.json",
 			manifest({ three: "1" }),
 		);
+
 		await writeProjectFile("tools/kit/package.json", manifest({ kit: "1" }));
 		await writeProjectFile("tools/xray/package.json", manifest({ xray: "1" }));
 
 		const references = await run((fs) =>
-			readUserReferences(
-				fs,
-				readBase,
-				projectRoot,
-				{ schemaVersion: 1, artifacts: {} },
-				[],
-			),
+			readUserReferences(fs, readBase, projectRoot, { artifacts: {} }, []),
 		);
 
 		expect([...references.names].sort()).toEqual(["kit", "one"]);
@@ -444,13 +424,7 @@ describe("readUserReferences", () => {
 		);
 
 		const references = await run((fs) =>
-			readUserReferences(
-				fs,
-				readBase,
-				projectRoot,
-				{ schemaVersion: 1, artifacts: {} },
-				[],
-			),
+			readUserReferences(fs, readBase, projectRoot, { artifacts: {} }, []),
 		);
 
 		expect(references.complete).toBe(false);
@@ -468,13 +442,7 @@ describe("readUserReferences", () => {
 		);
 
 		const { names } = await run((fs) =>
-			readUserReferences(
-				fs,
-				readBase,
-				projectRoot,
-				{ schemaVersion: 1, artifacts: {} },
-				[],
-			),
+			readUserReferences(fs, readBase, projectRoot, { artifacts: {} }, []),
 		);
 
 		expect([...names]).toEqual(["staged"]);
@@ -491,13 +459,7 @@ describe("readUserReferences", () => {
 
 		try {
 			const references = await run((fs) =>
-				readUserReferences(
-					fs,
-					readBase,
-					projectRoot,
-					{ schemaVersion: 1, artifacts: {} },
-					[],
-				),
+				readUserReferences(fs, readBase, projectRoot, { artifacts: {} }, []),
 			);
 
 			expect(references.complete).toBe(false);
@@ -523,13 +485,7 @@ describe("readUserReferences", () => {
 		);
 
 		const { names } = await run((fs) =>
-			readUserReferences(
-				fs,
-				readBase,
-				projectRoot,
-				{ schemaVersion: 1, artifacts: {} },
-				[],
-			),
+			readUserReferences(fs, readBase, projectRoot, { artifacts: {} }, []),
 		);
 
 		expect([...names]).toEqual(["real"]);
@@ -558,13 +514,7 @@ describe("readUserReferences", () => {
 			await writeProjectFile("package.json", manifest({ inside: "1" }));
 
 			const { names } = await run((fs) =>
-				readUserReferences(
-					fs,
-					readBase,
-					projectRoot,
-					{ schemaVersion: 1, artifacts: {} },
-					[],
-				),
+				readUserReferences(fs, readBase, projectRoot, { artifacts: {} }, []),
 			);
 
 			expect([...names]).toEqual(["inside"]);

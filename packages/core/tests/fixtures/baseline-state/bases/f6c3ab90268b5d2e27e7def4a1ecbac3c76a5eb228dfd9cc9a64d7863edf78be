@@ -1,0 +1,21 @@
+# Hono
+WEB_URL="http://localhost:3000"
+VITE_SERVER_URL="http://localhost:3001"
+NEXT_PUBLIC_SERVER_URL="http://localhost:3001"
+
+# Email
+EMAIL_FROM=""
+RESEND_API_KEY=""
+
+# Database
+DATABASE_URL="postgresql://user:password@host:5432/database?sslmode=require"
+DATABASE_DIRECT_URL="postgresql://user:password@host:5432/database?sslmode=require"
+
+# Better Auth
+# @use pnpm dlx @better-auth/cli secret
+AUTH_SECRET=""
+AUTH_COOKIE_DOMAIN="" # empty for localhost, eg. ".example.com"
+AUTH_TRUSTED_PROXIES="" # comma separated proxy IPs or CIDRs, proxies must append the client to X-Forwarded-For, empty for direct connections
+AUTH_CLIENT_IP_HEADER="" # only set a header your platform overwrites with the client IP, eg. x-real-ip on Vercel, empty for none
+
+APP_ORIGIN="http://localhost:3001"

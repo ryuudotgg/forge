@@ -57,6 +57,7 @@ vi.mock("@clack/prompts", () => ({
 }));
 
 const decodeManifest = Schema.decodeUnknownSync(ManifestSchema);
+const encodeManifest = Schema.encodeSync(ManifestSchema);
 
 const tailwindInstall: InstallRecord = {
 	definitionId: "tailwind",
@@ -670,10 +671,13 @@ describe("lifecycle", () => {
 
 			const path = join(directory, ".forge/manifest.json");
 			const manifest = decodeManifest(await readJson(path));
-			await writeJson(path, {
-				...manifest,
-				config: { ...manifest.config, backend: "nextjs" },
-			});
+			await writeJson(
+				path,
+				encodeManifest({
+					...manifest,
+					config: { ...manifest.config, backend: "nextjs" },
+				}),
+			);
 
 			const project = await loadManagedProject(directory, "update");
 			expect(project.config.backend).toBe("self");
@@ -704,10 +708,13 @@ describe("lifecycle", () => {
 
 				const path = join(directory, ".forge/manifest.json");
 				const manifest = decodeManifest(await readJson(path));
-				await writeJson(path, {
-					...manifest,
-					config: { ...manifest.config, runtime },
-				});
+				await writeJson(
+					path,
+					encodeManifest({
+						...manifest,
+						config: { ...manifest.config, runtime },
+					}),
+				);
 
 				promptMocks.logInfo.mockClear();
 				const project = await loadManagedProject(directory, "update");
@@ -758,10 +765,13 @@ describe("lifecycle", () => {
 
 			const path = join(directory, ".forge/manifest.json");
 			const manifest = decodeManifest(await readJson(path));
-			await writeJson(path, {
-				...manifest,
-				config: { ...manifest.config, platforms: ["web"], mobile: "expo" },
-			});
+			await writeJson(
+				path,
+				encodeManifest({
+					...manifest,
+					config: { ...manifest.config, platforms: ["web"], mobile: "expo" },
+				}),
+			);
 
 			const project = await loadManagedProject(directory, "update");
 

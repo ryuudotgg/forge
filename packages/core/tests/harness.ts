@@ -1,6 +1,8 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { Schema } from "effect";
+import { type Lockfile, LockfileSchema } from "../src/state-format";
 
 export async function withTempDir<T>(
 	name: string,
@@ -37,4 +39,10 @@ export async function writeJson(path: string, value: unknown) {
 
 export async function readJson<T>(path: string): Promise<T> {
 	return JSON.parse(await readFile(path, "utf-8")) as T;
+}
+
+export async function readLockfile(projectRoot: string): Promise<Lockfile> {
+	return Schema.decodeUnknownSync(LockfileSchema)(
+		JSON.parse(await readFile(join(projectRoot, ".forge/lock.json"), "utf-8")),
+	);
 }

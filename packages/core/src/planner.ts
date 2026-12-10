@@ -75,16 +75,15 @@ import {
 	type SurfaceRenderContribution,
 } from "./renderer";
 import { sortScopedImports } from "./sort/imports";
-import {
-	type InstallRecord,
-	type InstallTarget,
-	type Lockfile,
-	type LockfileArtifact,
-	type Manifest,
-	type ModuleRecord,
-	State,
-	SURFACE_MERGE_SEMANTICS_VERSION,
-} from "./state";
+import { State } from "./state";
+import type {
+	InstallRecord,
+	InstallTarget,
+	Lockfile,
+	LockfileArtifact,
+	Manifest,
+	ModuleRecord,
+} from "./state-format";
 import { previousRender, readUserReferences } from "./workspace-references";
 
 function retargetAdoptedTarget(
@@ -1548,7 +1547,6 @@ const makePlanner = Effect.gen(function* () {
 		modules: ReadonlyArray<ManagedModuleRecord>,
 	) {
 		return {
-			schemaVersion: 1,
 			config,
 			installs: mergeInstallRecords(installs),
 			modules: Object.fromEntries(
@@ -1598,7 +1596,6 @@ const makePlanner = Effect.gen(function* () {
 							base: {
 								hash,
 								mergeKind,
-								semanticsVersion: SURFACE_MERGE_SEMANTICS_VERSION,
 							},
 						}),
 				definitionIds: [...artifact.definitionIds],
@@ -1615,7 +1612,7 @@ const makePlanner = Effect.gen(function* () {
 			);
 
 			const path = `${module.root}/forge.json`;
-			artifacts[`module:${module.id}:file:forge.json`] = {
+			artifacts[`module:${module.id}:file:${path}`] = {
 				definitionIds: [...module.definitionIds],
 				hash,
 				kind: "file",
@@ -1638,7 +1635,6 @@ const makePlanner = Effect.gen(function* () {
 							base: {
 								hash,
 								mergeKind: file.mergeKind,
-								semanticsVersion: SURFACE_MERGE_SEMANTICS_VERSION,
 							},
 						}),
 				...(file.generated === true ? { generated: true } : {}),
@@ -1650,7 +1646,7 @@ const makePlanner = Effect.gen(function* () {
 			};
 		}
 
-		return { schemaVersion: 1, artifacts } satisfies Lockfile;
+		return { artifacts } satisfies Lockfile;
 	});
 
 	const buildWrites = (
@@ -1662,7 +1658,7 @@ const makePlanner = Effect.gen(function* () {
 			const writes: PlannedFile[] = [];
 			for (const module of modules)
 				writes.push({
-					artifactId: `module:${module.id}:file:forge.json`,
+					artifactId: `module:${module.id}:file:${module.root}/forge.json`,
 					content: formatJson(module.config, { compact: true }),
 					definitionIds: [module.config.template.id],
 					kind: "file",
@@ -1710,15 +1706,16 @@ const makePlanner = Effect.gen(function* () {
 
 			const byPath = new Map<string, PlannedFile>();
 			for (const write of writes) {
-				const existing = byPath.get(write.path);
-				if (existing && existing.artifactId !== write.artifactId)
+				const destination = posix.resolve("/", write.path).toLowerCase();
+				const existing = byPath.get(destination);
+				if (existing)
 					return yield* new PlannerError({
 						path: write.path,
 						reason: "write-path-collision",
 						detail: `Write Path Collision: ${existing.artifactId} and ${write.artifactId}`,
 					});
 
-				byPath.set(write.path, write);
+				byPath.set(destination, write);
 			}
 
 			return [...byPath.values()];

@@ -30,6 +30,7 @@ import {
 	surfaceJson,
 	surfaceText,
 } from "../src/index";
+import { encodeStateBundle } from "../src/state-format";
 import { withTempDir, writeJson, writeText } from "./harness";
 
 type RenameConfig = {
@@ -201,7 +202,9 @@ describe("directory publication", () => {
 			);
 
 			expect(
-				initial.lockfile.artifacts[`module:${nestedId}:file:forge.json`]?.path,
+				initial.lockfile.artifacts[
+					`module:${nestedId}:file:apps/web/packages/utils/forge.json`
+				]?.path,
 			).toBe("apps/web/packages/utils/forge.json");
 
 			const plan = await installed(root, [move]);
@@ -233,9 +236,11 @@ describe("directory publication", () => {
 				State.readLockfile(root).pipe(Effect.provide(layer)),
 			);
 
-			expect(lock.artifacts[`module:${nestedId}:file:forge.json`]?.path).toBe(
-				"apps/vault/packages/utils/forge.json",
-			);
+			expect(
+				lock.artifacts[
+					`module:${nestedId}:file:apps/vault/packages/utils/forge.json`
+				]?.path,
+			).toBe("apps/vault/packages/utils/forge.json");
 
 			expect(
 				Object.values(lock.artifacts).every(
@@ -378,13 +383,16 @@ describe("directory publication", () => {
 					await rename(join(root, move.from), join(root, move.to));
 
 				if (mode === "crash")
-					await writeJson(join(root, ".forge/state.json"), {
-						manifest: {
-							...manifest,
-							config: { web: "nextjs", webName: "vault" },
-						},
-						lockfile: beforeLock,
-					});
+					await writeJson(
+						join(root, ".forge/state.json"),
+						encodeStateBundle({
+							manifest: {
+								...manifest,
+								config: { web: "nextjs", webName: "vault" },
+							},
+							lockfile: beforeLock,
+						}),
+					);
 
 				const plan = await installed(
 					root,
@@ -430,7 +438,7 @@ describe("directory publication", () => {
 				);
 
 				expect(Object.keys(lock.artifacts)).toContain(
-					`module:${move.moduleId}:file:forge.json`,
+					`module:${move.moduleId}:file:${move.to}/forge.json`,
 				);
 
 				expect(await readdir(join(root, ".forge"))).not.toContain("state.json");

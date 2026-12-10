@@ -15,6 +15,7 @@ import {
 	ApplyError,
 	ConfigSchema,
 	ConfigStore,
+	encodeManifest,
 	formatApplyError,
 	formatSchemaError,
 	hashContentHex,
@@ -28,7 +29,6 @@ import {
 	packageManagerCommand,
 	State,
 	type StateBundle,
-	SURFACE_MERGE_SEMANTICS_VERSION,
 } from "@ryuugg/core";
 import {
 	type ForgeConfig,
@@ -558,7 +558,6 @@ export function buildAdoptionPlan(
 					hash,
 					mergeKind: artifact.base?.mergeKind ?? "opaque",
 					origin: "adopted",
-					semanticsVersion: SURFACE_MERGE_SEMANTICS_VERSION,
 				},
 				hash,
 			};
@@ -636,7 +635,7 @@ export function adoptionReport(
 	return [
 		formatRows(rows),
 		...(sentence === undefined ? [] : [sentence]),
-		`Forge will record this config:\n${JSON.stringify(config, null, 2)}`,
+		`Forge will record this config:\n${JSON.stringify(encodeManifest(plan.manifest).config, null, 2)}`,
 	].join("\n\n");
 }
 

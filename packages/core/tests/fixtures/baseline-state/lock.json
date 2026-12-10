@@ -1,0 +1,864 @@
+{
+  "schemaVersion": 1,
+  "artifacts": {
+    "project:surface:gitattributes": {
+      "base": {
+        "hash": "7a717291cd7bf2dc62e4ce7d11081db55696e5772a702381b3a8691f70859999",
+        "mergeKind": "lines",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "root"
+      ],
+      "hash": "7a717291cd7bf2dc62e4ce7d11081db55696e5772a702381b3a8691f70859999",
+      "kind": "surface",
+      "path": ".gitattributes"
+    },
+    "project:surface:rootPackageJson": {
+      "base": {
+        "hash": "8594f923d9f6ebf8e6332230c258a03297a0914bf717bfade0f8e8660fb81cd6",
+        "mergeKind": "json",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "root",
+        "oxc",
+        "commitlint",
+        "lefthook",
+        "vitest"
+      ],
+      "hash": "8594f923d9f6ebf8e6332230c258a03297a0914bf717bfade0f8e8660fb81cd6",
+      "kind": "surface",
+      "path": "package.json"
+    },
+    "project:surface:workspaceConfig": {
+      "base": {
+        "hash": "4cd08c531bb25651321c53345b7be83a085c8920bf545cbeb2ad81bdd49d4431",
+        "mergeKind": "json",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "root",
+        "vitest"
+      ],
+      "hash": "4cd08c531bb25651321c53345b7be83a085c8920bf545cbeb2ad81bdd49d4431",
+      "kind": "surface",
+      "path": "turbo.json"
+    },
+    "project:surface:rootTsconfig": {
+      "definitionIds": [
+        "typescript"
+      ],
+      "hash": "f9f1649897e0fe6bd2728c07283d31b1837e55731a5fa69e82c37461d8e0134d",
+      "kind": "surface",
+      "path": "tsconfig.json"
+    },
+    "module:lahqj:surface:packageJson": {
+      "base": {
+        "hash": "b353db6d3219ba6a05269905b591bf17a03d597cd7e381c177b47e5a138230a8",
+        "mergeKind": "json",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "hono/base",
+        "drizzle",
+        "orpc",
+        "better-auth"
+      ],
+      "hash": "b353db6d3219ba6a05269905b591bf17a03d597cd7e381c177b47e5a138230a8",
+      "kind": "surface",
+      "path": "apps/server/package.json"
+    },
+    "module:lahqj:surface:tsconfig": {
+      "definitionIds": [
+        "hono/base"
+      ],
+      "hash": "468ac0a443efdfb53030a5913c5acaa6c7c92f57795dfd13921748bf54b3b3c1",
+      "kind": "surface",
+      "path": "apps/server/tsconfig.json"
+    },
+    "project:surface:rootEnvExample": {
+      "base": {
+        "hash": "f6c3ab90268b5d2e27e7def4a1ecbac3c76a5eb228dfd9cc9a64d7863edf78be",
+        "mergeKind": "env",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "hono/base",
+        "email",
+        "drizzle",
+        "better-auth"
+      ],
+      "hash": "f6c3ab90268b5d2e27e7def4a1ecbac3c76a5eb228dfd9cc9a64d7863edf78be",
+      "kind": "surface",
+      "path": ".env.example"
+    },
+    "module:icnnv:surface:layout": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "40c84f97e5a1c4612c19ca60f0cda4c21586ec27aa333c277225ed1a7e249dcf",
+      "kind": "surface",
+      "path": "apps/app/src/routes/__root.tsx"
+    },
+    "module:icnnv:surface:page": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "589874db62802ed61c8ef4eb2533b0b94f29e892a335941e676e0fe99eeaf532",
+      "kind": "surface",
+      "path": "apps/app/src/routes/index.tsx"
+    },
+    "module:icnnv:surface:frameworkConfig": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "0aa86063eab8423f25ab31d4b3e14e06bd6643b5bc5135aefe4257e7648dbfea",
+      "kind": "surface",
+      "path": "apps/app/vite.config.ts"
+    },
+    "module:icnnv:surface:tsconfig": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "9ba44da5ce0dedeb1f96d2b02c52593e98387424fb5d6fb8dead69a9ab5f97a2",
+      "kind": "surface",
+      "path": "apps/app/tsconfig.json"
+    },
+    "module:icnnv:surface:packageJson": {
+      "base": {
+        "hash": "8e81541bf5a8a0b4a1df26ff04738508416a558609a96ea6ba59137e10c65ede",
+        "mergeKind": "json",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "tanstack-router/base",
+        "vitest",
+        "better-auth",
+        "ui",
+        "orpc"
+      ],
+      "hash": "8e81541bf5a8a0b4a1df26ff04738508416a558609a96ea6ba59137e10c65ede",
+      "kind": "surface",
+      "path": "apps/app/package.json"
+    },
+    "project:surface:oxlintConfig": {
+      "base": {
+        "hash": "79c2805ca0aa2a582aaa3560971a5c640330816b278ba2c96710e685f61cab33",
+        "mergeKind": "json",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "oxc"
+      ],
+      "hash": "79c2805ca0aa2a582aaa3560971a5c640330816b278ba2c96710e685f61cab33",
+      "kind": "surface",
+      "path": ".oxlintrc.json"
+    },
+    "project:surface:oxfmtConfig": {
+      "base": {
+        "hash": "5f7074df09320ce67171b5c973ae94d5b0f43001163bbdc2f85f051ee2d617b2",
+        "mergeKind": "json",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "oxc"
+      ],
+      "hash": "5f7074df09320ce67171b5c973ae94d5b0f43001163bbdc2f85f051ee2d617b2",
+      "kind": "surface",
+      "path": ".oxfmtrc.json"
+    },
+    "project:surface:gitignore": {
+      "base": {
+        "hash": "0be8762ce94a13086445ff1a1a07c030228546eafe177e5a265306cb986b02d2",
+        "mergeKind": "lines",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "gitignore"
+      ],
+      "hash": "0be8762ce94a13086445ff1a1a07c030228546eafe177e5a265306cb986b02d2",
+      "kind": "surface",
+      "path": ".gitignore"
+    },
+    "module:mcxoa:surface:packageJson": {
+      "base": {
+        "hash": "da177d153abb60c666a08f28a453bc02f2ffa3353181553d110f8cb2541bcc04",
+        "mergeKind": "json",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "da177d153abb60c666a08f28a453bc02f2ffa3353181553d110f8cb2541bcc04",
+      "kind": "surface",
+      "path": "packages/email/package.json"
+    },
+    "module:mcxoa:surface:tsconfig": {
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "1cc352f4736e7779c83167e59b167853ba52a5deb771400c25affe5a6d31b5a6",
+      "kind": "surface",
+      "path": "packages/email/tsconfig.json"
+    },
+    "module:fovum:surface:packageJson": {
+      "base": {
+        "hash": "a00af094a9e8fef8f8981944f0441a8119a16a4a4148d6e0cb580e7c0a9bbbf1",
+        "mergeKind": "json",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "a00af094a9e8fef8f8981944f0441a8119a16a4a4148d6e0cb580e7c0a9bbbf1",
+      "kind": "surface",
+      "path": "packages/ui/package.json"
+    },
+    "module:fovum:surface:tsconfig": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "0809f4c95e0980b5983297993e575edcd9fdeb40e597e27c8fdcbc9a6c28df54",
+      "kind": "surface",
+      "path": "packages/ui/tsconfig.json"
+    },
+    "module:suhem:surface:packageJson": {
+      "base": {
+        "hash": "e37043ead7665c83a01ec831a12c4d68f86abedaecea3a10bdbb3386ae3caf9e",
+        "mergeKind": "json",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "orpc"
+      ],
+      "hash": "e37043ead7665c83a01ec831a12c4d68f86abedaecea3a10bdbb3386ae3caf9e",
+      "kind": "surface",
+      "path": "packages/orpc/package.json"
+    },
+    "module:suhem:surface:tsconfig": {
+      "definitionIds": [
+        "orpc"
+      ],
+      "hash": "514775b6359007032ed295c7616a6cb10fb81cc2a0e0c1b2d19e18846862beb6",
+      "kind": "surface",
+      "path": "packages/orpc/tsconfig.json"
+    },
+    "module:szqvf:surface:packageJson": {
+      "base": {
+        "hash": "8d2d7d988ade8270a1cd439a74c674b55d8c9574c160d6bb7f664c4eefc13fd8",
+        "mergeKind": "json",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "8d2d7d988ade8270a1cd439a74c674b55d8c9574c160d6bb7f664c4eefc13fd8",
+      "kind": "surface",
+      "path": "packages/db/package.json"
+    },
+    "module:szqvf:surface:tsconfig": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "d53818b1d1887ed7e9f70676bdb607baf6543f2110cc2fbbedcc3dad407f97df",
+      "kind": "surface",
+      "path": "packages/db/tsconfig.json"
+    },
+    "module:oxjme:surface:packageJson": {
+      "base": {
+        "hash": "3346a49d5035268d08b4faf00734942a0745e32696ac7a11a53774fa24fb81b2",
+        "mergeKind": "json",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "better-auth"
+      ],
+      "hash": "3346a49d5035268d08b4faf00734942a0745e32696ac7a11a53774fa24fb81b2",
+      "kind": "surface",
+      "path": "packages/auth/package.json"
+    },
+    "module:oxjme:surface:tsconfig": {
+      "definitionIds": [
+        "better-auth"
+      ],
+      "hash": "0d7291dd418a2053446a9e249236fb1989e0c2047bd0ed9e7c469a6b70e332f8",
+      "kind": "surface",
+      "path": "packages/auth/tsconfig.json"
+    },
+    "module:lahqj:file:forge.json": {
+      "definitionIds": [
+        "hono/base"
+      ],
+      "hash": "992b45972aaca70f0474c82c73128ecd59f0a934131cf185d14270c7a790f939",
+      "kind": "file",
+      "path": "apps/server/forge.json"
+    },
+    "module:icnnv:file:forge.json": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "0ca0268b9e2c87db6f212fee6859e93090c1bdcb09ed1958c1e3b09ce7a4b7e1",
+      "kind": "file",
+      "path": "apps/app/forge.json"
+    },
+    "module:mcxoa:file:forge.json": {
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "912b54e09e3c2a29c33c7f05409c336901d746794041f6eaa5f332e9bac1d4aa",
+      "kind": "file",
+      "path": "packages/email/forge.json"
+    },
+    "module:fovum:file:forge.json": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "a4fa781793bac09fd6f2669cbd4a199711c8df1b0084d0a18b2b8e6cc87fc898",
+      "kind": "file",
+      "path": "packages/ui/forge.json"
+    },
+    "module:suhem:file:forge.json": {
+      "definitionIds": [
+        "orpc"
+      ],
+      "hash": "b854690a30099f42b51cc007ff7ee0110e8d12d544e4f9d646f1a4d6aa20b094",
+      "kind": "file",
+      "path": "packages/orpc/forge.json"
+    },
+    "module:szqvf:file:forge.json": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "6018c0f6d08a6bb493183daf3801626bc2586b49413680e9249f707e8c8475ff",
+      "kind": "file",
+      "path": "packages/db/forge.json"
+    },
+    "module:oxjme:file:forge.json": {
+      "definitionIds": [
+        "better-auth"
+      ],
+      "hash": "f604a8ab30852627b5de7348ef3d39110fec62c9fcef5a8dbf384d8fb468bd0b",
+      "kind": "file",
+      "path": "packages/auth/forge.json"
+    },
+    "project:file:.nvmrc": {
+      "definitionIds": [
+        "root"
+      ],
+      "hash": "d4b8a831ea4925f1c54be7746ec0b846cb04bbc35295b64ccdb2101bfcf5d70c",
+      "kind": "file",
+      "path": ".nvmrc"
+    },
+    "project:file:tooling/tsconfig/package.json": {
+      "definitionIds": [
+        "typescript"
+      ],
+      "hash": "3fc118c331d9c3437f28d251c07757c0c268ae9cdc5ecb6b68afabedb22c386c",
+      "kind": "file",
+      "path": "tooling/tsconfig/package.json"
+    },
+    "project:file:tooling/tsconfig/base.json": {
+      "definitionIds": [
+        "typescript"
+      ],
+      "hash": "94069d9358b663342dbb70bb4a3a1d4399b9da749ef581d73379a66266fbdf8b",
+      "kind": "file",
+      "path": "tooling/tsconfig/base.json"
+    },
+    "project:file:tooling/tsconfig/tanstack-router.json": {
+      "definitionIds": [
+        "typescript"
+      ],
+      "hash": "8129f1db9cafaed1acc4a98bb5de875123252f2f7813fab8a373acab17ee2187",
+      "kind": "file",
+      "path": "tooling/tsconfig/tanstack-router.json"
+    },
+    "project:file:tooling/tsconfig/hono.json": {
+      "definitionIds": [
+        "typescript"
+      ],
+      "hash": "a63ab922a85d6568e43b1f826760fc399548e010d672d16da11e32906459d035",
+      "kind": "file",
+      "path": "tooling/tsconfig/hono.json"
+    },
+    "project:file:tooling/tsconfig/react-library.json": {
+      "definitionIds": [
+        "typescript"
+      ],
+      "hash": "bfbaf5db8a7a864afd48c2af3cb16b7329ae58e56065eba118d378159b12f03f",
+      "kind": "file",
+      "path": "tooling/tsconfig/react-library.json"
+    },
+    "module:lahqj:file:apps/server/src/app.ts": {
+      "definitionIds": [
+        "hono/base"
+      ],
+      "hash": "84e3b4ae3e5a283ef422309db2d0f34ae95fd9fdc477cdf2d8092dad438ff82c",
+      "kind": "file",
+      "path": "apps/server/src/app.ts"
+    },
+    "module:lahqj:file:apps/server/src/index.ts": {
+      "definitionIds": [
+        "hono/base"
+      ],
+      "hash": "1759e18e3ba5e6b173988e454069b63de857e03017a79108b31cad83a84050d2",
+      "kind": "file",
+      "path": "apps/server/src/index.ts"
+    },
+    "module:lahqj:file:apps/server/env.ts": {
+      "definitionIds": [
+        "hono/base"
+      ],
+      "hash": "03c5486a46ebbec215f61d5fa48b912120444ce4d21e8baeec8fa08d193fac89",
+      "kind": "file",
+      "path": "apps/server/env.ts"
+    },
+    "module:lahqj:file:apps/server/tsdown.config.ts": {
+      "definitionIds": [
+        "hono/base"
+      ],
+      "hash": "b6dcaa841970275103551746629fccc626276fc0260f7c35b6cac72cfc4889c8",
+      "kind": "file",
+      "path": "apps/server/tsdown.config.ts"
+    },
+    "module:icnnv:file:apps/app/env.ts": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "53040ccc602d319fa8bb1066cf2604afe5525d115ec8e4bcbecc087a84853d09",
+      "kind": "file",
+      "path": "apps/app/env.ts"
+    },
+    "module:icnnv:file:apps/app/index.html": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "d7e7783777799de46d9e216339cd1ec0c74473c7388e6b674c88ff6213e2de3b",
+      "kind": "file",
+      "path": "apps/app/index.html"
+    },
+    "module:icnnv:file:apps/app/src/main.tsx": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "aabd7ee0e7144728bc5dfac000997b83843b112708d18d659c6d06850ef92652",
+      "kind": "file",
+      "path": "apps/app/src/main.tsx"
+    },
+    "module:icnnv:file:apps/app/src/providers.tsx": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "8ba02f3d05ac1ac0f0a77d0da47b3af53cc3db2992685e351a60d029a5d90375",
+      "kind": "file",
+      "path": "apps/app/src/providers.tsx"
+    },
+    "module:icnnv:file:apps/app/src/router.tsx": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "f35337a838257f1182bc9b5921b4cab4b2060b79df54c731966c045f4e008cb2",
+      "kind": "file",
+      "path": "apps/app/src/router.tsx"
+    },
+    "module:icnnv:file:apps/app/src/routeTree.gen.ts": {
+      "generated": true,
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "6ab522127fe26dbe070d4c44419fd00e228864330314ebe885baed755424e317",
+      "kind": "file",
+      "path": "apps/app/src/routeTree.gen.ts"
+    },
+    "module:icnnv:file:apps/app/public/favicon.svg": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "hash": "d8d1baf9e02d349a41ffe0c7d06619e3bf61d399cbeee6c04981ffaac5d78ce2",
+      "kind": "file",
+      "path": "apps/app/public/favicon.svg",
+      "update": "starter"
+    },
+    "project:file:pnpm-workspace.yaml": {
+      "base": {
+        "hash": "ab6c4534bff25fd29b74ea815f30c33e8ed7c37e62a76784b88a44527a8d686a",
+        "mergeKind": "yaml",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "pnpm"
+      ],
+      "hash": "ab6c4534bff25fd29b74ea815f30c33e8ed7c37e62a76784b88a44527a8d686a",
+      "kind": "file",
+      "path": "pnpm-workspace.yaml"
+    },
+    "project:file:commitlint.config.ts": {
+      "definitionIds": [
+        "commitlint"
+      ],
+      "hash": "a3d215bc1d301473cf9d8336ce18a689da576ecee3b8c8fbfa4724552bc659e1",
+      "kind": "file",
+      "path": "commitlint.config.ts"
+    },
+    "project:file:lefthook.yml": {
+      "definitionIds": [
+        "lefthook"
+      ],
+      "hash": "60d15141e4177f21da20bac76f44b7afd8623e71faab4747355bd82ac8bc64ad",
+      "kind": "file",
+      "path": "lefthook.yml"
+    },
+    "module:icnnv:file:apps/app/vitest.config.ts": {
+      "definitionIds": [
+        "vitest"
+      ],
+      "hash": "4f49d01f0120eff8b5bac0c9abc9bf6263c8da9834d288ff884c1e397436209f",
+      "kind": "file",
+      "path": "apps/app/vitest.config.ts"
+    },
+    "module:icnnv:file:apps/app/src/forge.test.ts": {
+      "definitionIds": [
+        "vitest"
+      ],
+      "hash": "56bf912028416b992f47987f01ea434bd61a179237952c9517951cd6c9f7d2de",
+      "kind": "file",
+      "path": "apps/app/src/forge.test.ts"
+    },
+    "project:file:.github/workflows/ci.yml": {
+      "definitionIds": [
+        "github-ci"
+      ],
+      "hash": "b5d8fbb52e7e87fd4aa68fd7d8cb08424dbb0bc53fd9eb182e6afbf29f1766a8",
+      "kind": "file",
+      "path": ".github/workflows/ci.yml"
+    },
+    "project:file:tooling/github/setup/action.yml": {
+      "definitionIds": [
+        "github-ci"
+      ],
+      "hash": "8d4cece3dd23c4e5d962f9722d3ffc8822798873b63aeb3f812236bcca14b633",
+      "kind": "file",
+      "path": "tooling/github/setup/action.yml"
+    },
+    "project:file:tooling/github/package.json": {
+      "definitionIds": [
+        "github-ci"
+      ],
+      "hash": "a4f545edbfa4f24b564abda64376c9123f1b19742b355d2b994c935465c4efec",
+      "kind": "file",
+      "path": "tooling/github/package.json"
+    },
+    "module:mcxoa:file:packages/email/env.ts": {
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "9280e0b5305e3a1fa45c3d410bb461223979120e68c06315ed0f06decc47ba73",
+      "kind": "file",
+      "path": "packages/email/env.ts"
+    },
+    "module:mcxoa:file:packages/email/src/index.ts": {
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "080cd227a84e202b93ae588d3b5539ae9a019263c456b4940179d2edb2954cc3",
+      "kind": "file",
+      "path": "packages/email/src/index.ts"
+    },
+    "module:mcxoa:file:packages/email/src/messages.ts": {
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "a652d13f389d6ba82c0af9efc1db557be84e02668e4359932d345e4bde7eadda",
+      "kind": "file",
+      "path": "packages/email/src/messages.ts"
+    },
+    "module:mcxoa:file:packages/email/src/custom.ts": {
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "eb0b4d6e5c190c17017651996773cfa399024bba558ece80319f68761446e688",
+      "kind": "file",
+      "path": "packages/email/src/custom.ts"
+    },
+    "module:mcxoa:file:packages/email/src/layout.tsx": {
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "77582e77e242247e699be3eec1e20d5364b10cbb4aab80650b906d7708928283",
+      "kind": "file",
+      "path": "packages/email/src/layout.tsx",
+      "update": "starter"
+    },
+    "module:mcxoa:file:packages/email/src/templates/invitation.tsx": {
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "605be822316c3f933fa4305538b2509b720d178604926ad0eeb62b3a0bbb4793",
+      "kind": "file",
+      "path": "packages/email/src/templates/invitation.tsx",
+      "update": "starter"
+    },
+    "module:mcxoa:file:packages/email/src/templates/verification-code.tsx": {
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "db088d17fa3f0f84ed96f9d69c49802c839e366b35a677c032b5e3407a023b46",
+      "kind": "file",
+      "path": "packages/email/src/templates/verification-code.tsx",
+      "update": "starter"
+    },
+    "module:mcxoa:file:packages/email/src/verification-code.test.ts": {
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "9e20e2ec44b783afebd35083dce5bbc93b26fdf76d1905b3bad9d6bd11cb1c5e",
+      "kind": "file",
+      "path": "packages/email/src/verification-code.test.ts",
+      "update": "starter"
+    },
+    "module:mcxoa:file:packages/email/src/index.test.ts": {
+      "definitionIds": [
+        "email"
+      ],
+      "hash": "9e6d3218c5d4d691c6a9fd0f73bb5cfc620de41b565b97d04e5b86cb80d6a18a",
+      "kind": "file",
+      "path": "packages/email/src/index.test.ts"
+    },
+    "module:fovum:file:packages/ui/src/lib/utils.ts": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "55bbdc94cef3e0c8a8bba386e94f97228dd2c967fe61466fc565378890550c08",
+      "kind": "file",
+      "path": "packages/ui/src/lib/utils.ts"
+    },
+    "module:fovum:file:packages/ui/src/styles/globals.css": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "8816355a5a5727806372088efb69bcacbe91065f830ebeb0d2c078bc2a030f5f",
+      "kind": "file",
+      "path": "packages/ui/src/styles/globals.css",
+      "update": "starter"
+    },
+    "module:fovum:file:packages/ui/src/components/button.tsx": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "2d67886ad7f9b63b79a55c8e43ec7a55de5bc1a3f5cab60841ffbd09f117d415",
+      "kind": "file",
+      "path": "packages/ui/src/components/button.tsx",
+      "update": "starter"
+    },
+    "module:suhem:file:packages/orpc/src/index.ts": {
+      "definitionIds": [
+        "orpc"
+      ],
+      "hash": "aa0defb4b4cc2a184f254a6844b55cb822c0c25d9e9b46abdc9710c46954a132",
+      "kind": "file",
+      "path": "packages/orpc/src/index.ts"
+    },
+    "module:suhem:file:packages/orpc/src/orpc.ts": {
+      "definitionIds": [
+        "orpc"
+      ],
+      "hash": "02a4f1a6f3b5b1478e6c0660d673de3891122d8e4a35dee982c76c7f39ba11f2",
+      "kind": "file",
+      "path": "packages/orpc/src/orpc.ts"
+    },
+    "module:suhem:file:packages/orpc/src/router.ts": {
+      "definitionIds": [
+        "orpc"
+      ],
+      "hash": "c5811c59a2a21fac6c08092f47cbfd7334cd8ae3d6146d45a8967cef09a9aea8",
+      "kind": "file",
+      "path": "packages/orpc/src/router.ts"
+    },
+    "module:szqvf:file:packages/db/env.ts": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "667732f17e2d99802fad9b7d15c575b1f92907a8597a544913ce5d56aa5e1529",
+      "kind": "file",
+      "path": "packages/db/env.ts"
+    },
+    "module:szqvf:file:packages/db/drizzle.config.ts": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "3dd602ebc8b9352eed84a49cd27f7c2dba801333434745750f8b7f2274dcbd79",
+      "kind": "file",
+      "path": "packages/db/drizzle.config.ts"
+    },
+    "module:szqvf:file:packages/db/src/client.ts": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "a4f7203cb6fd01cd5d680cad3d23604fc4e82ead90ea6feffa2350854620059d",
+      "kind": "file",
+      "path": "packages/db/src/client.ts"
+    },
+    "module:szqvf:file:packages/db/src/index.ts": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "f2272ed92a22cb5e0b9b74df4e39ec7e56f36b705d92a3434f1ad6d8c39ca755",
+      "kind": "file",
+      "path": "packages/db/src/index.ts"
+    },
+    "module:szqvf:file:packages/db/src/schema/index.ts": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "9ad7c96edfd771a72a108f31bf3358527e4081a0c8b496bd3fcf73a0c2600d8f",
+      "kind": "file",
+      "path": "packages/db/src/schema/index.ts"
+    },
+    "module:szqvf:file:packages/db/src/schema/relations.ts": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "b57a2d5a218491c4f247f9d6277e6dee5926674ac3bccdcd86f7c24143475d77",
+      "kind": "file",
+      "path": "packages/db/src/schema/relations.ts"
+    },
+    "module:szqvf:file:packages/db/src/schema/users/index.ts": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "dbe9091f88a335c9ee8b3231589506ce06c370ef2865b69eb455535ff1c3e0fb",
+      "kind": "file",
+      "path": "packages/db/src/schema/users/index.ts"
+    },
+    "module:szqvf:file:packages/db/src/schema/users/users.ts": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "b8f777afa9ac60e9aaa3a42f45c2ca6438a03c149043d8358afae4970b6e5228",
+      "kind": "file",
+      "path": "packages/db/src/schema/users/users.ts"
+    },
+    "module:szqvf:file:packages/db/src/schema/auth.ts": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "hash": "85d5c8031b21136466bd5c7b2f5ae1132924bbfbbcf9c7f87f741e1d97ad1644",
+      "kind": "file",
+      "path": "packages/db/src/schema/auth.ts"
+    },
+    "module:oxjme:file:packages/auth/env.ts": {
+      "definitionIds": [
+        "better-auth"
+      ],
+      "hash": "f54319f61253b94de232845872c2441b7871cb4fff8894a917479e7314facedb",
+      "kind": "file",
+      "path": "packages/auth/env.ts"
+    },
+    "module:oxjme:file:packages/auth/src/client.ts": {
+      "definitionIds": [
+        "better-auth"
+      ],
+      "hash": "deeed9be0c73fa375f48315424cf88550579d474a6ab91db0ee44fcc20b07a98",
+      "kind": "file",
+      "path": "packages/auth/src/client.ts"
+    },
+    "module:oxjme:file:packages/auth/src/client-address.ts": {
+      "definitionIds": [
+        "better-auth"
+      ],
+      "hash": "34dda821c74c983de5bf1abc4e2c8ad7b5d92790ed090d8e8443b28ab90bc299",
+      "kind": "file",
+      "path": "packages/auth/src/client-address.ts"
+    },
+    "module:oxjme:file:packages/auth/src/background.ts": {
+      "definitionIds": [
+        "better-auth"
+      ],
+      "hash": "d9d4a2432637690b0e0425e6d1f9382001d8b422cc69bea781f0cdfeedfbd427",
+      "kind": "file",
+      "path": "packages/auth/src/background.ts"
+    },
+    "module:icnnv:file:apps/app/src/routes/accept-invitation.$id.tsx": {
+      "definitionIds": [
+        "better-auth"
+      ],
+      "hash": "2da9c187db3fe7676c1bc6263847a989412bf024a464f2b408f9e7a1c2b96afe",
+      "kind": "file",
+      "path": "apps/app/src/routes/accept-invitation.$id.tsx"
+    },
+    "module:oxjme:file:packages/auth/src/passkey.ts": {
+      "definitionIds": [
+        "better-auth"
+      ],
+      "hash": "df12ce79ecf9d631060c3bb6cbe6e5a990af8a533e021866226a484b2e48507f",
+      "kind": "file",
+      "path": "packages/auth/src/passkey.ts"
+    },
+    "module:fovum:file:packages/ui/components.json": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "265515c0a3bbec186f12d323cb11a01ed71b604cba27d704e94d5a249f66883b",
+      "kind": "file",
+      "path": "packages/ui/components.json"
+    },
+    "module:icnnv:file:apps/app/components.json": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "f0c77333c4ed6b7c7e534b8ba7f53c10604860ed85866be0e1c8b2855e70ea72",
+      "kind": "file",
+      "path": "apps/app/components.json"
+    },
+    "module:icnnv:file:apps/app/src/orpc/client.ts": {
+      "definitionIds": [
+        "orpc"
+      ],
+      "hash": "2e2daaa2847b3c55bfcda372f2ea5a1c8469d016ad70d04afa6eea3bfe2cafaa",
+      "kind": "file",
+      "path": "apps/app/src/orpc/client.ts"
+    },
+    "module:icnnv:file:apps/app/src/orpc/react.tsx": {
+      "definitionIds": [
+        "orpc"
+      ],
+      "hash": "f0b79699435a1851c62a8a81182544d057617efd5d0c434daf53e831781312ee",
+      "kind": "file",
+      "path": "apps/app/src/orpc/react.tsx"
+    },
+    "module:lahqj:file:apps/server/src/routes/orpc.ts": {
+      "definitionIds": [
+        "orpc"
+      ],
+      "hash": "429bfb604551f3391ca75aca848b1f7a3bc8766c2f6b0e0f6e08da565d190fcd",
+      "kind": "file",
+      "path": "apps/server/src/routes/orpc.ts"
+    },
+    "module:oxjme:file:packages/auth/src/index.ts": {
+      "definitionIds": [
+        "better-auth"
+      ],
+      "hash": "dea1ee3d4ed858167de557c652008e57a0302ee7b1a5ee5b8e9d96e3a3ff5451",
+      "kind": "file",
+      "path": "packages/auth/src/index.ts"
+    },
+    "module:lahqj:file:apps/server/src/routes/auth.ts": {
+      "definitionIds": [
+        "better-auth"
+      ],
+      "hash": "b23dca2aac4a9b5d7b25355c659ebcba05691284693b749ec680f1986ad660e7",
+      "kind": "file",
+      "path": "apps/server/src/routes/auth.ts"
+    },
+    "project:file:README.md": {
+      "definitionIds": [
+        "root"
+      ],
+      "hash": "1f2efa26bf0a26279744be71a4e48e6556b24bc7772f5d45ae788b56602419d7",
+      "kind": "file",
+      "path": "README.md",
+      "update": "starter"
+    }
+  }
+}

@@ -62,17 +62,23 @@ describe("root relocation", () => {
 		);
 	});
 
-	it("relocates leaf ids but leaves marker and surface ids alone", () => {
-		expect(
-			relocateArtifactId("module:abcde:file:apps/web/logo.png", changes),
-		).toBe("module:abcde:file:apps/vault/logo.png");
+	it("relocates file ids with their paths but leaves surface ids alone", () => {
+		const relocated: ReadonlyArray<readonly [string, string]> = [
+			[
+				"module:abcde:file:apps/web/logo.png",
+				"module:abcde:file:apps/vault/logo.png",
+			],
+			[
+				"module:abcde:file:apps/web/forge.json",
+				"module:abcde:file:apps/vault/forge.json",
+			],
+			["project:file:apps/web/logo.png", "project:file:apps/vault/logo.png"],
+		];
 
-		for (const id of [
-			"module:abcde:file:forge.json",
-			"module:abcde:surface:page",
-			"project:file:apps/web/logo.png",
-			"unknown",
-		])
+		for (const [id, next] of relocated)
+			expect(relocateArtifactId(id, changes)).toBe(next);
+
+		for (const id of ["module:abcde:surface:page", "unknown"])
 			expect(relocateArtifactId(id, changes)).toBe(id);
 	});
 
@@ -80,11 +86,9 @@ describe("root relocation", () => {
 		const base = {
 			hash: "base",
 			mergeKind: "opaque",
-			semanticsVersion: 1,
 		} satisfies NonNullable<Lockfile["artifacts"][string]["base"]>;
 
 		const lock: Lockfile = {
-			schemaVersion: 1,
 			artifacts: {
 				"module:abcde:file:apps/web/logo.png": {
 					kind: "file",
@@ -125,7 +129,6 @@ describe("root relocation", () => {
 			} satisfies Lockfile["artifacts"][string];
 
 			const lock: Lockfile = {
-				schemaVersion: 1,
 				artifacts: {
 					"module:abcde:file:apps/web/page": artifact,
 					[id]: { ...artifact, path: "apps/vault/page" },
@@ -147,7 +150,6 @@ describe("root relocation", () => {
 		} satisfies Lockfile["artifacts"][string];
 
 		const lock: Lockfile = {
-			schemaVersion: 1,
 			artifacts: {
 				"module:abcde:file:apps/web/page": {
 					...artifact,

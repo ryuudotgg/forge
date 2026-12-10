@@ -1,5 +1,5 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Cause, Effect, Exit, Layer, Option, Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -1568,7 +1568,9 @@ describe("planner", () => {
 			]);
 
 			expect(
-				createPlan.lockfile.artifacts[`module:${uiModuleId}:file:forge.json`],
+				createPlan.lockfile.artifacts[
+					`module:${uiModuleId}:file:packages/ui/forge.json`
+				],
 			).toMatchObject({
 				definitionIds: ["ui"],
 				kind: "file",
@@ -4671,6 +4673,44 @@ describe("planner", () => {
 			);
 		});
 	});
+
+	it.each(["forge.json", "./forge.json", "forge.json/", "FORGE.JSON"])(
+		"fails when a leaf file %s claims a module marker",
+		async (leafPath) => {
+			await withTempDir("planner-marker-collision", async (directory) => {
+				const marker = defineAddon<TestConfig>({
+					id: "marker",
+					name: "Marker",
+					version: "0.1.0",
+					category: "tooling",
+					exclusive: false,
+					targetMode: "single",
+					compatibility: {
+						app: {
+							frameworks: ["nextjs"],
+							requiredSlots: ["layout"],
+						},
+					},
+					when: (config) => config.collision === true,
+					contribute: () => [
+						leafTextFile(selectedModuleTarget(), leafPath, "invalid"),
+					],
+				});
+
+				const exit = await Effect.runPromiseExit(
+					planCreateEffect(
+						directory,
+						{ collision: true, web: "nextjs" },
+						testRegistry([marker]),
+					),
+				);
+
+				expect(
+					posix.resolve("/", plannerFailure(exit)?.path ?? "").toLowerCase(),
+				).toBe("/apps/web/forge.json");
+			});
+		},
+	);
 
 	it("keeps every write in a non-colliding multi-module plan", async () => {
 		await withTempDir("planner-non-colliding-writes", async (directory) => {

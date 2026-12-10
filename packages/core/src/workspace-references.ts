@@ -1,7 +1,7 @@
 import { join, relative, sep } from "node:path";
 import { Effect, type FileSystem, Option, Schema } from "effect";
 import { hashContentHex } from "./hash";
-import type { Lockfile, LockfileArtifact } from "./state";
+import type { Lockfile, LockfileArtifact } from "./state-format";
 
 const ignoredDirectories = new Set([
 	".cache",

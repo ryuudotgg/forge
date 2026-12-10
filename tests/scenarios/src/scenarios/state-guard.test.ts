@@ -43,10 +43,10 @@ describe("state guard", () => {
 				throw new Error("Expected Installed Drizzle Addon");
 
 			const rawManifest = await readFile(manifestPath, "utf-8");
-			expect(rawManifest.split('"schemaVersion": 1')).toHaveLength(2);
+			expect(rawManifest.split('"schemaVersion": 2')).toHaveLength(2);
 			await writeFile(
 				manifestPath,
-				rawManifest.replace('"schemaVersion": 1', '"schemaVersion": 99'),
+				rawManifest.replace('"schemaVersion": 2', '"schemaVersion": 99'),
 			);
 
 			const manifestBefore = await readFile(manifestPath);

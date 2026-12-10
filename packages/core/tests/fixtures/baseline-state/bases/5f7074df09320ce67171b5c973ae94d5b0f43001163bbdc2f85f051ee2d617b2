@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "tabWidth": 2,
+  "useTabs": false,
+  "endOfLine": "lf",
+  "singleQuote": false,
+  "semi": true,
+  "trailingComma": "all",
+  "sortImports": {
+    "newlinesBetween": false,
+    "partitionByNewline": true,
+    "groups": [
+      "builtin",
+      "external",
+      ["internal", "subpath"],
+      ["parent", "sibling", "index"],
+      "unknown"
+    ]
+  },
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "node_modules",
+    ".next",
+    ".turbo",
+    ".vercel",
+    ".expo",
+    ".cache",
+    ".forge",
+    "coverage",
+    "dist",
+    "build",
+    "out",
+    ".env",
+    ".env.*",
+    "routeTree.gen.ts"
+  ]
+}

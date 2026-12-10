@@ -41,22 +41,24 @@ import {
 	sourcePath,
 } from "./relocation";
 import { sortDependencyBlocks } from "./sort/package-json";
+import { buildArtifactIndex, State } from "./state";
 import type {
 	ArtifactBase,
 	FileMergeKind,
 	Lockfile,
 	LockfileArtifact,
-	LockfileInput,
 	Manifest,
-	ManifestInput,
 	StateBundle,
 	SurfaceMergeKind,
-} from "./state";
+} from "./state-format";
 import {
-	buildArtifactIndex,
-	State,
-	SURFACE_MERGE_SEMANTICS_VERSION,
-} from "./state";
+	artifactDescriptorValid,
+	artifactMatchesId,
+	encodeLockfile,
+	encodeManifest,
+	encodeStateBundle,
+	fittedArtifact,
+} from "./state-format";
 
 export interface PlannedWrite {
 	readonly artifactId?: string;
@@ -70,8 +72,8 @@ export interface ApplyPlan {
 	readonly directoryMoves?: ReadonlyArray<DirectoryMove>;
 	readonly baseContents?: Readonly<Record<string, string>>;
 	readonly generatedRemovals?: ReadonlyArray<string>;
-	readonly lockfile: LockfileInput;
-	readonly manifest: ManifestInput;
+	readonly lockfile: Lockfile;
+	readonly manifest: Manifest;
 	readonly removalRootRelocations?: Readonly<Record<string, string>>;
 	readonly removals: ReadonlyArray<string>;
 	readonly removedRoots?: ReadonlyArray<string>;
@@ -187,6 +189,7 @@ interface PreflightPhaseContract {
 		| "unmanaged-file-exists"
 		| "preflight-failed"
 		| "managed-base-forbidden"
+		| "artifact-id-mismatch"
 		| "managed-base-content-missing"
 		| "managed-base-hash-mismatch"
 	>;
@@ -282,17 +285,6 @@ function classifyPreflight(
 	};
 }
 
-function descriptorMatchesArtifact(artifact: LockfileArtifact): boolean {
-	if (artifact.base === undefined) return true;
-	if (artifact.base.semanticsVersion !== SURFACE_MERGE_SEMANTICS_VERSION)
-		return false;
-
-	return artifact.kind === "surface"
-		? artifact.base.mergeKind !== "yaml"
-		: artifact.base.mergeKind === "opaque" ||
-				artifact.base.mergeKind === "yaml";
-}
-
 interface ResolvedWrite {
 	readonly plannedFile: PlannedWrite;
 	readonly file: PlannedWrite;
@@ -357,9 +349,6 @@ function descriptorsCompatible(
 	previous: LockfileArtifact,
 	next: LockfileArtifact,
 ): boolean {
-	if (!descriptorMatchesArtifact(previous) || !descriptorMatchesArtifact(next))
-		return false;
-
 	if (previous.kind !== next.kind) return false;
 
 	const previousBase = previous.base;
@@ -379,9 +368,7 @@ function descriptorsCompatible(
 		);
 
 	return (
-		nextBase !== undefined &&
-		nextBase.mergeKind === previousBase.mergeKind &&
-		nextBase.semanticsVersion === previousBase.semanticsVersion
+		nextBase !== undefined && nextBase.mergeKind === previousBase.mergeKind
 	);
 }
 
@@ -1260,7 +1247,6 @@ const makeApply = Effect.gen(function* () {
 				if (
 					baseDescriptor !== undefined &&
 					baseDescriptor.origin !== "adopted" &&
-					descriptorMatchesArtifact(previousArtifact) &&
 					(baseDescriptor.mergeKind === "json" ||
 						baseDescriptor.mergeKind === "env" ||
 						baseDescriptor.mergeKind === "lines")
@@ -1300,17 +1286,6 @@ const makeApply = Effect.gen(function* () {
 					generatedRemovals.has(plannedPath))
 			) {
 				removalsToApply.push(relativePath);
-				continue;
-			}
-
-			if (!descriptorMatchesArtifact(previousArtifact)) {
-				refusals.push({
-					path: relativePath,
-					reason: "managed-file-modified",
-					operation: "removal",
-					resolvedBy: [],
-				});
-
 				continue;
 			}
 
@@ -1606,16 +1581,18 @@ const makeApply = Effect.gen(function* () {
 					continue;
 				}
 
-				committedArtifacts[file.artifactId] = {
+				const preserved: LockfileArtifact = {
 					...(nextArtifact?.generated === true ? { generated: true } : {}),
 					...(managedArtifact.base === undefined
 						? {}
 						: { base: managedArtifact.base }),
 					definitionIds: managedArtifact.definitionIds,
 					hash: managedArtifact.hash,
-					kind: managedArtifact.kind,
+					kind: nextArtifact?.kind ?? managedArtifact.kind,
 					path: plannedFile.path,
 				};
+
+				committedArtifacts[file.artifactId] = fittedArtifact(preserved);
 
 				if (managedArtifact.base !== undefined)
 					preservedBaseContents.set(
@@ -1647,36 +1624,41 @@ const makeApply = Effect.gen(function* () {
 				continue;
 			}
 
+			const markerModuleId = artifactModuleId(file.artifactId ?? "");
+			const markerRoot =
+				markerModuleId === undefined
+					? undefined
+					: plan.manifest.modules[markerModuleId]?.root;
+
 			const isModuleMarker =
-				artifactFilePath(file.artifactId ?? "") === "forge.json";
+				markerRoot !== undefined &&
+				artifactFilePath(file.artifactId ?? "") === `${markerRoot}/forge.json`;
 
 			const previousBase = managedArtifact?.base;
 			const nextBase = nextArtifact?.base;
+			const unreadableYamlBase =
+				managedArtifact !== undefined &&
+				previousBase !== undefined &&
+				previousBase.mergeKind === "opaque" &&
+				previousBase.origin !== "adopted" &&
+				nextBase?.mergeKind === "yaml"
+					? yield* readBase(projectRoot, managedArtifact, previousBase).pipe(
+							Effect.map(
+								(base) =>
+									base !== undefined &&
+									threeWayMergeYaml(base, base, base) === undefined,
+							),
+						)
+					: false;
+
 			const descriptorsAreCompatible =
-				managedArtifact === undefined
-					? nextArtifact === undefined ||
-						descriptorMatchesArtifact(nextArtifact)
-					: nextArtifact === undefined
-						? descriptorMatchesArtifact(managedArtifact)
-						: descriptorsCompatible(managedArtifact, nextArtifact);
+				(managedArtifact === undefined ||
+					nextArtifact === undefined ||
+					descriptorsCompatible(managedArtifact, nextArtifact)) &&
+				!unreadableYamlBase;
 
 			const canRebaseCurrentContent =
-				file.artifactId !== undefined &&
-				nextArtifact !== undefined &&
-				descriptorsAreCompatible;
-
-			const adoptMatchingContent = (candidateHash: string) => {
-				if (currentHash !== candidateHash || !descriptorsAreCompatible)
-					return false;
-
-				if (file.artifactId !== undefined && nextArtifact !== undefined)
-					committedArtifacts[file.artifactId] = {
-						...nextArtifact,
-						hash: candidateHash,
-					};
-
-				return true;
-			};
+				file.artifactId !== undefined && nextArtifact !== undefined;
 
 			const rebaseCurrentContent = (base: ArtifactBase) => {
 				if (!canRebaseCurrentContent) return false;
@@ -1700,7 +1682,16 @@ const makeApply = Effect.gen(function* () {
 						previousBase.hash === nextHash) &&
 				rebaseCurrentContent(base);
 
-			if (adoptMatchingContent(nextHash)) continue;
+			if (currentHash === nextHash) {
+				if (file.artifactId !== undefined && nextArtifact !== undefined)
+					committedArtifacts[file.artifactId] = {
+						...nextArtifact,
+						hash: nextHash,
+					};
+
+				continue;
+			}
+
 			if (managedArtifact === undefined) {
 				if (filePolicy === "accept-forge") {
 					writesToApply.push(file);
@@ -1728,11 +1719,7 @@ const makeApply = Effect.gen(function* () {
 					continue;
 				}
 
-				if (
-					filePolicy === "keep-user" &&
-					!isModuleMarker &&
-					descriptorsAreCompatible
-				) {
+				if (filePolicy === "keep-user" && !isModuleMarker) {
 					if (file.artifactId === undefined) {
 						recordDeclined(file.path, currentContent, file.content);
 						continue;
@@ -1746,7 +1733,6 @@ const makeApply = Effect.gen(function* () {
 								hash: currentHash,
 								mergeKind: nextArtifact.base?.mergeKind ?? "opaque",
 								origin: "adopted",
-								semanticsVersion: SURFACE_MERGE_SEMANTICS_VERSION,
 							},
 						};
 
@@ -1764,7 +1750,6 @@ const makeApply = Effect.gen(function* () {
 					resolvedBy: resolvedByFor(
 						file.path,
 						!isModuleMarker &&
-							descriptorsAreCompatible &&
 							(file.artifactId === undefined || nextArtifact !== undefined),
 					),
 				});
@@ -1778,11 +1763,29 @@ const makeApply = Effect.gen(function* () {
 			}
 
 			if (!descriptorsAreCompatible) {
+				if (
+					fileResolution === "forge" ||
+					currentHash === lastRender(managedArtifact)
+				) {
+					writesToApply.push(file);
+					continue;
+				}
+
+				if (
+					fileResolution === "user" &&
+					rebaseCurrentContent(
+						nextBase ?? { hash: nextHash, mergeKind: "opaque" },
+					)
+				) {
+					recordDeclined(file.path, currentContent, file.content);
+					continue;
+				}
+
 				refusals.push({
 					path: file.path,
 					reason: "managed-file-modified",
 					operation: "write",
-					resolvedBy: [],
+					resolvedBy: resolvedByFor(file.path, canRebaseCurrentContent),
 				});
 
 				continue;
@@ -1837,7 +1840,6 @@ const makeApply = Effect.gen(function* () {
 				const declinedBase = {
 					hash: nextHash,
 					mergeKind: "opaque",
-					semanticsVersion: SURFACE_MERGE_SEMANTICS_VERSION,
 				} satisfies ArtifactBase;
 
 				if (preserveUnchangedRender(declinedBase)) continue;
@@ -1877,7 +1879,6 @@ const makeApply = Effect.gen(function* () {
 					({
 						hash: nextHash,
 						mergeKind: "opaque",
-						semanticsVersion: SURFACE_MERGE_SEMANTICS_VERSION,
 					} satisfies ArtifactBase);
 
 				if (preserveUnchangedRender(declinedBase)) continue;
@@ -2097,7 +2098,6 @@ const makeApply = Effect.gen(function* () {
 
 		const committedManifest = {
 			...plan.manifest,
-			schemaVersion: 1,
 			cliVersion: cliVersion.version,
 		} satisfies PreflightPhaseContract["result"]["committedManifest"];
 
@@ -2115,7 +2115,6 @@ const makeApply = Effect.gen(function* () {
 		const committedLockfile = {
 			...plan.lockfile,
 			artifacts: committedArtifacts,
-			schemaVersion: 1,
 		} satisfies PreflightPhaseContract["result"]["committedLockfile"];
 
 		const previousStateBundle = {
@@ -2141,8 +2140,14 @@ const makeApply = Effect.gen(function* () {
 		for (const [artifactId, artifact] of Object.entries(
 			committedLockfile.artifacts,
 		)) {
+			if (!artifactMatchesId(artifactId, artifact))
+				return yield* new ApplyError({
+					path: artifact.path,
+					reason: "artifact-id-mismatch",
+				});
+
 			if (artifact.base === undefined) continue;
-			if (!descriptorMatchesArtifact(artifact))
+			if (!artifactDescriptorValid(artifact))
 				return yield* new ApplyError({
 					path: artifact.path,
 					reason: "managed-base-forbidden",
@@ -2361,19 +2366,21 @@ const makeApply = Effect.gen(function* () {
 			const stagedManifest: StagingPhaseContract["result"]["manifestPath"] =
 				yield* stageWrite(
 					"state/manifest.json",
-					formatJson(committedManifest, { compact: false }),
+					formatJson(encodeManifest(committedManifest), { compact: false }),
 				);
 
 			const stagedLockfile: StagingPhaseContract["result"]["lockfilePath"] =
 				yield* stageWrite(
 					"state/lock.json",
-					formatJson(committedLockfile, { compact: false }),
+					formatJson(encodeLockfile(committedLockfile), { compact: false }),
 				);
 
 			const stagedPreviousStateBundle: StagingPhaseContract["result"]["previousStateBundlePath"] =
 				yield* stageWrite(
 					"state/previous-state.json",
-					formatJson(previousStateBundle, { compact: false }),
+					formatJson(encodeStateBundle(previousStateBundle), {
+						compact: false,
+					}),
 				);
 
 			yield* validateExistingBases();

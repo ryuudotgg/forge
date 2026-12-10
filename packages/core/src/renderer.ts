@@ -28,7 +28,7 @@ import {
 	filePath,
 } from "./operations";
 import { sortPackageJson } from "./sort/package-json";
-import type { SurfaceMergeKind } from "./state";
+import type { SurfaceMergeKind } from "./state-format";
 
 export interface ProjectBucketTarget {
 	readonly kind: "project";

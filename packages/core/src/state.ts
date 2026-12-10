@@ -1,11 +1,27 @@
 import { join } from "node:path";
 import { Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { CliVersion, compareCliVersions } from "./cli-version";
-import { ModuleIdSchema } from "./config";
-import { StateError, UNKNOWN_STATE_VERSION_MESSAGE } from "./errors";
+import { StateError } from "./errors";
 import { formatJson } from "./format/json";
 import { hashContentHex } from "./hash";
-import { decodeJsonString } from "./json";
+import { formatSchemaIssues } from "./json";
+import {
+	decodeLockfile,
+	decodeManifest,
+	decodeStateBundle,
+	defaultLockfile,
+	defaultManifest,
+	encodeManifest,
+	type Lockfile,
+	type LockfileArtifact,
+	LockfileSchema,
+	type Manifest,
+	ManifestCliVersionSchema,
+	type ManifestSchema,
+	recordedCliVersion,
+	type StateBundle,
+	StateBundleCliVersionSchema,
+} from "./state-format";
 
 const BASES_DIR = "bases";
 const PROJECT_STATE_DIR = ".forge";
@@ -13,166 +29,6 @@ const PROJECT_STATE_DIR = ".forge";
 const MANIFEST_FILE = "manifest.json";
 const LOCKFILE_FILE = "lock.json";
 const STATE_BUNDLE_FILE = "state.json";
-
-export const SURFACE_MERGE_SEMANTICS_VERSION = 1;
-
-const StateSchemaVersion = Schema.Literal(1).annotate({
-	message: UNKNOWN_STATE_VERSION_MESSAGE,
-	messageMissingKey: UNKNOWN_STATE_VERSION_MESSAGE,
-});
-
-const ModuleRecordSchema = Schema.Struct({
-	root: Schema.optional(Schema.String),
-	definitionIds: Schema.Array(Schema.String).pipe(
-		Schema.withDecodingDefault(Effect.succeed([])),
-	),
-});
-
-export type ModuleRecord = typeof ModuleRecordSchema.Type;
-
-const ConfigSnapshotSchema = Schema.Record(Schema.String, Schema.Unknown);
-
-const InstallTargetSchema = Schema.Union([
-	Schema.Struct({ kind: Schema.Literal("project") }),
-	Schema.Struct({
-		kind: Schema.Literal("module"),
-		moduleId: ModuleIdSchema,
-	}),
-]);
-
-export type InstallTarget = typeof InstallTargetSchema.Type;
-
-const InstallRecordSchema = Schema.Struct({
-	definitionId: Schema.String,
-	targets: Schema.Array(InstallTargetSchema),
-	versions: Schema.optional(
-		Schema.Array(
-			Schema.Struct({
-				name: Schema.String,
-				root: Schema.String,
-				section: Schema.Literals([
-					"dependencies",
-					"devDependencies",
-					"optionalDependencies",
-					"peerDependencies",
-				]),
-				specifier: Schema.String,
-				version: Schema.optional(Schema.String),
-			}),
-		),
-	),
-});
-
-export type InstallRecord = typeof InstallRecordSchema.Type;
-
-const LockfileArtifactKindSchema = Schema.Literals(["file", "surface"]);
-export type LockfileArtifactKind = typeof LockfileArtifactKindSchema.Type;
-
-const SurfaceMergeKindSchema = Schema.Literals(["json", "lines", "env"]);
-export type SurfaceMergeKind = typeof SurfaceMergeKindSchema.Type;
-
-const FileMergeKindSchema = Schema.Literal("yaml");
-export type FileMergeKind = typeof FileMergeKindSchema.Type;
-
-const ArtifactMergeKindSchema = Schema.Union([
-	SurfaceMergeKindSchema,
-	FileMergeKindSchema,
-	Schema.Literal("opaque"),
-]);
-
-export type ArtifactMergeKind = typeof ArtifactMergeKindSchema.Type;
-
-const ArtifactBaseSchema = Schema.Struct({
-	hash: Schema.String,
-	mergeKind: ArtifactMergeKindSchema,
-	origin: Schema.optional(Schema.Literal("adopted")),
-	// @effect-diagnostics-next-line schemaNumber:off
-	semanticsVersion: Schema.Number,
-});
-
-export type ArtifactBase = typeof ArtifactBaseSchema.Type;
-
-const LockfileArtifactSchema = Schema.Struct({
-	base: Schema.optional(ArtifactBaseSchema),
-	generated: Schema.optional(Schema.Literal(true)),
-	kind: LockfileArtifactKindSchema,
-	definitionIds: Schema.Array(Schema.String),
-	hash: Schema.String,
-	owner: Schema.optional(Schema.Literal("user")),
-	path: Schema.String,
-	update: Schema.optional(Schema.Literal("starter")),
-});
-
-export type LockfileArtifact = typeof LockfileArtifactSchema.Type;
-
-const manifestFields = {
-	cliVersion: Schema.optional(Schema.String),
-	schemaVersion: StateSchemaVersion.pipe(
-		Schema.annotateKey({
-			messageMissingKey: UNKNOWN_STATE_VERSION_MESSAGE,
-		}),
-	),
-	config: ConfigSnapshotSchema.pipe(
-		Schema.withDecodingDefault(Effect.succeed({})),
-	),
-	modules: Schema.Record(ModuleIdSchema, ModuleRecordSchema),
-	installs: Schema.Array(InstallRecordSchema).pipe(
-		Schema.withDecodingDefault(Effect.succeed([])),
-	),
-};
-
-export const ManifestSchema = Schema.Struct(manifestFields);
-
-export type Manifest = typeof ManifestSchema.Type;
-
-const StoredManifestSchema = Schema.Struct({
-	...manifestFields,
-	registries: Schema.optional(Schema.Array(Schema.String)),
-});
-
-type StoredManifest = typeof StoredManifestSchema.Type;
-export type ManifestInput = Omit<Manifest, "schemaVersion"> & {
-	readonly schemaVersion?: number;
-};
-
-export const LockfileSchema = Schema.Struct({
-	schemaVersion: StateSchemaVersion.pipe(
-		Schema.annotateKey({
-			messageMissingKey: UNKNOWN_STATE_VERSION_MESSAGE,
-		}),
-	),
-	artifacts: Schema.Record(Schema.String, LockfileArtifactSchema).pipe(
-		Schema.withDecodingDefault(Effect.succeed({})),
-	),
-});
-
-export type Lockfile = typeof LockfileSchema.Type;
-export type LockfileInput = Omit<Lockfile, "schemaVersion"> & {
-	readonly schemaVersion?: number;
-};
-
-export interface StateBundle {
-	readonly lockfile: Lockfile;
-	readonly manifest: Manifest;
-}
-
-const StoredStateBundleSchema = Schema.Struct({
-	lockfile: LockfileSchema,
-	manifest: StoredManifestSchema,
-});
-
-export function defaultManifest(): Manifest {
-	return {
-		schemaVersion: 1,
-		config: {},
-		installs: [],
-		modules: {},
-	};
-}
-
-export function defaultLockfile(): Lockfile {
-	return { schemaVersion: 1, artifacts: {} };
-}
 
 function manifestPath(projectRoot: string) {
 	return join(projectRoot, PROJECT_STATE_DIR, MANIFEST_FILE);
@@ -214,77 +70,6 @@ export function buildArtifactIndex(lockfile: Lockfile): ArtifactIndex {
 	return { byId, byPath };
 }
 
-function decodeManifest(raw: string, path: string) {
-	return decodeJsonString(raw, StoredManifestSchema, {
-		onParseError: (detail, cause) =>
-			new StateError({
-				filePath: path,
-				reason: "manifest-parse-failed",
-				detail,
-				cause,
-			}),
-		onValidationError: (issues, cause, structuredIssues) =>
-			new StateError({
-				filePath: path,
-				reason: structuredIssues.some(
-					(issue) => issue.path[0] === "schemaVersion",
-				)
-					? "schema-version-unknown"
-					: "manifest-invalid",
-				issues,
-				cause,
-			}),
-	});
-}
-
-function decodeLockfile(raw: string, path: string) {
-	return decodeJsonString(raw, LockfileSchema, {
-		onParseError: (detail, cause) =>
-			new StateError({
-				filePath: path,
-				reason: "lockfile-parse-failed",
-				detail,
-				cause,
-			}),
-		onValidationError: (issues, cause, structuredIssues) =>
-			new StateError({
-				filePath: path,
-				reason: structuredIssues.some(
-					(issue) => issue.path[0] === "schemaVersion",
-				)
-					? "schema-version-unknown"
-					: "lockfile-invalid",
-				issues,
-				cause,
-			}),
-	});
-}
-
-function decodeStateBundle(raw: string, path: string) {
-	return decodeJsonString(raw, StoredStateBundleSchema, {
-		onParseError: (detail, cause) =>
-			new StateError({
-				filePath: path,
-				reason: "state-bundle-parse-failed",
-				detail,
-				cause,
-			}),
-		onValidationError: (issues, cause, structuredIssues) =>
-			new StateError({
-				filePath: path,
-				reason: structuredIssues.some(
-					(issue) =>
-						(issue.path[0] === "manifest" || issue.path[0] === "lockfile") &&
-						issue.path[1] === "schemaVersion",
-				)
-					? "schema-version-unknown"
-					: "state-bundle-invalid",
-				issues,
-				cause,
-			}),
-	});
-}
-
 const makeState = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const cliVersion = yield* CliVersion;
@@ -318,10 +103,41 @@ const makeState = Effect.gen(function* () {
 		});
 	});
 
+	const newerCliFirst =
+		(recorded: Effect.Effect<string | undefined>) =>
+		<A>(decoded: Effect.Effect<A, StateError>) =>
+			decoded.pipe(
+				Effect.catchIf(
+					(error) => error.reason === "schema-version-unknown",
+					(error) =>
+						recorded.pipe(
+							Effect.flatMap((projectCliVersion) => {
+								const order =
+									projectCliVersion === undefined
+										? undefined
+										: compareCliVersions(projectCliVersion, cliVersion.version);
+
+								return Effect.fail(
+									order === undefined || order <= 0
+										? error
+										: new StateError({
+												cause: error.cause,
+												filePath: error.filePath,
+												issues: error.issues,
+												projectCliVersion,
+												reason: "schema-version-unknown",
+												runningCliVersion: cliVersion.version,
+											}),
+								);
+							}),
+						),
+				),
+			);
+
 	const supportedManifest = Effect.fn("State.supportedManifest")(function* (
 		projectRoot: string,
 		filePath: string,
-		stored: StoredManifest,
+		stored: typeof ManifestSchema.Type,
 	) {
 		const { registries, ...manifest } = stored;
 		if (registries === undefined || registries.length === 0) return manifest;
@@ -363,7 +179,12 @@ const makeState = Effect.gen(function* () {
 			),
 		);
 
-		const bundle = yield* decodeStateBundle(raw, path);
+		const bundle = yield* decodeStateBundle(raw, path).pipe(
+			newerCliFirst(
+				Effect.sync(() => recordedCliVersion(raw, StateBundleCliVersionSchema)),
+			),
+		);
+
 		return {
 			lockfile: bundle.lockfile,
 			manifest: yield* supportedManifest(projectRoot, path, bundle.manifest),
@@ -405,7 +226,12 @@ const makeState = Effect.gen(function* () {
 			),
 		);
 
-		const stored = yield* decodeManifest(raw, path);
+		const stored = yield* decodeManifest(raw, path).pipe(
+			newerCliFirst(
+				Effect.sync(() => recordedCliVersion(raw, ManifestCliVersionSchema)),
+			),
+		);
+
 		return yield* supportedManifest(projectRoot, path, stored);
 	});
 
@@ -435,14 +261,9 @@ const makeState = Effect.gen(function* () {
 
 	const writeManifest = Effect.fn("State.writeManifest")(function* (
 		projectRoot: string,
-		manifest: ManifestInput,
+		manifest: Manifest,
 	) {
 		const path = manifestPath(projectRoot);
-		const versionedManifest: Manifest = {
-			...manifest,
-			schemaVersion: 1,
-			cliVersion: cliVersion.version,
-		};
 
 		yield* fs
 			.makeDirectory(join(projectRoot, PROJECT_STATE_DIR), {
@@ -460,7 +281,13 @@ const makeState = Effect.gen(function* () {
 			);
 
 		yield* fs
-			.writeFileString(path, formatJson(versionedManifest, { compact: false }))
+			.writeFileString(
+				path,
+				formatJson(
+					encodeManifest({ ...manifest, cliVersion: cliVersion.version }),
+					{ compact: false },
+				),
+			)
 			.pipe(
 				Effect.mapError(
 					(cause) =>
@@ -527,15 +354,34 @@ const makeState = Effect.gen(function* () {
 			),
 		);
 
-		return yield* decodeLockfile(raw, path);
+		return yield* decodeLockfile(raw, path).pipe(
+			newerCliFirst(
+				fs.readFileString(manifestPath(projectRoot)).pipe(
+					Effect.map((manifest) =>
+						recordedCliVersion(manifest, ManifestCliVersionSchema),
+					),
+					Effect.orElseSucceed(() => undefined),
+				),
+			),
+		);
 	});
 
 	const writeLockfile = Effect.fn("State.writeLockfile")(function* (
 		projectRoot: string,
-		lockfile: LockfileInput,
+		lockfile: Lockfile,
 	) {
 		const path = lockfilePath(projectRoot);
-		const versionedLockfile: Lockfile = { ...lockfile, schemaVersion: 1 };
+		const encoded = yield* Schema.encodeEffect(LockfileSchema)(lockfile).pipe(
+			Effect.mapError(
+				(cause) =>
+					new StateError({
+						filePath: path,
+						reason: "lockfile-invalid",
+						issues: formatSchemaIssues(cause, lockfile),
+						cause,
+					}),
+			),
+		);
 
 		yield* fs
 			.makeDirectory(join(projectRoot, PROJECT_STATE_DIR), {
@@ -553,7 +399,7 @@ const makeState = Effect.gen(function* () {
 			);
 
 		yield* fs
-			.writeFileString(path, formatJson(versionedLockfile, { compact: false }))
+			.writeFileString(path, formatJson(encoded, { compact: false }))
 			.pipe(
 				Effect.mapError(
 					(cause) =>
@@ -656,7 +502,7 @@ const makeState = Effect.gen(function* () {
 
 	const garbageCollectBases = Effect.fn("State.garbageCollectBases")(function* (
 		projectRoot: string,
-		lockfile: LockfileInput,
+		lockfile: Lockfile,
 	) {
 		const directory = basesPath(projectRoot);
 		const exists = yield* fs.exists(directory).pipe(

@@ -1,0 +1,31 @@
+{
+  "name": "acme",
+  "private": true,
+  "scripts": {
+    "build": "turbo run build",
+    "check": "oxlint && oxfmt --check",
+    "check:fix": "oxlint --fix && oxfmt",
+    "check:ws": "sherif",
+    "dev": "turbo run dev",
+    "prepare": "node -e \"try{require.resolve('lefthook/package.json');process.exit(1)}catch{}\" || lefthook install",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "@acme/tsconfig": "workspace:*",
+    "@commitlint/cli": "catalog:",
+    "@commitlint/config-conventional": "catalog:",
+    "@commitlint/types": "catalog:",
+    "lefthook": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "sherif": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": "26.13.0",
+    "pnpm": "^12.23.0"
+  }
+}
