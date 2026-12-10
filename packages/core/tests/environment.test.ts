@@ -231,6 +231,18 @@ describe("environment", () => {
 		});
 	});
 
+	it("refuses Windows before reading the runtime version", async () => {
+		await withPlatform("win32", async () => {
+			withProcessVersion("node", "not-semver", () => {
+				expect(checkRuntime()).toEqual({
+					ok: false,
+					message:
+						"Forge doesn't support Windows yet, but you can run it inside WSL.",
+				});
+			});
+		});
+	});
+
 	it("detects Bun and Deno before falling back to Node.js", () => {
 		withProcessVersion("bun", "1.2.3", () => {
 			expect(checkRuntime()).toEqual({ ok: true, message: "Bun v1.2.3" });

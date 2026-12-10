@@ -8,6 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkRuntime } from "@ryuugg/core";
 import { Context, Effect, Layer, ManagedRuntime } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { version } from "../package.json" with { type: "json" };
@@ -573,6 +574,41 @@ describe("CLI entry dispatch", () => {
 			expect(testCli.log).not.toHaveBeenCalled();
 		},
 	);
+
+	it("stops on Windows with one sentence before any other work", async () => {
+		const runCreate = vi.fn(async () => {});
+		const testCli = createTestCli({
+			checkRuntime,
+			defaultCommand: command(runCreate),
+			getSubcommand: () => command(runCreate),
+		});
+
+		const descriptor = Object.getOwnPropertyDescriptor(process, "platform");
+		Object.defineProperty(process, "platform", {
+			configurable: true,
+			value: "win32",
+		});
+
+		try {
+			await runCli(["--version"], testCli.cli);
+			await runCli(["create", "app"], testCli.cli);
+		} finally {
+			if (descriptor !== undefined)
+				Object.defineProperty(process, "platform", descriptor);
+		}
+
+		const message =
+			"Forge doesn't support Windows yet, but you can run it inside WSL.";
+
+		expect(testCli.error.mock.calls).toEqual([[message], [message]]);
+		expect(testCli.error.mock.calls[0]?.[0]).toMatch(/^[^.!?]+[.!?]$/);
+		expect(testCli.exit.mock.calls).toEqual([[1], [1]]);
+
+		expect(testCli.log).not.toHaveBeenCalled();
+		expect(testCli.printHelp).not.toHaveBeenCalled();
+		expect(testCli.setExitCode).not.toHaveBeenCalled();
+		expect(runCreate).not.toHaveBeenCalled();
+	});
 
 	it("reports runtime, option, command, and command-runner failures", async () => {
 		const runCreate = vi.fn(

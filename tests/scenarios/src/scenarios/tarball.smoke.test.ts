@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { runtimes } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
 import {
 	addAddon,
@@ -34,6 +35,16 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("tarball release smoke", () => {
 			}
 
 			const forge = await packPackage("cli", workspace.workspaceRoot);
+			expect(
+				forge.manifest.os,
+				"@ryuugg/forge must leave Windows to its runtime check",
+			).toBeUndefined();
+
+			expect(
+				forge.manifest.engines?.node,
+				"@ryuugg/forge must require the Node.js its runtime check enforces",
+			).toBe(`>=${runtimes.node.minimumMajor}`);
+
 			for (const dependencies of [
 				forge.manifest.dependencies,
 				forge.manifest.peerDependencies,

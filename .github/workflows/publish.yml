@@ -90,7 +90,7 @@ jobs:
         run: pnpm build --filter=@ryuugg/forge
 
       - name: Tarball Smoke
-        run: pnpm --filter @ryuujs/scenarios exec vitest run src/scenarios/tarball.smoke.test.ts
+        run: pnpm --filter @ryuugg/scenarios --fail-if-no-match exec vitest run src/scenarios/tarball.smoke.test.ts
         env:
           FORGE_SMOKE: "1"
 

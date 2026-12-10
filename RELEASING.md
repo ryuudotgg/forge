@@ -61,6 +61,18 @@ in this order.
 5. Create the `npm` environment on the repository with `ryuudotgg` as
    required reviewer and prevent self review off. The Publish workflow
    refuses to publish without it.
-6. Run the Release workflow, merge the `chore: release 0.1.0` pull request
-   and approve the `npm` deployment on the Publish run it starts.
-7. Confirm `npm view @ryuugg/forge dist.attestations` is non-empty.
+6. Turn on "Allow GitHub Actions to create and approve pull requests" under
+   the repository's Settings, Actions, General. The Release workflow opens
+   the version pull request with its own token and cannot without it.
+7. Run the Release workflow. It creates the version commit through the
+   GitHub API, so GitHub signs it, and moves `tegami/version-packages`
+   forward without a force push, as the `Default` ruleset requires, then
+   requests your review. Run it again before the merge and it keeps the
+   branch when it would write the same files, or adds a commit on top when
+   `main`, the pending changes or the changelog's UTC date moved.
+8. Merge the `chore: release 0.1.0` pull request. Runs a pull request
+   opened by the workflow's token starts can wait for approval, so approve
+   them from the merge box first. If a required check still never reports,
+   close and reopen the pull request yourself.
+9. Approve the `npm` deployment on the Publish run the merge starts.
+10. Confirm `npm view @ryuugg/forge dist.attestations` is non-empty.
