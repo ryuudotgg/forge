@@ -58,8 +58,6 @@ type RenderEntry = (multiline: boolean, indent: string) => string;
 const scalarPattern =
 	/-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y;
 
-const stringPattern = /"(?:[^"\\]|\\.)*"/y;
-
 class JsonSyntaxError extends Error {}
 
 export function jsonDialect(path: string): JsonDialect {
@@ -118,7 +116,13 @@ export function parseJsonDocument(
 	};
 
 	const parseString = (): string => {
-		const decoded: unknown = JSON.parse(match(stringPattern));
+		const start = index++;
+		while (index < text.length && text[index] !== '"')
+			index += text[index] === "\\" ? 2 : 1;
+
+		if (index >= text.length) fail();
+
+		const decoded: unknown = JSON.parse(text.slice(start, ++index));
 		return typeof decoded === "string" ? decoded : fail();
 	};
 

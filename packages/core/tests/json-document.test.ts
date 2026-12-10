@@ -51,6 +51,13 @@ describe("parse json document", () => {
 		expect(parseJsonDocument('{ "a": [1,] }', "json")).toBeUndefined();
 	});
 
+	it("rejects an unterminated string of escaped quotes in linear time", () => {
+		const text = `{"a":"${'\\"'.repeat(200_000)}`;
+		const started = performance.now();
+		expect(parseJsonDocument(text, "json")).toBeUndefined();
+		expect(performance.now() - started).toBeLessThan(1_000);
+	});
+
 	it("refuses broken documents and non-object roots", () => {
 		for (const text of [
 			"",
