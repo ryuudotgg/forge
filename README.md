@@ -74,14 +74,14 @@ edits it, so `forge add nextjs --name admin --client` prints the origin to add t
 
 ### Commands
 
-| Command                   | What it does                                                |
-| ------------------------- | ----------------------------------------------------------- |
-| `forge` (`create`)        | Forge a new project from a framework, template, and addons. |
-| `forge add [addon-id]`    | Add an addon to your project.                               |
-| `forge remove [addon-id]` | Remove an addon from your project.                          |
-| `forge update`            | Reconcile your installed addons and templates.              |
-| `forge list [query]`      | Browse the Forge catalog.                                   |
-| `forge info <id>`         | Show details for a catalog entry.                           |
+| Command | What it does |
+| --- | --- |
+| `forge` (`create`) | Forge a new project from a framework, template, and addons. |
+| `forge add [addon-id]` | Add an addon to your project. |
+| `forge remove [addon-id]` | Remove an addon from your project. |
+| `forge update` | Reconcile your installed addons and templates. |
+| `forge list [query]` | Browse the Forge catalog. |
+| `forge info <id>` | Show details for a catalog entry. |
 
 ### Non-interactive
 
@@ -95,43 +95,43 @@ Pass `--no-install` to skip dependency installation and `--no-git` to skip Git i
 
 Config files accept these top level keys. Unknown keys are rejected. Choice values take an ID or display name unless noted.
 
-| Key                    | Value                                                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `name`                 | Project name, up to 15 characters.                                                                                  |
-| `slug`                 | Lowercase project slug, up to 15 characters.                                                                        |
-| `path`                 | Directory for the project.                                                                                          |
-| `runtime`              | Node.js. Bun and Deno are coming soon.                                                                              |
-| `packageManager`       | pnpm, npm, Yarn, or Bun.                                                                                            |
-| `catalogs`             | Flat (the default), scoped (one catalog per group), or none (inline versions), requires pnpm.                       |
-| `linter`               | Linter choice.                                                                                                      |
-| `platforms`            | Array of platform IDs: web, mobile, or desktop (unavailable). Must include the platform of every framework you set. |
-| `web`                  | Primary web framework choice.                                                                                       |
-| `webName`              | Primary web app name, defaults to web.                                                                              |
-| `webApps`              | Array of objects with name, framework, and optional client boolean and port number.                                 |
-| `desktop`              | Desktop framework choice, currently unavailable.                                                                    |
-| `mobile`               | Mobile framework choice.                                                                                            |
-| `backend`              | Backend framework choice.                                                                                           |
-| `rpc`                  | RPC provider choice.                                                                                                |
-| `database`             | MySQL, PostgreSQL, or SQLite.                                                                                       |
-| `orm`                  | Drizzle ORM or Prisma.                                                                                              |
-| `databaseProvider`     | Hosting provider choice, requires a supported database.                                                             |
-| `authentication`       | Authentication provider choice.                                                                                     |
-| `authMethods`          | Nonempty array of authentication method IDs, requires Better Auth.                                                  |
-| `authPlugins`          | Array of authentication plugin IDs, requires Better Auth.                                                           |
-| `style`                | Web styling framework choice.                                                                                       |
-| `nativeStyleFramework` | Mobile styling framework choice.                                                                                    |
-| `uiLibrary`            | UI library ID.                                                                                                      |
-| `addons`               | Array of optional addon IDs.                                                                                        |
-| `emailProvider`        | Email provider choice.                                                                                              |
-| `installDeps`          | Boolean to install dependencies.                                                                                    |
-| `gitInit`              | Boolean to initialize Git.                                                                                          |
+| Key | Value |
+| --- | --- |
+| `name` | Project name, up to 15 characters. |
+| `slug` | Lowercase project slug, up to 15 characters. |
+| `path` | Directory for the project. |
+| `runtime` | Node.js. Bun and Deno are coming soon. |
+| `packageManager` | pnpm, npm, Yarn, or Bun. |
+| `catalogs` | Flat (the default), scoped (one catalog per group), or none (inline versions), requires pnpm. |
+| `linter` | Linter choice. |
+| `platforms` | Array of platform IDs: web, mobile, or desktop (unavailable). Must include the platform of every framework you set. |
+| `web` | Primary web framework choice. |
+| `webName` | Primary web app name, defaults to web. |
+| `webApps` | Array of objects with name, framework, and optional client boolean and port number. |
+| `desktop` | Desktop framework choice, currently unavailable. |
+| `mobile` | Mobile framework choice. |
+| `backend` | Backend framework choice. |
+| `rpc` | RPC provider choice. |
+| `database` | MySQL, PostgreSQL, or SQLite. |
+| `orm` | Drizzle ORM or Prisma. |
+| `databaseProvider` | Hosting provider choice, requires a supported database. |
+| `authentication` | Authentication provider choice. |
+| `authMethods` | Nonempty array of authentication method IDs, requires Better Auth. |
+| `authPlugins` | Array of authentication plugin IDs, requires Better Auth. |
+| `style` | Web styling framework choice. |
+| `nativeStyleFramework` | Mobile styling framework choice. |
+| `uiLibrary` | UI library ID. |
+| `addons` | Array of optional addon IDs. |
+| `emailProvider` | Email provider choice. |
+| `installDeps` | Boolean to install dependencies. |
+| `gitInit` | Boolean to initialize Git. |
 
 Lifecycle commands support explicit conflict resolution:
 
-| Flag             | What it does                                                                            |
-| ---------------- | --------------------------------------------------------------------------------------- |
-| `--keep-user`    | Keep your value in each conflicted cell while applying Forge's non-conflicting changes. |
-| `--accept-forge` | Take Forge's value in each conflicted cell and overwrite conflicting files.             |
+| Flag | What it does |
+| --- | --- |
+| `--keep-user` | Keep your value in each conflicted cell while applying Forge's non-conflicting changes. |
+| `--accept-forge` | Take Forge's value in each conflicted cell and overwrite conflicting files. |
 
 Without a flag, `forge update` keeps your version of any file you edited that Forge can't merge with its new version, and saves Forge's change as a diff under `.forge/declined`. Conflicting values in a file it can merge still stop the update until you pick a side.
 
