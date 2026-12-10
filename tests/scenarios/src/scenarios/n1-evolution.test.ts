@@ -15,7 +15,9 @@ import {
 	createProject,
 	expectRun,
 	forgeCliPath,
+	pathExists,
 	readLockfile,
+	readManifest,
 	runCommand,
 	type ScenarioProject,
 	tryRunForge,
@@ -77,11 +79,6 @@ async function publishedAbove(name: string, floor: string) {
 		.filter((version) => (compareCliVersions(version, floor) ?? 0) > 0)
 		.sort((left, right) => compareCliVersions(left, right) ?? 0)[0];
 
-	if (next === undefined)
-		throw new Error(
-			`Drift Unavailable: ${name} has no stable release above ${floor} in its major`,
-		);
-
 	return next;
 }
 
@@ -116,7 +113,16 @@ function raiseCatalogVersion(key: VersionKey): Drift {
 		if (parsed === null)
 			throw new Error(`Unsupported Drift Floor: ${name} ${floor}`);
 
-		const raised = `${parsed[1]}${await publishedAbove(name, parsed[2] ?? "")}`;
+		const ahead = await publishedAbove(name, parsed[2] ?? "");
+		if (ahead === undefined) {
+			console.warn(
+				`N-1 drift skipped: ${name} has no stable release above ${floor} in its major`,
+			);
+
+			return async () => {};
+		}
+
+		const raised = `${parsed[1]}${ahead}`;
 		const {
 			index,
 			key: prefix,
@@ -300,6 +306,64 @@ const drift: ReadonlyArray<Drift> = [
 	editHomeHeading("apps/app/src"),
 ];
 
+async function expectStateIntegrity(workspace: ScenarioProject) {
+	const [manifest, lockfile] = await Promise.all([
+		readManifest(workspace.projectRoot),
+		readLockfile(workspace.projectRoot),
+	]);
+
+	const moduleIds = new Set(Object.keys(manifest.modules));
+	const definitionIds = new Set([
+		...Object.values(manifest.modules).flatMap(
+			(module) => module.definitionIds,
+		),
+		...manifest.installs.map((install) => install.definitionId),
+	]);
+
+	const strayTargets = manifest.installs.flatMap((install) =>
+		install.targets.flatMap((target) =>
+			target.kind === "module" && !moduleIds.has(target.moduleId)
+				? [`${install.definitionId} -> ${target.moduleId}`]
+				: [],
+		),
+	);
+
+	expect(strayTargets, "installs targeting a missing module").toEqual([]);
+
+	const artifacts = Object.values(lockfile.artifacts);
+	const paths = artifacts.map(({ path }) => path);
+	expect(new Set(paths).size, "artifact paths recorded twice").toBe(
+		paths.length,
+	);
+
+	const strayDefinitions = artifacts.flatMap((artifact) =>
+		artifact.definitionIds.length === 0
+			? [`${artifact.path} has no definition`]
+			: artifact.definitionIds
+					.filter((id) => !definitionIds.has(id))
+					.map((id) => `${artifact.path} -> ${id}`),
+	);
+
+	expect(strayDefinitions, "artifacts naming no installed definition").toEqual(
+		[],
+	);
+
+	const missingBases = (
+		await Promise.all(
+			artifacts.map(async (artifact) =>
+				artifact.base === undefined ||
+				(await pathExists(
+					join(workspace.projectRoot, ".forge/bases", artifact.base.hash),
+				))
+					? []
+					: [artifact.path],
+			),
+		)
+	).flat();
+
+	expect(missingBases, "artifacts whose stored base is missing").toEqual([]);
+}
+
 async function managedPaths(workspace: ScenarioProject) {
 	const lockfile = await readLockfile(workspace.projectRoot);
 	return new Set(Object.values(lockfile.artifacts).map(({ path }) => path));
@@ -390,6 +454,7 @@ describe.runIf(process.env.FORGE_N1 === "1")("N-1 evolution", () => {
 			"paths today's CLI manages that the update left out",
 		).toEqual([]);
 
+		await expectStateIntegrity(workspace);
 		await expectUnchangedByUpdate(workspace, todayCli);
 
 		await expectRun(workspace, "pnpm", ["install"]);
