@@ -103,7 +103,12 @@ export function readPersistedCommandVersions(
 		});
 
 		const nodeVersion = Option.map(nvmrcRaw, (raw) =>
-			raw.trim().replace(/^v/, ""),
+			(
+				raw
+					.split("\n")
+					.map((line) => line.replace(/#.*/, "").trim())
+					.find((line) => line !== "") ?? ""
+			).replace(/^v/, ""),
 		);
 
 		const persisted: Record<string, string> = {};

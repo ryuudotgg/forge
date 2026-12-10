@@ -106,12 +106,11 @@ export async function plannedProject(
 export async function replannedProject(
 	config: ForgeConfig,
 	createVersions: Readonly<Record<string, string>>,
-	replanVersions: Readonly<Record<string, string>>,
+	...replanVersions: ReadonlyArray<Readonly<Record<string, string>>>
 ) {
 	const directory = await mkdtemp(join(tmpdir(), "forge-generators-"));
 
 	const createLayer = makePlannerLayer(createVersions);
-	const replanLayer = makePlannerLayer(replanVersions);
 	try {
 		const createPlan = await Effect.runPromise(
 			Effect.gen(function* () {
@@ -155,25 +154,30 @@ export async function replannedProject(
 			),
 		);
 
-		const installedPlan = await Effect.runPromise(
-			Effect.gen(function* () {
-				const commandVersions = yield* readWorkspaceCommandVersions(
-					directory,
-					config,
-				);
+		const installedPlans = [];
+		for (const versions of replanVersions) {
+			const installedPlan = await Effect.runPromise(
+				Effect.gen(function* () {
+					const commandVersions = yield* readWorkspaceCommandVersions(
+						directory,
+						config,
+					);
 
-				const planner = yield* Planner;
-				return yield* planner.planInstalled(
-					directory,
-					config,
-					createPlan.manifest.installs,
-					builtins,
-					commandVersions,
-				);
-			}).pipe(Effect.provide(replanLayer)),
-		);
+					const planner = yield* Planner;
+					return yield* planner.planInstalled(
+						directory,
+						config,
+						createPlan.manifest.installs,
+						builtins,
+						commandVersions,
+					);
+				}).pipe(Effect.provide(makePlannerLayer(versions))),
+			);
 
-		return { createPlan, installedPlan };
+			installedPlans.push(installedPlan);
+		}
+
+		return { createPlan, installedPlans };
 	} finally {
 		await rm(directory, { force: true, recursive: true });
 	}

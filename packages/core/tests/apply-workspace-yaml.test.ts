@@ -176,7 +176,7 @@ describe("pnpm-workspace.yaml key merge", () => {
 	it("refuses only the key both sides changed and names it", async () => {
 		await withTempDir("apply-workspace-yaml-conflict", async (directory) => {
 			await scaffold(directory, base);
-			const edited = user.replace("vitest: 3.0.0", "vitest: 3.0.5");
+			const edited = user.replace("vitest: 3.0.0", "vitest: 2.9.0");
 			await writeText(join(directory, path), edited);
 
 			const error = await Effect.runPromise(
@@ -191,7 +191,7 @@ describe("pnpm-workspace.yaml key merge", () => {
 							base: "3.0.0",
 							forge: "3.1.0",
 							label: "pnpm-workspace.yaml -> catalog.vitest",
-							user: "3.0.5",
+							user: "2.9.0",
 						},
 					],
 					refusals: [],
@@ -199,7 +199,7 @@ describe("pnpm-workspace.yaml key merge", () => {
 			});
 
 			expect(error.message).toBe(
-				'Semantic merge conflicts were found:\npnpm-workspace.yaml -> catalog.vitest: base was "3.0.0", user has "3.0.5", and forge wants "3.1.0".\nResolve each conflict, then run Forge again.',
+				'Semantic merge conflicts were found:\npnpm-workspace.yaml -> catalog.vitest: base was "3.0.0", user has "2.9.0", and forge wants "3.1.0".\nResolve each conflict, then run Forge again.',
 			);
 
 			expect(await readFile(join(directory, path), "utf-8")).toBe(edited);
@@ -207,7 +207,7 @@ describe("pnpm-workspace.yaml key merge", () => {
 	});
 
 	it.each([
-		{ policy: "keep-user", vitest: "3.0.5" },
+		{ policy: "keep-user", vitest: "2.9.0" },
 		{ policy: "accept-forge", vitest: "3.1.0" },
 	] satisfies ReadonlyArray<{ policy: ResolutionPolicy; vitest: string }>)(
 		"resolves only the conflicting key with $policy",
@@ -216,7 +216,7 @@ describe("pnpm-workspace.yaml key merge", () => {
 				await scaffold(directory, base);
 				await writeText(
 					join(directory, path),
-					user.replace("vitest: 3.0.0", "vitest: 3.0.5"),
+					user.replace("vitest: 3.0.0", "vitest: 2.9.0"),
 				);
 
 				await Effect.runPromise(
@@ -411,6 +411,7 @@ describe("pnpm-workspace.yaml key merge", () => {
 				expect(await readFile(join(directory, path), "utf-8")).toBe(
 					"- apps/*\n",
 				);
+
 				expect(result.declined).toEqual([
 					expect.objectContaining({
 						path,

@@ -28,7 +28,7 @@ import type {
 import { rpcDescriptor, rpcProviderTemplate } from "../../rpc";
 import { interpolate, readTemplate } from "../../template";
 import { webRootMarkers, webUiDependencies, webUiPaths } from "../../ui/web";
-import { catalogRef } from "../../versions";
+import { catalogRef, typesNodeRef } from "../../versions";
 import {
 	type WebAppInstance,
 	webAppInstances,
@@ -109,10 +109,12 @@ const reactRouterBaseTemplate: TemplateDefinition<
 		webAppInstances(config).some(
 			(instance) => instance.framework === "react-router",
 		),
-	contribute: ({ config }) =>
+	contribute: ({ commandVersions, config }) =>
 		webAppInstances(config)
 			.filter((instance) => instance.framework === "react-router")
-			.flatMap((instance) => buildContributions(config, instance)),
+			.flatMap((instance) =>
+				buildContributions(config, instance, commandVersions),
+			),
 });
 
 export const reactRouterBaseTemplateMetadata: FirstPartyTemplateMetadata = {
@@ -127,7 +129,11 @@ export const reactRouterBaseTemplateMetadata: FirstPartyTemplateMetadata = {
 	summary: "Base React Router template.",
 };
 
-function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
+function buildContributions(
+	config: ForgeConfig,
+	instance: WebAppInstance,
+	commandVersions: Readonly<Record<string, string>>,
+) {
 	const renderConfig = webAppRenderConfig(config, instance);
 	const slug = config.slug ?? "my-app";
 	const projectName = config.name ?? slug;
@@ -247,7 +253,7 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 		},
 		{ ...deps.reactRouterDev, type: "devDependencies" },
 		{ ...deps.vite, type: "devDependencies" },
-		{ ...deps.typesNode, type: "devDependencies" },
+		{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 		{ ...deps.typesReact, type: "devDependencies" },
 		{ ...deps.typesReactDom, type: "devDependencies" },
 		{ ...deps.dotenvCli, type: "dependencies" },

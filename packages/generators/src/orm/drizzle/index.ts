@@ -27,7 +27,7 @@ import { deps } from "../../deps";
 import { pmRun, resolvePackageManager } from "../../pm";
 import type { FirstPartyAddonMetadata } from "../../registry/types";
 import { interpolate, readTemplate } from "../../template";
-import { catalogRef } from "../../versions";
+import { catalogRef, typesNodeRef } from "../../versions";
 import {
 	databaseHostContributions,
 	hostDriverDependencies,
@@ -88,7 +88,7 @@ const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
 	dependencies: [{ id: "typescript", type: "addon" }],
 	targetMode: "single",
 	when: (config) => config.orm === "drizzle",
-	contribute: ({ config }) => {
+	contribute: ({ commandVersions, config }) => {
 		const slug = config.slug ?? "my-app";
 
 		const pm = resolvePackageManager(config);
@@ -184,7 +184,7 @@ const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
 					...catalogRef(key, config),
 					type: "devDependencies" as const,
 				})),
-				{ ...deps.typesNode, type: "devDependencies" },
+				{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 				{ ...deps.dotenvCli, type: "devDependencies" },
 				{ ...deps.drizzleKit, type: "devDependencies" },
 				{ ...deps.typescript, type: "devDependencies" },

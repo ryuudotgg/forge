@@ -29,7 +29,7 @@ import {
 	webUiPackage,
 	webUiPaths,
 } from "../../ui/web";
-import { catalogRef } from "../../versions";
+import { catalogRef, typesNodeRef } from "../../versions";
 import {
 	type WebAppInstance,
 	webAppInstances,
@@ -101,10 +101,12 @@ const nextjsBaseTemplate: TemplateDefinition<
 	],
 	when: (config) =>
 		webAppInstances(config).some((instance) => instance.framework === "nextjs"),
-	contribute: ({ config }) =>
+	contribute: ({ commandVersions, config }) =>
 		webAppInstances(config)
 			.filter((instance) => instance.framework === "nextjs")
-			.flatMap((instance) => buildContributions(config, instance)),
+			.flatMap((instance) =>
+				buildContributions(config, instance, commandVersions),
+			),
 });
 
 export const nextjsBaseTemplateMetadata = {
@@ -119,7 +121,11 @@ export const nextjsBaseTemplateMetadata = {
 	summary: "Base Next.js template.",
 } as const satisfies FirstPartyTemplateMetadata;
 
-function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
+function buildContributions(
+	config: ForgeConfig,
+	instance: WebAppInstance,
+	commandVersions: Readonly<Record<string, string>>,
+) {
 	const renderConfig = webAppRenderConfig(config, instance);
 	const slug = config.slug ?? "my-app";
 	const projectName = config.name ?? slug;
@@ -203,7 +209,7 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 			version: "workspace:*",
 			type: "devDependencies" as const,
 		},
-		{ ...deps.typesNode, type: "devDependencies" as const },
+		{ ...typesNodeRef(commandVersions), type: "devDependencies" as const },
 		{ ...deps.typesReact, type: "devDependencies" as const },
 		{ ...deps.typesReactDom, type: "devDependencies" as const },
 		{ ...deps.dotenvCli, type: "dependencies" as const },

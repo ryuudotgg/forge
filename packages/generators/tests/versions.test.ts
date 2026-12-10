@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { runtimes } from "@ryuugg/core";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ForgeConfig } from "../src/config";
@@ -198,19 +197,5 @@ describe("Tailwind Vite", () => {
 			version: "^4.1.18",
 			group: "Styling",
 		});
-	});
-});
-
-describe("typesNode", () => {
-	it("tracks the current Node.js major within the supported range", () => {
-		const match = versions.typesNode.version.match(/^\^(\d+)\.0\.0$/);
-
-		expect(match).toBeTruthy();
-		if (match === null) throw new Error("Expected a Node types version range");
-
-		const major = Number(match[1]);
-
-		expect(major).toBe(Number(process.versions.node.split(".")[0]));
-		expect(major).toBeGreaterThanOrEqual(runtimes.node.minimumMajor);
 	});
 });

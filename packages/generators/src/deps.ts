@@ -54,7 +54,6 @@ export const deps = {
 	vite: dep("vite"),
 	viteReact: dep("viteReact"),
 
-	typesNode: dep("typesNode"),
 	typesCors: dep("typesCors"),
 	typesExpress: dep("typesExpress"),
 	typesReact: dep("typesReact"),

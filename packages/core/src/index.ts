@@ -214,7 +214,7 @@ export {
 } from "./json";
 export { CoreLive } from "./layer";
 export { envResidue, threeWayMergeEnv } from "./merge/env";
-export type { JsonMergeResult } from "./merge/json";
+export type { JsonMergeResult, MergeJsonOptions } from "./merge/json";
 export {
 	deepMerge,
 	formatJsonPath,
@@ -231,7 +231,7 @@ export {
 	threeWayMergeLines,
 	threeWayMergeSections,
 } from "./merge/lines";
-export { threeWayMergeYaml } from "./merge/yaml";
+export { type MergeYamlOptions, threeWayMergeYaml } from "./merge/yaml";
 export type {
 	CatalogMode,
 	Dependency,

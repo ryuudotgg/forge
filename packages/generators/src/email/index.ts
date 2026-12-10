@@ -19,7 +19,7 @@ import { emailPreviewPort } from "../origins";
 import type { FirstPartyAddonMetadata } from "../registry/types";
 import { readTemplate } from "../template";
 import vitest from "../tooling/vitest";
-import { catalogRef } from "../versions";
+import { catalogRef, typesNodeRef } from "../versions";
 
 const providers: Record<
 	EmailProvider,
@@ -180,7 +180,7 @@ const email = defineAddon<ForgeConfig, "email">({
 	dependencies: [{ id: "typescript", type: "addon" }],
 	targetMode: "single",
 	when: (config) => config.emailProvider !== undefined,
-	contribute: ({ config }) => {
+	contribute: ({ commandVersions, config }) => {
 		if (config.emailProvider === undefined) return [];
 
 		const slug = config.slug ?? "my-app";
@@ -221,7 +221,7 @@ const email = defineAddon<ForgeConfig, "email">({
 					version: "workspace:*",
 					type: "devDependencies",
 				},
-				{ ...deps.typesNode, type: "devDependencies" },
+				{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 				{ ...deps.typesReact, type: "devDependencies" },
 				{ ...deps.typescript, type: "devDependencies" },
 			]),

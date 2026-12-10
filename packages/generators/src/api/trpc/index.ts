@@ -11,6 +11,7 @@ import { apiHostError, isApiHostModule, rpcConsumer } from "../../api-host";
 import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
 import type { FirstPartyAddonMetadata } from "../../registry/types";
+import { typesNodeRef } from "../../versions";
 import { renderTrpcTemplate } from "./shared";
 
 const trpc = defineAddon<ForgeConfig, "trpc">({
@@ -23,7 +24,7 @@ const trpc = defineAddon<ForgeConfig, "trpc">({
 	targetMode: "single",
 	target: isApiHostModule,
 	when: (config) => config.rpc === "trpc",
-	contribute: ({ config, frameworks }) => {
+	contribute: ({ commandVersions, config, frameworks }) => {
 		const failure = apiHostError(config, rpcConsumer("trpc"), frameworks);
 		if (failure !== undefined) return Effect.fail(failure);
 
@@ -84,7 +85,7 @@ const trpc = defineAddon<ForgeConfig, "trpc">({
 					version: "workspace:*",
 					type: "devDependencies",
 				},
-				{ ...deps.typesNode, type: "devDependencies" },
+				{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 				{ ...deps.typescript, type: "devDependencies" },
 			]),
 

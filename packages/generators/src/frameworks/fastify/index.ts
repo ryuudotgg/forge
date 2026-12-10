@@ -30,6 +30,7 @@ import type {
 } from "../../registry/types";
 import { rpcCorsHeaders, rpcDescriptor } from "../../rpc";
 import { interpolate, readTemplate } from "../../template";
+import { typesNodeRef } from "../../versions";
 import { standaloneServerScripts } from "../server-scripts";
 
 const fastifySlots = {
@@ -91,7 +92,8 @@ const fastifyBaseTemplate: TemplateDefinition<
 		{ id: "typescript", type: "addon" },
 	],
 	when: (config) => config.backend === "fastify",
-	contribute: ({ config }) => buildContributions(config),
+	contribute: ({ commandVersions, config }) =>
+		buildContributions(config, commandVersions),
 });
 
 export const fastifyBaseTemplateMetadata: FirstPartyTemplateMetadata = {
@@ -106,7 +108,10 @@ export const fastifyBaseTemplateMetadata: FirstPartyTemplateMetadata = {
 	summary: "Base standalone Fastify backend template.",
 };
 
-function buildContributions(config: ForgeConfig) {
+function buildContributions(
+	config: ForgeConfig,
+	commandVersions: Readonly<Record<string, string>>,
+) {
 	const slug = config.slug ?? "my-app";
 	const pm = resolvePackageManager(config);
 	const rpc = rpcDescriptor(config);
@@ -173,7 +178,7 @@ function buildContributions(config: ForgeConfig) {
 			{ ...deps.dotenvCli, type: "dependencies" },
 			{ ...deps.tsdown, type: "devDependencies" },
 			{ ...deps.tsx, type: "devDependencies" },
-			{ ...deps.typesNode, type: "devDependencies" },
+			{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 			{ ...deps.typescript, type: "devDependencies" },
 		]),
 		surfaceScripts(

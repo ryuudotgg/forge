@@ -26,7 +26,7 @@ import type {
 import { rpcDescriptor, rpcProviderTemplate } from "../../rpc";
 import { interpolate, readTemplate } from "../../template";
 import { webRootMarkers, webUiDependencies, webUiPaths } from "../../ui/web";
-import { catalogRef } from "../../versions";
+import { catalogRef, typesNodeRef } from "../../versions";
 import {
 	type WebAppInstance,
 	webAppInstances,
@@ -99,10 +99,12 @@ const tanstackStartBaseTemplate: TemplateDefinition<
 		webAppInstances(config).some(
 			(instance) => instance.framework === "tanstack-start",
 		),
-	contribute: ({ config }) =>
+	contribute: ({ commandVersions, config }) =>
 		webAppInstances(config)
 			.filter((instance) => instance.framework === "tanstack-start")
-			.flatMap((instance) => buildContributions(config, instance)),
+			.flatMap((instance) =>
+				buildContributions(config, instance, commandVersions),
+			),
 });
 
 export const tanstackStartBaseTemplateMetadata: FirstPartyTemplateMetadata = {
@@ -117,7 +119,11 @@ export const tanstackStartBaseTemplateMetadata: FirstPartyTemplateMetadata = {
 	summary: "Base TanStack Start template.",
 };
 
-function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
+function buildContributions(
+	config: ForgeConfig,
+	instance: WebAppInstance,
+	commandVersions: Readonly<Record<string, string>>,
+) {
 	const renderConfig = webAppRenderConfig(config, instance);
 	const slug = config.slug ?? "my-app";
 	const projectName = config.name ?? slug;
@@ -197,7 +203,7 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 		{ ...deps.tanstackRouterCli, type: "devDependencies" },
 		{ ...deps.vite, type: "devDependencies" },
 		{ ...deps.viteReact, type: "devDependencies" },
-		{ ...deps.typesNode, type: "devDependencies" },
+		{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 		{ ...deps.typesReact, type: "devDependencies" },
 		{ ...deps.typesReactDom, type: "devDependencies" },
 		{ ...deps.dotenvCli, type: "dependencies" },
