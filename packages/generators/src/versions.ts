@@ -230,11 +230,11 @@ export const versions = {
 		rpc: "orpc",
 		group: "Framework",
 	},
-	trpcServer: { name: "@trpc/server", version: "^11.7.1", group: "Framework" },
-	trpcClient: { name: "@trpc/client", version: "^11.7.1", group: "Framework" },
+	trpcServer: { name: "@trpc/server", version: "^11.36.9", group: "Framework" },
+	trpcClient: { name: "@trpc/client", version: "^11.36.9", group: "Framework" },
 	trpcReactQuery: {
 		name: "@trpc/react-query",
-		version: "^11.7.1",
+		version: "^11.36.9",
 		group: "Framework",
 	},
 	tanstackReactQuery: {

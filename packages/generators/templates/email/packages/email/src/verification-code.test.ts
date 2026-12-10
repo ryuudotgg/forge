@@ -45,7 +45,7 @@ describe("verification code", () => {
       );
 
       expect(html).toContain(`${subject(props)}: ${code}`);
-      expect(toPlainText(html)).toContain(code);
+      expect(toPlainText(html).match(/^\d+$/gm)).toEqual([code]);
       expect(toPlainText(html)).toContain(`This code expires in ${minutes}.`);
     },
   );
