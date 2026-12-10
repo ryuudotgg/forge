@@ -65,7 +65,21 @@ export default function VerificationCode(props: VerificationCodeProps) {
       subtitle="Enter this code to continue."
       footnote={`This code expires in ${minutes}. If you didn't request it, you can ignore this email.`}
     >
+      {/* Plain text skips the digit boxes, since @react-email/render 2.3 puts each cell on its own line, and reads the code from here. */}
+      <div
+        style={{
+          display: "none",
+          overflow: "hidden",
+          lineHeight: "1px",
+          opacity: 0,
+          maxHeight: 0,
+          maxWidth: 0,
+        }}
+      >
+        {props.code}
+      </div>
       <Row
+        data-skip-in-text
         align="center"
         className={`max-sm:w-[${narrowRowWidth}px]`}
         style={{ width: rowWidth, tableLayout: "fixed" }}

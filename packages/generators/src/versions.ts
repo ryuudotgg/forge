@@ -230,11 +230,12 @@ export const versions = {
 		rpc: "orpc",
 		group: "Framework",
 	},
-	trpcServer: { name: "@trpc/server", version: "^11.7.1", group: "Framework" },
-	trpcClient: { name: "@trpc/client", version: "^11.7.1", group: "Framework" },
+	trpcServer: { name: "@trpc/server", version: "^11.28.6", group: "Framework" },
+	trpcClient: { name: "@trpc/client", version: "^11.28.6", group: "Framework" },
+	// npm skips deprecated versions while an undeprecated one matches, and every release from 11.28.6 is deprecated.
 	trpcReactQuery: {
 		name: "@trpc/react-query",
-		version: "^11.7.1",
+		version: "^11.28.6",
 		group: "Framework",
 	},
 	tanstackReactQuery: {
