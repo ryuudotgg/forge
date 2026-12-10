@@ -37,8 +37,8 @@ describe("parse json document", () => {
 		);
 
 		expect(document.value).toEqual({ a: [1, 2], b: { c: true } });
-		expect(document.comments).toBe(true);
-		expect(parse('{ "a": 1, }').comments).toBe(false);
+		expect(document.comments).toBe(2);
+		expect(parse('{ "a": 1, }').comments).toBe(0);
 	});
 
 	it("refuses comments, trailing commas and a byte order mark the reader left behind in strict json", () => {
@@ -338,5 +338,36 @@ describe("edit json document", () => {
 		const items = Array.from({ length: 70_000 }, (_, index) => index);
 		const output = edit(JSON.stringify({ items }), { items: [...items, -1] });
 		expect(output.endsWith(",-1]}") || output.endsWith(", -1]}")).toBe(true);
+	});
+
+	it("rewrites a single line array that shares no item with its target", () => {
+		expect(edit('{"a":[1,2]}', { a: [3] })).toBe('{"a":[3]}');
+	});
+
+	it("matches reordered large arrays within a bounded budget", () => {
+		const items = Array.from({ length: 600 }, (_, index) => index);
+		const reversed = [...items].reverse();
+		const output = edit(JSON.stringify({ items }), {
+			items: [...reversed, -1],
+		});
+		expect(parseJsonDocument(output, "json")?.value).toEqual({
+			items: [...reversed, -1],
+		});
+
+		const fresh = Array.from({ length: 2_000 }, (_, index) => -index - 1);
+		const started = performance.now();
+		edit(
+			JSON.stringify({ items: Array.from({ length: 2_000 }, (_, i) => i) }),
+			{
+				items: fresh,
+			},
+		);
+		expect(performance.now() - started).toBeLessThan(2_000);
+	});
+
+	it("refuses to write a document that would not hold the target", () => {
+		expect(() =>
+			editJsonDocument(parse('{"a":[1]}'), { a: [1, undefined] }, true),
+		).toThrow("JSON Edit Failed");
 	});
 });

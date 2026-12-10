@@ -914,9 +914,15 @@ const makeApply = Effect.gen(function* () {
 		);
 
 		const residue = jsonResidue(baseJson, currentDocument.value);
-		return Object.keys(residue).length === 0 && !currentDocument.comments
-			? ""
-			: renderMergedJson(path, currentDocument, residue);
+		if (Object.keys(residue).length === 0 && currentDocument.comments === 0)
+			return "";
+
+		const rendered = renderMergedJson(path, currentDocument, residue);
+		const kept = parseJsonDocument(rendered, currentDocument.dialect);
+		if ((kept?.comments ?? 0) < currentDocument.comments)
+			return yield* new ApplyError({ path, reason: "managed-file-modified" });
+
+		return rendered;
 	});
 
 	const applyPlan = Effect.fn("Apply.applyPlan")(function* (

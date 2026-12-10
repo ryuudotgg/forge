@@ -37,7 +37,7 @@ interface ArrayNode extends Span {
 type JsonNode = ObjectNode | ArrayNode | (Span & { readonly kind: "scalar" });
 
 export interface JsonDocument {
-	readonly comments: boolean;
+	readonly comments: number;
 	readonly dialect: JsonDialect;
 	readonly root: ObjectNode;
 	readonly text: string;
@@ -72,7 +72,7 @@ export function parseJsonDocument(
 ): JsonDocument | undefined {
 	const text = source;
 	let index = 0;
-	let comments = false;
+	let comments = 0;
 
 	const fail = (): never => {
 		throw new JsonSyntaxError();
@@ -87,14 +87,14 @@ export function parseJsonDocument(
 			}
 
 			if (dialect === "jsonc" && char === "/" && text[index + 1] === "/") {
-				comments = true;
+				comments++;
 				const end = text.slice(index).search(/[\r\n]/);
 				index = end === -1 ? text.length : index + end;
 				continue;
 			}
 
 			if (dialect === "jsonc" && char === "/" && text[index + 1] === "*") {
-				comments = true;
+				comments++;
 				const end = text.indexOf("*/", index + 2);
 				if (end === -1) fail();
 
@@ -225,15 +225,8 @@ export function parseJsonDocument(
 			return undefined;
 
 		return { comments, dialect, root: parsed.node, text, value: parsed.value };
-	} catch (error) {
-		if (
-			error instanceof JsonSyntaxError ||
-			error instanceof SyntaxError ||
-			error instanceof RangeError
-		)
-			return undefined;
-
-		throw error;
+	} catch {
+		return undefined;
 	}
 }
 
@@ -588,8 +581,16 @@ export function editJsonDocument(
 	editObject(document.root, document.value, target, "");
 
 	const output = applyEdits(text, edits);
-	const check = parseJsonDocument(output, document.dialect);
-	if (check === undefined || !jsonEqual(check.value, target))
+	const check =
+		output === undefined
+			? undefined
+			: parseJsonDocument(output, document.dialect);
+
+	if (
+		output === undefined ||
+		check === undefined ||
+		!jsonEqual(check.value, target)
+	)
 		throw new Error(
 			"JSON Edit Failed: the edited document does not hold the merged value",
 		);
@@ -597,7 +598,10 @@ export function editJsonDocument(
 	return output;
 }
 
-function applyEdits(text: string, edits: ReadonlyArray<Edit>): string {
+function applyEdits(
+	text: string,
+	edits: ReadonlyArray<Edit>,
+): string | undefined {
 	const ordered = edits
 		.map((edit, order) => ({ edit, order }))
 		.sort(
@@ -610,8 +614,7 @@ function applyEdits(text: string, edits: ReadonlyArray<Edit>): string {
 	let output = "";
 	let cursor = 0;
 	for (const { edit } of ordered) {
-		if (edit.start < cursor)
-			throw new Error(`JSON Edit Overlap: ${edit.start} < ${cursor}`);
+		if (edit.start < cursor) return undefined;
 
 		output += text.slice(cursor, edit.start) + edit.text;
 		cursor = edit.end;
@@ -654,13 +657,18 @@ function commonSubsequence(
 	const rows = current.length - head - tail;
 	const columns = next.length - head - tail;
 	if (rows * columns > fullDiffLimit) {
+		let budget = fullDiffLimit;
 		let cursor = head;
-		for (let column = head; column < head + columns; column++) {
+		for (let column = head; column < head + columns && budget > 0; column++) {
 			let found = cursor;
-			while (found < head + rows && !jsonEqual(current[found], next[column]))
+			while (
+				found < head + rows &&
+				budget-- > 0 &&
+				!jsonEqual(current[found], next[column])
+			)
 				found++;
 
-			if (found === head + rows) continue;
+			if (found >= head + rows || budget <= 0) continue;
 
 			matches.set(column, found);
 			cursor = found + 1;

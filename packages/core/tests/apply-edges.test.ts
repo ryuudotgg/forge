@@ -1802,6 +1802,24 @@ describe("apply edge coverage", () => {
 			});
 		});
 
+		it("refuses a removal that would drop a comment inside a managed value", async () => {
+			await withTempDir("apply-json-nested-comment", async (directory) => {
+				const current = '{"tasks":{/* explanation */"build":{}}}\n';
+				await seed(directory, '{"tasks":{"build":{}}}\n', current);
+
+				await expect(
+					Effect.runPromise(
+						Apply.applyPlan(directory, {
+							...emptyPlan(),
+							removals: [path],
+						}).pipe(Effect.provide(coreLayer)),
+					),
+				).rejects.toMatchObject({ reason: "managed-file-modified" });
+
+				expect(await readFile(join(directory, path), "utf-8")).toBe(current);
+			});
+		});
+
 		it("keeps the byte order mark and comments on removal residue", async () => {
 			await withTempDir("apply-json-bom-residue", async (directory) => {
 				await seed(
