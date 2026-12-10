@@ -124,34 +124,39 @@ describe("generated lint", () => {
 			linter: "biome",
 			rpc: "orpc",
 			style: "tailwind",
-			methods: authMethods.ids,
+			plugins: ["two-factor"],
+			methods: ["email-password", "google", "apple", "passkey"],
 		},
 		{
 			web: "nextjs",
 			linter: "oxc",
 			rpc: "orpc",
 			style: "tailwind",
-			methods: authMethods.ids,
+			plugins: ["two-factor"],
+			methods: ["email-password", "google", "apple", "passkey"],
 		},
 		{
 			web: "tanstack-router",
 			linter: "biome",
 			rpc: "trpc",
 			style: "tailwind",
-			methods: authMethods.ids,
+			plugins: ["two-factor"],
+			methods: ["email-password", "google", "apple", "passkey"],
 		},
 		{
 			web: "tanstack-router",
 			linter: "oxc",
 			rpc: "trpc",
 			style: "tailwind",
-			methods: authMethods.ids,
+			plugins: ["two-factor"],
+			methods: ["email-password", "google", "apple", "passkey"],
 		},
 		{
 			web: "react-router",
 			linter: "biome",
 			rpc: "orpc",
 			style: "none",
+			plugins: [],
 			methods: authMethods.ids,
 		},
 		{
@@ -159,6 +164,7 @@ describe("generated lint", () => {
 			linter: "oxc",
 			rpc: "orpc",
 			style: "none",
+			plugins: [],
 			methods: authMethods.ids,
 		},
 		{
@@ -166,6 +172,7 @@ describe("generated lint", () => {
 			linter: "biome",
 			rpc: "trpc",
 			style: "none",
+			plugins: [],
 			methods: authMethods.ids,
 		},
 		{
@@ -173,6 +180,7 @@ describe("generated lint", () => {
 			linter: "oxc",
 			rpc: "trpc",
 			style: "none",
+			plugins: [],
 			methods: authMethods.ids,
 		},
 		{
@@ -180,6 +188,7 @@ describe("generated lint", () => {
 			linter: "biome",
 			rpc: "trpc",
 			style: "tailwind",
+			plugins: [],
 			methods: ["email-otp", "passkey"],
 		},
 		{
@@ -187,6 +196,7 @@ describe("generated lint", () => {
 			linter: "oxc",
 			rpc: "trpc",
 			style: "none",
+			plugins: [],
 			methods: ["email-otp", "passkey"],
 		},
 		{
@@ -194,6 +204,7 @@ describe("generated lint", () => {
 			linter: "biome",
 			rpc: "orpc",
 			style: "none",
+			plugins: [],
 			methods: ["google", "apple"],
 		},
 		{
@@ -201,6 +212,7 @@ describe("generated lint", () => {
 			linter: "oxc",
 			rpc: "orpc",
 			style: "tailwind",
+			plugins: [],
 			methods: ["google", "apple"],
 		},
 		{
@@ -208,6 +220,7 @@ describe("generated lint", () => {
 			linter: "biome",
 			rpc: "orpc",
 			style: "tailwind",
+			plugins: [],
 			methods: ["magic-link"],
 		},
 		{
@@ -215,15 +228,17 @@ describe("generated lint", () => {
 			linter: "oxc",
 			rpc: "orpc",
 			style: "none",
+			plugins: [],
 			methods: ["magic-link"],
 		},
 	] as const)(
-		"passes $linter with $methods sign in methods, $style style and $rpc on a $web project",
-		async ({ web, linter, rpc, style, methods }) => {
+		"passes $linter with $methods sign in methods, $plugins plugins, $style style and $rpc on a $web project",
+		async ({ web, linter, rpc, style, methods, plugins }) => {
 			await expectLintClean(
 				{
 					authentication: "better-auth",
 					authMethods: [...methods],
+					authPlugins: [...plugins],
 					...(web === "tanstack-router" ? { backend: "hono" } : {}),
 					database: "sqlite",
 					emailProvider: "resend",

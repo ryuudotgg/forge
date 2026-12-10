@@ -17,10 +17,11 @@ import { reactRouterFramework } from "../../frameworks/react-router";
 import { tanstackRouterFramework } from "../../frameworks/tanstack-router";
 import { tanstackStartFramework } from "../../frameworks/tanstack-start";
 import { standaloneApiOrigin } from "../../origins";
-import { interpolate, readTemplate } from "../../template";
+import { interpolate, readTemplate, replaceAnchor } from "../../template";
 import { hasUiPackage } from "../../ui/web";
 import { primaryWebAppName } from "../../web-apps";
 import { resolveAuthMethods } from "../methods";
+import { resolveAuthPlugins } from "../plugins";
 
 interface SignInMethodView {
 	readonly component: string;
@@ -187,6 +188,28 @@ function signInTemplate(config: ForgeConfig, file: string) {
 	});
 }
 
+function emailPasswordTemplate(config: ForgeConfig, twoFactor: boolean) {
+	const template = signInTemplate(config, "email-password.tsx");
+	const source = twoFactor
+		? replaceAnchor(template, "const { error } =", "const { data, error } =")
+		: template;
+
+	return interpolate(source, {
+		"__TWO_FACTOR_IMPORT__\n": twoFactor
+			? 'import { TwoFactorStep } from "./two-factor";\n'
+			: "",
+		"__TWO_FACTOR_STATE__\n": twoFactor
+			? "  const [challenged, setChallenged] = useState(false);\n"
+			: "",
+		"__TWO_FACTOR_BRANCH__\n": twoFactor
+			? '      else if (data && "twoFactorRedirect" in data) setChallenged(true);\n'
+			: "",
+		"__TWO_FACTOR_STEP__\n": twoFactor
+			? "  if (challenged) return <TwoFactorStep onSignedIn={onSignedIn} />;\n\n"
+			: "",
+	});
+}
+
 function webAuthDependency(config: ForgeConfig) {
 	if (standaloneApiOrigin(config) === undefined) return [];
 
@@ -215,6 +238,10 @@ export function signInScreenContributions(config: ForgeConfig) {
 
 	const target = ensuredModuleTarget(primaryWebAppName(config));
 	const methods = signInMethods(config);
+	const twoFactor =
+		methods.includes("email-password") &&
+		resolveAuthPlugins(config).includes("two-factor");
+
 	const component = (file: string, content: string) =>
 		leafTextFile(target, `${components}/${file}`, content);
 
@@ -238,8 +265,21 @@ export function signInScreenContributions(config: ForgeConfig) {
 					),
 				),
 				...methods.map((method) =>
-					component(`${method}.tsx`, signInTemplate(config, `${method}.tsx`)),
+					component(
+						`${method}.tsx`,
+						method === "email-password"
+							? emailPasswordTemplate(config, twoFactor)
+							: signInTemplate(config, `${method}.tsx`),
+					),
 				),
+				...(twoFactor
+					? [
+							component(
+								"two-factor.tsx",
+								signInTemplate(config, "two-factor.tsx"),
+							),
+						]
+					: []),
 			],
 		}),
 		...webAuthDependency(config),

@@ -231,6 +231,42 @@ describe("sign in screen", () => {
 		}
 	});
 
+	it("asks for the second factor only with the two-factor plugin", async () => {
+		const { components } = layouts.nextjs;
+		const withTwoFactor = await plannedProject({
+			...configFor("nextjs", ["email-password"]),
+			authPlugins: ["two-factor"],
+		});
+
+		expect(
+			writeOf(withTwoFactor, `${components}/email-password.tsx`).content,
+		).toContain(
+			'else if (data && "twoFactorRedirect" in data) setChallenged(true);',
+		);
+
+		expect(
+			writeOf(withTwoFactor, `${components}/two-factor.tsx`),
+		).toMatchObject({ update: "starter" });
+
+		expect(
+			writeOf(withTwoFactor, `${components}/two-factor.tsx`).content,
+		).toContain("authClient.twoFactor.verifyTotp({ code })");
+
+		const withoutTwoFactor = await plannedProject(
+			configFor("nextjs", ["email-password"]),
+		);
+
+		expect(
+			writeOf(withoutTwoFactor, `${components}/email-password.tsx`).content,
+		).not.toContain("twoFactor");
+
+		expect(
+			withoutTwoFactor.writes.some((write) =>
+				write.path.endsWith("two-factor.tsx"),
+			),
+		).toBe(false);
+	});
+
 	it("depends on the auth package from a standalone primary", async () => {
 		const plan = await plannedProject(configFor("tanstack-router"));
 

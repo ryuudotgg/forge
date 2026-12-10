@@ -1,6 +1,7 @@
 import { authClient } from "@__SLUG__/auth/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button, Input, Label } from "./controls";
+__TWO_FACTOR_IMPORT__
 
 type Mode = "sign-in" | "sign-up";
 
@@ -13,6 +14,7 @@ export function EmailPasswordSignIn({
   const [mode, setMode] = useState<Mode>("sign-in");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string>();
+__TWO_FACTOR_STATE__
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -35,6 +37,7 @@ export function EmailPasswordSignIn({
           : await authClient.signUp.email({ email, password, name });
 
       if (error) setMessage(error.message ?? failure);
+__TWO_FACTOR_BRANCH__
       else onSignedIn();
     } catch {
       setMessage(failure);
@@ -43,6 +46,7 @@ export function EmailPasswordSignIn({
     }
   }
 
+__TWO_FACTOR_STEP__
   return (
     <form className="grid gap-3" method="post" onSubmit={submit}>
       {mode === "sign-up" && (
