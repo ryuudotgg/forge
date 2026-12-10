@@ -18,6 +18,7 @@ import { deps } from "../../deps";
 import {
 	secondaryClientOrigins,
 	standaloneApiOrigin,
+	standaloneBackendKey,
 	webDevOrigin,
 	withServerEnvOrigins,
 } from "../../origins";
@@ -143,7 +144,7 @@ function buildContributions(config: ForgeConfig) {
 	};
 
 	return [
-		ensureAppModule("server", "apps/server", {
+		ensureAppModule(standaloneBackendKey, "apps/server", {
 			framework: "hono",
 			template: { id: "hono/base", version: 1 },
 			slots:

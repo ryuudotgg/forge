@@ -19,6 +19,7 @@ import {
 	secondaryClientOrigins,
 	serverCorsHeaders,
 	standaloneApiOrigin,
+	standaloneBackendKey,
 	webDevOrigin,
 	withServerEnvOrigins,
 } from "../../origins";
@@ -137,7 +138,7 @@ function buildContributions(config: ForgeConfig) {
 	};
 
 	return [
-		ensureAppModule("server", "apps/server", {
+		ensureAppModule(standaloneBackendKey, "apps/server", {
 			framework: "express",
 			template: { id: "express/base", version: 1 },
 			slots:

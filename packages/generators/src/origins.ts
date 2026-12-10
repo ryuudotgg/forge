@@ -2,6 +2,7 @@ import type { ForgeConfig, WebFramework } from "./config";
 import { type WebAppInstance, webAppInstances } from "./web-apps";
 
 export const standaloneBackendDevPort = 3001;
+export const standaloneBackendKey = "server";
 export const emailPreviewPort = 3883;
 
 export function webDevPort(framework?: WebFramework): number {

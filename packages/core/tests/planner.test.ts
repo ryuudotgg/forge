@@ -18,6 +18,7 @@ import {
 	defineFramework,
 	defineRegistry,
 	defineTemplate,
+	derivedTextFile,
 	type EnsureModuleContribution,
 	ensureAppModule,
 	ensuredModuleTarget,
@@ -45,6 +46,7 @@ import {
 	starterGroup,
 	surfaceDependencies,
 	surfaceJson,
+	surfaceLines,
 	surfaceText,
 	templateModuleTarget,
 } from "../src/index";
@@ -349,6 +351,175 @@ describe("starter text surfaces", () => {
 					"update",
 				);
 			}
+		});
+	});
+});
+
+describe("derived text files", () => {
+	const envAddon = defineAddon<TestConfig>({
+		id: "env",
+		name: "Env",
+		version: "0.1.0",
+		category: "tooling",
+		exclusive: false,
+		targetMode: "single",
+		when: () => true,
+		contribute: () => [
+			surfaceLines(projectTarget(), "rootEnvExample", ['API_KEY=""'], {
+				section: "Api",
+			}),
+		],
+	});
+
+	const summaryAddon = (path: string) =>
+		defineAddon<TestConfig>({
+			id: "summary",
+			name: "Summary",
+			version: "0.1.0",
+			category: "tooling",
+			exclusive: false,
+			targetMode: "single",
+			when: () => true,
+			contribute: () => [
+				derivedTextFile(
+					path,
+					(project) =>
+						Effect.succeed(
+							[
+								...project.modules
+									.map((module) => `${module.key}:${module.root}`)
+									.sort(),
+								project.files.get(".env.example") ?? "",
+								String(project.files.has("packages/ui/src/lib/utils.ts")),
+							].join("\n"),
+						),
+					{ update: "starter" },
+				),
+			],
+		});
+
+	it("renders after every surface and leaf file and locks as a starter", async () => {
+		await withTempDir("planner-derived-file", async (directory) => {
+			const plan = await Effect.runPromise(
+				planCreateEffect(
+					directory,
+					{ web: "nextjs", ui: true },
+					testRegistry([envAddon, summaryAddon("SUMMARY.md")]),
+				),
+			);
+
+			const write = plan.writes.find((file) => file.path === "SUMMARY.md");
+			if (write === undefined) throw new Error("Missing Derived File");
+
+			expect(write.content).toBe(
+				'ui:packages/ui\nweb:apps/web\n# Api\nAPI_KEY=""\n\ntrue',
+			);
+
+			expect(write.definitionIds).toEqual(["summary"]);
+			expect(plan.lockfile.artifacts[write.artifactId]).toMatchObject({
+				definitionIds: ["summary"],
+				path: "SUMMARY.md",
+				update: "starter",
+			});
+		});
+	});
+
+	it("keeps one file when a definition derives the same path twice", async () => {
+		const twice = defineAddon<TestConfig>({
+			id: "twice",
+			name: "Twice",
+			version: "0.1.0",
+			category: "tooling",
+			exclusive: false,
+			targetMode: "single",
+			when: () => true,
+			contribute: () => [
+				derivedTextFile("TWICE.md", () => Effect.succeed("once\n")),
+				derivedTextFile("TWICE.md", () => Effect.succeed("once\n")),
+			],
+		});
+
+		await withTempDir("planner-derived-twice", async (directory) => {
+			const plan = await Effect.runPromise(
+				planCreateEffect(directory, { web: "nextjs" }, testRegistry([twice])),
+			);
+
+			expect(
+				plan.writes.filter((file) => file.path === "TWICE.md"),
+			).toHaveLength(1);
+		});
+	});
+
+	it("refuses one definition deriving a path twice with different content", async () => {
+		const conflicting = defineAddon<TestConfig>({
+			id: "conflicting",
+			name: "Conflicting",
+			version: "0.1.0",
+			category: "tooling",
+			exclusive: false,
+			targetMode: "single",
+			when: () => true,
+			contribute: () => [
+				derivedTextFile("TWICE.md", () => Effect.succeed("first\n")),
+				derivedTextFile("TWICE.md/", () => Effect.succeed("second\n")),
+			],
+		});
+
+		await withTempDir("planner-derived-conflict", async (directory) => {
+			const exit = await Effect.runPromiseExit(
+				planCreateEffect(
+					directory,
+					{ web: "nextjs" },
+					testRegistry([conflicting]),
+				),
+			);
+
+			expect(plannerFailure(exit)?.reason).toBe("leaf-file-conflict");
+		});
+	});
+
+	it("refuses a derived path another file already claims", async () => {
+		await withTempDir("planner-derived-collision", async (directory) => {
+			const exit = await Effect.runPromiseExit(
+				planCreateEffect(
+					directory,
+					{ web: "nextjs" },
+					testRegistry([envAddon, summaryAddon("./.env.example/")]),
+				),
+			);
+
+			expect(plannerFailure(exit)?.reason).toBe("leaf-file-conflict");
+		});
+	});
+
+	it("fails planning with the derivation's own generator error", async () => {
+		const failing = defineAddon<TestConfig>({
+			id: "failing",
+			name: "Failing",
+			version: "0.1.0",
+			category: "tooling",
+			exclusive: false,
+			targetMode: "single",
+			when: () => true,
+			contribute: () => [
+				derivedTextFile("FAIL.md", () =>
+					Effect.fail(
+						new GeneratorError({
+							generatorId: "failing",
+							reason: "definition-failed",
+							detail: "No Summary",
+						}),
+					),
+				),
+			],
+		});
+
+		await withTempDir("planner-derived-failure", async (directory) => {
+			const exit = await Effect.runPromiseExit(
+				planCreateEffect(directory, { web: "nextjs" }, testRegistry([failing])),
+			);
+
+			expect(generatorFailure(exit)?.detail).toBe("No Summary");
 		});
 	});
 });
@@ -1047,6 +1218,11 @@ describe("planner", () => {
 				moduleRoot: "apps/adopted",
 			},
 		});
+
+		const derived = derivedTextFile("SUMMARY.md", () => Effect.succeed(""));
+		expect(
+			retargetAdoptedContribution(derived, "web", adopted, "web:adopted-web"),
+		).toBe(derived);
 
 		const otherTarget = ensuredModuleTarget("other");
 		expect(
@@ -3926,6 +4102,7 @@ describe("planner", () => {
 					expect(key).toMatch(
 						/^group:\["module:[^"]+","nextjs\/base","design"\]$/,
 					);
+
 					expect(groups).toEqual({
 						"apps/web/src/layout.tsx": { key, companion: false },
 						"apps/web/src/page.tsx": { key, companion: false },

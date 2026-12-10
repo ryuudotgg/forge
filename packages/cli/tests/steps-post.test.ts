@@ -407,7 +407,7 @@ describe("install deps step", () => {
 				{ packageManager: "pnpm", path: "./project" },
 				false,
 			),
-		).resolves.toBe(SKIP);
+		).resolves.toEqual({ dependenciesInstalled: true });
 
 		expect(subprocessMocks.run).toHaveBeenCalledWith({
 			command: "pnpm",
@@ -424,6 +424,17 @@ describe("install deps step", () => {
 		expect(promptMocks.spinnerStop).toHaveBeenCalledWith(
 			"We've installed your dependencies!",
 		);
+	});
+
+	it("reports the install to the outro when the wizard confirms it", async () => {
+		promptMocks.confirm.mockResolvedValue(true);
+
+		await expect(
+			installDepsStep.execute(
+				{ packageManager: "pnpm", path: "./project" },
+				true,
+			),
+		).resolves.toEqual({ dependenciesInstalled: true });
 	});
 
 	it("warns and resolves when the install command exits non-zero (non-interactive)", async () => {
@@ -449,10 +460,12 @@ describe("install deps step", () => {
 		promptMocks.confirm.mockResolvedValue(true);
 		subprocessMocks.installOutcome.mockReturnValue("non-zero");
 
-		await installDepsStep.execute(
-			{ packageManager: "pnpm", path: "./project" },
-			true,
-		);
+		await expect(
+			installDepsStep.execute(
+				{ packageManager: "pnpm", path: "./project" },
+				true,
+			),
+		).resolves.toBe(SKIP);
 
 		expect(promptMocks.spinnerStop).toHaveBeenCalledWith(
 			"We couldn't install your dependencies.",

@@ -272,6 +272,26 @@ export type LeafTextFileContribution = {
 
 export type FileUpdate = "write-once" | "starter";
 
+export interface PlannedProjectModule {
+	readonly config: AppConfig | PackageConfig;
+	readonly key?: string;
+	readonly root: string;
+}
+
+export interface PlannedProject {
+	readonly files: ReadonlyMap<string, string>;
+	readonly modules: ReadonlyArray<PlannedProjectModule>;
+}
+
+export interface DerivedTextFileContribution {
+	readonly _tag: "DerivedTextFileContribution";
+	readonly path: string;
+	readonly render: (
+		project: PlannedProject,
+	) => Effect.Effect<string, GeneratorError>;
+	readonly update?: FileUpdate;
+}
+
 export interface StarterGroup {
 	readonly name: string;
 	readonly companion: boolean;
@@ -290,7 +310,8 @@ export type Contribution<Capability extends CapabilityId = CapabilityId> =
 	| ManagedDependenciesSurfaceContribution
 	| ManagedScriptsSurfaceContribution
 	| ModuleCapabilitiesContribution<Capability>
-	| LeafTextFileContribution;
+	| LeafTextFileContribution
+	| DerivedTextFileContribution;
 
 export function ensureAppModule(
 	moduleKey: string,
@@ -429,6 +450,7 @@ export function leafTextFile(
 		readonly mergeKind?: never;
 	},
 ): StarterGroupFile;
+
 export function leafTextFile(
 	target: TargetRef,
 	path: string | SlotPath,
@@ -439,6 +461,7 @@ export function leafTextFile(
 		readonly mergeKind: "yaml";
 	},
 ): LeafTextFileContribution;
+
 export function leafTextFile(
 	target: TargetRef,
 	path: string | SlotPath,
@@ -465,6 +488,19 @@ export function leafTextFile(
 		...(options.mergeKind === undefined
 			? {}
 			: { mergeKind: options.mergeKind }),
+	};
+}
+
+export function derivedTextFile(
+	path: string,
+	render: DerivedTextFileContribution["render"],
+	options: { readonly update?: FileUpdate } = {},
+): DerivedTextFileContribution {
+	return {
+		_tag: "DerivedTextFileContribution",
+		path,
+		render,
+		...(options.update === undefined ? {} : { update: options.update }),
 	};
 }
 

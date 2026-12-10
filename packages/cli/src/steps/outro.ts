@@ -1,6 +1,7 @@
 import { log, outro } from "@clack/prompts";
-import { packageManagerCommand } from "@ryuugg/core";
+import { firstCommands } from "@ryuugg/generators";
 import { shellArgument } from "../utils/completion";
+import { listAnd } from "../utils/list";
 import { rainbow } from "../utils/rainbow";
 import { defineStep, SKIP } from "./types";
 
@@ -13,23 +14,19 @@ const outroStep = defineStep({
 	shouldRun: () => true,
 
 	async execute(config, interactive) {
+		const path = String(config.path);
+		const commands = firstCommands(config, {
+			dependenciesInstalled: config.dependenciesInstalled === true,
+		}).map(({ command }) => `"${command}"`);
+
+		const next = `Run "cd ${shellArgument(path)}", then ${listAnd.format(commands)}, in that order. README.md explains each one.`;
 		if (interactive) {
+			log.success(next);
 			outro(`You've forged a ${rainbow("MYTHIC")} grade project!`);
 			return;
 		}
 
-		const path = String(config.path);
-		const created = `We created ${config.name} in ${path}.`;
-		if (config.installDeps !== false) {
-			log.success(created);
-			return SKIP;
-		}
-
-		const install = packageManagerCommand(config.packageManager ?? "pnpm");
-		log.success(
-			`${created} Run "cd ${shellArgument(path)}", then "${install} install" to install its dependencies.`,
-		);
-
+		log.success(`We created ${config.name} in ${path}. ${next}`);
 		return SKIP;
 	},
 });
