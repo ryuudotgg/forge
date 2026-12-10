@@ -67,11 +67,11 @@ catalogs:
 
   # ===== EFFECT =====
   effect:
-    effect: 4.1.0
-    "@effect/platform-node": 4.1.0
-    "@effect/platform-node-shared": 4.1.0
-    "@effect/tsgo": ^0.63.0
-    "@effect/vitest": 4.1.0
+    effect: 4.2.1
+    "@effect/platform-node": 4.2.1
+    "@effect/platform-node-shared": 4.2.1
+    "@effect/tsgo": ^0.76.2
+    "@effect/vitest": 4.2.1
 
 nodeLinker: hoisted
 linkWorkspacePackages: true
