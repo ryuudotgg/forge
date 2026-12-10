@@ -52,7 +52,3 @@ export function standaloneBackendsOf(
 		row._tag === "Standalone" ? [row.backend] : [],
 	);
 }
-
-export const standaloneBackendIds: ReadonlySet<string> = new Set(
-	standaloneBackendsOf(backendRows).map((backend) => backend.framework.id),
-);

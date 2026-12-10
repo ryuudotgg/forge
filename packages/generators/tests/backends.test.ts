@@ -4,7 +4,12 @@ import { describe, expect, it } from "vitest";
 import { announcedBackends } from "../src/config";
 import { defineStandaloneBackend } from "../src/frameworks/standalone-backend";
 import { standaloneBackendInPlay } from "../src/origins";
-import { backendRows, standaloneBackendIds } from "../src/registry/backends";
+import { backendRows, standaloneBackendsOf } from "../src/registry/backends";
+
+const standaloneBackendIds = standaloneBackendsOf(backendRows).map(
+	(backend) => backend.framework.id,
+);
+
 import { forgeRegistry } from "../src/registry/first-party";
 import { plannedProject } from "./planner-harness";
 

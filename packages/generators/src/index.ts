@@ -144,7 +144,6 @@ export {
 	loadAddonDefinition,
 	loadDefinitionRegistry,
 } from "./registry";
-export { standaloneBackendIds } from "./registry/backends";
 export type { RemovalBlockers } from "./registry/loader";
 export {
 	mobileAppFrameworkIds,
