@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { packageManagers, runtimes } from "@ryuugg/core";
+import { packageManagers } from "@ryuugg/core";
 import type { Platform } from "@ryuugg/generators";
 import {
 	authenticationProviders,
@@ -13,6 +13,7 @@ import {
 	mobileFrameworks,
 	nativeStyleFrameworks,
 	orms,
+	projectRuntimes,
 	rpcProviders,
 	styleFrameworks,
 	type WebAppConfig,
@@ -157,7 +158,7 @@ export const options = {
 
 	runtime: {
 		type: "string",
-		choices: environmentChoices(runtimes),
+		choices: projectRuntimes,
 		configKey: "runtime",
 	},
 

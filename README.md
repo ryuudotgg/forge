@@ -118,11 +118,11 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `name` | Project name, up to 15 characters. |
 | `slug` | Lowercase project slug, up to 15 characters. |
 | `path` | Directory for the project. |
-| `runtime` | Node.js, Bun, or Deno. |
+| `runtime` | Node.js. Bun and Deno are coming soon. |
 | `packageManager` | pnpm, npm, Yarn, or Bun. |
 | `catalogs` | Flat or scoped catalogs, requires pnpm. |
 | `linter` | Linter choice. |
-| `platforms` | Array of platform IDs: web, mobile, or desktop (unavailable). |
+| `platforms` | Array of platform IDs: web, mobile, or desktop (unavailable). Must include the platform of every framework you set. |
 | `web` | Primary web framework choice. |
 | `webName` | Primary web app name, defaults to web. |
 | `webApps` | Array of objects with name, framework, and optional client boolean and port number. |
@@ -136,7 +136,6 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `authentication` | Authentication provider choice. |
 | `authMethods` | Nonempty array of authentication method IDs, requires Better Auth. |
 | `authPlugins` | Array of authentication plugin IDs, requires Better Auth. |
-| `authenticationCustomUI` | Boolean for a custom authentication UI. |
 | `style` | Web styling framework choice. |
 | `nativeStyleFramework` | Mobile styling framework choice. |
 | `uiLibrary` | UI library ID. |

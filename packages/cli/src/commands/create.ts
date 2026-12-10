@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import { log } from "@clack/prompts";
 import { formatSchemaError } from "@ryuugg/core";
-import { webAppNamesIssue } from "@ryuugg/generators";
+import { platforms, webAppNamesIssue } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
 import { buildFlagOverrides, decodeChoice, options } from "../cli";
 import { acceptedConfigKeys, droppedValueIssue } from "../config/schema";
 import { orchestrate } from "../orchestrator";
 import { presets } from "../presets";
-import { steps } from "../steps";
+import { announcedKeyIssue, steps } from "../steps";
+import { platformsSchema } from "../steps/platforms/select";
 import {
 	firstPartyAddonIds,
 	webAppNameIssue,
@@ -18,6 +19,23 @@ import {
 import type { PartialConfig } from "../steps/types";
 import { editDistance } from "../utils/edit-distance";
 import { listOr } from "../utils/list";
+
+function withFlagPlatforms(
+	config: PartialConfig,
+	overrides: PartialConfig,
+): PartialConfig {
+	const selected = config.platforms;
+	if (!Schema.is(platformsSchema)(selected)) return config;
+
+	const missing = platforms.ids.filter(
+		(platform) =>
+			overrides[platform] !== undefined && !selected.includes(platform),
+	);
+
+	return missing.length === 0
+		? config
+		: { ...config, platforms: [...selected, ...missing] };
+}
 
 export async function runCreate(
 	values: Record<string, string | boolean | string[] | undefined>,
@@ -73,6 +91,12 @@ export async function runCreate(
 		);
 
 		for (const key of unknownKeys) {
+			const announced = announcedKeyIssue(key);
+			if (announced !== undefined) {
+				log.error(announced);
+				continue;
+			}
+
 			const alias = Object.entries(options).flatMap(([flag, option]) =>
 				flag === key && "configKey" in option && option.configKey !== key
 					? [option.configKey]
@@ -125,7 +149,11 @@ export async function runCreate(
 		initialConfig = { ...initialConfig, ...config };
 	}
 
-	initialConfig = { ...initialConfig, ...overrides };
+	initialConfig = withFlagPlatforms(
+		{ ...initialConfig, ...overrides },
+		overrides,
+	);
+
 	if (typeof initialConfig.webName === "string") {
 		const issue =
 			webAppNameRuleIssue(initialConfig.webName) ??

@@ -1,4 +1,4 @@
-import { defineRegistry } from "@ryuugg/core";
+import { defineRegistry, runtimeCommand } from "@ryuugg/core";
 import orpc, { orpcMetadata } from "../api/orpc";
 import {
 	orpcNextjsAdapters,
@@ -40,6 +40,7 @@ import {
 	linters,
 	mobileFrameworks,
 	nativeStyleFrameworks,
+	projectRuntimes,
 	rpcProviders,
 	styleFrameworks,
 	webFrameworks,
@@ -319,5 +320,15 @@ export const firstPartyCatalog = [
 		.filter((id) => !rpcProviders.available(id))
 		.map((id) =>
 			announcedCatalogEntry("addon", id, rpcProviders.label(id), "addon"),
+		),
+	...projectRuntimes.ids
+		.filter((id) => !projectRuntimes.available(id))
+		.map((id) =>
+			announcedCatalogEntry(
+				"addon",
+				`${runtimeCommand(id)}-runtime`,
+				`${projectRuntimes.label(id)} runtime`,
+				"runtime",
+			),
 		),
 ] as const satisfies ReadonlyArray<CatalogEntry>;

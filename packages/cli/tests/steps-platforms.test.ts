@@ -142,6 +142,7 @@ describe("primary web app name", () => {
 		expect(prompt?.validate("admin")).toBe(
 			"admin names both the primary web app and a secondary one.",
 		);
+
 		expect(prompt?.validate("vault")).toBeUndefined();
 	});
 
@@ -275,7 +276,34 @@ describe("platforms step", () => {
 				{ label: "Mobile", value: "mobile" },
 			],
 			required: true,
+			initialValues: [],
 		});
+	});
+
+	it("starts with the platforms of frameworks already chosen", async () => {
+		promptMocks.multiselect.mockResolvedValue(["web", "mobile"]);
+
+		await platformsStep.execute({ web: "nextjs", mobile: "expo" }, true);
+
+		expect(promptMocks.multiselect).toHaveBeenCalledWith(
+			expect.objectContaining({ initialValues: ["web", "mobile"] }),
+		);
+	});
+
+	it("asks again when the selection drops a chosen framework's platform", async () => {
+		promptMocks.multiselect
+			.mockResolvedValueOnce(["web"])
+			.mockResolvedValueOnce(["web", "mobile"]);
+
+		await expect(
+			platformsStep.execute({ web: "nextjs", mobile: "expo" }, true),
+		).resolves.toEqual(["web", "mobile"]);
+
+		expect(promptMocks.logWarn).toHaveBeenCalledWith(
+			"A mobile framework needs the Mobile platform.",
+		);
+
+		expect(promptMocks.multiselect).toHaveBeenCalledTimes(2);
 	});
 
 	it("warns and re-prompts when an unavailable platform is selected", async () => {

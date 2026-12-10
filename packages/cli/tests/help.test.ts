@@ -51,7 +51,7 @@ describe("printHelp", () => {
 				"        --no-git                       Do not initialize a Git repository.",
 				"        --name <value>                 A name for the project.",
 				"        --path <value>                 Where you want the project to be created.",
-				"        --runtime <value>              Node.js · Bun · Deno",
+				"        --runtime <value>              Node.js · Bun (soon) · Deno (soon)",
 				"        --package-manager <value>      pnpm · npm · Yarn · Bun",
 				"        --catalogs <value>             Flat · Scoped",
 				"        --linter <value>               Biome · Oxc · ESLint + Prettier (soon)",
@@ -154,7 +154,7 @@ describe("printHelp", () => {
 	it("derives choice hints with availability markers", () => {
 		const output = captureHelp().join("\n");
 
-		expect(output).toContain("Node.js · Bun · Deno");
+		expect(output).toContain("Node.js · Bun (soon) · Deno (soon)");
 		expect(output).toContain("Same app · Convex (soon) · Hono");
 		expect(output).toContain("PlanetScale · Neon · Nile · Supabase");
 	});

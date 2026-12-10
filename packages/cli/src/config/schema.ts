@@ -109,13 +109,29 @@ export function droppedValueIssue(
 	)
 		return "pnpm Catalogs need pnpm.";
 
-	if (data.desktop !== undefined) {
-		if (!platforms.available("desktop"))
-			return unsupportedMessage(platforms, ["desktop"]);
+	if (data.desktop !== undefined && !platforms.available("desktop"))
+		return unsupportedMessage(platforms, ["desktop"]);
 
-		if (Array.isArray(data.platforms) && !data.platforms.includes("desktop"))
-			return "A desktop framework needs the Desktop platform.";
-	}
+	if (Array.isArray(data.platforms))
+		for (const platform of platforms.ids)
+			if (data[platform] !== undefined && !data.platforms.includes(platform))
+				return `A ${platform} framework needs the ${platforms.label(platform)} platform.`;
+}
+
+export function withFrameworkPlatforms(
+	config: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+	const selected = config.platforms;
+	if (!Array.isArray(selected)) return config;
+
+	const missing = platforms.ids.filter(
+		(platform) =>
+			config[platform] !== undefined && !selected.includes(platform),
+	);
+
+	return missing.length === 0
+		? config
+		: { ...config, platforms: [...selected, ...missing] };
 }
 
 export function configIssue(data: Record<string, unknown>): string | undefined {

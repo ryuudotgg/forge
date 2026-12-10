@@ -89,6 +89,7 @@ export {
 	optionalAddons,
 	orms,
 	platforms,
+	projectRuntimes,
 	recommendedAddons,
 	rpcProviders,
 	styleFrameworks,

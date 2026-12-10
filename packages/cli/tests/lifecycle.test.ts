@@ -26,7 +26,7 @@ import {
 	loadProjectRegistry,
 	runPackageManagerOperation,
 } from "../src/commands/lifecycle";
-import { malformedConfigIssue } from "../src/config/schema";
+import { configIssue, malformedConfigIssue } from "../src/config/schema";
 import {
 	failingAddonRegistry,
 	planningFailures,
@@ -645,6 +645,86 @@ describe("lifecycle", () => {
 			);
 
 			expect(decodeManifest(await readJson(path)).config.backend).toBe("self");
+		});
+	});
+
+	it.each(["Bun", "Deno"])(
+		"rewrites a stored %s runtime to Node.js once",
+		async (runtime) => {
+			await withTempDir("lifecycle-announced-runtime", async (directory) => {
+				await scaffoldWebModule(directory);
+				await applyInstalledPlan(
+					directory,
+					{ slug: "acme", web: "nextjs" },
+					[tailwindInstall],
+					commandVersions,
+				);
+
+				const path = join(directory, ".forge/manifest.json");
+				const manifest = decodeManifest(await readJson(path));
+				await writeJson(path, {
+					...manifest,
+					config: { ...manifest.config, runtime },
+				});
+
+				promptMocks.logInfo.mockClear();
+				const project = await loadManagedProject(directory, "update");
+
+				expect(project.config.runtime).toBe("Node.js");
+				expect(promptMocks.logInfo).not.toHaveBeenCalled();
+
+				await applyInstalledPlan(
+					directory,
+					project.config,
+					project.manifest.installs,
+					commandVersions,
+				);
+
+				expect(decodeManifest(await readJson(path)).config.runtime).toBe(
+					"Node.js",
+				);
+
+				expect(promptMocks.logInfo.mock.calls).toEqual([
+					[
+						`We don't support ${runtime} yet, so this project's runtime is now Node.js.`,
+					],
+				]);
+
+				promptMocks.logInfo.mockClear();
+				const reloaded = await loadManagedProject(directory, "update");
+				await applyInstalledPlan(
+					directory,
+					reloaded.config,
+					reloaded.manifest.installs,
+					commandVersions,
+				);
+
+				expect(promptMocks.logInfo).not.toHaveBeenCalled();
+			});
+		},
+	);
+
+	it("adds the platform of every stored framework so older projects still validate", async () => {
+		await withTempDir("lifecycle-stored-platforms", async (directory) => {
+			await scaffoldWebModule(directory);
+			await applyInstalledPlan(
+				directory,
+				{ slug: "acme", web: "nextjs" },
+				[tailwindInstall],
+				commandVersions,
+			);
+
+			const path = join(directory, ".forge/manifest.json");
+			const manifest = decodeManifest(await readJson(path));
+			await writeJson(path, {
+				...manifest,
+				config: { ...manifest.config, platforms: ["web"], mobile: "expo" },
+			});
+
+			const project = await loadManagedProject(directory, "update");
+
+			expect(project.config.platforms).toEqual(["web", "mobile"]);
+			expect(configIssue(project.config)).toBeUndefined();
 		});
 	});
 
