@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+build/
+out/
+.turbo/
+.cache/
+.next/
+next-env.d.ts
+
+# Vercel
+.vercel/
+
+# Testing
+coverage/
+
+# Environment
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Debug
+npm-debug.log*
+
+# Misc
+.DS_Store
+Thumbs.db
+*.pem

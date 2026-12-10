@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { options } from "../src/cli";
+import { subcommands } from "../src/commands/registry";
 import { printHelp } from "../src/utils/help";
 
 const ansiPattern = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
@@ -33,7 +35,6 @@ describe("printHelp", () => {
 				"",
 				"  Commands",
 				"    forge [create]                     Forge a new project from a framework, template, and addons.",
-				"    forge init                         Adopt an existing project into Forge.",
 				"    forge update                       Reconcile your installed addons and templates.",
 				"    forge list [query]                 Browse the Forge catalog.",
 				"    forge info <id>                    Show details for a catalog entry.",
@@ -74,11 +75,6 @@ describe("printHelp", () => {
 				"        --kind <value>                 Filter the catalog by addon, framework, or template.",
 				"        --json                         Print stable version 1 JSON; fields are added only.",
 				"",
-				"  forge init options",
-				"        --dry-run                      Preview adoption without writing files.",
-				"        --reconcile                    Reconcile the project immediately after adoption.",
-				"        --yes                          Accept detected defaults and proposed module mappings.",
-				"",
 				"  forge add/remove/update options",
 				"        --keep-user                    Keep your values when resolving conflicts.",
 				"        --accept-forge                 Take Forge's values when resolving conflicts.",
@@ -102,8 +98,10 @@ describe("printHelp", () => {
 
 	it("documents every option as a long flag", () => {
 		const output = captureHelp().join("\n");
-		for (const key of Object.keys(options))
+		for (const key of Object.keys(options).filter((key) => key !== "dry-run"))
 			expect(output).toContain(`--${key}`);
+
+		expect(output).not.toContain("--dry-run");
 	});
 
 	it("aligns the description column across commands and flags", () => {
@@ -156,5 +154,25 @@ describe("printHelp", () => {
 		expect(output).toContain("Node.js · Bun (soon) · Deno (soon)");
 		expect(output).toContain("Same app · Convex (soon) · Hono");
 		expect(output).toContain("PlanetScale · Neon · Nile · Supabase");
+	});
+
+	it("lists the registry's commands in the README and offers no adoption", () => {
+		const readme = readFileSync(
+			new URL("../../../README.md", import.meta.url),
+			"utf-8",
+		);
+
+		const table = readme.split("### Commands\n")[1]?.split("\n### ")[0];
+		const documented = Array.from(
+			table?.matchAll(/^\| `forge(?:` \(`| )(\w+)/gm) ?? [],
+			(match) => match[1],
+		);
+
+		expect(new Set(documented)).toEqual(new Set(Object.keys(subcommands)));
+		expect(documented).toHaveLength(Object.keys(subcommands).length);
+
+		for (const text of [readme, captureHelp().join("\n")])
+			for (const pattern of [/\bforge init\b/, /--reconcile/, /\badopt/i])
+				expect(text).not.toMatch(pattern);
 	});
 });

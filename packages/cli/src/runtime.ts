@@ -10,9 +10,8 @@ import {
 	Option,
 } from "effect";
 import { version } from "../package.json" with { type: "json" };
-import { AdoptionDetector } from "./commands/adoption";
 
-export const cliLayer = Layer.mergeAll(CoreLive, AdoptionDetector.Default).pipe(
+export const cliLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version })),
 	Layer.provideMerge(NodeServices.layer),
 );

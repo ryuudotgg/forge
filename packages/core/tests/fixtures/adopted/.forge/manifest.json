@@ -1,0 +1,709 @@
+{
+  "schemaVersion": 1,
+  "config": {
+    "name": "acme",
+    "slug": "acme",
+    "path": ".",
+    "runtime": "Node.js",
+    "packageManager": "pnpm",
+    "catalogs": "flat",
+    "platforms": [
+      "web"
+    ],
+    "web": "nextjs",
+    "webApps": [
+      {
+        "name": "legacy-console",
+        "framework": "nextjs",
+        "port": 3002
+      }
+    ],
+    "backend": "self",
+    "style": "tailwind",
+    "uiLibrary": "base-ui"
+  },
+  "installs": [
+    {
+      "definitionId": "root",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ],
+      "versions": [
+        {
+          "name": "@acme/tsconfig",
+          "section": "devDependencies",
+          "specifier": "workspace:*",
+          "version": "workspace:*",
+          "root": "apps/web"
+        },
+        {
+          "name": "typescript",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "7.0.2",
+          "root": "apps/web"
+        },
+        {
+          "name": "@acme/tsconfig",
+          "section": "devDependencies",
+          "specifier": "workspace:*",
+          "version": "workspace:*",
+          "root": "packages/ui"
+        },
+        {
+          "name": "typescript",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "7.0.2",
+          "root": "packages/ui"
+        },
+        {
+          "name": "@acme/tsconfig",
+          "section": "devDependencies",
+          "specifier": "workspace:*",
+          "version": "workspace:*",
+          "root": "sites/admin"
+        },
+        {
+          "name": "typescript",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "7.0.2",
+          "root": "sites/admin"
+        }
+      ]
+    },
+    {
+      "definitionId": "pnpm",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "typescript",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "gitignore",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "ui",
+      "targets": [
+        {
+          "kind": "module",
+          "moduleId": "bpioc"
+        },
+        {
+          "kind": "module",
+          "moduleId": "rzcuc"
+        }
+      ],
+      "versions": [
+        {
+          "name": "next-themes",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^0.4.6",
+          "root": "apps/web"
+        },
+        {
+          "name": "react",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "apps/web"
+        },
+        {
+          "name": "react-dom",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "apps/web"
+        },
+        {
+          "name": "zod",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^4.3.6",
+          "root": "apps/web"
+        },
+        {
+          "name": "@acme/tsconfig",
+          "section": "devDependencies",
+          "specifier": "workspace:*",
+          "version": "workspace:*",
+          "root": "apps/web"
+        },
+        {
+          "name": "@tailwindcss/postcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "apps/web"
+        },
+        {
+          "name": "@types/node",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^26.0.0",
+          "root": "apps/web"
+        },
+        {
+          "name": "@types/react",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.14",
+          "root": "apps/web"
+        },
+        {
+          "name": "@types/react-dom",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.3",
+          "root": "apps/web"
+        },
+        {
+          "name": "tailwindcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "apps/web"
+        },
+        {
+          "name": "typescript",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "7.0.2",
+          "root": "apps/web"
+        },
+        {
+          "name": "@base-ui/react",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^1.5.0",
+          "root": "packages/ui"
+        },
+        {
+          "name": "class-variance-authority",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^0.7.1",
+          "root": "packages/ui"
+        },
+        {
+          "name": "cn",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^0.5.0",
+          "root": "packages/ui"
+        },
+        {
+          "name": "input-otp",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^1.4.2",
+          "root": "packages/ui"
+        },
+        {
+          "name": "next-themes",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^0.4.6",
+          "root": "packages/ui"
+        },
+        {
+          "name": "react",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "packages/ui"
+        },
+        {
+          "name": "react-dom",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "packages/ui"
+        },
+        {
+          "name": "sonner",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^2.0.7",
+          "root": "packages/ui"
+        },
+        {
+          "name": "tw-animate-css",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^1.4.0",
+          "root": "packages/ui"
+        },
+        {
+          "name": "zod",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^4.3.6",
+          "root": "packages/ui"
+        },
+        {
+          "name": "@acme/tsconfig",
+          "section": "devDependencies",
+          "specifier": "workspace:*",
+          "version": "workspace:*",
+          "root": "packages/ui"
+        },
+        {
+          "name": "@tailwindcss/postcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "packages/ui"
+        },
+        {
+          "name": "@types/node",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^26.0.0",
+          "root": "packages/ui"
+        },
+        {
+          "name": "@types/react",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.14",
+          "root": "packages/ui"
+        },
+        {
+          "name": "@types/react-dom",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.3",
+          "root": "packages/ui"
+        },
+        {
+          "name": "shadcn",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.0",
+          "root": "packages/ui"
+        },
+        {
+          "name": "tailwindcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "packages/ui"
+        },
+        {
+          "name": "typescript",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "7.0.2",
+          "root": "packages/ui"
+        },
+        {
+          "name": "next-themes",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^0.4.6",
+          "root": "sites/admin"
+        },
+        {
+          "name": "react",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "sites/admin"
+        },
+        {
+          "name": "react-dom",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "sites/admin"
+        },
+        {
+          "name": "zod",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^4.3.6",
+          "root": "sites/admin"
+        },
+        {
+          "name": "@acme/tsconfig",
+          "section": "devDependencies",
+          "specifier": "workspace:*",
+          "version": "workspace:*",
+          "root": "sites/admin"
+        },
+        {
+          "name": "@tailwindcss/postcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "sites/admin"
+        },
+        {
+          "name": "@types/node",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^26.0.0",
+          "root": "sites/admin"
+        },
+        {
+          "name": "@types/react",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.14",
+          "root": "sites/admin"
+        },
+        {
+          "name": "@types/react-dom",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.3",
+          "root": "sites/admin"
+        },
+        {
+          "name": "tailwindcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "sites/admin"
+        },
+        {
+          "name": "typescript",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "7.0.2",
+          "root": "sites/admin"
+        }
+      ]
+    },
+    {
+      "definitionId": "tailwind",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ],
+      "versions": [
+        {
+          "name": "next-themes",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^0.4.6",
+          "root": "apps/web"
+        },
+        {
+          "name": "react",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "apps/web"
+        },
+        {
+          "name": "react-dom",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "apps/web"
+        },
+        {
+          "name": "zod",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^4.3.6",
+          "root": "apps/web"
+        },
+        {
+          "name": "@acme/tsconfig",
+          "section": "devDependencies",
+          "specifier": "workspace:*",
+          "version": "workspace:*",
+          "root": "apps/web"
+        },
+        {
+          "name": "@tailwindcss/postcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "apps/web"
+        },
+        {
+          "name": "@types/node",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^26.0.0",
+          "root": "apps/web"
+        },
+        {
+          "name": "@types/react",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.14",
+          "root": "apps/web"
+        },
+        {
+          "name": "@types/react-dom",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.3",
+          "root": "apps/web"
+        },
+        {
+          "name": "tailwindcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "apps/web"
+        },
+        {
+          "name": "typescript",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "7.0.2",
+          "root": "apps/web"
+        },
+        {
+          "name": "@base-ui/react",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^1.5.0",
+          "root": "packages/ui"
+        },
+        {
+          "name": "class-variance-authority",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^0.7.1",
+          "root": "packages/ui"
+        },
+        {
+          "name": "cn",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^0.5.0",
+          "root": "packages/ui"
+        },
+        {
+          "name": "input-otp",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^1.4.2",
+          "root": "packages/ui"
+        },
+        {
+          "name": "next-themes",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^0.4.6",
+          "root": "packages/ui"
+        },
+        {
+          "name": "react",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "packages/ui"
+        },
+        {
+          "name": "react-dom",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "packages/ui"
+        },
+        {
+          "name": "sonner",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^2.0.7",
+          "root": "packages/ui"
+        },
+        {
+          "name": "tw-animate-css",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^1.4.0",
+          "root": "packages/ui"
+        },
+        {
+          "name": "zod",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^4.3.6",
+          "root": "packages/ui"
+        },
+        {
+          "name": "@acme/tsconfig",
+          "section": "devDependencies",
+          "specifier": "workspace:*",
+          "version": "workspace:*",
+          "root": "packages/ui"
+        },
+        {
+          "name": "@tailwindcss/postcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "packages/ui"
+        },
+        {
+          "name": "@types/node",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^26.0.0",
+          "root": "packages/ui"
+        },
+        {
+          "name": "@types/react",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.14",
+          "root": "packages/ui"
+        },
+        {
+          "name": "@types/react-dom",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.3",
+          "root": "packages/ui"
+        },
+        {
+          "name": "shadcn",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.0",
+          "root": "packages/ui"
+        },
+        {
+          "name": "tailwindcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "packages/ui"
+        },
+        {
+          "name": "typescript",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "7.0.2",
+          "root": "packages/ui"
+        },
+        {
+          "name": "next-themes",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^0.4.6",
+          "root": "sites/admin"
+        },
+        {
+          "name": "react",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "sites/admin"
+        },
+        {
+          "name": "react-dom",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.5",
+          "root": "sites/admin"
+        },
+        {
+          "name": "zod",
+          "section": "dependencies",
+          "specifier": "catalog:",
+          "version": "^4.3.6",
+          "root": "sites/admin"
+        },
+        {
+          "name": "@acme/tsconfig",
+          "section": "devDependencies",
+          "specifier": "workspace:*",
+          "version": "workspace:*",
+          "root": "sites/admin"
+        },
+        {
+          "name": "@tailwindcss/postcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "sites/admin"
+        },
+        {
+          "name": "@types/node",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^26.0.0",
+          "root": "sites/admin"
+        },
+        {
+          "name": "@types/react",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.14",
+          "root": "sites/admin"
+        },
+        {
+          "name": "@types/react-dom",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^19.2.3",
+          "root": "sites/admin"
+        },
+        {
+          "name": "tailwindcss",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "^4.2.2",
+          "root": "sites/admin"
+        },
+        {
+          "name": "typescript",
+          "section": "devDependencies",
+          "specifier": "catalog:",
+          "version": "7.0.2",
+          "root": "sites/admin"
+        }
+      ]
+    }
+  ],
+  "modules": {
+    "bpioc": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "root": "apps/web"
+    },
+    "ucgfp": {
+      "definitionIds": [
+        "ui"
+      ],
+      "root": "packages/ui"
+    },
+    "rzcuc": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "root": "sites/admin"
+    }
+  },
+  "cliVersion": "0.0.0"
+}

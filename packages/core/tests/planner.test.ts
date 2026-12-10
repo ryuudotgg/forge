@@ -11,7 +11,6 @@ import {
 	ConfigStore,
 	CoreLive,
 	type DefinitionRegistry,
-	type Dependency,
 	type DiscoveredModule,
 	defineAdapter,
 	defineAddon,
@@ -49,10 +48,7 @@ import {
 	surfaceText,
 	templateModuleTarget,
 } from "../src/index";
-import {
-	mergeInstallRecords,
-	retargetAdoptedContribution,
-} from "../src/planner";
+import { retargetAdoptedContribution } from "../src/planner";
 import { readJson, withTempDir, writeJson, writeText } from "./harness";
 
 interface TestConfig extends Record<string, unknown> {
@@ -1253,35 +1249,6 @@ describe("planner", () => {
 		).toMatchObject({
 			target: { _tag: "ResolvedModuleTarget", moduleId: "adopted-web" },
 		});
-	});
-
-	it("merges captured install versions without duplicates", () => {
-		const drizzle = {
-			name: "drizzle-orm",
-			root: "packages/db",
-			section: "dependencies",
-			specifier: "1.0.0",
-		} satisfies NonNullable<InstallRecord["versions"]>[number];
-
-		const kit = {
-			name: "drizzle-kit",
-			root: "packages/db",
-			section: "devDependencies",
-			specifier: "1.0.0",
-		} satisfies NonNullable<InstallRecord["versions"]>[number];
-
-		expect(
-			mergeInstallRecords([
-				{ definitionId: "drizzle", targets: [], versions: [drizzle] },
-				{ definitionId: "drizzle", targets: [], versions: [drizzle, kit] },
-			]),
-		).toEqual([
-			{
-				definitionId: "drizzle",
-				targets: [],
-				versions: [drizzle, kit],
-			},
-		]);
 	});
 
 	it("refuses to plan over a manifest that lists third party registries", async () => {
@@ -4797,118 +4764,6 @@ describe("planner", () => {
 
 			expect(error?.message).toBe("Target Module Missing");
 			expect(error?.path).toBe("decor");
-		});
-	});
-
-	it("attributes dependency names in create and installed plans", async () => {
-		await withTempDir("planner-dependency-names", async (directory) => {
-			const ui = defineAddon<TestConfig>({
-				id: "ui",
-				name: "UI",
-				version: "0.1.0",
-				category: "ui",
-				exclusive: false,
-				targetMode: "single",
-				when: (config) => config.style === "tailwind",
-				contribute: () => [
-					surfaceDependencies(projectTarget(), "rootPackageJson", [
-						{
-							name: "tailwindcss",
-							version: "^4.0.0",
-							type: "devDependencies",
-						},
-					]),
-				],
-			});
-
-			const tailwind = defineAddon<TestConfig>({
-				id: "tailwind",
-				name: "Tailwind",
-				version: "0.1.0",
-				category: "style",
-				exclusive: false,
-				dependencies: [{ id: "ui", type: "addon" }],
-				targetMode: "single",
-				when: (config) => config.style === "tailwind",
-				contribute: () => [],
-			});
-
-			const drizzle = defineAddon<TestConfig>({
-				id: "drizzle",
-				name: "Drizzle",
-				version: "0.1.0",
-				category: "orm",
-				exclusive: false,
-				targetMode: "single",
-				when: (config) => config.orm === "a",
-				contribute: ({ config }) => {
-					const driverDependencies: ReadonlyArray<Dependency> =
-						config.database === "postgres"
-							? [
-									{
-										name: "postgres",
-										version: "^3.0.0",
-										type: "dependencies",
-									},
-								]
-							: [];
-
-					return [
-						surfaceDependencies(projectTarget(), "rootPackageJson", [
-							{
-								name: "drizzle-orm",
-								version: "^1.0.0",
-								type: "dependencies",
-							},
-							{
-								name: "drizzle-kit",
-								version: "^1.0.0",
-								type: "devDependencies",
-							},
-							...driverDependencies,
-						]),
-					];
-				},
-			});
-
-			const registry = defineRegistry({
-				frameworks: [],
-				templates: [],
-				addons: [drizzle, ui, tailwind],
-			});
-
-			const plannedConfig: TestConfig = {
-				database: "postgres",
-				orm: "a",
-				style: "tailwind",
-			};
-
-			const createPlan = await Effect.runPromise(
-				planCreateEffect(directory, plannedConfig, registry),
-			);
-
-			const installedPlan = await Effect.runPromise(
-				planInstalledEffect(
-					directory,
-					plannedConfig,
-					[
-						{ definitionId: "drizzle", targets: [{ kind: "project" }] },
-						{ definitionId: "tailwind", targets: [{ kind: "project" }] },
-					],
-					registry,
-				),
-			);
-
-			for (const plan of [createPlan, installedPlan]) {
-				expect(plan.dependencyNames.drizzle).toEqual([
-					"drizzle-kit",
-					"drizzle-orm",
-					"postgres",
-				]);
-
-				expect(plan.dependencyNames.tailwind).toEqual(["tailwindcss"]);
-				expect(new Set(plan.dependencyNames.unknown)).toEqual(new Set());
-			}
 		});
 	});
 

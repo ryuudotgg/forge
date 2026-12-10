@@ -1,0 +1,12 @@
+{
+  "packageType": "library",
+  "template": { "id": "ui", "version": 1 },
+  "capabilities": ["react", "ui", "tailwind"],
+  "slots": {
+    "globalsCss": "src/styles/globals.css",
+    "utils": "src/lib/utils.ts",
+    "postcssConfig": "postcss.config.mjs"
+  },
+  "type": "package",
+  "id": "ucgfp"
+}

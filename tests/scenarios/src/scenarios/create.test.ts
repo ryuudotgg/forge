@@ -822,7 +822,7 @@ describe("create", () => {
 
 			expect(result.exitCode).not.toBe(0);
 			expect(output).toContain(
-				'"./project" already holds package.json. Pick a new or empty directory, or run forge init inside it to adopt your project.',
+				'"./project" already holds package.json. Pick a new or empty directory.',
 			);
 
 			expect(output).not.toMatch(

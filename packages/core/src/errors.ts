@@ -531,7 +531,7 @@ const stateMessages = {
 	"manifest-write-failed": () => "Manifest Write Failed",
 	"lockfile-read-failed": () => "Lockfile Read Failed",
 	"lockfile-missing": () =>
-		"This project's .forge/lock.json is missing, so Forge can't tell which files it manages. Restore it from version control, or delete the .forge directory and run forge init to adopt the project again.",
+		"This project's .forge/lock.json is missing, so Forge can't tell which files it manages. Restore it from version control.",
 	"lockfile-directory-failed": () => "Lockfile Directory Failed",
 	"lockfile-write-failed": () => "Lockfile Write Failed",
 	"base-hash-invalid": () => "Invalid Base Hash",

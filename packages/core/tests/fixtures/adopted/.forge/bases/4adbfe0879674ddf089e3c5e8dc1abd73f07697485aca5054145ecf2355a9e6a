@@ -1,0 +1,21 @@
+{
+  "name": "acme",
+  "private": true,
+  "scripts": {
+    "build": "turbo run build",
+    "check:ws": "sherif",
+    "dev": "turbo run dev",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "@acme/tsconfig": "workspace:*",
+    "sherif": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": "26.13.0",
+    "pnpm": "^12.23.0"
+  }
+}

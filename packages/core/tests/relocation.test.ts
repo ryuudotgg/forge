@@ -3,7 +3,6 @@ import type { DiscoveredModule, Lockfile, Manifest } from "../src/index";
 import {
 	moveModules,
 	relocateArtifactId,
-	relocateInstalls,
 	relocateLockfile,
 	relocatePath,
 	retainedModuleArtifacts,
@@ -232,35 +231,6 @@ describe("root relocation", () => {
 		expect(sourcePath("apps/vault/src/page.tsx", [])).toBe(
 			"apps/vault/src/page.tsx",
 		);
-	});
-
-	it("relocates install version roots without changing target ids", () => {
-		const installs: Manifest["installs"] = [
-			{
-				definitionId: "nextjs/base",
-				targets: [{ kind: "module", moduleId: "abcde" }],
-				versions: [
-					{
-						root: "apps/web",
-						name: "next",
-						section: "dependencies",
-						specifier: "latest",
-						version: "16.0.0",
-					},
-				],
-			},
-			{ definitionId: "root", targets: [{ kind: "project" }] },
-		];
-
-		expect(relocateInstalls(installs, changes)).toEqual([
-			{
-				...installs[0],
-				versions: [{ ...installs[0]?.versions?.[0], root: "apps/vault" }],
-			},
-			installs[1],
-		]);
-
-		expect(installs[0]?.versions?.[0]?.root).toBe("apps/web");
 	});
 });
 

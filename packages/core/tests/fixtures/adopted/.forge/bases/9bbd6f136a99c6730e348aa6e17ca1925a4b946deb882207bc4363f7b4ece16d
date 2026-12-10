@@ -1,0 +1,29 @@
+# acme
+
+## Apps
+
+- `apps/admin` runs Next.js at http://localhost:3002.
+- `apps/web` runs Next.js at http://localhost:3000.
+
+## Packages
+
+- `packages/ui` holds `@acme/ui`.
+
+## First commands
+
+Run these from the project root, in order:
+
+1. `pnpm install` installs the dependencies.
+2. `pnpm dev` starts every app in development.
+
+## Other commands
+
+- `pnpm typecheck` checks types across the workspace.
+- `pnpm check:ws` checks that the workspace packages agree with each other.
+- `pnpm build` builds every app and package.
+
+## Keeping it current
+
+Forge manages this project. Run `forge update` to bring the files it generated up to date, and commit the `.forge` directory and every `forge.json` file, since they record what Forge generated.
+
+Forge rewrites this README as the project changes until you edit it. After that, it leaves the file to you.

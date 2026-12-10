@@ -23,8 +23,6 @@ export const pathSchema = Schema.Trim.pipe(
 	),
 );
 
-export type PathTarget = "new" | "existing";
-
 const shownEntryLimit = 3;
 
 function readEntries(path: string) {
@@ -67,10 +65,10 @@ export function occupiedTargetIssue(path: string): string | undefined {
 				]
 			: entries;
 
-	return `${target} already holds ${listAnd.format(shown)}. Pick a new or empty directory, or run forge init inside it to adopt your project.`;
+	return `${target} already holds ${listAnd.format(shown)}. Pick a new or empty directory.`;
 }
 
-function pathIssue(value: unknown, target: PathTarget) {
+function pathIssue(value: unknown) {
 	const result = Schema.decodeUnknownResult(pathSchema)(value);
 	if (Result.isFailure(result))
 		return (
@@ -78,61 +76,57 @@ function pathIssue(value: unknown, target: PathTarget) {
 			"You need to provide a valid path."
 		);
 
-	if (target === "new") return occupiedTargetIssue(result.success);
+	return occupiedTargetIssue(result.success);
 }
 
-export function createPathStep(target: PathTarget) {
-	return defineStep<string>({
-		id: "path",
-		group: "project",
-		schema: pathSchema,
-		configKey: "path",
+const pathStep = defineStep<string>({
+	id: "path",
+	group: "project",
+	schema: pathSchema,
+	configKey: "path",
 
-		dependencies: ["name"],
+	dependencies: ["name"],
 
-		shouldRun: () => true,
+	shouldRun: () => true,
 
-		validate(value) {
-			const issue = pathIssue(value, target);
-			if (issue === undefined) return;
+	validate(value) {
+		const issue = pathIssue(value);
+		if (issue === undefined) return;
 
-			log.error(issue);
-			process.exit(1);
-		},
+		log.error(issue);
+		process.exit(1);
+	},
 
-		async execute(config, interactive) {
-			const slug = config.slug ?? "my-app";
-			if (!interactive) {
-				const value = config.path ?? `./${slug}`;
+	async execute(config, interactive) {
+		const slug = config.slug ?? "my-app";
+		if (!interactive) {
+			const value = config.path ?? `./${slug}`;
 
-				const result = Schema.decodeResult(pathSchema)(value);
-				if (Result.isFailure(result)) return SKIP;
+			const result = Schema.decodeResult(pathSchema)(value);
+			if (Result.isFailure(result)) return SKIP;
 
-				const issue =
-					target === "new" ? occupiedTargetIssue(result.success) : undefined;
-
-				if (issue !== undefined) {
-					log.error(issue);
-					process.exit(1);
-				}
-
-				return result.success;
+			const issue = occupiedTargetIssue(result.success);
+			if (issue !== undefined) {
+				log.error(issue);
+				process.exit(1);
 			}
 
-			const defaultValue = `./${slug}`;
+			return result.success;
+		}
 
-			const path = await text({
-				message: "Where do you want us to create your project?",
-				defaultValue,
-				placeholder: defaultValue,
-				validate: (value) => pathIssue(value || defaultValue, target),
-			});
+		const defaultValue = `./${slug}`;
 
-			if (isCancel(path)) cancel();
+		const path = await text({
+			message: "Where do you want us to create your project?",
+			defaultValue,
+			placeholder: defaultValue,
+			validate: (value) => pathIssue(value || defaultValue),
+		});
 
-			return path;
-		},
-	});
-}
+		if (isCancel(path)) cancel();
 
-export default createPathStep("new");
+		return path;
+	},
+});
+
+export default pathStep;

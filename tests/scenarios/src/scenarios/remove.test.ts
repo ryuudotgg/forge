@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import {
 	appendFile,
-	mkdir,
 	readdir,
 	readFile,
 	rename,
@@ -18,6 +17,7 @@ import {
 } from "@ryuugg/generators";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
+import { createAdoptedProject } from "../utils/adopted";
 import {
 	addAddon,
 	createProject,
@@ -276,62 +276,8 @@ describe("remove", () => {
 		await withScenarioWorkspace(
 			"remove-adopted-secondary",
 			async (workspace) => {
-				await createProject(workspace, {
-					packageManager: "pnpm",
-					style: "tailwind",
-					web: "nextjs",
-					webApps: [{ name: "admin", framework: "nextjs" }],
-				});
-
-				const adoptedRoot = join(workspace.projectRoot, "sites/admin");
-				await mkdir(join(workspace.projectRoot, "sites"));
-				await rename(join(workspace.projectRoot, "apps/admin"), adoptedRoot);
-
-				const packagePath = join(adoptedRoot, "package.json");
-				const appPackage = await readJson<PackageJson>(packagePath);
-				await writeFile(
-					packagePath,
-					JSON.stringify({ ...appPackage, name: "legacy-console" }),
-				);
-
-				const workspacePath = join(
-					workspace.projectRoot,
-					"pnpm-workspace.yaml",
-				);
-
-				const workspaceConfig = await readFile(workspacePath, "utf-8");
-				await writeFile(
-					workspacePath,
-					workspaceConfig.replace("packages:\n", "packages:\n  - 'sites/*'\n"),
-				);
-
-				await rm(join(workspace.projectRoot, ".forge"), { recursive: true });
-				await rm(join(workspace.projectRoot, "apps/web/forge.json"));
-				await rm(join(workspace.projectRoot, "packages/ui/forge.json"));
-				await rm(join(adoptedRoot, "forge.json"));
-
-				const initConfigPath = join(workspace.workspaceRoot, "forge.init.json");
-				await writeJson(initConfigPath, {
-					name: "acme",
-					slug: "acme",
-					path: ".",
-					packageManager: "pnpm",
-					platforms: ["web"],
-					runtime: "Node.js",
-					style: "tailwind",
-					web: "nextjs",
-					modules: [
-						{ kind: "web-app", root: "sites/admin" },
-						{ kind: "web-app", root: "apps/web" },
-						{ kind: "ui", root: "packages/ui" },
-					],
-				});
-
-				await runForge(
-					workspace.projectRoot,
-					["init", "--config", initConfigPath, "--no-install"],
-					{ workspaceRoot: workspace.workspaceRoot },
-				);
+				const { adoptedRoot, packagePath, workspacePath } =
+					await createAdoptedProject(workspace);
 
 				const adopted = await treeHashes(workspace.projectRoot);
 				const forced = await tryRunForge(

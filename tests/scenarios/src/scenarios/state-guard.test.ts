@@ -56,7 +56,6 @@ describe("state guard", () => {
 				["remove", installedAddon.definitionId],
 				["update"],
 				["list"],
-				["init"],
 			]) {
 				const result = await tryRunForge(workspace.projectRoot, args, {
 					workspaceRoot: workspace.workspaceRoot,
