@@ -208,10 +208,10 @@ catalogs:
       specifier: 1.16.1
       version: 1.16.1
     '@polar-sh/better-auth':
-      specifier: ^2.0.1
+      specifier: ^2.2.0
       version: 2.2.0
     '@polar-sh/sdk':
-      specifier: ^1.0.2
+      specifier: ^1.6.0
       version: 1.6.0
     '@t3-oss/env-core':
       specifier: ^0.13.11

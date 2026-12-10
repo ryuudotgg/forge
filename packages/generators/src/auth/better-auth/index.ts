@@ -27,7 +27,7 @@ import {
 } from "../../origins";
 import { pmDlx, resolvePackageManager } from "../../pm";
 import type { FirstPartyAddonMetadata } from "../../registry/types";
-import { catalogRef } from "../../versions";
+import { catalogRef, typesNodeRef } from "../../versions";
 import { webAppInstances } from "../../web-apps";
 import {
 	authEmailMethods,
@@ -72,7 +72,7 @@ const betterAuthAddon = defineAddon<ForgeConfig, "better-auth">({
 	targetMode: "single",
 	target: isApiHostModule,
 	when: (config) => config.authentication === "better-auth",
-	contribute: ({ config, frameworks }) => {
+	contribute: ({ commandVersions, config, frameworks }) => {
 		const slug = config.slug ?? "my-app";
 
 		if (config.orm === undefined)
@@ -176,7 +176,7 @@ const betterAuthAddon = defineAddon<ForgeConfig, "better-auth">({
 					version: "workspace:*",
 					type: "devDependencies",
 				},
-				{ ...deps.typesNode, type: "devDependencies" },
+				{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 				{ ...deps.typescript, type: "devDependencies" },
 			]),
 

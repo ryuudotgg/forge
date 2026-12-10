@@ -1,8 +1,10 @@
 import type { ForgeConfig } from "../config";
 import { resolvePackageManager } from "../pm";
+import {
+	effectCoreLastPublished,
+	lightningcssReactNativeCssCompiles,
+} from "../versions";
 
-const lightningcssReactNativeCssCompiles = "1.30.1";
-const effectCoreLastPublished = "4.0.0-rc.113";
 export function packageOverrides(
 	config: ForgeConfig,
 ): Readonly<Record<string, string>> {

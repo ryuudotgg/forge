@@ -1,6 +1,7 @@
 import { formatJsonPath } from "./json";
 import type { LineMergeConflict, LineMergeResult } from "./lines";
 import type { MergeConflictResolution, MergeConflictResolver } from "./types";
+import { ruleOnVersion, type VersionPaths } from "./version";
 
 type Item<Value> =
 	| { readonly kind: "text"; readonly line: string }
@@ -27,10 +28,18 @@ type Body =
 	  }
 	| { readonly kind: "opaque"; readonly lines: string[] };
 
+export interface MergeYamlOptions {
+	readonly resolution?: MergeConflictResolution;
+	readonly resolveConflict?: MergeConflictResolver;
+	readonly syntheticBase?: boolean;
+	readonly versionPaths?: VersionPaths;
+}
+
 interface MergeContext {
 	readonly resolution?: MergeConflictResolution;
 	readonly resolveConflict?: MergeConflictResolver;
 	readonly syntheticBase: boolean;
+	readonly versionPaths?: VersionPaths;
 	readonly conflicts: LineMergeConflict[];
 	readonly indentations: ReadonlyMap<number, string>;
 }
@@ -594,12 +603,33 @@ function mergeEntry(
 			: indentEntry(merged, indentation);
 	}
 
+	const baseScalar = scalarOf(base);
 	const currentScalar = scalarOf(current);
+	const incomingScalar = scalarOf(incoming);
+	if (
+		currentScalar !== undefined &&
+		incomingScalar !== undefined &&
+		context.versionPaths?.(path) === true
+	) {
+		const ruling = ruleOnVersion(
+			baseScalar === undefined ? undefined : normalizeValue(baseScalar.value),
+			normalizeValue(currentScalar.value),
+			normalizeValue(incomingScalar.value),
+		);
+
+		if (ruling === "keep-project") return currentScalar;
+		if (ruling === "take-floor")
+			return indentEntry(
+				withUserComment(incomingScalar, currentScalar),
+				indentation,
+			);
+	}
+
 	const merged = mergeScalar(
 		label,
-		scalarOf(base),
+		baseScalar,
 		currentScalar,
-		scalarOf(incoming),
+		incomingScalar,
 		(entry) => normalizeValue(entry.value),
 		(entry) => entry.value,
 		context,
@@ -769,9 +799,7 @@ export function threeWayMergeYaml(
 	base: string,
 	current: string,
 	incoming: string,
-	resolution?: MergeConflictResolution,
-	resolveConflict?: MergeConflictResolver,
-	syntheticBase = false,
+	options: MergeYamlOptions = {},
 ): LineMergeResult | undefined {
 	const baseItems = parseDocument(base);
 	const currentItems = parseDocument(current);
@@ -784,9 +812,10 @@ export function threeWayMergeYaml(
 		return undefined;
 
 	const context: MergeContext = {
-		resolution,
-		resolveConflict,
-		syntheticBase,
+		resolution: options.resolution,
+		resolveConflict: options.resolveConflict,
+		syntheticBase: options.syntheticBase ?? false,
+		versionPaths: options.versionPaths,
 		conflicts: [],
 		indentations: depthIndentations(currentItems),
 	};

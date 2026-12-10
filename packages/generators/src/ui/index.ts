@@ -10,7 +10,7 @@ import type { ForgeConfig } from "../config";
 import { deps } from "../deps";
 import { pmDlx, resolvePackageManager } from "../pm";
 import type { FirstPartyAddonMetadata } from "../registry/types";
-import { catalogRef } from "../versions";
+import { catalogRef, typesNodeRef } from "../versions";
 import { renderUiTemplate } from "./shared";
 import { hasUiPackage } from "./web";
 
@@ -23,7 +23,7 @@ const ui = defineAddon<ForgeConfig, "ui">({
 	dependencies: [{ id: "typescript", type: "addon" }],
 	targetMode: "multiple",
 	when: hasUiPackage,
-	contribute: ({ config }) => {
+	contribute: ({ commandVersions, config }) => {
 		const slug = config.slug ?? "my-app";
 		const pm = resolvePackageManager(config);
 
@@ -78,7 +78,7 @@ const ui = defineAddon<ForgeConfig, "ui">({
 				version: "workspace:*",
 				type: "devDependencies",
 			},
-			{ ...deps.typesNode, type: "devDependencies" },
+			{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 			{ ...deps.typesReact, type: "devDependencies" },
 			{ ...deps.typesReactDom, type: "devDependencies" },
 			{ ...deps.typescript, type: "devDependencies" },

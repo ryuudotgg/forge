@@ -30,6 +30,11 @@ import {
 	threeWayMergeSections,
 } from "./merge/lines";
 import type { MergeConflictResolution } from "./merge/types";
+import {
+	dependencyVersionPath,
+	pnpmCatalogPath,
+	type VersionPaths,
+} from "./merge/version";
 import { threeWayMergeYaml } from "./merge/yaml";
 import {
 	artifactFilePath,
@@ -57,6 +62,14 @@ import {
 	State,
 	SURFACE_MERGE_SEMANTICS_VERSION,
 } from "./state";
+
+function versionPathsFor(path: string): VersionPaths | undefined {
+	const name = basename(path);
+	if (name === "pnpm-workspace.yaml") return pnpmCatalogPath;
+	if (name === "package.json") return dependencyVersionPath;
+
+	return undefined;
+}
 
 export interface PlannedWrite {
 	readonly artifactId?: string;
@@ -841,14 +854,12 @@ const makeApply = Effect.gen(function* () {
 						detail: `Managed YAML Parse Failed: ${path} (${document})`,
 					});
 
-			const merged = threeWayMergeYaml(
-				base,
-				current,
-				incoming,
+			const merged = threeWayMergeYaml(base, current, incoming, {
 				resolution,
 				resolveConflict,
 				syntheticBase,
-			);
+				versionPaths: versionPathsFor(path),
+			});
 
 			if (merged === undefined)
 				return yield* new ApplyError({ path, reason: "managed-file-modified" });
@@ -886,6 +897,7 @@ const makeApply = Effect.gen(function* () {
 		const result = threeWayMergeJson(baseJson, currentJson, incomingJson, {
 			resolution,
 			preserveDependencyRemovals: basename(path) === "package.json",
+			versionPaths: versionPathsFor(path),
 			resolveConflict: (conflict) =>
 				resolveConflict?.(formatJsonPath(conflict)),
 		});

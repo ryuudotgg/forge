@@ -29,6 +29,7 @@ import type {
 } from "../../registry/types";
 import { rpcDescriptors } from "../../rpc";
 import { interpolate, readTemplate } from "../../template";
+import { typesNodeRef } from "../../versions";
 import { standaloneServerScripts } from "../server-scripts";
 
 const honoSlots = {
@@ -90,7 +91,8 @@ const honoBaseTemplate: TemplateDefinition<ForgeConfig, "hono/base", "hono"> =
 			{ id: "typescript", type: "addon" },
 		],
 		when: (config) => config.backend === "hono",
-		contribute: ({ config }) => buildContributions(config),
+		contribute: ({ commandVersions, config }) =>
+			buildContributions(config, commandVersions),
 	});
 
 export const honoBaseTemplateMetadata: FirstPartyTemplateMetadata = {
@@ -105,7 +107,10 @@ export const honoBaseTemplateMetadata: FirstPartyTemplateMetadata = {
 	summary: "Base standalone Hono backend template.",
 };
 
-function buildContributions(config: ForgeConfig) {
+function buildContributions(
+	config: ForgeConfig,
+	commandVersions: Readonly<Record<string, string>>,
+) {
 	const slug = config.slug ?? "my-app";
 	const pm = resolvePackageManager(config);
 	const rpcRoutes =
@@ -179,7 +184,7 @@ function buildContributions(config: ForgeConfig) {
 			{ ...deps.dotenvCli, type: "dependencies" },
 			{ ...deps.tsdown, type: "devDependencies" },
 			{ ...deps.tsx, type: "devDependencies" },
-			{ ...deps.typesNode, type: "devDependencies" },
+			{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 			{ ...deps.typescript, type: "devDependencies" },
 		]),
 		surfaceScripts(

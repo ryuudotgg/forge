@@ -27,7 +27,7 @@ import { deps } from "../../deps";
 import { installHook, pmRun, pmRunIn, resolvePackageManager } from "../../pm";
 import type { FirstPartyAddonMetadata } from "../../registry/types";
 import { interpolate, readTemplate } from "../../template";
-import { catalogRef } from "../../versions";
+import { catalogRef, typesNodeRef } from "../../versions";
 import {
 	databaseHostContributions,
 	hostDriverDependencies,
@@ -102,7 +102,7 @@ const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
 	dependencies: [{ id: "typescript", type: "addon" }],
 	targetMode: "single",
 	when: (config) => config.orm === "prisma",
-	contribute: ({ config }) => {
+	contribute: ({ commandVersions, config }) => {
 		const slug = config.slug ?? "my-app";
 
 		const pm = resolvePackageManager(config);
@@ -195,7 +195,7 @@ const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
 					...catalogRef(key, config),
 					type: "devDependencies" as const,
 				})),
-				{ ...deps.typesNode, type: "devDependencies" },
+				{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 				{ ...deps.dotenvCli, type: "devDependencies" },
 				{ ...deps.prisma, type: "devDependencies" },
 				{ ...deps.typescript, type: "devDependencies" },

@@ -10,6 +10,7 @@ import { type ForgeConfig, hasAddon } from "../config";
 import { deps } from "../deps";
 import type { FirstPartyAddonMetadata } from "../registry/types";
 import { readTemplate } from "../template";
+import { typesNodeRef } from "../versions";
 
 const shared = defineAddon<ForgeConfig, "shared">({
 	id: "shared",
@@ -20,7 +21,7 @@ const shared = defineAddon<ForgeConfig, "shared">({
 	dependencies: [{ id: "typescript", type: "addon" }],
 	targetMode: "single",
 	when: (config) => hasAddon(config, "shared"),
-	contribute: ({ config }) => {
+	contribute: ({ commandVersions, config }) => {
 		const slug = config.slug ?? "my-app";
 
 		const sharedPackageJson = {
@@ -62,7 +63,7 @@ const shared = defineAddon<ForgeConfig, "shared">({
 					version: "workspace:*",
 					type: "devDependencies",
 				},
-				{ ...deps.typesNode, type: "devDependencies" },
+				{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 				{ ...deps.typescript, type: "devDependencies" },
 			]),
 			leafTextFile(

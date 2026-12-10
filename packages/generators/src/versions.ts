@@ -1,3 +1,4 @@
+import { runtimes } from "@ryuugg/core";
 import expoNativeModules from "expo/bundledNativeModules.json";
 import expoPackage from "expo/package.json";
 import { authUsesPasskey } from "./auth/methods";
@@ -34,8 +35,6 @@ export const catalogNames = {
 	Tooling: "tooling",
 	Types: "types",
 } as const satisfies Record<CatalogGroup, string>;
-
-const nodeMajor = Number(process.versions.node.split(".")[0]);
 
 export const versions = {
 	biome: {
@@ -137,8 +136,8 @@ export const versions = {
 
 	next: { name: "next", version: "16.4.3", group: "Framework" },
 
-	react: { name: "react", version: "^19.2.5", group: "Framework" },
-	reactDom: { name: "react-dom", version: "^19.2.5", group: "Framework" },
+	react: { name: "react", version: "^19.3.1", group: "Framework" },
+	reactDom: { name: "react-dom", version: "^19.3.1", group: "Framework" },
 	reactNative: {
 		name: "react-native",
 		version: expoNativeModules["react-native"],
@@ -417,7 +416,7 @@ export const versions = {
 	},
 	polarBetterAuth: {
 		name: "@polar-sh/better-auth",
-		version: "^2.0.1",
+		version: "^2.2.0",
 		group: "Framework",
 	},
 	betterAuthPasskey: {
@@ -427,7 +426,7 @@ export const versions = {
 	},
 	polarSdk: {
 		name: "@polar-sh/sdk",
-		version: "^1.0.2",
+		version: "^1.6.0",
 		group: "Framework",
 	},
 
@@ -440,11 +439,6 @@ export const versions = {
 	typesExpress: {
 		name: "@types/express",
 		version: "^5.0.6",
-		group: "Types",
-	},
-	typesNode: {
-		name: "@types/node",
-		version: `^${nodeMajor}.0.0`,
 		group: "Types",
 	},
 	typesPg: { name: "@types/pg", version: "^8.20.0", group: "Types" },
@@ -464,24 +458,40 @@ const passkeyBetterAuth = {
 	group: "Framework",
 } as const satisfies CatalogEntry;
 
-function versionsFor(config: ForgeConfig) {
-	return {
-		...versions,
-		...(authUsesPasskey(config) ? { betterAuth: passkeyBetterAuth } : {}),
-		...(config.mobile === "expo"
-			? {
-					react: { ...versions.react, version: expoNativeModules.react },
-					reactDom: {
-						...versions.reactDom,
-						version: expoNativeModules["react-dom"],
-					},
-				}
-			: {}),
-	};
+const expoReact = {
+	...versions.react,
+	version: expoNativeModules.react,
+} as const satisfies CatalogEntry;
+
+const expoReactDom = {
+	...versions.reactDom,
+	version: expoNativeModules["react-dom"],
+} as const satisfies CatalogEntry;
+
+const typesNode = { name: "@types/node", group: "Types" } as const;
+
+export const lightningcssReactNativeCssCompiles = "1.30.1";
+export const effectCoreLastPublished = "4.0.0-rc.113";
+
+interface Variant {
+	readonly applies: (config: ForgeConfig) => boolean;
+	readonly entries: Partial<Record<VersionKey, CatalogEntry>>;
 }
 
+const variants: ReadonlyArray<Variant> = [
+	{ applies: authUsesPasskey, entries: { betterAuth: passkeyBetterAuth } },
+	{
+		applies: (config) => config.mobile === "expo",
+		entries: { react: expoReact, reactDom: expoReactDom },
+	},
+];
+
 export function catalogRef(key: VersionKey, config: ForgeConfig = {}) {
-	const entry: CatalogEntry = versionsFor(config)[key];
+	const entry: CatalogEntry =
+		variants.find(
+			(variant) => variant.applies(config) && key in variant.entries,
+		)?.entries[key] ?? versions[key];
+
 	return {
 		name: entry.name,
 		version: entry.version,
@@ -489,12 +499,42 @@ export function catalogRef(key: VersionKey, config: ForgeConfig = {}) {
 	};
 }
 
+export function typesNodeRef(
+	commandVersions: Readonly<Record<string, string>>,
+) {
+	const major =
+		/(?:^|[\s^~=>v])(\d+)/.exec(
+			(commandVersions.node ?? "").replace(/<=?\s*\S+/g, ""),
+		)?.[1] ?? `${runtimes.node.minimumMajor}`;
+
+	return {
+		name: typesNode.name,
+		version: `^${major}.0.0`,
+		catalog: catalogNames[typesNode.group],
+	};
+}
+
+export function versionsOf(name: string): ReadonlySet<string> {
+	const entries: ReadonlyArray<CatalogEntry> = [
+		...Object.values(versions),
+		...variants.flatMap((variant) => Object.values(variant.entries)),
+	];
+
+	return new Set(
+		entries
+			.filter((entry) => entry.name === name)
+			.map((entry) => entry.version),
+	);
+}
+
 const entriesByName = new Map<string, CatalogEntry>(
 	Object.values(versions).map((entry: CatalogEntry) => [entry.name, entry]),
 );
 
 export function catalogGroupOf(name: string): CatalogGroup | undefined {
-	return entriesByName.get(name)?.group;
+	return name === typesNode.name
+		? typesNode.group
+		: entriesByName.get(name)?.group;
 }
 
 export function approvedBuilds(

@@ -78,9 +78,11 @@ describe("three way yaml merge", () => {
 		});
 
 		expect(
-			threeWayMergeYaml(base, current, incoming, "forge", (label) =>
-				label === "catalog.vite" ? "user" : undefined,
-			)?.merged,
+			threeWayMergeYaml(base, current, incoming, {
+				resolution: "forge",
+				resolveConflict: (label) =>
+					label === "catalog.vite" ? "user" : undefined,
+			})?.merged,
 		).toBe('catalog:\n  "@types/node": 24.0.0\n  vite: 7.0.1\n');
 	});
 
@@ -93,9 +95,10 @@ describe("three way yaml merge", () => {
 			{ base: "7.0.0", forge: "7.1.0", label: "catalog.vite" },
 		]);
 
-		expect(threeWayMergeYaml(base, current, incoming, "user")?.merged).toBe(
-			current,
-		);
+		expect(
+			threeWayMergeYaml(base, current, incoming, { resolution: "user" })
+				?.merged,
+		).toBe(current);
 	});
 
 	it("merges a key both sides changed inside a named catalog as one conflict", () => {
@@ -118,12 +121,14 @@ describe("three way yaml merge", () => {
 			],
 		});
 
-		expect(threeWayMergeYaml(catalogs, current, incoming, "user")?.merged).toBe(
-			current,
-		);
+		expect(
+			threeWayMergeYaml(catalogs, current, incoming, { resolution: "user" })
+				?.merged,
+		).toBe(current);
 
 		expect(
-			threeWayMergeYaml(catalogs, current, incoming, "forge")?.merged,
+			threeWayMergeYaml(catalogs, current, incoming, { resolution: "forge" })
+				?.merged,
 		).toBe(incoming);
 	});
 
@@ -247,16 +252,17 @@ describe("three way yaml merge", () => {
 		const current = "catalog:\n  zod: 4.0.0\n";
 		const incoming = "catalog:\n  vite: 7.1.0\n  zod: 4.0.0\n";
 
-		expect(threeWayMergeYaml(base, current, incoming, "forge")?.merged).toBe(
-			incoming,
-		);
+		expect(
+			threeWayMergeYaml(base, current, incoming, { resolution: "forge" })
+				?.merged,
+		).toBe(incoming);
 
 		expect(
 			threeWayMergeYaml(
 				"overrides:\n  vite: 7.0.0\n",
 				"",
 				"overrides:\n  vite: 7.1.0\n",
-				"forge",
+				{ resolution: "forge" },
 			)?.merged,
 		).toBe("overrides:\n  vite: 7.1.0\n");
 	});
@@ -357,9 +363,7 @@ describe("three way yaml merge", () => {
 			"",
 			"catalog:\n  react: 19.0.0\n  left-pad: 1.3.0\n",
 			"catalog:\n  # Framework\n  react: 19.1.0\n\n  # Testing\n  vitest: 5.0.0\n",
-			"user",
-			undefined,
-			true,
+			{ resolution: "user", syntheticBase: true },
 		);
 
 		expect(result?.conflicts).toEqual(["catalog.react", 'catalog["left-pad"]']);
@@ -421,9 +425,7 @@ describe("three way yaml merge", () => {
 				"",
 				"packages:\n  - apps/*\nfoo:\n",
 				"packages:\n  - apps/*\n",
-				undefined,
-				undefined,
-				true,
+				{ syntheticBase: true },
 			)?.conflictValues,
 		).toEqual([{ label: "foo", user: "foo:" }]);
 	});

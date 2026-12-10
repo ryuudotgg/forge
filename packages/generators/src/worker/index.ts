@@ -15,6 +15,7 @@ import { deps } from "../deps";
 import { pmRun, resolvePackageManager } from "../pm";
 import type { FirstPartyAddonMetadata } from "../registry/types";
 import { interpolate, readTemplate } from "../template";
+import { typesNodeRef } from "../versions";
 
 function generateWorkerSecret() {
 	const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -32,7 +33,7 @@ const worker = defineAddon<ForgeConfig, "worker">({
 	dependencies: [{ id: "typescript", type: "addon" }],
 	targetMode: "single",
 	when: (config) => hasAddon(config, "worker"),
-	contribute: ({ config }) => {
+	contribute: ({ commandVersions, config }) => {
 		const slug = config.slug ?? "my-app";
 		const pm = resolvePackageManager(config);
 		return [
@@ -68,7 +69,7 @@ const worker = defineAddon<ForgeConfig, "worker">({
 				{ ...deps.dotenvCli, type: "dependencies" },
 				{ ...deps.tsdown, type: "devDependencies" },
 				{ ...deps.tsx, type: "devDependencies" },
-				{ ...deps.typesNode, type: "devDependencies" },
+				{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 				{ ...deps.typescript, type: "devDependencies" },
 			]),
 			surfaceScripts(ensuredModuleTarget("worker"), "packageJson", {

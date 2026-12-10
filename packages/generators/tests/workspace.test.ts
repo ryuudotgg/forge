@@ -290,12 +290,12 @@ describe("root workspace", () => {
 	it("probes create plans but reuses persisted versions for installed plans", async () => {
 		const config = { slug: "acme", web: "nextjs" } satisfies ForgeConfig;
 		const firstVersions = {
-			node: "22.11.0",
+			node: "24.11.0",
 			pnpm: "10.12.1",
 		};
 
 		const secondVersions = {
-			node: "24.1.0",
+			node: "22.1.0",
 			pnpm: "11.0.0",
 		};
 
@@ -311,21 +311,26 @@ describe("root workspace", () => {
 
 		expect(firstPackageJson).not.toBe(secondPackageJson);
 
-		const { createPlan, installedPlan } = await replannedProject(
+		const { createPlan, installedPlans } = await replannedProject(
 			config,
 			firstVersions,
 			secondVersions,
+			{ node: "26.2.0", pnpm: "11.1.0" },
 		);
 
+		const files = (plan: typeof createPlan) =>
+			plan.writes
+				.map(({ content, path }) => ({ content, path }))
+				.sort((left, right) => left.path.localeCompare(right.path));
+
+		expect(installedPlans).toHaveLength(2);
+		for (const installedPlan of installedPlans)
+			expect(files(installedPlan)).toEqual(files(createPlan));
+
 		expect(
-			installedPlan.writes
-				.map(({ content, path }) => ({ content, path }))
-				.sort((left, right) => left.path.localeCompare(right.path)),
-		).toEqual(
-			createPlan.writes
-				.map(({ content, path }) => ({ content, path }))
-				.sort((left, right) => left.path.localeCompare(right.path)),
-		);
+			createPlan.writes.find((write) => write.path === "pnpm-workspace.yaml")
+				?.content,
+		).toContain('"@types/node": ^24.0.0\n');
 	});
 
 	it("pins the probed pnpm toolchain without workspaces", async () => {

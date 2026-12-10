@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { runtimes } from "@ryuugg/core";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ForgeConfig } from "../src/config";
@@ -8,6 +7,7 @@ import {
 	catalogGroupOf,
 	catalogNames,
 	catalogRef,
+	typesNodeRef,
 	versions,
 } from "../src/versions";
 
@@ -201,16 +201,16 @@ describe("Tailwind Vite", () => {
 	});
 });
 
-describe("typesNode", () => {
-	it("tracks the current Node.js major within the supported range", () => {
-		const match = versions.typesNode.version.match(/^\^(\d+)\.0\.0$/);
-
-		expect(match).toBeTruthy();
-		if (match === null) throw new Error("Expected a Node types version range");
-
-		const major = Number(match[1]);
-
-		expect(major).toBe(Number(process.versions.node.split(".")[0]));
-		expect(major).toBeGreaterThanOrEqual(runtimes.node.minimumMajor);
+describe("typesNodeRef", () => {
+	it.each([
+		["v24.11.0", "^24.0.0"],
+		["^24.0.0", "^24.0.0"],
+		[">=24", "^24.0.0"],
+		[">24.0.0", "^24.0.0"],
+		["<26 >=24", "^24.0.0"],
+		["< 26 >=24", "^24.0.0"],
+		["lts/iron", "^22.0.0"],
+	])("reads Node %s as @types/node %s", (node, version) => {
+		expect(typesNodeRef({ node }).version).toBe(version);
 	});
 });

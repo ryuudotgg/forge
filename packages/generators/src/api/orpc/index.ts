@@ -11,6 +11,7 @@ import { isApiHostModule, rpcProviderError } from "../../api-host";
 import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
 import type { FirstPartyAddonMetadata } from "../../registry/types";
+import { typesNodeRef } from "../../versions";
 import { renderOrpcTemplate } from "./shared";
 
 const orpc = defineAddon<ForgeConfig, "orpc">({
@@ -23,7 +24,7 @@ const orpc = defineAddon<ForgeConfig, "orpc">({
 	targetMode: "single",
 	target: isApiHostModule,
 	when: (config) => config.rpc === "orpc",
-	contribute: ({ config, frameworks }) => {
+	contribute: ({ commandVersions, config, frameworks }) => {
 		const failure = rpcProviderError(config, "orpc", frameworks);
 		if (failure !== undefined) return Effect.fail(failure);
 
@@ -80,7 +81,7 @@ const orpc = defineAddon<ForgeConfig, "orpc">({
 					version: "workspace:*",
 					type: "devDependencies",
 				},
-				{ ...deps.typesNode, type: "devDependencies" },
+				{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 				{ ...deps.typescript, type: "devDependencies" },
 			]),
 			...["index", "orpc", "router"].map((name) =>

@@ -113,9 +113,13 @@ describe("readPersistedCommandVersions", () => {
 		});
 	});
 
-	it("trims .nvmrc and strips its v prefix as a partial record", async () => {
+	it("reads the first .nvmrc version past comments without its v prefix", async () => {
 		await withTempDir("command-persisted-nvmrc", async (directory) => {
-			await writeText(join(directory, ".nvmrc"), "  v22.18.0\n");
+			await writeText(
+				join(directory, ".nvmrc"),
+				"# Reviewed in 2026\n  v22.18.0 # LTS\n",
+			);
+
 			expect(await readPersisted(directory)).toEqual({ node: "22.18.0" });
 		});
 	});

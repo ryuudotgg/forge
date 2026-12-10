@@ -1,4 +1,9 @@
 import type { MergeConflictResolution } from "./types";
+import {
+	dependencyVersionPath,
+	ruleOnVersion,
+	type VersionPaths,
+} from "./version";
 
 export function isPlainObject(
 	value: unknown,
@@ -141,20 +146,8 @@ function threeWayMergeArrays(
 	};
 }
 
-function isDependencyPath(path: ReadonlyArray<string>): boolean {
-	return (
-		path.length === 2 &&
-		[
-			"dependencies",
-			"devDependencies",
-			"peerDependencies",
-			"optionalDependencies",
-		].includes(path[0] ?? "")
-	);
-}
-
 function isDependencyMapPath(path: ReadonlyArray<string>): boolean {
-	return path.length === 1 && isDependencyPath([...path, "package"]);
+	return path.length === 1 && dependencyVersionPath([...path, "package"]);
 }
 
 function isScriptMapPath(path: ReadonlyArray<string>): boolean {
@@ -167,6 +160,7 @@ export interface MergeJsonOptions {
 		path: ReadonlyArray<string>,
 	) => MergeConflictResolution | undefined;
 	readonly resolution?: MergeConflictResolution;
+	readonly versionPaths?: VersionPaths;
 }
 
 export interface JsonMergeResult {
@@ -371,6 +365,27 @@ function mergeJsonObjects(
 		}
 
 		if (
+			typeof currentValue === "string" &&
+			typeof incomingValue === "string" &&
+			options.versionPaths?.(keyPath) === true
+		) {
+			const ruling = ruleOnVersion(
+				typeof baseValue === "string" ? baseValue : undefined,
+				currentValue,
+				incomingValue,
+			);
+
+			if (ruling !== "per-key") {
+				merged.set(
+					key,
+					ruling === "keep-project" ? currentValue : incomingValue,
+				);
+
+				continue;
+			}
+		}
+
+		if (
 			basePresent === incomingPresent &&
 			jsonEqual(baseValue, incomingValue)
 		) {
@@ -395,7 +410,7 @@ function mergeJsonObjects(
 			options.preserveDependencyRemovals === true &&
 			basePresent &&
 			!currentPresent &&
-			isDependencyPath(keyPath)
+			dependencyVersionPath(keyPath)
 		)
 			continue;
 

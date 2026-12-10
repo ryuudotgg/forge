@@ -72,8 +72,8 @@ __metadata:
     cn: "npm:^0.5.0"
     input-otp: "npm:^1.4.2"
     next-themes: "npm:^0.4.6"
-    react: "npm:^19.2.5"
-    react-dom: "npm:^19.2.5"
+    react: "npm:^19.3.1"
+    react-dom: "npm:^19.3.1"
     shadcn: "npm:^4.2.0"
     sonner: "npm:^2.0.7"
     tailwindcss: "npm:^4.2.2"
@@ -105,8 +105,8 @@ __metadata:
     dotenv-cli: "npm:^11.0.0"
     next: "npm:16.4.3"
     next-themes: "npm:^0.4.6"
-    react: "npm:^19.2.5"
-    react-dom: "npm:^19.2.5"
+    react: "npm:^19.3.1"
+    react-dom: "npm:^19.3.1"
     server-only: "npm:^0.0.1"
     superjson: "npm:^2.2.5"
     tailwindcss: "npm:^4.2.2"
@@ -4037,7 +4037,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-dom@npm:^19.2.5":
+"react-dom@npm:^19.3.1":
   version: 19.3.1
   resolution: "react-dom@npm:19.3.1"
   dependencies:
@@ -4048,7 +4048,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react@npm:^19.2.5":
+"react@npm:^19.3.1":
   version: 19.3.1
   resolution: "react@npm:19.3.1"
   checksum: 10c0/f0ed036d1223562c09c8347858ca712733ea6e27a30db709ee9c3f3f176d3e9e767afce735d59956addf3d030102e256bba82dea635fc1bdb0e01107e98fef10
