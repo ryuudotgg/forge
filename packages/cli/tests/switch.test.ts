@@ -169,6 +169,7 @@ describe("exclusive addon switch", () => {
 			undefined,
 			{
 				command: ["add", "oxc"],
+				followUp: remaining,
 				resolutionPolicy: "accept-forge",
 				departing: { definitionIds: ["biome"], committedPaths: ["a.ts"] },
 			},
@@ -326,6 +327,7 @@ describe("exclusive addon switch", () => {
 			undefined,
 			{
 				command: ["add", "oxc"],
+				followUp: remaining,
 				resolutionPolicy: "accept-forge",
 				departing: { definitionIds: ["biome"], committedPaths: ["a.ts"] },
 			},
@@ -425,6 +427,7 @@ describe("exclusive addon switch", () => {
 			undefined,
 			{
 				command: ["add", "oxc"],
+				followUp: remaining,
 				departing: { definitionIds: ["biome"], committedPaths: [] },
 			},
 		);

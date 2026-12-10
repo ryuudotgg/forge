@@ -298,6 +298,41 @@ describe("interrupted commits", () => {
 		});
 	}, 60_000);
 
+	it("refuses to finish with a staged file that changed after the kill", async () => {
+		await withTempDir("apply-tampered", async (directory) => {
+			const root = join(directory, "project");
+			const snapshot = join(directory, "killed");
+			await scaffold(root);
+			await killAt(root, snapshot, 1);
+
+			const stagingEntries = (await readdir(join(snapshot, ".forge"))).filter(
+				(entry) => entry.startsWith(".staging-"),
+			);
+
+			const staged = join(
+				snapshot,
+				".forge",
+				stagingEntries[0] ?? "",
+				"files/new.txt",
+			);
+
+			await writeFile(staged, "tampered\n");
+			const exit = await run(
+				snapshot,
+				await plan(added, ["old.txt"]),
+				addCommand,
+			);
+			const error = Exit.isFailure(exit)
+				? Cause.findErrorOption(exit.cause)
+				: Option.none();
+
+			expect(Option.getOrThrow(error).message).toContain(
+				"files/new.txt changed",
+			);
+			expect(await readdir(join(snapshot, ".forge"))).toContain("state.json");
+		});
+	});
+
 	it("finishes the publish when interrupted mid commit", async () => {
 		await withTempDir("apply-interrupt", async (directory) => {
 			const reference = join(directory, "reference");

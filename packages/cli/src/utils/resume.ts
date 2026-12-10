@@ -13,7 +13,7 @@ export async function finishInterrupted(
 	const resumed = await runCliEffectValue(Apply.resume(projectRoot, command));
 	if (resumed === undefined) return false;
 
-	reportApplied(resumed);
+	reportApplied(resumed.result);
 	const manifest = await runCliEffectValue(State.readManifest(projectRoot));
 	log.success(
 		completionLine(
@@ -28,5 +28,6 @@ export async function finishInterrupted(
 		),
 	);
 
+	if (resumed.followUp !== undefined) log.warn(resumed.followUp);
 	return true;
 }

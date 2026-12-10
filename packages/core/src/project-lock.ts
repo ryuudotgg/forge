@@ -79,6 +79,34 @@ const makeProjectLock = Effect.gen(function* () {
 		);
 	});
 
+	const clearStranded = Effect.fn("ProjectLock.clearStranded")(function* (
+		projectRoot: string,
+		takeover: string,
+		stranded: string,
+	) {
+		const aside = join(projectRoot, `${PROJECT_LOCK_PATH}.${randomUUID()}`);
+		const moved = yield* fs.rename(takeover, aside).pipe(
+			Effect.as(true),
+			Effect.catchTag("PlatformError", (error) =>
+				error.reason._tag === "NotFound"
+					? Effect.succeed(false)
+					: Effect.fail(lockFailed(projectRoot)(error)),
+			),
+		);
+
+		if (!moved) return;
+
+		const taken = yield* fs
+			.readFileString(aside)
+			.pipe(Effect.mapError(lockFailed(projectRoot)));
+
+		if (taken !== stranded) yield* fs.link(aside, takeover).pipe(Effect.ignore);
+
+		yield* fs
+			.remove(aside, { force: true })
+			.pipe(Effect.mapError(lockFailed(projectRoot)));
+	});
+
 	const takeOver = Effect.fn("ProjectLock.takeOver")(function* (
 		projectRoot: string,
 		holder: LockHolder,
@@ -94,14 +122,9 @@ const makeProjectLock = Effect.gen(function* () {
 				Option.isSome(stranded) &&
 				Option.isSome(owner) &&
 				owner.value.host === holder.host &&
-				!processRunning(owner.value.pid) &&
-				Option.getOrUndefined(
-					yield* readLock(projectRoot, PROJECT_LOCK_TAKEOVER_PATH),
-				) === stranded.value
+				!processRunning(owner.value.pid)
 			)
-				yield* fs
-					.remove(takeover, { force: true })
-					.pipe(Effect.mapError(lockFailed(projectRoot)));
+				yield* clearStranded(projectRoot, takeover, stranded.value);
 
 			return { _tag: "Contended" } satisfies LockClaim;
 		}

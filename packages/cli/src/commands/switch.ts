@@ -157,7 +157,12 @@ export async function runSwitch(
 		config,
 		installs,
 		undefined,
-		{ ...request.resolution[0], command: request.command, departing },
+		{
+			...request.resolution[0],
+			command: request.command,
+			departing,
+			followUp: remaining,
+		},
 	);
 
 	for (const { path, lines } of applied.dropped) {

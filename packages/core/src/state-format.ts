@@ -480,7 +480,11 @@ export const ManifestSchema = ManifestFileSchema.pipe(
 const PublicationSchema = Schema.Struct({
 	staging: Schema.String,
 	moves: Schema.Array(
-		Schema.Struct({ from: Schema.String, to: Schema.String }),
+		Schema.Struct({
+			from: Schema.String,
+			to: Schema.String,
+			moduleId: Schema.optional(Schema.String),
+		}),
 	),
 	removals: Schema.Array(
 		Schema.Struct({
@@ -504,6 +508,7 @@ const PublicationSchema = Schema.Struct({
 	lockfile: Schema.String,
 	lockfileHash: Schema.String,
 	declined: Schema.optional(Schema.String),
+	followUp: Schema.optional(Schema.String),
 	report: Schema.Struct({
 		released: Schema.Array(
 			Schema.Struct({

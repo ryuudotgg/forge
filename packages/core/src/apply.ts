@@ -155,6 +155,7 @@ export interface DepartingAddons {
 
 export interface ApplyOptions {
 	readonly command?: ReadonlyArray<string>;
+	readonly followUp?: string;
 	readonly conflictResolutions?: Readonly<Record<string, ApplyResolution>>;
 	readonly departing?: DepartingAddons;
 	readonly resolutionPolicy?: ResolutionPolicy;
@@ -922,10 +923,24 @@ const makeApply = Effect.gen(function* () {
 		return yield* hashContent(content);
 	});
 
+	const holdsModule = (path: string, moduleId: string) =>
+		Effect.gen(function* () {
+			const info = yield* fs.stat(path);
+			if (info.type !== "Directory") return false;
+
+			const raw = yield* fs.readFileString(resolve(path, "forge.json"));
+			const marker = yield* Schema.decodeEffect(
+				Schema.fromJsonString(Schema.Struct({ id: ModuleIdSchema })),
+			)(raw);
+
+			return marker.id === moduleId;
+		}).pipe(Effect.orElseSucceed(() => false));
+
 	const publish = Effect.fn("Apply.publish")(function* (
 		projectRoot: string,
 		publication: Publication,
 		command: ReadonlyArray<string> | undefined,
+		resuming: boolean,
 	) {
 		const changed = (path: string) =>
 			new ApplyError({
@@ -952,6 +967,14 @@ const makeApply = Effect.gen(function* () {
 			const moved =
 				!(yield* pathExists(from, move.from)) &&
 				(yield* pathExists(to, move.to));
+
+			if (
+				moved &&
+				resuming &&
+				move.moduleId !== undefined &&
+				!(yield* holdsModule(to, move.moduleId))
+			)
+				return yield* changed(move.to);
 
 			if (moved) continue;
 
@@ -1003,6 +1026,12 @@ const makeApply = Effect.gen(function* () {
 			}
 
 			if (
+				resuming &&
+				(yield* currentHash(projectRoot, write.staged)) !== write.after
+			)
+				return yield* changed(write.staged);
+
+			if (
 				current !== write.before &&
 				current !== write.after &&
 				!(current === undefined && removed.has(write.path))
@@ -1048,6 +1077,13 @@ const makeApply = Effect.gen(function* () {
 		for (const base of publication.bases) {
 			const source = yield* staged(base.staged);
 			const baseRelative = `.forge/bases/${base.hash}`;
+			if (
+				source !== undefined &&
+				resuming &&
+				(yield* currentHash(projectRoot, base.staged)) !== base.hash
+			)
+				return yield* changed(base.staged);
+
 			if (source === undefined) {
 				const stored = yield* Effect.result(
 					currentHash(projectRoot, baseRelative),
@@ -1104,6 +1140,12 @@ const makeApply = Effect.gen(function* () {
 
 				continue;
 			}
+
+			if (
+				resuming &&
+				(yield* currentHash(projectRoot, stagedPath)) !== expected
+			)
+				return yield* changed(stagedPath);
 
 			yield* fs
 				.rename(source, yield* ensureContained(projectRoot, path))
@@ -1217,7 +1259,7 @@ const makeApply = Effect.gen(function* () {
 		command: ReadonlyArray<string> | undefined,
 	) {
 		const reportsSaved = yield* Effect.uninterruptible(
-			publish(projectRoot, publication, command),
+			publish(projectRoot, publication, command, true),
 		);
 
 		yield* finishPublication(
@@ -1271,7 +1313,10 @@ const makeApply = Effect.gen(function* () {
 		)
 			return undefined;
 
-		return yield* rollForward(projectRoot, journal.publication, command);
+		return {
+			result: yield* rollForward(projectRoot, journal.publication, command),
+			followUp: journal.publication.followUp,
+		};
 	});
 
 	const applyPlan = Effect.fn("Apply.applyPlan")(function* (
@@ -1461,19 +1506,6 @@ const makeApply = Effect.gen(function* () {
 							),
 				),
 			);
-
-		const holdsModule = (path: string, moduleId: string) =>
-			Effect.gen(function* () {
-				const info = yield* fs.stat(path);
-				if (info.type !== "Directory") return false;
-
-				const raw = yield* fs.readFileString(resolve(path, "forge.json"));
-				const marker = yield* Schema.decodeEffect(
-					Schema.fromJsonString(Schema.Struct({ id: ModuleIdSchema })),
-				)(raw);
-
-				return marker.id === moduleId;
-			}).pipe(Effect.orElseSucceed(() => false));
 
 		for (const move of plan.directoryMoves ?? []) {
 			const change = changes.get(move.moduleId);
@@ -2791,7 +2823,11 @@ const makeApply = Effect.gen(function* () {
 
 			const publication: Publication = {
 				staging: stagingRelative,
-				moves: pending.map((move) => ({ from: move.from, to: move.to })),
+				moves: pending.map((move) => ({
+					from: move.from,
+					to: move.to,
+					moduleId: move.moduleId,
+				})),
 				removals,
 				writes,
 				bases: stagedBases,
@@ -2806,6 +2842,9 @@ const makeApply = Effect.gen(function* () {
 				...(declined.length === 0
 					? {}
 					: { declined: `${stagingRelative}/declined` }),
+				...(options.followUp === undefined
+					? {}
+					: { followUp: options.followUp }),
 				report,
 			};
 
@@ -2841,7 +2880,12 @@ const makeApply = Effect.gen(function* () {
 						),
 					);
 
-					return yield* publish(projectRoot, publication, options.command);
+					return yield* publish(
+						projectRoot,
+						publication,
+						options.command,
+						false,
+					);
 				}),
 			);
 
