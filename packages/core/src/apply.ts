@@ -1763,10 +1763,13 @@ const makeApply = Effect.gen(function* () {
 			}
 
 			if (!descriptorsAreCompatible) {
-				if (
-					fileResolution === "forge" ||
-					currentHash === lastRender(managedArtifact)
-				) {
+				if (currentHash === lastRender(managedArtifact)) {
+					policyReadHashes.set(file.path, currentHash);
+					writesToApply.push(file);
+					continue;
+				}
+
+				if (fileResolution === "forge") {
 					writesToApply.push(file);
 					continue;
 				}
@@ -1824,6 +1827,7 @@ const makeApply = Effect.gen(function* () {
 				currentIsPureRender &&
 				previousBase?.origin !== "adopted"
 			) {
+				policyReadHashes.set(file.path, currentHash);
 				writesToApply.push(file);
 				continue;
 			}

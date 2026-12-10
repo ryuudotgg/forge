@@ -15,7 +15,13 @@ import {
 	type ResolutionPolicy,
 	State,
 } from "../src/index";
-import { hashContent, readLockfile, withTempDir, writeText } from "./harness";
+import {
+	hashContent,
+	readLockfile,
+	withTempDir,
+	writeJson,
+	writeText,
+} from "./harness";
 
 const nodeLayer = NodeServices.layer;
 const coreLayer = Layer.mergeAll(
@@ -1370,6 +1376,79 @@ describe("apply edge coverage", () => {
 			"Refused.",
 		);
 	});
+
+	it.each<"json" | "lines">(["json", "lines"])(
+		"refuses to overwrite an untouched %s surface edited before publication",
+		async (storedKind) => {
+			await withTempDir("apply-untouched-drift", async (directory) => {
+				const path = ".gitignore";
+				const id = "project:surface:gitignore";
+				const old = "# Build\nold/\n";
+				const incoming = "# Build\ndist/\n";
+
+				const oldHash = await hashContent(old);
+				const incomingHash = await hashContent(incoming);
+
+				await writeText(join(directory, path), old);
+				await writeText(join(directory, ".forge/bases", oldHash), old);
+				await writeJson(join(directory, ".forge/lock.json"), {
+					artifacts: {
+						[id]: {
+							base: { mergeKind: storedKind },
+							definitionIds: ["gitignore"],
+							hash: oldHash,
+							path,
+						},
+					},
+					schemaVersion: 2,
+				});
+
+				let injected = false;
+				const racingLayer = applyLayerWithFileSystem((fileSystem) => ({
+					...fileSystem,
+					writeFileString: (target, content, options) =>
+						fileSystem.writeFileString(target, content, options).pipe(
+							Effect.tap(() => {
+								if (injected || !target.endsWith("/state/lock.json"))
+									return Effect.void;
+
+								injected = true;
+								return fileSystem.writeFileString(
+									join(directory, path),
+									"mid-run\n",
+								);
+							}),
+						),
+				}));
+
+				const error = await Effect.runPromise(
+					Effect.flip(
+						Apply.applyPlan(directory, {
+							lockfile: {
+								artifacts: {
+									[id]: {
+										base: { hash: incomingHash, mergeKind: "lines" },
+										definitionIds: ["gitignore"],
+										hash: incomingHash,
+										kind: "surface",
+										path,
+									},
+								},
+							},
+							manifest: { config: {}, installs: [], modules: {} },
+							removals: [],
+							writes: [{ artifactId: id, content: incoming, path }],
+						}).pipe(Effect.provide(racingLayer)),
+					),
+				);
+
+				expect(error).toMatchObject({ reason: "managed-file-modified", path });
+				expect(await readFile(join(directory, path), "utf-8")).toBe(
+					"mid-run\n",
+				);
+			});
+		},
+	);
 
 	it("aborts adoption when the unmanaged content changes before publication", async () => {
 		await withTempDir("apply-adoption-drift", async (directory) => {
