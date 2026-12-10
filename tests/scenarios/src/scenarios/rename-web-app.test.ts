@@ -137,10 +137,7 @@ describe("web app renames", () => {
 			const originalPage = await readFile(pagePath, "utf8");
 			const originalConfig = await readFile(configPath, "utf8");
 
-			const page = originalPage.replace(
-				'tracking-tight">acme<',
-				'tracking-tight">Vault<',
-			);
+			const page = originalPage.replaceAll("Page", "VaultPage");
 
 			const config = originalConfig.replace(
 				"reactStrictMode: true,",

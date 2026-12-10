@@ -150,9 +150,11 @@ describe("tanstack-router/base template", () => {
 			"createRootRoute({ component: RootComponent })",
 		);
 
-		expect(textSurface(contributions, "page").content).toContain(
-			">Acme App</h1>",
-		);
+		expect(textSurface(contributions, "page").content).toContain("<Home />");
+
+		expect(
+			leafFile(contributions, "src/components/home.tsx").content,
+		).toContain(">Acme App</h1>");
 
 		expect(leafFile(contributions, "index.html").content).toContain(
 			"<title>Acme App</title>",

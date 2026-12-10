@@ -152,9 +152,11 @@ export default {
 			'import type { Route } from "./+types/root";',
 		);
 
-		expect(textSurface(contributions, "page").content).toContain(
-			">Acme App</h1>",
-		);
+		expect(textSurface(contributions, "page").content).toContain("<Home />");
+
+		expect(
+			leafFile(contributions, "app/components/home.tsx").content,
+		).toContain(">Acme App</h1>");
 
 		expect(leafFile(contributions, "env.ts").content).toContain(
 			'return lifecycleEvent === "check" || lifecycleEvent === "typegen";',
@@ -240,6 +242,7 @@ export default [
   index("routes/home.tsx"),
   route("api/trpc/*", "routes/api.trpc.$.ts"),
   route("api/auth/*", "routes/api.auth.$.ts"),
+  route("sign-in", "routes/sign-in.tsx"),
 ] satisfies RouteConfig;
 `,
 		);
@@ -346,9 +349,12 @@ export default [
 });
 
 describe("react-router API routes", () => {
-	const bareRoutes = `import { index, type RouteConfig } from "@react-router/dev/routes";
+	const signInRoutes = `import { index, type RouteConfig, route } from "@react-router/dev/routes";
 
-export default [index("routes/home.tsx")] satisfies RouteConfig;
+export default [
+  index("routes/home.tsx"),
+  route("sign-in", "routes/sign-in.tsx"),
+] satisfies RouteConfig;
 `;
 
 	it.each([
@@ -357,7 +363,7 @@ export default [index("routes/home.tsx")] satisfies RouteConfig;
 		{ backend: "express", rpc: "trpc" },
 		{ backend: "fastify", rpc: undefined },
 	] as const)(
-		"lists no API routes beside a $backend server with rpc $rpc",
+		"lists only the sign in page beside a $backend server with rpc $rpc",
 		async ({ backend, rpc }) => {
 			const plan = await plannedProject({
 				slug: "acme",
@@ -372,7 +378,7 @@ export default [index("routes/home.tsx")] satisfies RouteConfig;
 			expect(
 				plan.writes.find((write) => write.path === "apps/web/app/routes.ts")
 					?.content,
-			).toBe(bareRoutes);
+			).toBe(signInRoutes);
 
 			expect(
 				plan.writes
@@ -382,7 +388,7 @@ export default [index("routes/home.tsx")] satisfies RouteConfig;
 		},
 	);
 
-	it("lists only the invitation page beside a Hono server with organizations", async () => {
+	it("lists only the auth pages beside a Hono server with organizations", async () => {
 		const plan = await plannedProject({
 			slug: "acme",
 			web: "react-router",
@@ -401,6 +407,7 @@ export default [index("routes/home.tsx")] satisfies RouteConfig;
 
 export default [
   index("routes/home.tsx"),
+  route("sign-in", "routes/sign-in.tsx"),
   route("accept-invitation/:id", "routes/accept-invitation.tsx"),
 ] satisfies RouteConfig;
 `);
@@ -432,6 +439,11 @@ export default [
 			'  route("api/trpc/*", "routes/api.trpc.$.ts"),\n  route("api/auth/*", "routes/api.auth.$.ts"),\n',
 		);
 
-		expect(routes("admin")).toBe(bareRoutes);
+		expect(routes("admin")).toBe(
+			`import { index, type RouteConfig } from "@react-router/dev/routes";
+
+export default [index("routes/home.tsx")] satisfies RouteConfig;
+`,
+		);
 	});
 });

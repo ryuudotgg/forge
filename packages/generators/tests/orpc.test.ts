@@ -493,9 +493,13 @@ describe("oRPC Next.js self host", () => {
 				const plan = await plannedProject(config);
 				const defaultPlan = await plannedProject({ ...config, rpc: undefined });
 
-				expect(writeContent(plan, "apps/web/app/page.tsx")).toBe(
-					writeContent(defaultPlan, "apps/web/app/page.tsx"),
+				expect(writeContent(plan, "apps/web/app/page.tsx")).toContain(
+					"<ApiStatus />",
 				);
+
+				expect(
+					writeContent(defaultPlan, "apps/web/app/page.tsx"),
+				).not.toContain("ApiStatus");
 
 				const server = writeContent(plan, "apps/web/orpc/server.ts");
 				const route = writeContent(
@@ -1096,6 +1100,7 @@ describe("oRPC route bodies and errors", () => {
 			expect(content).toMatch(
 				/import \{ (ORPCError, )?onError \} from "@orpc\/server"/,
 			);
+
 			expect(content).toMatch(
 				/interceptors: \[\s*onError\(\(error, \{ request \}\) =>\s*reportServerError\(error, request\.url\.pathname\),?\s*\),?\s*\]/,
 			);

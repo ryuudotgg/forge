@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type ForgeConfig, webFrameworks } from "../src";
+import { authMethods, type ForgeConfig, webFrameworks } from "../src";
 import { plannedProject } from "./planner-harness";
 
 const resolve = createRequire(import.meta.url).resolve;
@@ -110,6 +110,132 @@ describe("generated lint", () => {
 					platforms: ["web"],
 					runtime: "Node.js",
 					slug: "tiny",
+					web,
+				},
+				linter,
+			);
+		},
+		60_000,
+	);
+
+	it.each([
+		{
+			web: "nextjs",
+			linter: "biome",
+			rpc: "orpc",
+			style: "tailwind",
+			methods: authMethods.ids,
+		},
+		{
+			web: "nextjs",
+			linter: "oxc",
+			rpc: "orpc",
+			style: "tailwind",
+			methods: authMethods.ids,
+		},
+		{
+			web: "tanstack-router",
+			linter: "biome",
+			rpc: "trpc",
+			style: "tailwind",
+			methods: authMethods.ids,
+		},
+		{
+			web: "tanstack-router",
+			linter: "oxc",
+			rpc: "trpc",
+			style: "tailwind",
+			methods: authMethods.ids,
+		},
+		{
+			web: "react-router",
+			linter: "biome",
+			rpc: "orpc",
+			style: "none",
+			methods: authMethods.ids,
+		},
+		{
+			web: "react-router",
+			linter: "oxc",
+			rpc: "orpc",
+			style: "none",
+			methods: authMethods.ids,
+		},
+		{
+			web: "tanstack-start",
+			linter: "biome",
+			rpc: "trpc",
+			style: "none",
+			methods: authMethods.ids,
+		},
+		{
+			web: "tanstack-start",
+			linter: "oxc",
+			rpc: "trpc",
+			style: "none",
+			methods: authMethods.ids,
+		},
+		{
+			web: "nextjs",
+			linter: "biome",
+			rpc: "trpc",
+			style: "tailwind",
+			methods: ["email-otp", "passkey"],
+		},
+		{
+			web: "nextjs",
+			linter: "oxc",
+			rpc: "trpc",
+			style: "none",
+			methods: ["email-otp", "passkey"],
+		},
+		{
+			web: "react-router",
+			linter: "biome",
+			rpc: "orpc",
+			style: "none",
+			methods: ["google", "apple"],
+		},
+		{
+			web: "react-router",
+			linter: "oxc",
+			rpc: "orpc",
+			style: "tailwind",
+			methods: ["google", "apple"],
+		},
+		{
+			web: "tanstack-start",
+			linter: "biome",
+			rpc: "orpc",
+			style: "tailwind",
+			methods: ["magic-link"],
+		},
+		{
+			web: "tanstack-start",
+			linter: "oxc",
+			rpc: "orpc",
+			style: "none",
+			methods: ["magic-link"],
+		},
+	] as const)(
+		"passes $linter with $methods sign in methods, $style style and $rpc on a $web project",
+		async ({ web, linter, rpc, style, methods }) => {
+			await expectLintClean(
+				{
+					authentication: "better-auth",
+					authMethods: [...methods],
+					...(web === "tanstack-router" ? { backend: "hono" } : {}),
+					database: "sqlite",
+					emailProvider: "resend",
+					linter,
+					name: "acme",
+					orm: "drizzle",
+					packageManager: "pnpm",
+					platforms: ["web"],
+					rpc,
+					runtime: "Node.js",
+					slug: "acme",
+					...(style === "none" ? {} : { style }),
 					web,
 				},
 				linter,

@@ -1,11 +1,5 @@
-import {
-	type Dependency,
-	ensuredModuleTarget,
-	leafTextFile,
-	surfaceDependencies,
-} from "@ryuugg/core";
+import { ensuredModuleTarget, leafTextFile } from "@ryuugg/core";
 import type { ForgeConfig, WebFramework } from "../../config";
-import { standaloneApiOrigin } from "../../origins";
 import { interpolate, readTemplate } from "../../template";
 import { primaryWebAppName } from "../../web-apps";
 import { acceptInvitationSegment } from "../invitations";
@@ -51,12 +45,6 @@ export function invitationPageContributions(config: ForgeConfig) {
 		{ SLUG: slug },
 	);
 
-	const authDependency: Dependency = {
-		name: `@${slug}/auth`,
-		version: "workspace:*",
-		type: "dependencies",
-	};
-
 	return [
 		leafTextFile(
 			ensuredModuleTarget(primaryWebAppName(config)),
@@ -65,15 +53,6 @@ export function invitationPageContributions(config: ForgeConfig) {
 				"__PAGE_HEAD__\n": head,
 			}),
 		),
-		...(standaloneApiOrigin(config) === undefined
-			? []
-			: [
-					surfaceDependencies(
-						ensuredModuleTarget(primaryWebAppName(config)),
-						"packageJson",
-						[authDependency],
-					),
-				]),
 	];
 }
 

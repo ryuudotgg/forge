@@ -43,6 +43,7 @@ import {
 } from "../plugins";
 import { invitationPageContributions } from "./invitation-page";
 import { renderBetterAuthTemplate, renderSecondaryAuthClient } from "./shared";
+import { signInScreenContributions } from "./sign-in-screen";
 
 const listAnd = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -228,6 +229,7 @@ const betterAuthAddon = defineAddon<ForgeConfig, "better-auth">({
 						]),
 					];
 				}),
+			...signInScreenContributions(config),
 			...invitationPageContributions(config),
 			...authPluginFiles(config).map((path) =>
 				leafTextFile(

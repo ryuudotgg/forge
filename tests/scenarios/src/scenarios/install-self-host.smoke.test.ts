@@ -90,7 +90,7 @@ export async function GET() {
 					"AUTH_SECRET",
 					"DATABASE_URL",
 					"globalThis.$client=",
-					"getSession",
+					"api.getSession",
 					"@libsql",
 				],
 			);

@@ -28,6 +28,7 @@ import {
 	webAppInstances,
 	webAppRenderConfig,
 } from "../../web-apps";
+import { homeScreenContributions } from "../home-screen";
 
 const tanstackRouterSlots = {
 	layout: "src/routes/__root.tsx",
@@ -224,6 +225,11 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 				vars,
 			),
 			{ priority: 0 },
+		),
+		...homeScreenContributions(
+			config,
+			instance,
+			tanstackRouterFramework.sourceRoot,
 		),
 		surfaceText(
 			ensuredModuleTarget(instance.key),

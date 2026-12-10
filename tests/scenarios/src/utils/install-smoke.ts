@@ -2360,6 +2360,14 @@ export async function expectSelfHostedRpc(
 
 			expect(await healthResponse.json()).toEqual(health.result);
 
+			const signIn = await fetch(`${origin}/sign-in`, { redirect: "manual" });
+			expect(signIn.status, output()).toBe(200);
+			expect(signIn.headers.get("content-type"), output()).toContain(
+				"text/html",
+			);
+
+			expect(await signIn.text(), output()).toContain("Checking your session.");
+
 			if (web !== "nextjs") await expectQuietProductionServer(origin, output);
 
 			if (web === "nextjs") {
