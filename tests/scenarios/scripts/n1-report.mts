@@ -1,11 +1,8 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { stripVTControlCharacters } from "node:util";
 import { Option, Schema } from "effect";
-import {
-	decodeIssue,
-	gitHubFromEnvironment,
-	openIssueNumber,
-} from "./github.mts";
+import { gitHubFromEnvironment } from "./github.mts";
+import { decodeIssue, openIssueNumber } from "./issues.mts";
 
 const issueTitle = "N-1 evolution failure";
 const issueMarker = "<!-- forge-n1-evolution -->";

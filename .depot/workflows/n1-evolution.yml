@@ -17,6 +17,7 @@ on:
       - "tests/scenarios/src/scenarios/n1-evolution.test.ts"
       - "tests/scenarios/src/utils/harness.ts"
       - "tests/scenarios/scripts/github.mts"
+      - "tests/scenarios/scripts/issues.mts"
       - "tests/scenarios/scripts/n1-*.mts"
 
 concurrency:

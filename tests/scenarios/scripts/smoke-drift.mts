@@ -17,11 +17,8 @@ import {
 	type SmokeResult,
 	smokeResults,
 } from "../src/utils/smoke-results.ts";
-import {
-	decodeIssue,
-	gitHubFromEnvironment,
-	openIssueNumber,
-} from "./github.mts";
+import { gitHubFromEnvironment } from "./github.mts";
+import { decodeIssue, openIssueNumber } from "./issues.mts";
 
 const issueTitle = "Install smoke drift";
 const issueMarker = "<!-- forge-install-smoke-drift -->";
