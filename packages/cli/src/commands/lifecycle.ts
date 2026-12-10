@@ -433,18 +433,18 @@ export async function applyInstalledPlan(
 		refusePendingWebAppRenames({ config, manifest, modules, projectRoot });
 	}
 
-	if (recordsUnstyledUi(config, installs)) {
-		log.error(
-			"This project has a UI package but no styling framework. Run forge add tailwind to keep it, or forge remove ui to drop it.",
+	const dropsUi = recordsUnstyledUi(config, installs);
+	if (dropsUi)
+		log.info(
+			"We're removing the UI package because this project has no styling framework. Run forge add tailwind to bring it back.",
 		);
-
-		process.exit(1);
-	}
 
 	const plan = await planInstalledProject(
 		projectRoot,
 		config,
-		installs,
+		dropsUi
+			? installs.filter((install) => install.definitionId !== "ui")
+			: installs,
 		providedCommandVersions,
 		seed,
 	);

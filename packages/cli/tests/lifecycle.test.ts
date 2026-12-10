@@ -637,30 +637,25 @@ describe("lifecycle", () => {
 		});
 	});
 
-	it("refuses a UI package recorded without a style", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
+	it("drops a UI package recorded without a style and says so", async () => {
+		await withTempDir("lifecycle-unstyled-ui", async (directory) => {
+			await scaffoldWebModule(directory);
+			await applyInstalledPlan(
+				directory,
+				{ slug: "acme", web: "nextjs" },
+				[{ definitionId: "ui", targets: [{ kind: "project" }] }],
+				commandVersions,
+			);
+
+			expect(
+				decodeManifest(await readJson(join(directory, ".forge/manifest.json")))
+					.installs,
+			).toEqual([]);
 		});
 
-		try {
-			await withTempDir("lifecycle-unstyled-ui", async (directory) => {
-				await scaffoldWebModule(directory);
-				await expect(
-					applyInstalledPlan(
-						directory,
-						{ slug: "acme", web: "nextjs" },
-						[{ definitionId: "ui", targets: [{ kind: "project" }] }],
-						commandVersions,
-					),
-				).rejects.toThrow("exit:1");
-			});
-
-			expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(
-				"This project has a UI package but no styling framework. Run forge add tailwind to keep it, or forge remove ui to drop it.",
-			);
-		} finally {
-			exit.mockRestore();
-		}
+		expect(promptMocks.logInfo).toHaveBeenCalledWith(
+			"We're removing the UI package because this project has no styling framework. Run forge add tailwind to bring it back.",
+		);
 	});
 
 	it("normalizes a legacy backend in loaded config and subsequent updates", async () => {
