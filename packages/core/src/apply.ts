@@ -118,8 +118,17 @@ export interface DeclinedChange {
 	readonly diffPath: string | undefined;
 }
 
-export type ResolutionPolicy = "accept-forge" | "keep-user" | "refuse";
-export type ResolutionFlag = Exclude<ResolutionPolicy, "refuse">;
+export type ResolutionPolicy =
+	| "accept-forge"
+	| "keep-user"
+	| "keep-user-files"
+	| "refuse";
+
+export type ResolutionFlag = Extract<
+	ResolutionPolicy,
+	"accept-forge" | "keep-user"
+>;
+
 export type ConflictResolution = "forge" | "user";
 
 export type ApplyResolution =
@@ -930,6 +939,9 @@ const makeApply = Effect.gen(function* () {
 		options: ApplyOptions = {},
 	) {
 		const requestedPolicy = options.resolutionPolicy ?? "refuse";
+		const wholeFilePolicy =
+			requestedPolicy === "keep-user-files" ? "keep-user" : requestedPolicy;
+
 		const installed = new Set(
 			plan.manifest.installs.map((install) => install.definitionId),
 		);
@@ -948,7 +960,7 @@ const makeApply = Effect.gen(function* () {
 
 		const policyFor = (
 			path: string,
-			policy = requestedPolicy,
+			policy = wholeFilePolicy,
 		): ResolutionPolicy =>
 			policy === "accept-forge" &&
 			plan.removedRoots !== undefined &&
@@ -973,6 +985,11 @@ const makeApply = Effect.gen(function* () {
 					: "forge";
 		};
 
+		const conflictResolutionFor = (path: string) =>
+			requestedPolicy === "keep-user-files"
+				? undefined
+				: mergeResolutionFor(path);
+
 		const requestedResolutions = new Map(
 			Object.entries(options.conflictResolutions ?? {}),
 		);
@@ -984,7 +1001,10 @@ const makeApply = Effect.gen(function* () {
 			conflict?: ApplyConflict,
 		) => {
 			const request = requestedResolutions.get(label);
-			if (request === undefined) return mergeResolutionFor(path);
+			if (request === undefined)
+				return label === path
+					? mergeResolutionFor(path)
+					: conflictResolutionFor(path);
 
 			consumedResolutionLabels.add(label);
 
@@ -1705,14 +1725,15 @@ const makeApply = Effect.gen(function* () {
 			}
 
 			if (managedArtifact === undefined) {
-				if (filePolicy === "accept-forge") {
+				if (fileResolution === "forge") {
 					writesToApply.push(file);
 					continue;
 				}
 
 				if (
 					appendsToUnmanagedFile(file.path) &&
-					nextArtifact?.base?.mergeKind === "lines"
+					nextArtifact?.base?.mergeKind === "lines" &&
+					requestedResolutions.get(file.path)?.resolution !== "user"
 				) {
 					const adopted = appendMissingLines(currentContent, file.content);
 					const adoptedHash = yield* hashContent(adopted);
@@ -1731,7 +1752,7 @@ const makeApply = Effect.gen(function* () {
 					continue;
 				}
 
-				if (filePolicy === "keep-user" && !isModuleMarker) {
+				if (fileResolution === "user" && !isModuleMarker) {
 					if (file.artifactId === undefined) {
 						recordDeclined(file.path, currentContent, file.content);
 						continue;
@@ -1931,8 +1952,10 @@ const makeApply = Effect.gen(function* () {
 					continue;
 				}
 
-				if (fileResolution === "user" && rebaseCurrentContent(nextBase))
+				if (fileResolution === "user" && rebaseCurrentContent(nextBase)) {
+					recordDeclined(file.path, currentContent, file.content);
 					continue;
+				}
 
 				refusals.push({
 					reason: "managed-base-damaged",
@@ -1951,7 +1974,7 @@ const makeApply = Effect.gen(function* () {
 					mergeBase,
 					currentContent,
 					file.content,
-					mergeResolutionFor(file.path),
+					conflictResolutionFor(file.path),
 					(label) => resolutionFor(file.path, `${file.path} -> ${label}`),
 					syntheticBase,
 				),
@@ -2035,7 +2058,7 @@ const makeApply = Effect.gen(function* () {
 					recordDeclined(file.path, merged.merged, forgeMerged.merged);
 				}
 
-				if (mergeResolutionFor(file.path) !== undefined || conflictsResolved)
+				if (conflictResolutionFor(file.path) !== undefined || conflictsResolved)
 					policyReadHashes.set(file.path, currentHash);
 
 				const mergedWrite = { ...file, content: merged.merged };
@@ -2259,9 +2282,9 @@ const makeApply = Effect.gen(function* () {
 									reason: "managed-file-modified",
 									operation: "write",
 									resolvedBy:
-										requestedPolicy === "refuse"
+										wholeFilePolicy === "refuse"
 											? resolutionFlags
-											: [requestedPolicy],
+											: [wholeFilePolicy],
 								},
 							],
 							hasConflicts: false,

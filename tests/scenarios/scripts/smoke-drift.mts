@@ -17,7 +17,11 @@ import {
 	type SmokeResult,
 	smokeResults,
 } from "../src/utils/smoke-results.ts";
-import { gitHubFromEnvironment } from "./github.mts";
+import {
+	decodeIssue,
+	gitHubFromEnvironment,
+	openIssueNumber,
+} from "./github.mts";
 
 const issueTitle = "Install smoke drift";
 const issueMarker = "<!-- forge-install-smoke-drift -->";
@@ -31,15 +35,6 @@ const InstallLine = Schema.Struct({
 	status: Schema.optional(Schema.Number),
 });
 
-const Issue = Schema.Struct({
-	number: Schema.Number,
-	title: Schema.String,
-	body: Schema.optional(Schema.NullOr(Schema.String)),
-	pull_request: Schema.optional(Schema.Unknown),
-});
-
-const decodeIssue = Schema.decodeUnknownSync(Issue);
-const decodeIssues = Schema.decodeUnknownSync(Schema.Array(Issue));
 const decodeInstall = Schema.decodeUnknownSync(InstallLine);
 
 interface Artifact {
@@ -263,27 +258,6 @@ function issueBody(
 		: body;
 }
 
-async function openIssue() {
-	const github = gitHubFromEnvironment("forge-smoke-drift");
-	for (let page = 1; ; page++) {
-		const issues = await github.request(
-			decodeIssues,
-			"GET",
-			`/issues?state=open&per_page=100&page=${page}`,
-		);
-
-		const match = issues.find(
-			(issue) =>
-				issue.title === issueTitle &&
-				issue.pull_request === undefined &&
-				issue.body?.startsWith(issueMarker),
-		);
-
-		if (match) return { github, number: match.number };
-		if (issues.length < 100) return { github, number: undefined };
-	}
-}
-
 const artifactsRoot = process.argv[2];
 if (!artifactsRoot) throw new Error("Missing Drift Artifacts Path");
 
@@ -337,7 +311,8 @@ if (process.env.GITHUB_STEP_SUMMARY)
 	appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
 
 if (process.env.DRIFT_WRITE_ISSUE === "true") {
-	const { github, number } = await openIssue();
+	const github = gitHubFromEnvironment("forge-smoke-drift");
+	const number = await openIssueNumber(github, issueTitle, issueMarker);
 	if (number === undefined) {
 		if (report)
 			await github.request(decodeIssue, "POST", "/issues", {

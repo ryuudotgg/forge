@@ -11,3 +11,10 @@ export function resolutionArguments(
 
 	return resolutionPolicy === "refuse" ? [] : [{ resolutionPolicy }];
 }
+
+export function updateResolutionArguments(
+	values: Readonly<Record<string, string | boolean | string[] | undefined>>,
+): ApplyOptions {
+	const [options] = resolutionArguments(values);
+	return options ?? { resolutionPolicy: "keep-user-files" };
+}

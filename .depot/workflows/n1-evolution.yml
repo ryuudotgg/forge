@@ -6,6 +6,19 @@ on:
   schedule:
     - cron: "0 5 * * *"
 
+  pull_request:
+    paths:
+      - "packages/core/src/merge/**"
+      - "packages/core/src/apply.ts"
+      - "packages/generators/src/versions.ts"
+      - "packages/cli/src/commands/resolution.ts"
+      - "packages/cli/src/commands/update.ts"
+      - ".depot/workflows/n1-evolution.yml"
+      - "tests/scenarios/src/scenarios/n1-evolution.test.ts"
+      - "tests/scenarios/src/utils/harness.ts"
+      - "tests/scenarios/scripts/github.mts"
+      - "tests/scenarios/scripts/n1-*.mts"
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -13,7 +26,6 @@ concurrency:
 env:
   FORCE_COLOR: 3
   DO_NOT_TRACK: true
-  FORGE_N1_BASELINE: 2575b0695306334bd9d764f00c60c6e534ae82b3
 
   # https://turborepo.org/docs/core-concepts/remote-caching
   TURBO_TEAM: ${{ vars.TURBO_TEAM }}
@@ -27,8 +39,15 @@ jobs:
     permissions:
       contents: read
 
+    outputs:
+      baseline: ${{ steps.baseline.outputs.reason }}
+      baseline-ref: ${{ steps.baseline.outputs.ref }}
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup current dependencies
         uses: ./tooling/github/setup
@@ -36,10 +55,15 @@ jobs:
       - name: Build current CLI
         run: pnpm build --filter=@ryuugg/forge
 
+      - name: Choose Baseline
+        id: baseline
+        run: node tests/scenarios/scripts/n1-baseline.mts
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: baseline
-          ref: ${{ env.FORGE_N1_BASELINE }}
+          ref: ${{ steps.baseline.outputs.ref }}
+          persist-credentials: false
 
       - name: Build Baseline CLI in Isolation
         working-directory: baseline
@@ -48,8 +72,48 @@ jobs:
           pnpm build --filter=./packages/cli
 
       - name: Run N-1 Evolution Harness
-        run: pnpm --filter @ryuugg/scenarios exec vitest run src/scenarios/n1-evolution.test.ts
+        run: pnpm --filter @ryuugg/scenarios exec vitest run src/scenarios/n1-evolution.test.ts --reporter=default --reporter=json --outputFile.json=${{ runner.temp }}/n1-report/report.json
         env:
           FORGE_N1: "1"
           FORGE_N1_BASELINE_CLI: ${{ github.workspace }}/baseline/packages/cli/dist/index.mjs
           FORGE_N1_SCRATCH_ROOT: ${{ runner.temp }}/forge-n1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: n1-report
+          path: ${{ runner.temp }}/n1-report
+          if-no-files-found: ignore
+
+  report:
+    name: Report N-1 Evolution
+    needs: [evolution]
+    if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name == 'schedule' || needs.evolution.result != 'cancelled') }}
+    runs-on: depot-ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./tooling/github/setup
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: n1-report
+          path: .cache/n1-report
+        continue-on-error: true
+
+      - name: Report N-1 Evolution
+        run: node tests/scenarios/scripts/n1-report.mts .cache/n1-report/report.json
+        env:
+          N1_BASELINE: ${{ needs.evolution.outputs.baseline }}
+          N1_BASELINE_REF: ${{ needs.evolution.outputs.baseline-ref }}
+          N1_RESULT: ${{ needs.evolution.result }}
+          N1_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}/checks
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
