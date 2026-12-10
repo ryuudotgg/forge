@@ -124,14 +124,17 @@ describe.each([
 
 	it("lists every package with its path and name", async () => {
 		const plan = await plannedProject(config);
-		const packages = section(readmeOf(plan), "Packages") ?? "";
+		const packages = section(readmeOf(plan), "Packages");
 
 		const packageRoots = Object.values(plan.manifest.modules).flatMap(
 			(module) =>
 				module.root?.startsWith("packages/") === true ? [module.root] : [],
 		);
 
-		expect(packageRoots.length).toBeGreaterThan(0);
+		if (packageRoots.length === 0) {
+			expect(packages).toBeUndefined();
+			return;
+		}
 
 		for (const root of packageRoots)
 			expect(packages).toContain(

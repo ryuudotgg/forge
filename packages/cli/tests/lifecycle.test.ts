@@ -697,7 +697,7 @@ describe("lifecycle", () => {
 				await scaffoldWebModule(directory);
 				await applyInstalledPlan(
 					directory,
-					{ slug: "acme", web: "nextjs" },
+					{ slug: "acme", style: "tailwind", web: "nextjs" },
 					[tailwindInstall],
 					commandVersions,
 				);
@@ -751,7 +751,7 @@ describe("lifecycle", () => {
 			await scaffoldWebModule(directory);
 			await applyInstalledPlan(
 				directory,
-				{ slug: "acme", web: "nextjs" },
+				{ slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
 			);
