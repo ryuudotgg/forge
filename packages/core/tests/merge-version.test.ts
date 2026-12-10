@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { threeWayMergeJson } from "../src/merge/json";
 import type { MergeConflictResolution } from "../src/merge/types";
-import { dependencyVersionPath, pnpmCatalogPath } from "../src/merge/version";
+import {
+	dependencyVersionPath,
+	pnpmCatalogPath,
+	ruleOnVersion,
+} from "../src/merge/version";
 import { threeWayMergeYaml } from "../src/merge/yaml";
 
 interface Row {
@@ -205,4 +209,21 @@ describe("version floor", () => {
 				?.conflicts,
 		).toEqual(["catalog.next"]);
 	});
+});
+
+describe("version ruling", () => {
+	it.each([
+		["5.0.0-rc.0", "5.0.0-rc.1", "5.0.0-rc.0", "keep-project"],
+		["1.0.0-alpha", "1.0.0-rc.1", "1.0.0-beta.2", "keep-project"],
+		["1.0.0-alpha", "1.0.0-rc.1", "1.0.0-rc", "keep-project"],
+		["1.0.0-alpha", "1.0.0-rc", "1.0.0-rc.1", "take-floor"],
+		["1.0.0-alpha", "1.0.0-1", "1.0.0-rc", "per-key"],
+		["1.0.0-rc.1", "1.0.0", "1.0.0-rc.2", "keep-project"],
+		["1.0.0", "1.0.0-rc5", "0.9.0", "per-key"],
+	])(
+		"rules base %s, project %s, floor %s as %s",
+		(base, project, floor, ruling) => {
+			expect(ruleOnVersion(base, project, floor)).toBe(ruling);
+		},
+	);
 });

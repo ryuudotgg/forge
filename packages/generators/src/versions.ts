@@ -503,7 +503,7 @@ export function typesNodeRef(
 	commandVersions: Readonly<Record<string, string>>,
 ) {
 	const major =
-		/(?:^|[\s^~=v])(\d+)/.exec(
+		/(?:^|[\s^~=>v])(\d+)/.exec(
 			(commandVersions.node ?? "").replace(/<=?\s*\S+/g, ""),
 		)?.[1] ?? `${runtimes.node.minimumMajor}`;
 

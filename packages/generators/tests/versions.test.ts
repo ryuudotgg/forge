@@ -7,6 +7,7 @@ import {
 	catalogGroupOf,
 	catalogNames,
 	catalogRef,
+	typesNodeRef,
 	versions,
 } from "../src/versions";
 
@@ -197,5 +198,19 @@ describe("Tailwind Vite", () => {
 			version: "^4.1.18",
 			group: "Styling",
 		});
+	});
+});
+
+describe("typesNodeRef", () => {
+	it.each([
+		["v24.11.0", "^24.0.0"],
+		["^24.0.0", "^24.0.0"],
+		[">=24", "^24.0.0"],
+		[">24.0.0", "^24.0.0"],
+		["<26 >=24", "^24.0.0"],
+		["< 26 >=24", "^24.0.0"],
+		["lts/iron", "^22.0.0"],
+	])("reads Node %s as @types/node %s", (node, version) => {
+		expect(typesNodeRef({ node }).version).toBe(version);
 	});
 });
