@@ -8,6 +8,8 @@ import {
 	GeneratorError,
 	type ManagedSurfaceName,
 	runtimes,
+	type WorkspaceCatalogEntry,
+	type WorkspaceDependencies,
 } from "@ryuugg/core";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
@@ -22,7 +24,7 @@ import {
 	yarn,
 } from "../src/index";
 import { versions } from "../src/versions";
-import { trustedBuildDependencies } from "../src/workspace/trusted-builds";
+import { readPnpmCatalog } from "../src/workspace/pnpm-workspace-file";
 import { plannedProject, replannedProject } from "./planner-harness";
 
 const commandVersions: Record<string, string> = {
@@ -133,6 +135,39 @@ function linesSurface(
 	throw new Error(`Missing Lines Surface: ${surface}`);
 }
 
+const emptyWorkspace: WorkspaceDependencies = {
+	catalog: [],
+	referenced: new Set(),
+};
+
+function pnpmYaml(
+	config: ForgeConfig,
+	workspace: WorkspaceDependencies = emptyWorkspace,
+): string {
+	for (const contribution of syncContributions(pnpm, config))
+		if (contribution._tag === "CatalogFileContribution")
+			return contribution.render(workspace);
+
+	throw new Error("Missing Catalog File: pnpm-workspace.yaml");
+}
+
+function bunTrusted(referenced: ReadonlySet<string>): unknown {
+	for (const contribution of syncContributions(bun, { packageManager: "Bun" }))
+		if (contribution._tag === "WorkspaceJsonContribution")
+			return contribution.derive({ catalog: [], referenced })
+				.trustedDependencies;
+
+	return undefined;
+}
+
+function entry(
+	name: string,
+	version: string,
+	catalog = "",
+): WorkspaceCatalogEntry {
+	return { catalog, name, version };
+}
+
 function leafFile(
 	contributions: ReadonlyArray<Contribution>,
 	path: string,
@@ -217,37 +252,27 @@ describe("package overrides", () => {
 			await rootPackageJson({ packageManager: "Yarn", orm: "drizzle" }),
 		).not.toHaveProperty("resolutions");
 
-		expect(
-			leafFile(
-				syncContributions(pnpm, { orm: "drizzle" }),
-				"pnpm-workspace.yaml",
-			),
-		).not.toContain("overrides:");
+		expect(pnpmYaml({ orm: "drizzle" })).not.toContain("overrides:");
 	});
 
 	it("appends the pnpm override without changing the Expo catalog", () => {
-		const base = leafFile(
-			syncContributions(pnpm, { mobile: "expo" }),
-			"pnpm-workspace.yaml",
+		const workspace: WorkspaceDependencies = {
+			catalog: [entry("expo", "58.0.0"), entry("nativewind", "5.0.0-rc.0")],
+			referenced: new Set(["expo", "nativewind"]),
+		};
+
+		const base = pnpmYaml({ mobile: "expo" }, workspace);
+		const selected = pnpmYaml(
+			{ mobile: "expo", nativeStyleFramework: "nativewind" },
+			workspace,
 		);
 
-		const selected = leafFile(
-			syncContributions(pnpm, {
-				mobile: "expo",
-				nativeStyleFramework: "nativewind",
-			}),
-			"pnpm-workspace.yaml",
-		);
-
+		expect(base).toContain("  expo: 58.0.0\n");
 		expect(base).not.toContain("overrides:");
-		expect(base.endsWith("  sharp: true\n")).toBe(true);
 		expect(selected).toBe(`${base}\noverrides:\n  lightningcss: 1.30.1\n`);
-		expect(
-			leafFile(
-				syncContributions(pnpm, { nativeStyleFramework: "nativewind" }),
-				"pnpm-workspace.yaml",
-			),
-		).toBe(leafFile(syncContributions(pnpm, {}), "pnpm-workspace.yaml"));
+		expect(pnpmYaml({ nativeStyleFramework: "nativewind" }, workspace)).toBe(
+			pnpmYaml({}, workspace),
+		);
 	});
 });
 
@@ -512,42 +537,22 @@ describe("root workspace", () => {
 });
 
 describe("pnpm workspace", () => {
-	it.each(["biome", "oxc"] satisfies ReadonlyArray<
-		NonNullable<ForgeConfig["linter"]>
-	>)("emits exact tool catalog versions for %s", (linter) => {
-		const yaml = leafFile(
-			syncContributions(pnpm, { linter }),
-			"pnpm-workspace.yaml",
+	it("writes only the packages block for a workspace with no dependencies", () => {
+		expect(pnpmYaml({})).toBe(
+			'packages:\n  - "apps/*"\n  - "packages/*"\n  - "tooling/*"\n',
 		);
-
-		const entries = [
-			versions.typescript,
-			...(linter === "biome"
-				? [versions.biome]
-				: [versions.oxlint, versions.oxfmt]),
-		];
-
-		for (const entry of entries) {
-			const name = entry.name.startsWith("@") ? `"${entry.name}"` : entry.name;
-
-			const line = yaml
-				.split("\n")
-				.find((line) => line.startsWith(`  ${name}: `));
-
-			expect(line).toBe(`  ${name}: ${entry.version}`);
-			expect(line?.slice(`  ${name}: `.length)).not.toMatch(/^[\^~]/);
-		}
 	});
 
-	it("quotes scoped catalog entries and leaves bare names unquoted", () => {
-		const contributions = syncContributions(pnpm, {});
-
-		expect(contributions).toHaveLength(1);
-
-		const yaml = leafFile(contributions, "pnpm-workspace.yaml");
-
-		expect(yaml).toContain(
-			'packages:\n  - "apps/*"\n  - "packages/*"\n  - "tooling/*"\n',
+	it("quotes scoped package names and leaves bare names unquoted", () => {
+		const yaml = pnpmYaml(
+			{},
+			{
+				catalog: [
+					entry("@tanstack/react-query", versions.tanstackReactQuery.version),
+					entry("next", versions.next.version),
+				],
+				referenced: new Set(),
+			},
 		);
 
 		expect(yaml).toContain(
@@ -558,62 +563,107 @@ describe("pnpm workspace", () => {
 		expect(yaml).not.toContain('"next"');
 	});
 
-	it("allows only the baseline native builds by default", () => {
-		const yaml = leafFile(syncContributions(pnpm, {}), "pnpm-workspace.yaml");
+	it("groups the flat catalog with comments and blank separators", () => {
+		const yaml = pnpmYaml(
+			{},
+			{
+				catalog: [
+					entry("typescript", "7.0.2"),
+					entry("next", "16.4.3"),
+					entry("@types/node", "^26.0.0"),
+					entry("left-pad", "^1.3.0"),
+				],
+				referenced: new Set(),
+			},
+		);
 
 		expect(yaml).toContain(
-			"allowBuilds:\n  esbuild: true\n  lefthook: true\n  msw: true\n  sharp: true\n",
-		);
-
-		expect(yaml.endsWith("  sharp: true\n")).toBe(true);
-		expect(yaml).not.toContain("@prisma/engines");
-		expect(yaml).not.toContain("better-sqlite3: true");
-		expect(yaml).not.toContain("prisma: true");
-	});
-
-	it("allows the prisma native builds for the prisma orm", () => {
-		const postgres = leafFile(
-			syncContributions(pnpm, { orm: "prisma" }),
-			"pnpm-workspace.yaml",
-		);
-
-		expect(postgres).toContain(
-			'allowBuilds:\n  "@prisma/engines": true\n  esbuild: true\n  lefthook: true\n  msw: true\n  prisma: true\n  sharp: true\n',
-		);
-
-		expect(postgres).not.toContain("better-sqlite3: true");
-
-		const sqlite = leafFile(
-			syncContributions(pnpm, { database: "sqlite", orm: "prisma" }),
-			"pnpm-workspace.yaml",
-		);
-
-		expect(sqlite).toContain(
-			'allowBuilds:\n  "@prisma/engines": true\n  better-sqlite3: true\n  esbuild: true\n  lefthook: true\n  msw: true\n  prisma: true\n  sharp: true\n',
+			'catalog:\n  # Framework\n  next: 16.4.3\n\n  # Tooling\n  typescript: 7.0.2\n\n  # Types\n  "@types/node": ^26.0.0\n\n  left-pad: ^1.3.0\n',
 		);
 	});
 
-	it("orders catalog groups with comments and blank separators", () => {
-		const yaml = leafFile(syncContributions(pnpm, {}), "pnpm-workspace.yaml");
-		const lines = yaml.split("\n");
-		const comments = lines.filter((line) => line.startsWith("  # "));
+	it("writes one named catalog per group in scoped mode", () => {
+		const yaml = pnpmYaml(
+			{},
+			{
+				catalog: [
+					entry("vitest", "^5.0.0", "tooling"),
+					entry("next", "16.4.3", "framework"),
+					entry("typescript", "7.0.2", "tooling"),
+				],
+				referenced: new Set(),
+			},
+		);
 
-		expect(comments).toEqual([
-			"  # Framework",
-			"  # UI",
-			"  # Styling",
-			"  # Validation & Env",
-			"  # Database",
-			"  # Utilities",
-			"  # Tooling",
-			"  # Types",
-		]);
+		expect(yaml).toContain(
+			"catalogs:\n  framework:\n    next: 16.4.3\n\n  tooling:\n    typescript: 7.0.2\n    vitest: ^5.0.0\n",
+		);
 
-		for (const [index, line] of lines.entries())
-			if (line.startsWith("  # "))
-				expect(lines[index - 1], line).toBe(
-					line === "  # Framework" ? "catalog:" : "",
-				);
+		expect(yaml).not.toContain("\ncatalog:");
+	});
+
+	it("reads back the catalog entries it writes", () => {
+		const catalog = [
+			entry("@types/node", "^26.0.0"),
+			entry("next", "16.4.3"),
+			entry("superjson", "^2.2.5", "utilities"),
+			entry("typescript", "7.0.2", "tooling"),
+		];
+
+		const read = readPnpmCatalog(
+			pnpmYaml({}, { catalog, referenced: new Set() }),
+		);
+
+		expect(read).toHaveLength(catalog.length);
+		expect(read).toEqual(expect.arrayContaining(catalog));
+	});
+
+	it("quotes versions that are not plain YAML scalars and reads them back", () => {
+		const catalog = [
+			entry("any", "*"),
+			entry("range", ">=1.2.0 <2"),
+			entry("alias", "npm:other@^1.0.0"),
+			entry("quoted", 'it"s'),
+			entry("major", "1"),
+			entry("minor", "1.2"),
+			entry("tag", "true"),
+			entry("empty", "null"),
+			entry("pinned", "16.4.3"),
+			entry("dotted", "1."),
+			entry("exponent", "1.e3"),
+			entry("caret", "^19.2.5"),
+			entry("prerelease", "1.0.0-rc.5-ab785fc"),
+		];
+
+		const yaml = pnpmYaml({}, { catalog, referenced: new Set() });
+
+		expect(yaml).toContain('  any: "*"\n');
+		expect(yaml).toContain('  range: ">=1.2.0 <2"\n');
+		expect(yaml).toContain('  major: "1"\n');
+		expect(yaml).toContain('  minor: "1.2"\n');
+		expect(yaml).toContain('  tag: "true"\n');
+		expect(yaml).toContain('  empty: "null"\n');
+		expect(yaml).toContain("  pinned: 16.4.3\n");
+		expect(yaml).toContain('  dotted: "1."\n');
+		expect(yaml).toContain('  exponent: "1.e3"\n');
+		expect(yaml).toContain("  caret: ^19.2.5\n");
+		expect(yaml).toContain("  prerelease: 1.0.0-rc.5-ab785fc\n");
+		expect(readPnpmCatalog(yaml)).toEqual(expect.arrayContaining(catalog));
+	});
+
+	it("approves build scripts only for packages the workspace references", () => {
+		expect(
+			pnpmYaml({}, { catalog: [], referenced: new Set(["next", "react"]) }),
+		).not.toContain("allowBuilds:");
+
+		expect(
+			pnpmYaml(
+				{},
+				{ catalog: [], referenced: new Set(["prisma", "vite", "lefthook"]) },
+			),
+		).toContain(
+			'allowBuilds:\n  "@prisma/engines": true\n  esbuild: true\n  lefthook: true\n  prisma: true\n',
+		);
 	});
 });
 
@@ -652,104 +702,24 @@ describe("bun workspace", () => {
 		expect(bun.when({})).toBe(false);
 	});
 
-	it("trusts the baseline build scripts", () => {
-		const packageJson = jsonSurface(
-			syncContributions(bun, { packageManager: "Bun" }),
-			"rootPackageJson",
-		);
-
-		expect(packageJson.trustedDependencies).toEqual([
-			"esbuild",
-			"lefthook",
-			"msw",
-			"sharp",
-		]);
+	it("trusts nothing when no referenced package needs a build script", () => {
+		expect(bunTrusted(new Set(["next"]))).toBeUndefined();
 	});
 
-	it("trusts the prisma build scripts for the prisma orm", () => {
-		const packageJson = jsonSurface(
-			syncContributions(bun, { orm: "prisma", packageManager: "Bun" }),
-			"rootPackageJson",
-		);
+	it.each([
+		["lefthook"],
+		["vite", "tsx"],
+		["prisma", "@prisma/adapter-better-sqlite3"],
+	])("trusts the same packages pnpm approves for %s", (...names) => {
+		const referenced = new Set(names);
+		const yaml = pnpmYaml({}, { catalog: [], referenced });
+		const approved = yaml
+			.slice(yaml.indexOf("allowBuilds:\n") + "allowBuilds:\n".length)
+			.split("\n")
+			.filter((line) => line.endsWith(": true"))
+			.map((line) => line.trim().replace(/^"?([^"]+)"?: true$/, "$1"));
 
-		expect(packageJson.trustedDependencies).toEqual([
-			"@prisma/engines",
-			"esbuild",
-			"lefthook",
-			"msw",
-			"prisma",
-			"sharp",
-		]);
+		expect(approved.length).toBeGreaterThan(0);
+		expect(bunTrusted(referenced)).toEqual(approved);
 	});
-
-	it("trusts better-sqlite3 when prisma uses the local sqlite client", () => {
-		const packageJson = jsonSurface(
-			syncContributions(bun, {
-				database: "sqlite",
-				orm: "prisma",
-				packageManager: "Bun",
-			}),
-			"rootPackageJson",
-		);
-
-		expect(packageJson.trustedDependencies).toEqual([
-			"@prisma/engines",
-			"better-sqlite3",
-			"esbuild",
-			"lefthook",
-			"msw",
-			"prisma",
-			"sharp",
-		]);
-	});
-});
-
-describe("trusted-builds parity", () => {
-	const cases: ReadonlyArray<{ name: string; config: ForgeConfig }> = [
-		{ name: "non-prisma (base packages only)", config: { orm: "drizzle" } },
-		{
-			name: "prisma without better-sqlite3",
-			config: { orm: "prisma", database: "postgresql" },
-		},
-		{
-			name: "prisma with better-sqlite3",
-			config: { orm: "prisma", database: "sqlite" },
-		},
-	];
-
-	it.each(cases)(
-		"pnpm allowBuilds and bun trustedDependencies match for $name",
-		({ config }) => {
-			const expected = trustedBuildDependencies(config).sort((left, right) =>
-				left.localeCompare(right),
-			);
-
-			const pnpmYaml = leafFile(
-				syncContributions(pnpm, config),
-				"pnpm-workspace.yaml",
-			);
-
-			const allowBuildsBlock = pnpmYaml.slice(
-				pnpmYaml.indexOf("allowBuilds:\n") + "allowBuilds:\n".length,
-			);
-
-			const pnpmNames = allowBuildsBlock
-				.split("\n")
-				.filter((line) => line.startsWith("  "))
-				.map((line) =>
-					line
-						.trim()
-						.replace(/^"(.+)":\s*true$/, "$1")
-						.replace(/:\s*true$/, ""),
-				);
-
-			expect(pnpmNames).toEqual(expected);
-			expect(
-				jsonSurface(
-					syncContributions(bun, { ...config, packageManager: "Bun" }),
-					"rootPackageJson",
-				).trustedDependencies,
-			).toEqual(expected);
-		},
-	);
 });

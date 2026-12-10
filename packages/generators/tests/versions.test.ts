@@ -3,7 +3,13 @@ import { runtimes } from "@ryuugg/core";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ForgeConfig } from "../src/config";
-import { catalogEntries, catalogRef, versions } from "../src/versions";
+import {
+	approvedBuilds,
+	catalogGroupOf,
+	catalogNames,
+	catalogRef,
+	versions,
+} from "../src/versions";
 
 describe("tool pins", () => {
 	const toolKeys: ReadonlyArray<"biome" | "oxlint" | "oxfmt" | "typescript"> = [
@@ -14,9 +20,8 @@ describe("tool pins", () => {
 	];
 
 	it("uses digits and dots only for tool versions", () => {
-		for (const key of toolKeys) {
+		for (const key of toolKeys)
 			expect(versions[key].version).toMatch(/^\d+(\.\d+)*$/);
-		}
 	});
 
 	it("keeps exact tool pins discoverable by Renovate", () => {
@@ -65,107 +70,53 @@ describe("tool pins", () => {
 			),
 		);
 
-		for (const key of toolKeys) {
+		for (const key of toolKeys)
 			expect(capturedVersions.get(versions[key].name)).toBe(
 				versions[key].version,
 			);
-		}
 	});
 });
 
-describe("catalogEntries", () => {
-	it.each([
-		{ linter: "biome", kept: ["@biomejs/biome"], dropped: ["oxfmt", "oxlint"] },
-		{ linter: "oxc", kept: ["oxfmt", "oxlint"], dropped: ["@biomejs/biome"] },
-		{
-			linter: undefined,
-			kept: [],
-			dropped: ["@biomejs/biome", "oxfmt", "oxlint"],
-		},
-	] as const)(
-		"pins only the $linter linter tools",
-		({ linter, kept, dropped }) => {
-			const names = catalogEntries({ linter })
-				.flatMap((group) => group.entries)
-				.map((entry) => entry.name);
-
-			for (const name of kept) expect(names).toContain(name);
-			for (const name of dropped) expect(names).not.toContain(name);
-		},
-	);
-
-	it("emits every selected pinned dependency exactly once", () => {
-		const flattened = catalogEntries({
-			rpc: "orpc",
-			authentication: "better-auth",
-			authMethods: ["passkey"],
-			linter: "oxc",
-		}).flatMap((group) => group.entries);
-
-		const names = flattened.map((entry) => entry.name).sort();
-		const expected = Object.values(versions)
-			.filter((entry) => !("linter" in entry) || entry.linter === "oxc")
-			.map((entry) => entry.name)
-			.sort();
-
-		expect(names).toEqual(expected);
-	});
-
-	it("omits passkey and preserves Better Auth without selection", () => {
-		const entries = catalogEntries({}).flatMap((group) => group.entries);
-
-		expect(entries.some(({ name }) => name === "@better-auth/passkey")).toBe(
-			false,
-		);
-
-		expect(entries.find(({ name }) => name === "better-auth")?.version).toBe(
-			versions.betterAuth.version,
-		);
-	});
-
-	it("orders groups and alphabetizes entries within each group", () => {
-		const groups = catalogEntries({});
-
-		expect(groups.map((group) => group.group)).toEqual([
-			"Framework",
-			"UI",
-			"Styling",
-			"Validation & Env",
-			"Database",
-			"Utilities",
-			"Tooling",
-			"Types",
-		]);
-
-		for (const { group, entries } of groups) {
-			const names = entries.map((entry) => entry.name);
-
-			expect(
-				entries.every((entry) => entry.group === group),
-				group,
-			).toBe(true);
-
-			expect(names, group).toEqual(
-				[...names].sort((a, b) => a.localeCompare(b)),
-			);
-		}
-	});
-
+describe("version table", () => {
 	it("keeps pinned package names unique", () => {
 		const names = Object.values(versions).map((entry) => entry.name);
 		expect(new Set(names).size).toBe(names.length);
 	});
 
-	it.each([undefined, "trpc"] as const)(
-		"omits oRPC dependencies when rpc is %s",
-		(rpc) => {
-			expect(
-				catalogEntries({ rpc })
-					.flatMap((group) => group.entries)
-					.some((entry) => entry.name.startsWith("@orpc/")),
-			).toBe(false);
-		},
-	);
+	it("finds the group of a pinned package by name", () => {
+		expect(catalogGroupOf("next")).toBe("Framework");
+		expect(catalogGroupOf("@types/node")).toBe("Types");
+		expect(catalogGroupOf("left-pad")).toBeUndefined();
+	});
+
+	it("approves build scripts only for packages a project references", () => {
+		expect(approvedBuilds(new Set(["next", "react"]))).toEqual([]);
+		expect(approvedBuilds(new Set(["vite", "tsx", "lefthook"]))).toEqual([
+			"esbuild",
+			"lefthook",
+		]);
+
+		expect(approvedBuilds(new Set(["prisma"]))).toEqual([
+			"@prisma/engines",
+			"prisma",
+		]);
+	});
+
+	it("names every approved build after a package with a build script", () => {
+		const approved = Object.values(versions).flatMap((entry) =>
+			"builds" in entry ? entry.builds : [],
+		);
+
+		expect(new Set(approved)).toEqual(
+			new Set([
+				"@prisma/engines",
+				"better-sqlite3",
+				"esbuild",
+				"lefthook",
+				"prisma",
+			]),
+		);
+	});
 });
 
 describe("catalogRef", () => {
@@ -206,7 +157,6 @@ describe("catalogRef", () => {
 
 	it("matches the repository scaffold catalog to the generated lint pins", () => {
 		const entries = scaffoldCatalog();
-
 		for (const tool of [versions.biome, versions.oxlint, versions.oxfmt])
 			expect(entries[tool.name], tool.name).toBe(tool.version);
 	});
@@ -227,13 +177,17 @@ describe("catalogRef", () => {
 		);
 	});
 
-	it("maps the key to its entry name and version with an empty catalog", () => {
+	it("maps the key to its entry name, version and scoped catalog name", () => {
 		const ref = catalogRef("next");
 
 		expect(ref.name).toBe("next");
 		expect(ref.version).toBe(versions.next.version);
 		expect(ref.version).not.toBe(ref.name);
-		expect(ref.catalog).toBe("");
+		expect(ref.catalog).toBe("framework");
+		expect(catalogRef("zod").catalog).toBe("validation");
+		expect(new Set(Object.values(catalogNames)).size).toBe(
+			Object.values(catalogNames).length,
+		);
 	});
 });
 

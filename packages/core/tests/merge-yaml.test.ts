@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { threeWayMergeYaml } from "../src/index";
 
+const catalogs =
+	"catalogs:\n  framework:\n    next: 16.4.3\n    react: ^19.2.5\n\n  tooling:\n    vitest: ^5.0.0\n";
+
 describe("three way yaml merge", () => {
 	it("adds a Forge group after the group it follows in Forge's render", () => {
 		const base =
@@ -95,18 +98,139 @@ describe("three way yaml merge", () => {
 		);
 	});
 
-	it("compares a nested block as one value", () => {
-		const base = "catalogs:\n  react18:\n    react: 18.0.0\n";
-		const current = "catalogs:\n  react18:\n    react: 18.2.0\n";
+	it("merges a key both sides changed inside a named catalog as one conflict", () => {
+		const current = catalogs.replace("^5.0.0", "^5.0.1");
+		const incoming = catalogs.replace("^5.0.0", "^5.1.0");
 
-		expect(threeWayMergeYaml(base, current, base)?.merged).toBe(current);
+		expect(threeWayMergeYaml(catalogs, current, catalogs)?.merged).toBe(
+			current,
+		);
+
+		expect(threeWayMergeYaml(catalogs, current, incoming)).toMatchObject({
+			conflicts: ["catalogs.tooling.vitest"],
+			conflictValues: [
+				{
+					base: "^5.0.0",
+					forge: "^5.1.0",
+					label: "catalogs.tooling.vitest",
+					user: "^5.0.1",
+				},
+			],
+		});
+
+		expect(threeWayMergeYaml(catalogs, current, incoming, "user")?.merged).toBe(
+			current,
+		);
+
+		expect(
+			threeWayMergeYaml(catalogs, current, incoming, "forge")?.merged,
+		).toBe(incoming);
+	});
+
+	it("keeps a user entry in one named catalog while Forge bumps another", () => {
+		expect(
+			threeWayMergeYaml(
+				catalogs,
+				`${catalogs}    oxlint: 1.0.0\n`,
+				catalogs.replace("16.4.3", "16.5.0"),
+			),
+		).toEqual({
+			conflicts: [],
+			merged:
+				"catalogs:\n  framework:\n    next: 16.5.0\n    react: ^19.2.5\n\n  tooling:\n    vitest: ^5.0.0\n    oxlint: 1.0.0\n",
+		});
+	});
+
+	it("removes a named catalog entry the user left alone", () => {
+		expect(
+			threeWayMergeYaml(
+				catalogs,
+				catalogs,
+				catalogs.replace("    react: ^19.2.5\n", ""),
+			)?.merged,
+		).toBe(
+			"catalogs:\n  framework:\n    next: 16.4.3\n\n  tooling:\n    vitest: ^5.0.0\n",
+		);
+	});
+
+	it("drops a named catalog once Forge removes its last entry", () => {
+		expect(
+			threeWayMergeYaml(
+				catalogs,
+				catalogs,
+				"catalogs:\n  framework:\n    next: 16.4.3\n    react: ^19.2.5\n",
+			)?.merged,
+		).toBe("catalogs:\n  framework:\n    next: 16.4.3\n    react: ^19.2.5\n");
+	});
+
+	it("keeps a user comment inside a named catalog", () => {
+		const current = catalogs.replace(
+			"    react:",
+			"    # pinned for docs\n    react:",
+		);
+
+		expect(
+			threeWayMergeYaml(
+				catalogs,
+				current,
+				catalogs.replace("^19.2.5", "^19.3.0"),
+			)?.merged,
+		).toBe(current.replace("^19.2.5", "^19.3.0"));
+	});
+
+	it("keeps a named catalog the user added through Forge's changes", () => {
+		const legacy = "\n  legacy:\n    react: ^18.3.1\n";
+
+		expect(
+			threeWayMergeYaml(
+				catalogs,
+				`${catalogs}${legacy}`,
+				catalogs.replace("16.4.3", "16.5.0"),
+			)?.merged,
+		).toBe(`${catalogs.replace("16.4.3", "16.5.0")}${legacy}`);
+	});
+
+	it("inserts a named catalog Forge added at the file's indentation", () => {
+		const testing = "\n  testing:\n    playwright: ^1.50.0\n";
+		const incoming = `${catalogs}${testing}`;
+
+		expect(threeWayMergeYaml(catalogs, catalogs, incoming)?.merged).toBe(
+			incoming,
+		);
+
+		const wide = catalogs.replaceAll("  ", "    ");
+		expect(threeWayMergeYaml(catalogs, wide, incoming)?.merged).toBe(
+			`${wide}${testing.replaceAll("  ", "    ")}`,
+		);
+	});
+
+	it("shifts every line of an unparsed block Forge added, blank ones too", () => {
+		const base = "settings:\n  existing:\n    x: 1\n";
+
 		expect(
 			threeWayMergeYaml(
 				base,
-				current,
-				"catalogs:\n  react18:\n    react: 18.3.0\n",
-			)?.conflicts,
-		).toEqual(["catalogs"]);
+				base,
+				"settings:\n    existing:\n        x: 1\n    added:\n        note: |-\n          \n          x\n",
+			)?.merged,
+		).toBe(`${base}  added:\n      note: |-\n        \n        x\n`);
+	});
+
+	it("compares a named catalog the user turned into a scalar as one value", () => {
+		expect(
+			threeWayMergeYaml(
+				catalogs,
+				catalogs.replace("  tooling:\n    vitest: ^5.0.0\n", "  tooling: {}\n"),
+				catalogs.replace("^5.0.0", "^5.1.0"),
+			)?.conflictValues,
+		).toEqual([
+			{
+				base: "tooling:\n  vitest: ^5.0.0",
+				forge: "tooling:\n  vitest: ^5.1.0",
+				label: "catalogs.tooling",
+				user: "tooling: {}",
+			},
+		]);
 	});
 
 	it("returns undefined for a document it cannot split into keyed blocks", () => {
@@ -377,5 +501,51 @@ describe("three way yaml merge", () => {
 				'packages:\n  - "apps/*"\n  - "tooling/*"\n',
 			)?.merged,
 		).toBe('packages:\n- apps/*\n- "tooling/*"\n- docs/*\n');
+	});
+
+	it("keeps a commented line inside a block scalar when Forge adds a sibling", () => {
+		const base =
+			"settings:\n  custom:\n    note: |-\n      first\n  trailing: 1\n";
+
+		const current = base.replace("  trailing:", "      # literal\n  trailing:");
+		const incoming = base.replace("  trailing:", "  added: 2\n  trailing:");
+
+		const result = threeWayMergeYaml(base, current, incoming);
+
+		expect(result?.conflicts).toEqual([]);
+		expect(result?.merged).toContain(
+			"    note: |-\n      first\n      # literal\n  added: 2\n",
+		);
+	});
+
+	it("keeps a user comment in a named catalog after Forge removes its last entry", () => {
+		const base = "catalogs:\n  tooling:\n    vitest: ^5.0.0\n";
+		const current =
+			"catalogs:\n  tooling:\n    # pinned for CI\n    vitest: ^5.0.0\n";
+
+		const incoming = "packages:\n  - apps/*\n";
+
+		const result = threeWayMergeYaml(base, current, incoming);
+
+		expect(result?.merged).toContain("    # pinned for CI\n");
+		expect(result?.merged).not.toContain("vitest");
+	});
+
+	it("keeps a commented line at the end of a block scalar when Forge adds a key", () => {
+		const base = "note: |-\n  first\n";
+		const current = `${base}  # literal\n`;
+		const result = threeWayMergeYaml(base, current, `${base}added: 2\n`);
+
+		expect(result?.conflicts).toEqual([]);
+		expect(result?.merged).toBe("note: |-\n  first\n  # literal\nadded: 2\n");
+	});
+
+	it("keeps a named catalog whose header carries a user comment", () => {
+		const base = "catalogs:\n  tooling:\n    vitest: ^5.0.0\n";
+		const current = base.replace("tooling:", "tooling: # used by CI");
+		const result = threeWayMergeYaml(base, current, "packages:\n  - apps/*\n");
+
+		expect(result?.merged).toContain("  tooling: # used by CI");
+		expect(result?.merged).not.toContain("vitest");
 	});
 });

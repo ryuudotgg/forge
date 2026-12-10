@@ -709,7 +709,7 @@ describe("project steps", () => {
 							value: "flat",
 						},
 						{
-							hint: "grouped catalogs (catalog:dev, catalog:lint, ...)",
+							hint: "one catalog per group (catalog:framework, catalog:tooling, ...)",
 							label: "Scoped",
 							value: "scoped",
 						},
@@ -723,9 +723,9 @@ describe("project steps", () => {
 			);
 		});
 
-		it("skips when None is selected", async () => {
+		it("keeps None as its own catalog mode", async () => {
 			promptMocks.select.mockResolvedValue("none");
-			await expect(catalogsStep.execute({}, true)).resolves.toBe(SKIP);
+			await expect(catalogsStep.execute({}, true)).resolves.toBe("none");
 		});
 	});
 });

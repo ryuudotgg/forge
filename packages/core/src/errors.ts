@@ -575,6 +575,7 @@ const PlannerErrorReason = Schema.Literals([
 	"write-path-collision",
 	"definition-missing",
 	"multiple-targets-selected",
+	"dependency-version-conflict",
 ]);
 
 const PlannerErrorFields = Schema.Struct({
@@ -612,6 +613,7 @@ const plannerRequiredFields = {
 	"write-path-collision": ["detail"],
 	"definition-missing": [],
 	"multiple-targets-selected": [],
+	"dependency-version-conflict": ["detail"],
 } satisfies Record<
 	typeof PlannerErrorReason.Type,
 	ReadonlyArray<keyof PlannerErrorPayload>
@@ -661,6 +663,7 @@ const plannerMessages = {
 	"write-path-collision": (error: PlannerError) => error.detail ?? "",
 	"definition-missing": () => "Definition Missing",
 	"multiple-targets-selected": () => "Multiple Targets Selected",
+	"dependency-version-conflict": (error: PlannerError) => error.detail ?? "",
 } satisfies Record<
 	typeof PlannerErrorReason.Type,
 	(error: PlannerError) => string

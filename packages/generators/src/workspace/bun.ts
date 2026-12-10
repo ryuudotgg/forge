@@ -1,7 +1,7 @@
-import { defineAddon, projectTarget, surfaceJson } from "@ryuugg/core";
+import { defineAddon, workspaceJson } from "@ryuugg/core";
 import type { ForgeConfig } from "../config";
 import type { FirstPartyAddonMetadata } from "../registry/types";
-import { trustedBuildDependencies } from "./trusted-builds";
+import { approvedBuilds } from "../versions";
 
 const bun = defineAddon<ForgeConfig, "bun">({
 	id: "bun",
@@ -11,18 +11,13 @@ const bun = defineAddon<ForgeConfig, "bun">({
 	exclusive: true,
 	targetMode: "single",
 	when: (config) => config.packageManager === "Bun",
-	contribute: ({ config }) => [
-		surfaceJson(projectTarget(), "rootPackageJson", {
-			trustedDependencies: trustedDependencies(config),
+	contribute: () => [
+		workspaceJson("rootPackageJson", ({ referenced }) => {
+			const trustedDependencies = approvedBuilds(referenced);
+			return trustedDependencies.length === 0 ? {} : { trustedDependencies };
 		}),
 	],
 });
-
-function trustedDependencies(config: ForgeConfig): string[] {
-	return trustedBuildDependencies(config).sort((left, right) =>
-		left.localeCompare(right),
-	);
-}
 
 export const bunMetadata = {
 	description:

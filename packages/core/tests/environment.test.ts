@@ -456,29 +456,46 @@ describe("environment", () => {
 	});
 
 	it("derives the dependency format from the package manager", () => {
-		expect(dependencyFormatFor("npm")).toEqual({
-			useCatalog: false,
+		expect(dependencyFormatFor({ packageManager: "npm" })).toEqual({
+			catalogs: "none",
 			useWorkspaceProtocol: false,
 		});
 
-		expect(dependencyFormatFor("pnpm")).toEqual({
-			useCatalog: true,
+		expect(dependencyFormatFor({ packageManager: "pnpm" })).toEqual({
+			catalogs: "flat",
 			useWorkspaceProtocol: true,
 		});
 
-		expect(dependencyFormatFor("Yarn")).toEqual({
-			useCatalog: false,
+		expect(dependencyFormatFor({ packageManager: "Yarn" })).toEqual({
+			catalogs: "none",
 			useWorkspaceProtocol: true,
 		});
 
-		expect(dependencyFormatFor("Bun")).toEqual({
-			useCatalog: false,
+		expect(dependencyFormatFor({ packageManager: "Bun" })).toEqual({
+			catalogs: "none",
 			useWorkspaceProtocol: true,
 		});
 
-		expect(dependencyFormatFor("not-a-pm")).toEqual(defaultDependencyFormat);
-		expect(dependencyFormatFor(undefined)).toEqual(defaultDependencyFormat);
+		expect(dependencyFormatFor({ packageManager: "not-a-pm" })).toEqual(
+			defaultDependencyFormat,
+		);
+
+		expect(dependencyFormatFor({})).toEqual(defaultDependencyFormat);
 	});
+
+	it.each(["flat", "scoped", "none"] as const)(
+		"reads the %s catalog mode for pnpm projects",
+		(catalogs) => {
+			expect(
+				dependencyFormatFor({ packageManager: "pnpm", catalogs }).catalogs,
+			).toBe(catalogs);
+
+			expect(dependencyFormatFor({ catalogs }).catalogs).toBe(catalogs);
+			expect(
+				dependencyFormatFor({ packageManager: "Bun", catalogs }).catalogs,
+			).toBe("none");
+		},
+	);
 
 	it("preserves the runtime wrapper and exposes package checks as effects", async () => {
 		const layer = Layer.mergeAll(successfulProbeLayer, Environment.Default);

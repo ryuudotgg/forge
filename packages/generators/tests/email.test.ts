@@ -96,7 +96,7 @@ describe("email addon", () => {
 							{
 								name: provider.dependency,
 								version: versions[provider.dependency].version,
-								catalog: "",
+								catalog: "utilities",
 								type: "dependencies",
 							},
 						]),
@@ -719,7 +719,7 @@ describe("email templates", () => {
 								{
 									name: dependency.name,
 									version: dependency.version,
-									catalog: "",
+									catalog: "utilities",
 									type,
 								},
 							]),

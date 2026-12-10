@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { Context, Effect, Layer, Result } from "effect";
+import { Context, Effect, FileSystem, Layer, Result } from "effect";
 import type {
 	AdapterDefinition,
 	AddonDefinition,
@@ -19,9 +19,17 @@ import type {
 import {
 	addonDeclaresFramework,
 	isAddonCompatibleWithModule,
+	leafTextFile,
+	projectTarget,
 	resolveSlotPath,
+	surfaceJson,
 	validateAddonAgainstSelection,
 } from "./authoring";
+import {
+	type ContributedDependency,
+	resolveWorkspaceDependencies,
+	type WorkspaceCatalogEntry,
+} from "./catalog";
 import { CommandProbe } from "./command";
 import {
 	type Config,
@@ -40,6 +48,7 @@ import { formatJson } from "./format/json";
 import { hashContentHex } from "./hash";
 import { filePath } from "./operations";
 import {
+	contributionFailure,
 	type Definition,
 	definitionKey,
 	type EvaluatedDefinition,
@@ -76,6 +85,7 @@ import {
 	State,
 	SURFACE_MERGE_SEMANTICS_VERSION,
 } from "./state";
+import { previousRender, readUserReferences } from "./workspace-references";
 
 function retargetAdoptedTarget(
 	target: TargetRef,
@@ -188,6 +198,10 @@ export function retargetAdoptedContribution(
 					module,
 				),
 			};
+
+		case "CatalogFileContribution":
+		case "WorkspaceJsonContribution":
+			return contribution;
 	}
 }
 
@@ -282,6 +296,10 @@ function contributionTargets(
 		case "ManagedTextSurfaceContribution":
 		case "ModuleCapabilitiesContribution":
 			return [contribution.target];
+
+		case "CatalogFileContribution":
+		case "WorkspaceJsonContribution":
+			return [];
 	}
 }
 
@@ -848,6 +866,7 @@ const makePlanner = Effect.gen(function* () {
 	const configStore = yield* ConfigStore;
 	const renderer = yield* Renderer;
 	const state = yield* State;
+	const fs = yield* FileSystem.FileSystem;
 
 	const resolveCreateSelection = <ConfigValue>(
 		config: ConfigValue,
@@ -2028,9 +2047,112 @@ const makePlanner = Effect.gen(function* () {
 				selectedTargets,
 			);
 
+		const dependencyFormat = dependencyFormatFor(intent.config);
+		const staticInputs = yield* collectManagedSurfaceInputs(
+			allEvaluated,
+			modules,
+			allModuleIdsByKey,
+			selectedTargets,
+		);
+
+		const readBase = (hash: string) => state.readBase(projectRoot, hash);
+		const contributed = staticInputs.flatMap(
+			(input): ReadonlyArray<ContributedDependency> =>
+				input.contribution._tag === "ManagedDependenciesSurfaceContribution"
+					? input.contribution.dependencies.map((dependency) => ({
+							definitionId: input.definitionId,
+							dependency,
+						}))
+					: [],
+		);
+
+		const userReferences = yield* readUserReferences(
+			fs,
+			readBase,
+			projectRoot,
+			existingLockfile,
+			seed?.removedRoots ?? [],
+		);
+
+		const workspaceWith = (
+			previousCatalog: ReadonlyArray<WorkspaceCatalogEntry>,
+		) =>
+			resolveWorkspaceDependencies({
+				contributed,
+				mode: dependencyFormat.catalogs,
+				previousCatalog,
+				userReferenced: userReferences.names,
+				keepPrevious: !userReferences.complete,
+			});
+
+		const attempt = <A>(definitionId: string, run: () => A) =>
+			Effect.try({
+				try: run,
+				catch: (cause) => contributionFailure(definitionId, cause),
+			});
+
+		const expandWorkspace = Effect.fn("Planner.expandWorkspace")(function* (
+			definitionId: string,
+			contribution: Contribution,
+		) {
+			switch (contribution._tag) {
+				case "CatalogFileContribution": {
+					const previous = yield* previousRender(
+						fs,
+						readBase,
+						projectRoot,
+						existingLockfile,
+						contribution.path,
+					);
+
+					const previousCatalog =
+						previous === undefined
+							? []
+							: yield* attempt(definitionId, () => contribution.read(previous));
+
+					const workspace = yield* workspaceWith(previousCatalog);
+					const content = yield* attempt(definitionId, () =>
+						contribution.render(workspace),
+					);
+
+					return [
+						leafTextFile(projectTarget(), contribution.path, content, {
+							mergeKind: "yaml",
+						}),
+					];
+				}
+
+				case "WorkspaceJsonContribution": {
+					const workspace = yield* workspaceWith([]);
+					const value = yield* attempt(definitionId, () =>
+						contribution.derive(workspace),
+					);
+
+					return [surfaceJson(projectTarget(), contribution.surface, value)];
+				}
+
+				default:
+					return [contribution];
+			}
+		});
+
+		yield* workspaceWith([]);
+
+		const expandedEvaluated: EvaluationPhaseContract["evaluated"] =
+			yield* Effect.forEach(allEvaluated, (entry) =>
+				Effect.forEach(entry.contributions, (contribution) =>
+					expandWorkspace(entry.definitionId, contribution),
+				).pipe(
+					Effect.map((contributions) => ({
+						...entry,
+						contributions: contributions.flat(),
+					})),
+				),
+			);
+
 		const managedInputs: TargetingPhaseContract["result"]["managedSurfaceInputs"] =
 			yield* collectManagedSurfaceInputs(
-				allEvaluated,
+				expandedEvaluated,
 				modules,
 				allModuleIdsByKey,
 				selectedTargets,
@@ -2066,14 +2188,14 @@ const makePlanner = Effect.gen(function* () {
 				yield* renderer.render(
 					managedInputs,
 					modules.map((module) => ({ ...module.config, root: module.root })),
-					dependencyFormatFor(intent.config.packageManager),
+					dependencyFormat,
 					registry.frameworks,
 				),
 			);
 
 		const collectedLeafFiles = ordered(
 			yield* collectLeafFiles(
-				allEvaluated,
+				expandedEvaluated,
 				modules,
 				allModuleIdsByKey,
 				selectedTargets,
@@ -2084,7 +2206,7 @@ const makePlanner = Effect.gen(function* () {
 			...collectedLeafFiles,
 			...ordered(
 				yield* collectDerivedFiles(
-					allEvaluated,
+					expandedEvaluated,
 					modules,
 					allModuleIdsByKey,
 					renderedSurfaces,

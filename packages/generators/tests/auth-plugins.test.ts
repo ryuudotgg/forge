@@ -473,8 +473,8 @@ describe("auth plugins", () => {
 
 					expect(manifest).toMatchObject({
 						dependencies: {
-							[versions.polarBetterAuth.name]: "catalog:",
-							[versions.polarSdk.name]: "catalog:",
+							[versions.polarBetterAuth.name]: "catalog:framework",
+							[versions.polarSdk.name]: "catalog:framework",
 						},
 					});
 				}

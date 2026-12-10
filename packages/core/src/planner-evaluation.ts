@@ -144,7 +144,7 @@ function isRefusal(cause: unknown): cause is { readonly message: string } {
 	);
 }
 
-function contributionFailure(generatorId: string, cause: unknown) {
+export function contributionFailure(generatorId: string, cause: unknown) {
 	if (isRefusal(cause))
 		return new GeneratorError({
 			generatorId,

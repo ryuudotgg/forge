@@ -120,7 +120,7 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `path` | Directory for the project. |
 | `runtime` | Node.js. Bun and Deno are coming soon. |
 | `packageManager` | pnpm, npm, Yarn, or Bun. |
-| `catalogs` | Flat or scoped catalogs, requires pnpm. |
+| `catalogs` | Flat (the default), scoped (one catalog per group), or none (inline versions), requires pnpm. |
 | `linter` | Linter choice. |
 | `platforms` | Array of platform IDs: web, mobile, or desktop (unavailable). Must include the platform of every framework you set. |
 | `web` | Primary web framework choice. |

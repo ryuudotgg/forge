@@ -121,7 +121,6 @@ export const deps = {
 	sonner: dep("sonner"),
 	inputOtp: dep("inputOtp"),
 
-	betterAuth: dep("betterAuth"),
 	betterAuthPasskey: dep("betterAuthPasskey"),
 	polarBetterAuth: dep("polarBetterAuth"),
 	polarSdk: dep("polarSdk"),
