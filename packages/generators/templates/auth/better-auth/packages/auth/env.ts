@@ -12,7 +12,10 @@ export const env = createEnv({
   },
 
   server: {
-    AUTH_SECRET: z.string().trim().min(1),
+    AUTH_SECRET: z
+      .string()
+      .trim()
+      .min(32, "AUTH_SECRET must be at least 32 characters"),
     AUTH_COOKIE_DOMAIN: z.string().trim().min(1).optional(),
     AUTH_TRUSTED_PROXIES: z
       .string()
@@ -98,4 +101,5 @@ function shouldSkipValidation() {
   const lifecycleEvent = process.env.npm_lifecycle_event;
   return lifecycleEvent === "check" || lifecycleEvent === "typegen";
 }
+
 __WEB_ORIGINS__

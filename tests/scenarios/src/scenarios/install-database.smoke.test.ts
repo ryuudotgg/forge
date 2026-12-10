@@ -11,6 +11,7 @@ import {
 	authPluginConfig,
 	createSmokeDatabase,
 	expectPasskeyInstallAndTypecheck,
+	expectRootRelativeSqlite,
 	expectSchemaPush,
 	mysqlDatabaseEnv,
 	postgresDatabaseEnv,
@@ -204,7 +205,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 			);
 
 			await expectPasskeyInstallAndTypecheck(workspace);
-			await expectSchemaPush(workspace.projectRoot);
+			await expectRootRelativeSqlite(workspace);
 		});
 	}, 600_000);
 

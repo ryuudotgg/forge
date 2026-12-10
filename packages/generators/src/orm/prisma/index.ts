@@ -111,6 +111,7 @@ const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
 		const usesAuth = config.authentication === "better-auth";
 		const envVars = provider.prisma.envVars ?? provider.envVars;
 		const emulatesRelations = provider.prisma.relationMode !== undefined;
+		const localFile = provider.prisma.configTemplate === "local-file";
 		const tables = authPluginTables(config);
 		const vars = {
 			SLUG: slug,
@@ -158,6 +159,7 @@ const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
 					".": "./src/index.ts",
 					"./client": "./src/client.ts",
 					"./env": "./env.ts",
+					...(localFile ? { "./sqlite": "./sqlite.ts" } : {}),
 					"./generated/*": "./src/generated/*.ts",
 				},
 				scripts: {
@@ -213,6 +215,15 @@ const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
 					`packages/db/prisma.config.${provider.prisma.configTemplate}.ts`,
 				),
 			),
+			...(localFile
+				? [
+						leafTextFile(
+							ensuredModuleTarget("db"),
+							"sqlite.ts",
+							readTemplate("orm/sqlite.ts"),
+						),
+					]
+				: []),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"prisma/schema.prisma",
@@ -253,9 +264,7 @@ const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
 				"gitignore",
 				[
 					"packages/db/src/generated/",
-					...(provider.prisma.configTemplate === "local-file"
-						? ["/local.db*"]
-						: []),
+					...(localFile ? ["/local.db*"] : []),
 					...(provider.prisma.configTemplate === "turso"
 						? ["/packages/db/prisma/local.db*"]
 						: []),

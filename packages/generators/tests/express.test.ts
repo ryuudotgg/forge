@@ -140,7 +140,7 @@ describe("Express backend", () => {
 			if (combination.authentication === "better-auth") {
 				const route = writeContent(plan, "apps/server/src/routes/auth.ts");
 				expect(route).toContain("toNodeHandler(auth)");
-				expect(route).toContain('app.all("/api/auth/*splat"');
+				expect(route).toContain('"/api/auth/*splat",\n    limitBody,');
 				expect(route).not.toContain("express.json()");
 				expect(route).not.toMatch(markerPattern);
 			}

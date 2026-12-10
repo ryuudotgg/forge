@@ -394,7 +394,10 @@ describe("root workspace", () => {
 			$schema: "https://turborepo.com/schema.json",
 			ui: "tui",
 			tasks: {
-				build: { dependsOn: ["^build"], inputs: ["$TURBO_DEFAULT$", ".env*"] },
+				build: {
+					dependsOn: ["^build"],
+					inputs: ["$TURBO_DEFAULT$", ".env*", "$TURBO_ROOT$/.env"],
+				},
 				dev: { cache: false, persistent: true },
 				typecheck: { dependsOn: ["^typecheck"] },
 			},
@@ -641,11 +644,14 @@ describe("pnpm workspace", () => {
 		expect(yaml).toContain('  range: ">=1.2.0 <2"\n');
 		expect(yaml).toContain('  major: "1"\n');
 		expect(yaml).toContain('  minor: "1.2"\n');
+
 		expect(yaml).toContain('  tag: "true"\n');
 		expect(yaml).toContain('  empty: "null"\n');
+
 		expect(yaml).toContain("  pinned: 16.4.3\n");
 		expect(yaml).toContain('  dotted: "1."\n');
 		expect(yaml).toContain('  exponent: "1.e3"\n');
+
 		expect(yaml).toContain("  caret: ^19.2.5\n");
 		expect(yaml).toContain("  prerelease: 1.0.0-rc.5-ab785fc\n");
 		expect(readPnpmCatalog(yaml)).toEqual(expect.arrayContaining(catalog));

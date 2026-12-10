@@ -8,7 +8,7 @@ export function registerAuthRoutes(app: FastifyInstance) {
     scope.removeAllContentTypeParsers();
     scope.addContentTypeParser(
       "*",
-      { parseAs: "buffer" },
+      { bodyLimit: 1024 * 1024, parseAs: "buffer" },
       (_request, body, done) => done(null, body),
     );
 

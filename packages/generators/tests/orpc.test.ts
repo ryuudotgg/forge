@@ -1077,7 +1077,7 @@ describe("oRPC route bodies and errors", () => {
 		expect(route).toContain("scope.route({");
 		expect(route).not.toContain("app.route(");
 		expect(writeContent(plan, "apps/server/src/routes/auth.ts")).toContain(
-			'{ parseAs: "buffer" }',
+			'{ bodyLimit: 1024 * 1024, parseAs: "buffer" }',
 		);
 	});
 
@@ -1096,6 +1096,7 @@ describe("oRPC route bodies and errors", () => {
 			expect(content).toMatch(
 				/import \{ (ORPCError, )?onError \} from "@orpc\/server"/,
 			);
+
 			expect(content).toMatch(
 				/interceptors: \[\s*onError\(\(error, \{ request \}\) =>\s*reportServerError\(error, request\.url\.pathname\),?\s*\),?\s*\]/,
 			);

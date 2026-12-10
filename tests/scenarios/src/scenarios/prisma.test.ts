@@ -366,13 +366,11 @@ export const db = new PrismaClient({ adapter });
 				'import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";',
 			);
 
-			expect(db.client).toContain(
-				"const adapter = new PrismaBetterSqlite3({ url: env.DATABASE_URL });",
-			);
+			expect(db.client).toContain("url: sqliteFile(env.DATABASE_URL),");
 
 			expect(db.schema).toContain('provider = "sqlite"');
 			expect(db.prismaConfig).toContain(
-				'fileURLToPath(new URL("../../local.db", import.meta.url))',
+				"...(url ? { datasource: { url: sqliteFile(url) } } : {}),",
 			);
 
 			expect(db.packageJson.dependencies).toHaveProperty(
@@ -383,7 +381,7 @@ export const db = new PrismaClient({ adapter });
 				"@types/better-sqlite3",
 			);
 
-			expect(db.env).toContain('DATABASE_URL="file:../../local.db"');
+			expect(db.env).toContain('DATABASE_URL="file:./local.db"');
 
 			const [gitignore, workspaceYaml] = await Promise.all([
 				readFile(join(workspace.projectRoot, ".gitignore"), "utf-8"),

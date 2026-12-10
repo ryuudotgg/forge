@@ -94,3 +94,28 @@ describe("NODE_ENV defaults", () => {
 		);
 	});
 });
+
+describe("auth secret", () => {
+	it.each([...backends, undefined])(
+		"rejects an AUTH_SECRET shorter than 32 characters with backend %s",
+		async (backend) => {
+			const plan = await plannedProject({
+				authentication: "better-auth",
+				backend,
+				database: "sqlite",
+				orm: "drizzle",
+				slug: "acme",
+				web: "nextjs",
+			});
+
+			const env = writeContent(plan, "packages/auth/env.ts");
+			const rule =
+				/AUTH_SECRET: z\s*\.string\(\)\s*\.trim\(\)\s*\.min\((\d+), "([^"]+)"\)/;
+
+			const [, minimum, message] = env.match(rule) ?? [];
+
+			expect(minimum, env).toBe("32");
+			expect(message).toBe("AUTH_SECRET must be at least 32 characters");
+		},
+	);
+});
