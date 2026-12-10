@@ -480,7 +480,7 @@ describe("drizzle addon", () => {
 		expect(gitignore?.lines).toEqual(["/local.db*"]);
 
 		expect(leafFile(contributions, "src/client.ts")).toContain(
-			"createClient({ url: env.DATABASE_URL })",
+			"createClient({ url: sqliteUrl(env.DATABASE_URL) })",
 		);
 	});
 

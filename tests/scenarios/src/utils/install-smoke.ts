@@ -1,10 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
-import { readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { glob, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { basename, join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { createContext, Script } from "node:vm";
 import { ManifestSchema } from "@ryuugg/core";
@@ -476,6 +477,63 @@ export async function expectSchemaPush(
 		push.exitCode,
 		`pnpm db:push failed with code ${push.exitCode}\n${push.stdout}\n${push.stderr}`,
 	).toBe(0);
+}
+
+export async function expectRootRelativeSqlite(workspace: ScenarioProject) {
+	const { projectRoot } = workspace;
+	const envPath = join(projectRoot, ".env");
+	const env = await readFile(envPath, "utf8");
+
+	await writeFile(
+		envPath,
+		env.replace(/^DATABASE_URL=.*$/m, 'DATABASE_URL="file:./data/app.db"'),
+	);
+
+	await expectSchemaPush(projectRoot);
+
+	const build = await runCommand("pnpm", ["build"], {
+		cwd: projectRoot,
+		env: forgeEnvironment(workspace.workspaceRoot),
+	});
+
+	expect(build.exitCode, build.stdout + build.stderr).toBe(0);
+
+	const database = join(projectRoot, "data/app.db");
+
+	expect(await pathExists(database), "pnpm db:push").toBe(true);
+
+	const generatedEnv = await readGeneratedEnv(projectRoot);
+	const origin = generatedEnv.APP_ORIGIN;
+	if (origin === undefined)
+		throw new Error(`Missing Generated Origin: ${projectRoot}`);
+
+	await withGeneratedServer(
+		projectRoot,
+		generatedEnv,
+		origin,
+		async (output) => {
+			await signUpSession(origin, origin, "sqlite-root@example.com", output);
+		},
+		"nextjs",
+	);
+
+	const sqlite = new DatabaseSync(database, { readOnly: true });
+	const users = sqlite
+		.prepare("SELECT email FROM users WHERE email = ?")
+		.all("sqlite-root@example.com");
+
+	sqlite.close();
+
+	expect(users).toHaveLength(1);
+
+	const strays = await Array.fromAsync(
+		glob("**/local.db", {
+			cwd: projectRoot,
+			exclude: (path) => basename(path) === "node_modules",
+		}),
+	);
+
+	expect(strays).toEqual([]);
 }
 
 export async function expectPasskeyInstallAndTypecheck(
@@ -1146,7 +1204,7 @@ function sqliteDatabasePath(projectRoot: string, env: NodeJS.ProcessEnv) {
 	if (url === undefined || !url.startsWith("file:"))
 		throw new Error(`Missing SQLite Database: ${projectRoot}`);
 
-	return resolve(projectRoot, "apps/server", url.slice("file:".length));
+	return resolve(projectRoot, url.slice("file:".length));
 }
 
 export async function expectRelocatedPasskeyCeremony(projectRoot: string) {
@@ -1629,6 +1687,15 @@ async function uploadStatus(
 	});
 }
 
+function uploadSlices(body: string) {
+	const encoded = new TextEncoder().encode(body);
+	const slices: Array<Uint8Array> = [];
+	for (let offset = 0; offset < encoded.length; offset += 64 * 1024)
+		slices.push(encoded.subarray(offset, offset + 64 * 1024));
+
+	return { length: encoded.length, slices };
+}
+
 async function expectOrpcBodyLimit(origin: string, output: () => string) {
 	const url = `${origin}/api/orpc/health`;
 	const headers = {
@@ -1647,17 +1714,15 @@ async function expectOrpcBodyLimit(origin: string, output: () => string) {
 	expect(accepted.status, output()).toBe(200);
 	expect(await accepted.json()).toEqual({ json: { status: "ok" } });
 
-	const body = JSON.stringify({ json: "a".repeat(2 * 1024 * 1024) });
-	const encoded = new TextEncoder().encode(body);
-	const slices: Array<Uint8Array> = [];
-	for (let offset = 0; offset < encoded.length; offset += 64 * 1024)
-		slices.push(encoded.subarray(offset, offset + 64 * 1024));
+	const { length, slices } = uploadSlices(
+		JSON.stringify({ json: "a".repeat(2 * 1024 * 1024) }),
+	);
 
 	const declared = await uploadStatus(
 		url,
 		{
 			...headers,
-			"Content-Length": String(encoded.length),
+			"Content-Length": String(length),
 		},
 		slices,
 	);
@@ -1693,6 +1758,63 @@ export async function expectOrpcBodyLimitOnServer(projectRoot: string) {
 		serverOrigin,
 		async (output) => {
 			await expectOrpcBodyLimit(serverOrigin, output);
+		},
+	);
+}
+
+export async function expectAuthBodyLimitOnServer(projectRoot: string) {
+	const generatedEnv = await readGeneratedEnv(projectRoot);
+	const serverOrigin = generatedEnv.APP_ORIGIN;
+	if (serverOrigin === undefined)
+		throw new Error(`Missing Generated Origin: ${projectRoot}`);
+
+	await withGeneratedServer(
+		projectRoot,
+		generatedEnv,
+		serverOrigin,
+		async (output) => {
+			const url = `${serverOrigin}/api/auth/sign-in/email`;
+			const headers = {
+				"Content-Type": "application/json",
+				Origin: serverOrigin,
+			};
+
+			const signIn = (passwordLength: number) =>
+				JSON.stringify({
+					email: "body-limit@example.com",
+					password: "a".repeat(passwordLength),
+				});
+
+			const oversized = uploadSlices(signIn(2 * 1024 * 1024));
+			const declared = await uploadStatus(
+				url,
+				{ ...headers, "Content-Length": String(oversized.length) },
+				oversized.slices,
+			);
+
+			expect(declared, output()).toBe(413);
+
+			const chunked = await uploadStatus(url, headers, oversized.slices);
+
+			expect(chunked, output()).toBe(413);
+
+			const accepted = await fetch(url, {
+				method: "POST",
+				headers,
+				body: signIn(512 * 1024),
+			});
+
+			expect(accepted.status, output()).toBe(400);
+			expect(await accepted.json()).toMatchObject({
+				code: "PASSWORD_TOO_LONG",
+			});
+
+			await signUpSession(
+				serverOrigin,
+				serverOrigin,
+				"body-limit@example.com",
+				output,
+			);
 		},
 	);
 }

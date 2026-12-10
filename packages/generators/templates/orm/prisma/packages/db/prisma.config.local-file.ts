@@ -1,9 +1,9 @@
-import { fileURLToPath } from "node:url";
 import { defineConfig } from "prisma/config";
+import { sqliteFile } from "./sqlite";
 
-const databaseFile = fileURLToPath(new URL("../../local.db", import.meta.url));
+const url = process.env.DATABASE_URL;
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
-  datasource: { url: `file:${databaseFile}` },
+  ...(url ? { datasource: { url: sqliteFile(url) } } : {}),
 });

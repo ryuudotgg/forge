@@ -5,6 +5,7 @@ import {
 	withScenarioWorkspace,
 } from "../utils/harness";
 import {
+	expectAuthBodyLimitOnServer,
 	expectCredentialedGeneratedServer,
 	expectOrpcBodyLimitOnServer,
 	expectStandaloneOrpcRoute,
@@ -40,6 +41,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 					});
 
 					await expectOrpcBodyLimitOnServer(workspace.projectRoot);
+					await expectAuthBodyLimitOnServer(workspace.projectRoot);
 				},
 			);
 		},
@@ -105,6 +107,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 					});
 
 					await expectStandaloneOrpcRoute(workspace.projectRoot, contextProbe);
+					await expectAuthBodyLimitOnServer(workspace.projectRoot);
 				},
 			);
 		},

@@ -103,11 +103,13 @@ describe("Fastify backend", () => {
 			});
 
 			const app = writeContent(plan, "apps/server/src/app.ts");
+
 			expect(app).toContain('import cors from "@fastify/cors"');
 			expect(app).toContain('import { webOrigins } from "../env.js";');
 			expect(app).toContain("origin: webOrigins,");
 			expect(app).toContain('"x-trpc-source"');
 			expect(app).not.toMatch(markerPattern);
+
 			expect(app.includes("registerTrpcRoutes(app);")).toBe(
 				combination.rpc === "trpc",
 			);
@@ -146,7 +148,7 @@ describe("Fastify backend", () => {
 				expect(route).toContain("app.register(async (scope) => {");
 				expect(route).toContain("scope.removeAllContentTypeParsers();");
 				expect(route).toContain(
-					'scope.addContentTypeParser(\n      "*",\n      { parseAs: "buffer" },',
+					'scope.addContentTypeParser(\n      "*",\n      { bodyLimit: 1024 * 1024, parseAs: "buffer" },',
 				);
 
 				expect(route).toContain("(_request, body, done) => done(null, body)");

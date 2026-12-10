@@ -98,9 +98,11 @@ const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
 		const userFields = authPluginFields(config, "user");
 		const sessionFields = authPluginFields(config, "session");
 		const tables = authPluginTables(config);
+		const localFile = provider.drizzle.clientTemplate === "libsql";
 		const vars = {
 			SLUG: slug,
 			AUTH_EXPORT: usesAuth ? 'export * from "./auth";\n' : "",
+			SQLITE_IMPORT: localFile ? 'import { sqliteUrl } from "./sqlite";\n' : "",
 			"__AUTH_USER_RELATIONS__\n": drizzleUserRelations(tables),
 			"__AUTH_TABLE_RELATIONS__\n": drizzleTableRelations(tables),
 			DATABASE_TYPE: provider.drizzle.databaseType,
@@ -147,6 +149,7 @@ const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
 					"./schema": "./src/schema/index.ts",
 					"./schema/*": "./src/schema/*.ts",
 					"./env": "./env.ts",
+					...(localFile ? { "./sqlite": "./sqlite.ts" } : {}),
 				},
 				scripts: {
 					generate: pmRun(pm, "with-env", "drizzle-kit generate"),
@@ -200,6 +203,15 @@ const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
 				"drizzle.config.ts",
 				render("packages/db/drizzle.config.ts"),
 			),
+			...(localFile
+				? [
+						leafTextFile(
+							ensuredModuleTarget("db"),
+							"sqlite.ts",
+							readTemplate("orm/sqlite.ts"),
+						),
+					]
+				: []),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"src/client.ts",
@@ -268,7 +280,7 @@ const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
 				provider.envVars.map(({ name, example }) => envFileLine(name, example)),
 				{ section: "Database" },
 			),
-			...(provider.drizzle.clientTemplate === "libsql"
+			...(localFile
 				? [
 						surfaceLines(projectTarget(), "gitignore", ["/local.db*"], {
 							section: "Database",

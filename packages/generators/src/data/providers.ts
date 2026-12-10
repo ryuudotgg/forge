@@ -118,7 +118,11 @@ export function envFileLine(name: string, value: string): string {
 
 export function drizzleKitCredentials(support: DrizzleSupport): string {
 	return support.kitCredentials
-		.map(([option, envVar]) => `${option}: env.${envVar}`)
+		.map(([option, envVar]) =>
+			support.clientTemplate === "libsql"
+				? `${option}: sqliteUrl(env.${envVar})`
+				: `${option}: env.${envVar}`,
+		)
 		.join(", ");
 }
 
@@ -329,13 +333,11 @@ export const localMysql: DatabaseProviderProfile = {
 
 export const localSqlite: DatabaseProviderProfile = {
 	dialect: "sqlite",
-	// Every app and packages/db sit two levels deep, so the relative
-	// file resolves to the workspace root from either working directory.
 	envVars: [
 		{
 			name: "DATABASE_URL",
-			value: "file:../../local.db",
-			example: "file:../../local.db",
+			value: "file:./local.db",
+			example: "file:./local.db",
 			format: "string",
 		},
 	],

@@ -139,7 +139,7 @@ function buildContributions(
 
 	const buildTask: Record<string, unknown> = {
 		dependsOn: ["^build"],
-		inputs: ["$TURBO_DEFAULT$", ".env*"],
+		inputs: ["$TURBO_DEFAULT$", ".env*", "$TURBO_ROOT$/.env"],
 	};
 
 	if (dbEnv.length > 0) buildTask.env = dbEnv;

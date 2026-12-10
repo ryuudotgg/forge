@@ -48,7 +48,6 @@ const webFrameworks = [
 function pluginsProperty(plugins: ReadonlyArray<string>): string {
 	const inline = `  plugins: [${plugins.join(", ")}],`;
 	if (inline.length <= 80) return inline;
-
 	return `  plugins: [\n${plugins.map((plugin) => `    ${plugin},\n`).join("")}  ],`;
 }
 
@@ -121,7 +120,7 @@ export function betterAuthTemplateVars(config: ForgeConfig) {
 			: "relyingParty.hostname",
 		APP_NAME: JSON.stringify(config.name ?? slug),
 		AUTH_ENV_NAMES: hasSecondaryClients(config) ? "env, webOrigins" : "env",
-		"__WEB_ORIGINS__\n": authEnvOrigins(config),
+		"\n__WEB_ORIGINS__\n": authEnvOrigins(config),
 		DATASOURCE_PROVIDER: provider.prisma.datasourceProvider,
 		DRIZZLE_PROVIDER: drizzleAdapterProvider(provider.dialect),
 		"// __CLIENT_PLUGIN_IMPORTS__\n": authPluginImports(

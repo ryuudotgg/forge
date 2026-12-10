@@ -427,7 +427,7 @@ export const db = drizzle({ client, relations });
 			});
 
 			expect(db.client).toContain(
-				"const client = createClient({ url: env.DATABASE_URL });",
+				"const client = createClient({ url: sqliteUrl(env.DATABASE_URL) });",
 			);
 
 			expect(db.client).toContain(
@@ -440,12 +440,12 @@ export const db = drizzle({ client, relations });
 
 			expect(db.drizzleConfig).toContain('dialect: "sqlite"');
 			expect(db.drizzleConfig).toContain(
-				"dbCredentials: { url: env.DATABASE_URL },",
+				"dbCredentials: { url: sqliteUrl(env.DATABASE_URL) },",
 			);
 
 			expect(db.packageJson.dependencies).toHaveProperty("@libsql/client");
 
-			expect(db.env).toContain('DATABASE_URL="file:../../local.db"');
+			expect(db.env).toContain('DATABASE_URL="file:./local.db"');
 			expect(db.env).not.toContain("DATABASE_DIRECT_URL=");
 
 			// The file path is not a parseable URL, so it validates as a string.

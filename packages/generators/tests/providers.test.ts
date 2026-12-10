@@ -161,7 +161,7 @@ describe("resolveDatabaseProvider", () => {
 		});
 
 		expect(localSqlite.envVars.map(({ value }) => value)).toEqual([
-			"file:../../local.db",
+			"file:./local.db",
 		]);
 
 		expect(localSqlite.drizzle).toMatchObject({
