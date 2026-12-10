@@ -5,7 +5,6 @@ import {
 	type DiscoveredModule,
 	defineAddon,
 	type InstallRecord,
-	type Manifest,
 	Refusal,
 } from "@ryuugg/core";
 import { type ForgeConfig, loadDefinitionRegistry } from "@ryuugg/generators";

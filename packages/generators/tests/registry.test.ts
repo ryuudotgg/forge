@@ -8,7 +8,7 @@ import {
 	loadDefinitionRegistry,
 	optionalAddons,
 } from "../src";
-import { plannedDefinitionIds, plannedProject } from "./planner-harness";
+import { plannedDefinitionIds } from "./planner-harness";
 
 describe("registry loader", () => {
 	it("loads first-party definitions only", () => {

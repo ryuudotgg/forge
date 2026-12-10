@@ -9,7 +9,6 @@ import {
 	failingAddonRegistry,
 	managedProject,
 	planningFailures,
-	reactRouterModule,
 } from "./lifecycle-fixtures";
 
 const promptMocks = vi.hoisted(() => ({
