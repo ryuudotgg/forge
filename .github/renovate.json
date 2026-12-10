@@ -5,6 +5,9 @@
 		"customManagers:biomeVersions",
 		"helpers:pinGitHubActionDigests"
 	],
+	"gitIgnoredAuthors": [
+		"109253809+depot-code-access[bot]@users.noreply.github.com"
+	],
 	"github-actions": {
 		"managerFilePatterns": ["/^\\.depot/workflows/[^/]+\\.ya?ml$/"]
 	},
@@ -33,6 +36,20 @@
 			"matchStrings": [
 				"name: \"(?<depName>[^\"]+)\",\\s+version: \"(?<currentValue>[^\"]+)\""
 			]
+		},
+		{
+			"customType": "regex",
+			"datasourceTemplate": "npm",
+			"depNameTemplate": "bun",
+			"managerFilePatterns": ["/^tooling/github/setup/action\\.yml$/"],
+			"matchStrings": ["bun-version: (?<currentValue>\\d+\\.\\d+\\.\\d+)"]
+		},
+		{
+			"customType": "regex",
+			"datasourceTemplate": "npm",
+			"depNameTemplate": "@yarnpkg/cli-dist",
+			"managerFilePatterns": ["/^tooling/github/setup/action\\.yml$/"],
+			"matchStrings": ["corepack install -g yarn@(?<currentValue>\\d+\\.\\d+\\.\\d+)"]
 		},
 		{
 			"customType": "regex",

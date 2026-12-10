@@ -33,7 +33,10 @@ Always finish with the full `pnpm test`, not just the package you touched.
 Never set `FORGE_SMOKE` locally. Smoke runs in CI only, in
 `.depot/workflows/smoke.yml`: read both Install Smoke shards on the PR. The
 Install Smoke Gate also passes when they are skipped, so it alone proves
-nothing.
+nothing. PR runs install from the lockfiles in `tests/scenarios/snapshots`; a
+run that moves one commits it to the branch, and the run on that commit
+gates. The Install smoke snapshots section of
+`contributing/DEVELOPMENT.md` has the rest.
 
 ## Conventions
 

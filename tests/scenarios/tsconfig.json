@@ -1,6 +1,7 @@
 {
 	"extends": ["@ryuugg/tsconfig/base.json"],
 	"compilerOptions": {
+		"allowImportingTsExtensions": true,
 		"types": ["node"]
 	},
 	"include": ["./src/**/*.ts", "./scripts/**/*.mts", "./vitest.config.ts"],
