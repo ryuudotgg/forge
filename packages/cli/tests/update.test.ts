@@ -533,3 +533,77 @@ it.effect("forwards the selected conflict resolution policy", () => {
 		);
 	}).pipe(Effect.provide(fixture.layer));
 });
+
+it.effect.each<{
+	readonly dependenciesChanged: boolean;
+	readonly packageManager: "Bun";
+}>([
+	{ dependenciesChanged: true, packageManager: "Bun" },
+	{ dependenciesChanged: false, packageManager: "Bun" },
+])(
+	"names the install command last only when dependencies changed: $dependenciesChanged",
+	({ dependenciesChanged, packageManager }) => {
+		const fixture = updateFixture({
+			project: managedProject({ config: { packageManager } }),
+		});
+
+		fixture.applyInstalledPlan.mockResolvedValue({
+			declined: [],
+			dependenciesChanged,
+			dropped: [],
+			released: [],
+			retained: [],
+		});
+
+		return Effect.gen(function* () {
+			yield* runUpdateEffect({}).pipe(Effect.provide(fixture.layer));
+
+			const install = 'Run "bun install" to update your dependencies.';
+			const lines = fixture.logInfo.mock.calls.map(([line]) => line);
+			if (dependenciesChanged) expect(lines.at(-1)).toBe(install);
+			else expect(lines).not.toContain(install);
+		});
+	},
+);
+
+it.effect(
+	"prints one install line when a rename also changed dependencies",
+	() => {
+		const existing = managedProject({
+			config: { slug: "acme", web: "nextjs", webName: "vault" },
+		});
+
+		const fixture = updateFixture({
+			project: {
+				...existing,
+				manifest: {
+					...existing.manifest,
+					modules: {
+						abcde: { root: "apps/web", definitionIds: ["nextjs/base"] },
+					},
+				},
+			},
+		});
+
+		fixture.installHint.mockResolvedValue(
+			"Run pnpm install to refresh your workspace dependencies.",
+		);
+
+		fixture.applyInstalledPlan.mockResolvedValue({
+			declined: [],
+			dependenciesChanged: true,
+			dropped: [],
+			released: [],
+			retained: [],
+		});
+
+		return Effect.gen(function* () {
+			yield* runUpdateEffect({}).pipe(Effect.provide(fixture.layer));
+
+			const lines = fixture.logInfo.mock.calls.map(([line]) => line);
+			expect(lines.filter((line) => String(line).includes("install"))).toEqual([
+				'Run "pnpm install" to update your dependencies.',
+			]);
+		});
+	},
+);

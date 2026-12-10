@@ -18,6 +18,13 @@ import { hashContentHex } from "./hash";
 import { envResidue, threeWayMergeEnv } from "./merge/env";
 import { formatJsonPath, jsonResidue, threeWayMergeJson } from "./merge/json";
 import {
+	BYTE_ORDER_MARK,
+	editJsonDocument,
+	type JsonDocument,
+	jsonDialect,
+	parseJsonDocument,
+} from "./merge/json-document";
+import {
 	appendMissingLines,
 	sectionResidue,
 	threeWayMergeSections,
@@ -33,7 +40,7 @@ import {
 	rootChanges,
 	sourcePath,
 } from "./relocation";
-import { sortPackageJson } from "./sort/package-json";
+import { sortDependencyBlocks } from "./sort/package-json";
 import type {
 	ArtifactBase,
 	FileMergeKind,
@@ -174,6 +181,7 @@ interface PreflightPhaseContract {
 		| "move-destination-exists"
 		| "json-parse-failed"
 		| "managed-file-modified"
+		| "managed-file-unreadable"
 		| "managed-base-read-failed"
 		| "resolution-label-unknown"
 		| "unmanaged-file-exists"
@@ -254,13 +262,13 @@ function classifyPreflight(
 		hasConflicts: conflicts.length > 0,
 		hasManagedRemovals: refusals.some(
 			(refusal) =>
-				(refusal.reason === "managed-file-modified" ||
+				(isEditedFileReason(refusal.reason) ||
 					refusal.reason === "managed-base-damaged") &&
 				refusal.operation === "removal",
 		),
 		hasManagedRefusals: refusals.some(
 			(refusal) =>
-				refusal.reason === "managed-file-modified" ||
+				isEditedFileReason(refusal.reason) ||
 				refusal.reason === "managed-base-damaged",
 		),
 		hasUnmanagedRefusals: refusals.some(
@@ -424,6 +432,14 @@ function conflictMessage(conflicts: ReadonlyArray<ApplyConflict>): string {
 	return `Semantic merge conflicts were found:\n${lines.join("\n")}\nResolve each conflict, then run Forge again.`;
 }
 
+function isEditedFileReason(
+	reason: ApplyError["reason"],
+): reason is "managed-file-modified" | "managed-file-unreadable" {
+	return (
+		reason === "managed-file-modified" || reason === "managed-file-unreadable"
+	);
+}
+
 function refusalSentence(refusal: ApplyRefusal): string {
 	if (refusal.reason === "move-source-missing")
 		return `${refusal.path} is missing or no longer holds the module Forge planned to move.`;
@@ -433,6 +449,9 @@ function refusalSentence(refusal: ApplyRefusal): string {
 
 	if (refusal.reason === "managed-base-damaged")
 		return `${refusal.path}'s stored base under .forge/bases is missing or no longer matches its hash.`;
+
+	if (refusal.reason === "managed-file-unreadable")
+		return `${refusal.path} could not be read as JSON.`;
 
 	return refusal.reason === "managed-file-modified"
 		? `${refusal.path} was modified after Forge last managed it.`
@@ -470,7 +489,7 @@ export function formatApplyError(
 	let report: string;
 	let classification = error.preflight;
 	if (
-		error.reason === "managed-file-modified" ||
+		isEditedFileReason(error.reason) ||
 		error.reason === "managed-base-damaged" ||
 		error.reason === "move-source-missing" ||
 		error.reason === "move-destination-exists" ||
@@ -618,12 +637,17 @@ export function formatApplyError(
 	return `${report}\n${guidance.join("\n")}`;
 }
 
-function formatMergedJson(
+function renderMergedJson(
 	path: string,
+	document: JsonDocument,
 	value: Record<string, unknown>,
 ): string {
-	const sorted = path.endsWith("package.json") ? sortPackageJson(value) : value;
-	return formatJson(sorted, { compact: !path.endsWith("package.json") });
+	const packageJson = basename(path) === "package.json";
+	return editJsonDocument(
+		document,
+		packageJson ? sortDependencyBlocks(value) : value,
+		!packageJson,
+	);
 }
 
 const makeApply = Effect.gen(function* () {
@@ -706,6 +730,27 @@ const makeApply = Effect.gen(function* () {
 		);
 	});
 
+	const readText = Effect.fn("Apply.readText")(function* (
+		path: string,
+		label: string,
+	) {
+		const bytes = yield* fs.readFile(path).pipe(
+			Effect.mapError(
+				(cause) =>
+					new ApplyError({
+						path: label,
+						reason: "file-read-failed",
+						cause,
+					}),
+			),
+		);
+
+		return {
+			bom: bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf,
+			content: new TextDecoder().decode(bytes),
+		};
+	});
+
 	const pathExists = Effect.fn("Apply.pathExists")(function* (
 		path: string,
 		label: string,
@@ -722,24 +767,16 @@ const makeApply = Effect.gen(function* () {
 		);
 	});
 
-	const parseJsonObject = Effect.fn("Apply.parseJsonObject")(function* (
+	const parseJson = Effect.fn("Apply.parseJson")(function* (
 		content: string,
 		path: string,
-		reason: "managed-file-modified" | "json-parse-failed" = "json-parse-failed",
+		reason:
+			| "managed-file-unreadable"
+			| "json-parse-failed" = "json-parse-failed",
 	) {
-		return yield* Effect.try({
-			try: () => {
-				const parsed: unknown = JSON.parse(content);
-				if (!isJsonObject(parsed)) throw new Error("Expected a JSON object");
-				return parsed;
-			},
-			catch: (cause) =>
-				new ApplyError({
-					path,
-					reason,
-					cause,
-				}),
-		});
+		const document = parseJsonDocument(content, jsonDialect(path));
+		if (document === undefined) return yield* new ApplyError({ path, reason });
+		return document;
 	});
 
 	const readStoredBase = Effect.fn("Apply.readStoredBase")(function* (
@@ -837,24 +874,24 @@ const makeApply = Effect.gen(function* () {
 				resolveConflict,
 			);
 
-		const baseJson = yield* parseJsonObject(base, path);
-		const currentJson = yield* parseJsonObject(
+		const baseJson = (yield* parseJson(base, path)).value;
+		const currentDocument = yield* parseJson(
 			current,
 			path,
-			"managed-file-modified",
+			"managed-file-unreadable",
 		);
 
-		const incomingJson = yield* parseJsonObject(incoming, path);
-
+		const currentJson = currentDocument.value;
+		const incomingJson = (yield* parseJson(incoming, path)).value;
 		const result = threeWayMergeJson(baseJson, currentJson, incomingJson, {
 			resolution,
-			preserveDependencyRemovals: path.endsWith("package.json"),
+			preserveDependencyRemovals: basename(path) === "package.json",
 			resolveConflict: (conflict) =>
 				resolveConflict?.(formatJsonPath(conflict)),
 		});
 
 		return {
-			merged: formatMergedJson(path, result.merged),
+			merged: renderMergedJson(path, currentDocument, result.merged),
 			conflicts: result.conflicts,
 			json: { base: baseJson, current: currentJson, incoming: incomingJson },
 		};
@@ -869,17 +906,23 @@ const makeApply = Effect.gen(function* () {
 		if (kind === "env") return envResidue(base, current);
 		if (kind === "lines") return sectionResidue(base, current);
 
-		const baseJson = yield* parseJsonObject(base, path);
-		const currentJson = yield* parseJsonObject(
+		const baseJson = (yield* parseJson(base, path)).value;
+		const currentDocument = yield* parseJson(
 			current,
 			path,
-			"managed-file-modified",
+			"managed-file-unreadable",
 		);
 
-		const residue = jsonResidue(baseJson, currentJson);
-		return Object.keys(residue).length === 0
-			? ""
-			: formatMergedJson(path, residue);
+		const residue = jsonResidue(baseJson, currentDocument.value);
+		if (Object.keys(residue).length === 0 && currentDocument.comments === 0)
+			return "";
+
+		const rendered = renderMergedJson(path, currentDocument, residue);
+		const kept = parseJsonDocument(rendered, currentDocument.dialect);
+		if ((kept?.comments ?? 0) < currentDocument.comments)
+			return yield* new ApplyError({ path, reason: "managed-file-modified" });
+
+		return rendered;
 	});
 
 	const applyPlan = Effect.fn("Apply.applyPlan")(function* (
@@ -992,6 +1035,16 @@ const makeApply = Effect.gen(function* () {
 			);
 
 		const writesToApply: PreflightPhaseContract["result"]["writes"] = [];
+		const byteOrderMarked = new Set<string>();
+		const readCurrent = Effect.fn("Apply.readCurrent")(function* (
+			fullPath: string,
+			path: string,
+		) {
+			const { bom, content } = yield* readText(fullPath, path);
+			if (bom) byteOrderMarked.add(path);
+			return content;
+		});
+
 		const removalsToApply: PreflightPhaseContract["result"]["removals"] = [];
 		const retained: Array<string> = [];
 		const released: Array<StarterRelease> = [];
@@ -1187,7 +1240,7 @@ const makeApply = Effect.gen(function* () {
 				previousArtifact.definitionIds.length > 0 &&
 				previousArtifact.definitionIds.every((id) => departing.has(id))
 			) {
-				const currentContent = yield* readFile(fullPath, relativePath);
+				const currentContent = yield* readCurrent(fullPath, relativePath);
 				const currentHash = yield* hashContent(currentContent);
 				const baseDescriptor = previousArtifact.base;
 				const rendered =
@@ -1269,7 +1322,7 @@ const makeApply = Effect.gen(function* () {
 				continue;
 			}
 
-			const currentContent = yield* readFile(fullPath, relativePath);
+			const currentContent = yield* readCurrent(fullPath, relativePath);
 			const currentHash = yield* hashContent(currentContent);
 
 			const fileResolution = resolutionFor(relativePath);
@@ -1353,12 +1406,12 @@ const makeApply = Effect.gen(function* () {
 			);
 
 			if (Result.isFailure(residueResult)) {
-				if (residueResult.failure.reason !== "managed-file-modified")
-					return yield* residueResult.failure;
+				const { reason } = residueResult.failure;
+				if (!isEditedFileReason(reason)) return yield* residueResult.failure;
 
 				refusals.push({
 					path: relativePath,
-					reason: "managed-file-modified",
+					reason,
 					operation: "removal",
 					resolvedBy: resolvedByFor(relativePath, false),
 				});
@@ -1391,7 +1444,7 @@ const makeApply = Effect.gen(function* () {
 				!exists || isUserOwnedEnv(file.path)
 					? undefined
 					: yield* Effect.gen(function* () {
-							const content = yield* readFile(fullPath, file.path);
+							const content = yield* readCurrent(fullPath, file.path);
 							return { content, hash: yield* hashContent(content) };
 						});
 
@@ -1888,8 +1941,8 @@ const makeApply = Effect.gen(function* () {
 			);
 
 			if (Result.isFailure(mergedResult)) {
-				if (mergedResult.failure.reason !== "managed-file-modified")
-					return yield* mergedResult.failure;
+				const { reason } = mergedResult.failure;
+				if (!isEditedFileReason(reason)) return yield* mergedResult.failure;
 
 				if (fileResolution === "forge") {
 					writesToApply.push(file);
@@ -1903,7 +1956,7 @@ const makeApply = Effect.gen(function* () {
 
 				refusals.push({
 					path: file.path,
-					reason: "managed-file-modified",
+					reason,
 					operation: "write",
 					resolvedBy: resolvedByFor(file.path, canRebaseCurrentContent),
 				});
@@ -1971,12 +2024,14 @@ const makeApply = Effect.gen(function* () {
 				const mergedWrite = { ...file, content: merged.merged };
 
 				const mergedHash = yield* hashContent(merged.merged);
-				if (mergedHash !== currentHash) writesToApply.push(mergedWrite);
+
+				const unchanged = mergedHash === currentHash;
+				if (!unchanged) writesToApply.push(mergedWrite);
 
 				if (file.artifactId !== undefined && nextArtifact !== undefined)
 					committedArtifacts[file.artifactId] = {
 						...nextArtifact,
-						hash: mergedHash,
+						hash: unchanged ? managedArtifact.hash : mergedHash,
 					};
 			}
 		}
@@ -2275,7 +2330,12 @@ const makeApply = Effect.gen(function* () {
 			for (const write of writesToApply)
 				stagedWrites.push({
 					path: write.path,
-					stagedPath: yield* stageWrite(`files/${write.path}`, write.content),
+					stagedPath: yield* stageWrite(
+						`files/${write.path}`,
+						byteOrderMarked.has(write.path)
+							? `${BYTE_ORDER_MARK}${write.content}`
+							: write.content,
+					),
 				});
 
 			const stagedBases: StagingPhaseContract["result"]["bases"] = [];

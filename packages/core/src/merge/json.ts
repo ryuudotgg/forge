@@ -1,10 +1,12 @@
 import type { MergeConflictResolution } from "./types";
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(
+	value: unknown,
+): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function jsonEqual(left: unknown, right: unknown): boolean {
+export function jsonEqual(left: unknown, right: unknown): boolean {
 	if (left === right) return true;
 	if (Array.isArray(left) && Array.isArray(right)) {
 		if (left.length !== right.length) return false;

@@ -354,6 +354,52 @@ describe("interactive resolution", () => {
 		},
 	);
 
+	it("offers a choice for unreadable JSON and skips refusals it cannot keep", async () => {
+		const error = new ApplyError({
+			reason: "preflight-failed",
+			path: "managed files",
+			detail: "Forge cannot safely update these files.",
+			preflight: {
+				hasConflicts: false,
+				hasManagedRemovals: false,
+				hasManagedRefusals: true,
+				hasUnmanagedRefusals: false,
+				hasUnmanagedRemovals: false,
+				refusals: [
+					{
+						reason: "managed-file-unreadable",
+						operation: "write",
+						path: "turbo.json",
+						resolvedBy: ["keep-user", "accept-forge"],
+					},
+					{
+						reason: "managed-file-modified",
+						operation: "removal",
+						path: "biome.json",
+						resolvedBy: ["accept-forge"],
+					},
+				],
+			},
+		});
+
+		promptMocks.select.mockResolvedValueOnce("user");
+
+		const resolution = await promptForConflictResolutions(error);
+
+		expect(promptMocks.select.mock.calls).toEqual([
+			[
+				{
+					message: "Forge could not read this file as JSON.",
+					options: perCellOptions,
+				},
+			],
+		]);
+
+		expect(resolution.options.conflictResolutions).toEqual({
+			"turbo.json": { resolution: "user" },
+		});
+	});
+
 	it("applies a bulk choice to every remaining cell", async () => {
 		promptMocks.select
 			.mockResolvedValueOnce("user")

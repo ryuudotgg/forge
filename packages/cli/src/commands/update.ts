@@ -9,8 +9,10 @@ import {
 	webAppConfigShapeIssue,
 } from "../config/schema";
 import { runCliEffectValue } from "../runtime";
+import { installLine } from "../utils/completion";
 import {
 	applyInstalledPlan,
+	configuredPackageManager,
 	loadManagedProject,
 	type ManagedProject,
 } from "./lifecycle";
@@ -153,31 +155,31 @@ export function runUpdateEffect(
 						}),
 					);
 
-		if (renames.length === 0)
-			yield* Effect.promise(() =>
-				command.applyInstalledPlan(
-					project.projectRoot,
-					project.config,
-					project.manifest.installs,
-					undefined,
-					...resolution,
-				),
-			);
-		else
-			yield* Effect.promise(() =>
-				command.applyInstalledPlan(
-					project.projectRoot,
-					project.config,
-					project.manifest.installs,
-					undefined,
-					resolution[0] ?? {},
-					{
-						modules: project.modules,
-						records: project.manifest.modules,
-						directoryMoves: directoryMoves(renames),
-					},
-				),
-			);
+		const applied =
+			renames.length === 0
+				? yield* Effect.promise(() =>
+						command.applyInstalledPlan(
+							project.projectRoot,
+							project.config,
+							project.manifest.installs,
+							undefined,
+							...resolution,
+						),
+					)
+				: yield* Effect.promise(() =>
+						command.applyInstalledPlan(
+							project.projectRoot,
+							project.config,
+							project.manifest.installs,
+							undefined,
+							resolution[0] ?? {},
+							{
+								modules: project.modules,
+								records: project.manifest.modules,
+								directoryMoves: directoryMoves(renames),
+							},
+						),
+					);
 
 		const modules = renamedModules(project.modules, renames);
 
@@ -208,12 +210,6 @@ export function runUpdateEffect(
 
 			for (const sentence of report.info) command.logInfo(sentence);
 			for (const sentence of report.warnings) command.logWarn(sentence);
-
-			const hint = yield* Effect.promise(() =>
-				command.installHint(project.projectRoot, project.config),
-			);
-
-			if (hint !== undefined) command.logInfo(hint);
 		}
 
 		const config: ForgeConfig = project.config;
@@ -222,6 +218,16 @@ export function runUpdateEffect(
 				command.logWarn(
 					`We skipped the ${app.name} web app because its folder is missing. Run forge remove ${app.name} to drop it from your config.`,
 				);
+
+		if (applied.dependenciesChanged)
+			command.logInfo(installLine(configuredPackageManager(project.config)));
+		else if (renames.length > 0) {
+			const hint = yield* Effect.promise(() =>
+				command.installHint(project.projectRoot, project.config),
+			);
+
+			if (hint !== undefined) command.logInfo(hint);
+		}
 	});
 }
 

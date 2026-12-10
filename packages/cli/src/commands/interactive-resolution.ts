@@ -3,6 +3,7 @@ import {
 	type ApplyConflict,
 	type ApplyError,
 	type ApplyOptions,
+	type ApplyRefusal,
 	type ApplyResolution,
 	type ConflictResolution,
 	describeConflictValue,
@@ -122,15 +123,46 @@ export function canResolveInteractively(
 	)
 		return false;
 
-	const managedWrites = (preflight.refusals ?? []).filter(
-		(refusal) =>
-			(refusal.reason === "managed-file-modified" ||
-				refusal.reason === "managed-base-damaged") &&
-			refusal.operation === "write" &&
-			refusal.resolvedBy.includes("keep-user"),
-	);
+	return conflicts.length > 0 || managedWriteCells(preflight).length > 0;
+}
 
-	return conflicts.length > 0 || managedWrites.length > 0;
+function managedWriteMessage(refusal: ApplyRefusal): string | undefined {
+	if (
+		refusal.operation !== "write" ||
+		!refusal.resolvedBy.includes("keep-user")
+	)
+		return undefined;
+
+	switch (refusal.reason) {
+		case "managed-file-modified":
+			return "This managed file was modified.";
+
+		case "managed-file-unreadable":
+			return "Forge could not read this file as JSON.";
+
+		case "managed-base-damaged":
+			return `${refusal.path}'s stored base under .forge/bases is missing or no longer matches its hash.`;
+
+		default:
+			return undefined;
+	}
+}
+
+function managedWriteCells(
+	preflight: NonNullable<ApplyError["preflight"]>,
+): ConflictCell[] {
+	return (preflight.refusals ?? []).flatMap((refusal) => {
+		const message = managedWriteMessage(refusal);
+		return message === undefined
+			? []
+			: [
+					{
+						header: refusal.path,
+						label: refusal.path,
+						message: color.dim(message),
+					},
+				];
+	});
 }
 
 export async function promptForConflictResolutions(
@@ -142,23 +174,7 @@ export async function promptForConflictResolutions(
 			"Interactive Resolution Missing: preflight details are required.",
 		);
 
-	const cells: ConflictCell[] = (preflight.refusals ?? [])
-		.filter(
-			(refusal) =>
-				(refusal.reason === "managed-file-modified" ||
-					refusal.reason === "managed-base-damaged") &&
-				refusal.operation === "write" &&
-				refusal.resolvedBy.includes("keep-user"),
-		)
-		.map((refusal) => ({
-			header: refusal.path,
-			label: refusal.path,
-			message: color.dim(
-				refusal.reason === "managed-base-damaged"
-					? `${refusal.path}'s stored base under .forge/bases is missing or no longer matches its hash.`
-					: "This managed file was modified.",
-			),
-		}));
+	const cells = managedWriteCells(preflight);
 
 	const grouped = new Map<string, ReadonlyArray<ApplyConflict>>();
 	for (const conflict of preflight.conflicts ?? []) {

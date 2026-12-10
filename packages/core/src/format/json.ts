@@ -1,25 +1,41 @@
 const LINE_WIDTH = 80;
 
-const INDENT = "  ";
 const TAB_WIDTH = 2;
 
 export interface FormatJsonOptions {
 	readonly compact?: boolean;
 }
 
+export interface JsonLayout {
+	readonly compact: boolean;
+	readonly eol: string;
+	readonly unit: string;
+}
+
 export function formatJson(
 	value: unknown,
 	options?: FormatJsonOptions,
 ): string {
-	const compact = options?.compact ?? true;
-	return `${serializeValue(value, 0, 0, compact)}\n`;
+	const layout: JsonLayout = {
+		compact: options?.compact ?? true,
+		eol: "\n",
+		unit: "  ",
+	};
+
+	return `${formatJsonValue(value, "", 0, layout)}\n`;
 }
 
-function serializeValue(
+export function indentWidth(indent: string): number {
+	let width = 0;
+	for (const char of indent) width += char === "\t" ? TAB_WIDTH : 1;
+	return width;
+}
+
+export function formatJsonValue(
 	value: unknown,
-	depth: number,
+	indent: string,
 	column: number,
-	compact: boolean,
+	layout: JsonLayout,
 	trailingWidth = 0,
 ): string {
 	if (value === null) return "null";
@@ -28,67 +44,64 @@ function serializeValue(
 	if (typeof value === "string") return JSON.stringify(value);
 
 	if (Array.isArray(value))
-		return serializeArray(value, depth, column, compact, trailingWidth);
+		return serializeArray(value, indent, column, layout, trailingWidth);
 
 	if (isJsonObject(value))
-		return serializeObject(value, depth, column, compact, trailingWidth);
+		return serializeObject(value, indent, column, layout, trailingWidth);
 
 	return "null";
 }
 
 function serializeArray(
 	arr: unknown[],
-	depth: number,
+	indent: string,
 	column: number,
-	compact: boolean,
+	layout: JsonLayout,
 	trailingWidth: number,
 ): string {
 	if (arr.length === 0) return "[]";
 
-	if (compact) {
+	if (layout.compact) {
 		const inlined = compactArray(arr);
 		if (column + inlined.length + trailingWidth <= LINE_WIDTH) return inlined;
 	}
 
-	const indent = INDENT.repeat(depth + 1);
-	const closing = INDENT.repeat(depth);
+	const inner = `${indent}${layout.unit}`;
 	const items = arr.map(
 		(item, index) =>
-			`${indent}${serializeValue(item, depth + 1, indentWidth(depth + 1), compact, index < arr.length - 1 ? 1 : 0)}`,
+			`${inner}${formatJsonValue(item, inner, indentWidth(inner), layout, index < arr.length - 1 ? 1 : 0)}`,
 	);
 
-	return `[\n${items.join(",\n")}\n${closing}]`;
+	return `[${layout.eol}${items.join(`,${layout.eol}`)}${layout.eol}${indent}]`;
 }
 
 function serializeObject(
 	obj: Record<string, unknown>,
-	depth: number,
+	indent: string,
 	column: number,
-	compact: boolean,
+	layout: JsonLayout,
 	trailingWidth: number,
 ): string {
 	const keys = Object.keys(obj).filter((key) => obj[key] !== undefined);
 	if (keys.length === 0) return "{}";
 
-	if (compact) {
+	if (layout.compact) {
 		const inlined = compactObject(obj);
 		if (column + inlined.length + trailingWidth <= LINE_WIDTH) return inlined;
 	}
 
-	const indent = INDENT.repeat(depth + 1);
-	const closing = INDENT.repeat(depth);
-
+	const inner = `${indent}${layout.unit}`;
 	const entries = keys.map((key, index) => {
 		const prefix = `${JSON.stringify(key)}: `;
-		const col = indentWidth(depth + 1) + prefix.length;
-		return `${indent}${prefix}${serializeValue(obj[key], depth + 1, col, compact, index < keys.length - 1 ? 1 : 0)}`;
+		const col = indentWidth(inner) + prefix.length;
+		return `${inner}${prefix}${formatJsonValue(obj[key], inner, col, layout, index < keys.length - 1 ? 1 : 0)}`;
 	});
 
-	return `{\n${entries.join(",\n")}\n${closing}}`;
+	return `{${layout.eol}${entries.join(`,${layout.eol}`)}${layout.eol}${indent}}`;
 }
 
 function compactArray(arr: unknown[]): string {
-	return `[${arr.map(compactValue).join(", ")}]`;
+	return `[${arr.map(formatJsonInline).join(", ")}]`;
 }
 
 function compactObject(obj: Record<string, unknown>): string {
@@ -96,13 +109,13 @@ function compactObject(obj: Record<string, unknown>): string {
 	if (keys.length === 0) return "{}";
 
 	const entries = keys.map(
-		(key) => `${JSON.stringify(key)}: ${compactValue(obj[key])}`,
+		(key) => `${JSON.stringify(key)}: ${formatJsonInline(obj[key])}`,
 	);
 
 	return `{ ${entries.join(", ")} }`;
 }
 
-function compactValue(value: unknown): string {
+export function formatJsonInline(value: unknown): string {
 	if (value === null) return "null";
 	if (typeof value === "boolean") return String(value);
 	if (typeof value === "number") return serializeNumber(value);
@@ -118,10 +131,6 @@ function serializeNumber(value: number): string {
 		throw new RangeError(`JSON Number Must Be Finite: ${value}`);
 
 	return String(value);
-}
-
-function indentWidth(depth: number): number {
-	return depth * TAB_WIDTH;
 }
 
 function isJsonObject(value: unknown): value is Record<string, unknown> {
