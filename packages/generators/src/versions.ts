@@ -40,15 +40,15 @@ const nodeMajor = Number(process.versions.node.split(".")[0]);
 export const versions = {
 	biome: {
 		name: "@biomejs/biome",
-		version: "2.6.4",
+		version: "2.6.10",
 		group: "Tooling",
 	},
 	oxlint: {
 		name: "oxlint",
-		version: "1.90.0",
+		version: "1.97.0",
 		group: "Tooling",
 	},
-	oxfmt: { name: "oxfmt", version: "0.75.0", group: "Tooling" },
+	oxfmt: { name: "oxfmt", version: "0.82.0", group: "Tooling" },
 	commitlintCli: {
 		name: "@commitlint/cli",
 		version: "^21.0.2",
@@ -113,7 +113,7 @@ export const versions = {
 		version: expoNativeModules["expo-secure-store"],
 		group: "Framework",
 	},
-	isbot: { name: "isbot", version: "5.2.2", group: "Framework" },
+	isbot: { name: "isbot", version: "5.2.5", group: "Framework" },
 	serverOnly: { name: "server-only", version: "^0.0.1", group: "Framework" },
 	hono: { name: "hono", version: "4.13.14", group: "Framework" },
 	honoNodeServer: {
@@ -126,10 +126,10 @@ export const versions = {
 		version: "0.4.2",
 		group: "Framework",
 	},
-	fastify: { name: "fastify", version: "5.12.7", group: "Framework" },
+	fastify: { name: "fastify", version: "5.12.8", group: "Framework" },
 	fastifyCors: {
 		name: "@fastify/cors",
-		version: "11.3.1",
+		version: "11.4.3",
 		group: "Framework",
 	},
 	express: { name: "express", version: "5.3.0", group: "Framework" },
@@ -157,62 +157,62 @@ export const versions = {
 
 	reactRouter: {
 		name: "react-router",
-		version: "8.5.1",
+		version: "8.5.3",
 		group: "Framework",
 	},
 	reactRouterDev: {
 		name: "@react-router/dev",
-		version: "8.5.1",
+		version: "8.5.3",
 		group: "Tooling",
 	},
 	reactRouterNode: {
 		name: "@react-router/node",
-		version: "8.5.1",
+		version: "8.5.3",
 		group: "Framework",
 	},
 	srvx: { name: "srvx", version: "1.0.8", group: "Framework" },
 
 	tanstackReactRouter: {
 		name: "@tanstack/react-router",
-		version: "1.170.46",
+		version: "1.171.0",
 		group: "Framework",
 	},
 	tanstackReactStart: {
 		name: "@tanstack/react-start",
-		version: "1.169.4",
+		version: "1.170.1",
 		group: "Framework",
 	},
 	tanstackRouterCli: {
 		name: "@tanstack/router-cli",
-		version: "1.167.46",
+		version: "1.168.2",
 		group: "Tooling",
 	},
 	tanstackRouterPlugin: {
 		name: "@tanstack/router-plugin",
-		version: "1.168.48",
+		version: "1.170.1",
 		group: "Tooling",
 	},
 
 	vite: {
 		name: "vite",
-		version: "8.3.5",
+		version: "8.4.2",
 		group: "Tooling",
 		builds: ["esbuild"],
 	},
 	viteReact: {
 		name: "@vitejs/plugin-react",
-		version: "6.1.2",
+		version: "6.3.1",
 		group: "Tooling",
 	},
 
 	nativewind: {
 		name: "nativewind",
-		version: "5.0.0-rc.0",
+		version: "5.0.0-rc.2",
 		group: "Styling",
 	},
 	reactNativeCss: {
 		name: "react-native-css",
-		version: "3.1.0-rc.0",
+		version: "3.1.0-rc.1",
 		group: "Styling",
 	},
 	reactNativeReanimated: {
@@ -244,17 +244,17 @@ export const versions = {
 
 	orpcClient: {
 		name: "@orpc/client",
-		version: "1.16.1",
+		version: "1.17.3",
 		group: "Framework",
 	},
 	orpcServer: {
 		name: "@orpc/server",
-		version: "1.16.1",
+		version: "1.17.3",
 		group: "Framework",
 	},
 	orpcTanstackQuery: {
 		name: "@orpc/tanstack-query",
-		version: "1.16.1",
+		version: "1.17.3",
 		group: "Framework",
 	},
 	trpcServer: { name: "@trpc/server", version: "^11.28.6", group: "Framework" },
@@ -388,13 +388,13 @@ export const versions = {
 	nodemailer: { name: "nodemailer", version: "^10.0.13", group: "Utilities" },
 	reactEmail: {
 		name: "react-email",
-		version: "6.11.6",
+		version: "6.11.19",
 		group: "Utilities",
 		builds: ["esbuild"],
 	},
 	reactEmailUi: {
 		name: "@react-email/ui",
-		version: "6.11.6",
+		version: "6.11.19",
 		group: "Utilities",
 		builds: ["esbuild"],
 	},
@@ -422,7 +422,7 @@ export const versions = {
 	},
 	betterAuthPasskey: {
 		name: "@better-auth/passkey",
-		version: "1.7.14",
+		version: "1.7.30",
 		group: "Framework",
 	},
 	polarSdk: {
@@ -460,7 +460,7 @@ export type VersionKey = keyof typeof versions;
 
 const passkeyBetterAuth = {
 	name: "better-auth",
-	version: "1.7.14",
+	version: "1.7.30",
 	group: "Framework",
 } as const satisfies CatalogEntry;
 
