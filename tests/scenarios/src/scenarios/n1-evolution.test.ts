@@ -116,7 +116,7 @@ function raiseCatalogVersion(key: VersionKey): Drift {
 		const ahead = await publishedAbove(name, parsed[2] ?? "");
 		if (ahead === undefined) {
 			console.warn(
-				`N-1 drift skipped: ${name} has no stable release above ${floor} in its major`,
+				`::warning title=N-1 drift skipped::${name} has no stable release above ${floor} in its major`,
 			);
 
 			return async () => {};
