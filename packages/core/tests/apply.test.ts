@@ -269,9 +269,10 @@ describe("apply", () => {
 				).pipe(Effect.flip, Effect.provide(coreLayer)),
 			);
 
-			expect(error.preflight?.conflicts?.map(({ label }) => label)).toEqual([
-				`${path} -> a`,
-			]);
+			const conflicts =
+				error instanceof ApplyError ? error.preflight?.conflicts : undefined;
+
+			expect(conflicts?.map(({ label }) => label)).toEqual([`${path} -> a`]);
 
 			expect(await readFile(join(directory, path), "utf-8")).toBe(user);
 		});
