@@ -42,31 +42,6 @@ export function packageManagerCommand(pm: PackageManager): PackageManagerId {
 	return pmCommandMap[pm];
 }
 
-const packageManagerAddDevArgs = {
-	pnpm: ["add", "-D", "-w"],
-	npm: ["install", "-D"],
-	yarn: ["add", "-D"],
-	bun: ["add", "-d"],
-} satisfies Record<PackageManagerId, ReadonlyArray<string>>;
-
-const packageManagerRemoveArgs = {
-	pnpm: ["remove"],
-	npm: ["uninstall"],
-	yarn: ["remove"],
-	bun: ["remove"],
-} satisfies Record<PackageManagerId, ReadonlyArray<string>>;
-
-export function packageManagerAddDevCommand(
-	pm: PackageManager,
-	packageId: string,
-) {
-	const command = packageManagerCommand(pm);
-	return {
-		args: [...packageManagerAddDevArgs[command], packageId],
-		command,
-	};
-}
-
 export function packageManagerInstallCommand(pm: PackageManager) {
 	const command = packageManagerCommand(pm);
 	const args = {
@@ -93,33 +68,6 @@ export function packageManagerExecCommand(
 	} satisfies Record<PackageManagerId, ReadonlyArray<string>>;
 
 	return { command, args: [...prefix[command], bin, ...args] };
-}
-
-export function packageManagerRemoveCommand(
-	pm: PackageManager,
-	packageId: string,
-) {
-	const command = packageManagerCommand(pm);
-	return {
-		args: [...packageManagerRemoveArgs[command], packageId],
-		command,
-	};
-}
-
-export function packageManagerViewCommand(
-	pm: PackageManager,
-	packageId: string,
-) {
-	const command = packageManagerCommand(pm);
-	const spec = `${packageId}@latest`;
-	const args = {
-		pnpm: ["view", spec, "version", "_npmUser.name", "--json"],
-		npm: ["view", spec, "version", "_npmUser.name", "--json"],
-		yarn: ["npm", "info", spec, "--fields", "version", "--json"],
-		bun: ["info", spec, "--json"],
-	} satisfies Record<PackageManagerId, ReadonlyArray<string>>;
-
-	return { args: args[command], command };
 }
 
 export function isPackageManager(value: unknown): value is PackageManager {

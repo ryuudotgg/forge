@@ -76,7 +76,6 @@ export async function runAuthChoiceChange(
 		nextConfig,
 		project.manifest.installs,
 		undefined,
-		project.manifest.registries,
 		...resolutionArguments(values),
 	);
 

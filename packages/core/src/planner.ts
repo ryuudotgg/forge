@@ -73,7 +73,6 @@ import {
 	type LockfileArtifact,
 	type Manifest,
 	type ModuleRecord,
-	type RegistryDescriptor,
 	State,
 	SURFACE_MERGE_SEMANTICS_VERSION,
 } from "./state";
@@ -455,8 +454,6 @@ interface PlanIntentInstalled<ConfigValue> {
 	readonly commandVersions: Readonly<Record<string, string>>;
 	readonly config: ConfigValue;
 	readonly installs: ReadonlyArray<InstallRecord>;
-	readonly registryDescriptors?: ReadonlyArray<RegistryDescriptor>;
-	readonly registries?: ReadonlyArray<string>;
 }
 
 type PlanIntent<ConfigValue> =
@@ -1530,8 +1527,6 @@ const makePlanner = Effect.gen(function* () {
 		config: Record<string, unknown>,
 		installs: ReadonlyArray<InstallRecord>,
 		modules: ReadonlyArray<ManagedModuleRecord>,
-		registries: ReadonlyArray<string> | undefined,
-		registryDescriptors: ReadonlyArray<RegistryDescriptor> | undefined,
 	) {
 		return {
 			schemaVersion: 1,
@@ -1546,12 +1541,6 @@ const makePlanner = Effect.gen(function* () {
 					},
 				]),
 			),
-			...(registries === undefined || registries.length === 0
-				? {}
-				: { registries }),
-			...(registryDescriptors === undefined || registryDescriptors.length === 0
-				? {}
-				: { registryDescriptors }),
 		} satisfies Manifest;
 	});
 
@@ -2112,12 +2101,6 @@ const makePlanner = Effect.gen(function* () {
 				intent.config,
 				defaultCreateInstalls.filter((install) => install.targets.length > 0),
 				modules,
-				intent._tag === "Installed"
-					? (intent.registries ?? existingManifest.registries)
-					: existingManifest.registries,
-				intent._tag === "Installed"
-					? (intent.registryDescriptors ?? existingManifest.registryDescriptors)
-					: existingManifest.registryDescriptors,
 			);
 
 		const changes = rootChanges(
@@ -2202,8 +2185,6 @@ const makePlanner = Effect.gen(function* () {
 		installs: ReadonlyArray<InstallRecord>,
 		registry: DefinitionRegistry<ConfigValue>,
 		commandVersions: Readonly<Record<string, string>>,
-		registryDescriptors?: ReadonlyArray<RegistryDescriptor>,
-		registries?: ReadonlyArray<string>,
 		seed?: InstalledPlanningSeed,
 	) {
 		return yield* plan(
@@ -2214,8 +2195,6 @@ const makePlanner = Effect.gen(function* () {
 				commandVersions,
 				config,
 				installs,
-				registryDescriptors,
-				registries,
 			},
 			seed,
 		);

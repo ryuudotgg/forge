@@ -1,19 +1,9 @@
 import { Effect, Schema } from "effect";
-import packageJson from "../package.json" with { type: "json" };
 import type { CommandProbe } from "./command";
 import type { AppConfig, ModuleId, PackageConfig, Slots } from "./config";
 import { GeneratorError, RegistryError } from "./errors";
 import type { Dependency } from "./operations";
 import type { ImportOrder } from "./sort/imports";
-
-const coreMajorVersion = Number.parseInt(
-	packageJson.version.split(".")[0] ?? "",
-	10,
-);
-
-export const authoringApiVersion = Number.isFinite(coreMajorVersion)
-	? Math.max(1, coreMajorVersion)
-	: 1;
 
 export const packageSlotNames = {
 	globalsCss: "globalsCss",

@@ -105,37 +105,7 @@ const LockfileArtifactSchema = Schema.Struct({
 
 export type LockfileArtifact = typeof LockfileArtifactSchema.Type;
 
-const RegistryPackageIdSchema = Schema.String.check(
-	Schema.isPattern(/^@[^/\s]+\/[^/\s]+$/, {
-		expected: "a string matching the pattern ^@[^/\\s]+\\/[^/\\s]+$",
-	}),
-);
-
-const RegistryUnitSchema = Schema.Union([
-	Schema.Struct({ id: Schema.String, kind: Schema.Literal("addon") }),
-	Schema.Struct({
-		addon: Schema.String,
-		framework: Schema.String,
-		kind: Schema.Literal("adapter"),
-	}),
-	Schema.Struct({ id: Schema.String, kind: Schema.Literal("framework") }),
-	Schema.Struct({ id: Schema.String, kind: Schema.Literal("template") }),
-]);
-
-export type RegistryUnit = typeof RegistryUnitSchema.Type;
-
-export const RegistryDescriptorSchema = Schema.Struct({
-	apiVersion: Schema.Int,
-	id: RegistryPackageIdSchema,
-	integrity: Schema.optional(Schema.String),
-	source: Schema.Literal("npm"),
-	units: Schema.Array(RegistryUnitSchema),
-	version: Schema.String,
-});
-
-export type RegistryDescriptor = typeof RegistryDescriptorSchema.Type;
-
-export const ManifestSchema = Schema.Struct({
+const manifestFields = {
 	cliVersion: Schema.optional(Schema.String),
 	schemaVersion: StateSchemaVersion.pipe(
 		Schema.annotateKey({
@@ -149,11 +119,18 @@ export const ManifestSchema = Schema.Struct({
 	installs: Schema.Array(InstallRecordSchema).pipe(
 		Schema.withDecodingDefault(Effect.succeed([])),
 	),
-	registries: Schema.optional(Schema.Array(RegistryPackageIdSchema)),
-	registryDescriptors: Schema.optional(Schema.Array(RegistryDescriptorSchema)),
-});
+};
+
+export const ManifestSchema = Schema.Struct(manifestFields);
 
 export type Manifest = typeof ManifestSchema.Type;
+
+const StoredManifestSchema = Schema.Struct({
+	...manifestFields,
+	registries: Schema.optional(Schema.Array(Schema.String)),
+});
+
+type StoredManifest = typeof StoredManifestSchema.Type;
 export type ManifestInput = Omit<Manifest, "schemaVersion"> & {
 	readonly schemaVersion?: number;
 };
@@ -174,12 +151,15 @@ export type LockfileInput = Omit<Lockfile, "schemaVersion"> & {
 	readonly schemaVersion?: number;
 };
 
-export const StateBundleSchema = Schema.Struct({
-	lockfile: LockfileSchema,
-	manifest: ManifestSchema,
-});
+export interface StateBundle {
+	readonly lockfile: Lockfile;
+	readonly manifest: Manifest;
+}
 
-export type StateBundle = typeof StateBundleSchema.Type;
+const StoredStateBundleSchema = Schema.Struct({
+	lockfile: LockfileSchema,
+	manifest: StoredManifestSchema,
+});
 
 export function defaultManifest(): Manifest {
 	return {
@@ -235,7 +215,7 @@ export function buildArtifactIndex(lockfile: Lockfile): ArtifactIndex {
 }
 
 function decodeManifest(raw: string, path: string) {
-	return decodeJsonString(raw, ManifestSchema, {
+	return decodeJsonString(raw, StoredManifestSchema, {
 		onParseError: (detail, cause) =>
 			new StateError({
 				filePath: path,
@@ -281,7 +261,7 @@ function decodeLockfile(raw: string, path: string) {
 }
 
 function decodeStateBundle(raw: string, path: string) {
-	return decodeJsonString(raw, StateBundleSchema, {
+	return decodeJsonString(raw, StoredStateBundleSchema, {
 		onParseError: (detail, cause) =>
 			new StateError({
 				filePath: path,
@@ -338,6 +318,23 @@ const makeState = Effect.gen(function* () {
 		});
 	});
 
+	const supportedManifest = Effect.fn("State.supportedManifest")(function* (
+		projectRoot: string,
+		filePath: string,
+		stored: StoredManifest,
+	) {
+		const { registries, ...manifest } = stored;
+		if (registries === undefined || registries.length === 0) return manifest;
+
+		yield* refuseOlderCli(projectRoot, manifest);
+
+		return yield* new StateError({
+			filePath,
+			reason: "registries-unsupported",
+			registries,
+		});
+	});
+
 	const readStateBundle = Effect.fn("State.readStateBundle")(function* (
 		projectRoot: string,
 	) {
@@ -366,7 +363,11 @@ const makeState = Effect.gen(function* () {
 			),
 		);
 
-		return yield* decodeStateBundle(raw, path);
+		const bundle = yield* decodeStateBundle(raw, path);
+		return {
+			lockfile: bundle.lockfile,
+			manifest: yield* supportedManifest(projectRoot, path, bundle.manifest),
+		} satisfies StateBundle;
 	});
 
 	const readManifest = Effect.fn("State.readManifest")(function* (
@@ -404,7 +405,8 @@ const makeState = Effect.gen(function* () {
 			),
 		);
 
-		return yield* decodeManifest(raw, path);
+		const stored = yield* decodeManifest(raw, path);
+		return yield* supportedManifest(projectRoot, path, stored);
 	});
 
 	const readManifestOrDefault = Effect.fn("State.readManifestOrDefault")(

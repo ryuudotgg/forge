@@ -11,7 +11,6 @@ import {
 	type LoadedDefinitionRegistry,
 	listVisibleAddons,
 	loadDefinitionRegistry,
-	type RegistryUnit,
 	reservedWebAppNames,
 } from "@ryuugg/generators";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,60 +27,38 @@ import {
 	writeText,
 } from "./lifecycle-fixtures";
 
-function registryFixture(options: {
+function registryWith(options: {
 	readonly adapters?: ReadonlyArray<AdapterDefinition<ForgeConfig>>;
-	readonly addons?: ReadonlyArray<AddonDefinition<ForgeConfig>>;
-	readonly base?: LoadedDefinitionRegistry;
-	readonly id: string;
-	readonly units: ReadonlyArray<RegistryUnit>;
+	readonly addons: ReadonlyArray<AddonDefinition<ForgeConfig>>;
 }): LoadedDefinitionRegistry {
-	const base = options.base ?? loadDefinitionRegistry();
-	const addons = options.addons ?? [];
+	const base = loadDefinitionRegistry();
 	return {
 		catalog: [
 			...base.catalog,
-			...addons.map((addon): LoadedDefinitionRegistry["catalog"][number] => ({
-				available: true,
-				category: addon.category,
-				description: `${addon.name} fixture.`,
-				experimental: false,
-				frameworkSources: {},
-				hidden: false,
-				id: addon.id,
-				keywords: [addon.name.toLowerCase()],
-				kind: "addon",
-				name: addon.name,
-				source: options.id,
-				summary: `Add ${addon.name}.`,
-				targetMode: addon.targetMode,
-			})),
-		],
-		descriptors: [
-			...base.descriptors,
-			{
-				apiVersion: 1,
-				id: options.id,
-				source: "npm",
-				units: options.units,
-				version: "1.0.0",
-			},
+			...options.addons.map(
+				(addon): LoadedDefinitionRegistry["catalog"][number] => ({
+					available: true,
+					category: addon.category,
+					description: `${addon.name} fixture.`,
+					experimental: false,
+					hidden: false,
+					id: addon.id,
+					keywords: [addon.name.toLowerCase()],
+					kind: "addon",
+					name: addon.name,
+					source: "first-party",
+					summary: `Add ${addon.name}.`,
+					targetMode: addon.targetMode,
+				}),
+			),
 		],
 		registry: {
 			...base.registry,
 			adapters: [...base.registry.adapters, ...(options.adapters ?? [])],
-			addons: [...base.registry.addons, ...addons],
+			addons: [...base.registry.addons, ...options.addons],
 		},
 	};
 }
-
-const packageManagerCommands: ReadonlyArray<
-	readonly [ForgeConfig["packageManager"], string, ReadonlyArray<string>]
-> = [
-	["pnpm", "pnpm", ["add", "-D", "-w", "@acme/forge-empty"]],
-	["npm", "npm", ["install", "-D", "@acme/forge-empty"]],
-	["Yarn", "yarn", ["add", "-D", "@acme/forge-empty"]],
-	["Bun", "bun", ["add", "-d", "@acme/forge-empty"]],
-];
 
 const promptMocks = vi.hoisted(() => ({
 	cancel: vi.fn(),
@@ -103,14 +80,7 @@ const promptMocks = vi.hoisted(() => ({
 const lifecycleMocks = vi.hoisted(() => ({
 	applyInstalledPlan: vi.fn(),
 	configuredPackageManager: vi.fn(),
-	hasProjectDevDependency: vi.fn(),
 	loadManagedProject: vi.fn(),
-	loadProjectRegistry: vi.fn(),
-	runPackageManagerOperation: vi.fn(),
-}));
-
-const releaseMocks = vi.hoisted(() => ({
-	resolveRegistryRelease: vi.fn(),
 }));
 
 const switchMocks = vi.hoisted(() => ({ runSwitch: vi.fn() }));
@@ -139,14 +109,7 @@ vi.mock("@clack/prompts", () => ({
 vi.mock("../src/commands/lifecycle", () => ({
 	applyInstalledPlan: lifecycleMocks.applyInstalledPlan,
 	configuredPackageManager: lifecycleMocks.configuredPackageManager,
-	hasProjectDevDependency: lifecycleMocks.hasProjectDevDependency,
 	loadManagedProject: lifecycleMocks.loadManagedProject,
-	loadProjectRegistry: lifecycleMocks.loadProjectRegistry,
-	runPackageManagerOperation: lifecycleMocks.runPackageManagerOperation,
-}));
-
-vi.mock("../src/commands/registry-release", () => ({
-	resolveRegistryRelease: releaseMocks.resolveRegistryRelease,
 }));
 
 vi.mock("@ryuugg/generators", async (importOriginal) => {
@@ -157,18 +120,50 @@ vi.mock("@ryuugg/generators", async (importOriginal) => {
 
 	return {
 		...original,
-		loadAddonDefinition: (id: string) => {
-			if (id === singleTargetAddon.id) return { addon: singleTargetAddon };
-			if (id === multiTargetAddon.id) return { addon: multiTargetAddon };
-			if (id === "mock-broken")
-				throw new Error("Registry Offline: mock-broken");
-
-			return original.loadAddonDefinition(id);
+		loadDefinitionRegistry: () => {
+			const loaded = original.loadDefinitionRegistry();
+			return {
+				...loaded,
+				registry: {
+					...loaded.registry,
+					addons: [
+						...loaded.registry.addons,
+						singleTargetAddon,
+						multiTargetAddon,
+					],
+				},
+			};
 		},
 	};
 });
 
 describe("add command", () => {
+	it.each([
+		["@tanstack/react-query", { yes: true }],
+		["@acme/forge-registry@1.2.3", {}],
+	])(
+		"refuses the third party id %s before loading the project",
+		async (id, values) => {
+			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
+				throw new Error(`exit:${code ?? 0}`);
+			});
+
+			try {
+				await expect(runAdd(id, values)).rejects.toThrow("exit:1");
+
+				expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(
+					"We don't support third party registries yet.",
+				);
+
+				expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+				expect(lifecycleMocks.loadManagedProject).not.toHaveBeenCalled();
+				expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
+			} finally {
+				exit.mockRestore();
+			}
+		},
+	);
+
 	it("adds a secondary named web beside a named primary", async () => {
 		const project = managedProject({
 			config: { slug: "acme", web: "nextjs", webName: "vault" },
@@ -188,7 +183,6 @@ describe("add command", () => {
 				webApps: [{ name: "web", framework: "nextjs", port: 3002 }],
 			},
 			project.manifest.installs,
-			undefined,
 			undefined,
 			{},
 			{
@@ -257,7 +251,6 @@ describe("add command", () => {
 							webApps: [{ name: "site", framework: "nextjs", port: 3002 }],
 						},
 						[],
-						undefined,
 						undefined,
 						{},
 						{
@@ -348,7 +341,6 @@ describe("add command", () => {
 				},
 				project.manifest.installs,
 				undefined,
-				undefined,
 				{},
 				{
 					additions: [{ framework, root: "apps/site" }],
@@ -357,7 +349,6 @@ describe("add command", () => {
 				},
 			);
 
-			expect(lifecycleMocks.runPackageManagerOperation).not.toHaveBeenCalled();
 			expect(promptMocks.logSuccess.mock.calls).toEqual([
 				["We added the site web app."],
 			]);
@@ -465,7 +456,7 @@ describe("add command", () => {
 		},
 	);
 
-	it("refuses every addon id in the project registry as an app name", async () => {
+	it("refuses every addon id in the definition registry as an app name", async () => {
 		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
 			throw new Error(`exit:${code ?? 0}`);
 		});
@@ -482,22 +473,10 @@ describe("add command", () => {
 			contribute: () => [],
 		});
 
-		lifecycleMocks.loadProjectRegistry.mockResolvedValue({
-			...firstParty,
-			descriptors: [
-				{
-					apiVersion: 1,
-					id: "@acme/forge-sentry",
-					source: "npm",
-					units: [{ id: projectAddon.id, kind: "addon" }],
-					version: "1.0.0",
-				},
-			],
-			registry: {
-				...firstParty.registry,
-				addons: [...firstParty.registry.addons, projectAddon],
-			},
-		});
+		const loaded = registryWith({ addons: [projectAddon] });
+		const registry = vi
+			.spyOn(generators, "loadDefinitionRegistry")
+			.mockReturnValue(loaded);
 
 		const addonIds = [
 			...firstParty.registry.addons.map((addon) => addon.id),
@@ -531,6 +510,7 @@ describe("add command", () => {
 
 			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
 		} finally {
+			registry.mockRestore();
 			exit.mockRestore();
 		}
 	});
@@ -627,7 +607,6 @@ describe("add command", () => {
 				managedProject({ config: { slug: "acme" }, modules: [] }),
 			);
 
-			lifecycleMocks.loadProjectRegistry.mockResolvedValue(loaded);
 			lifecycleMocks.applyInstalledPlan.mockImplementation(
 				(...args: Parameters<typeof lifecycle.applyInstalledPlan>) =>
 					lifecycle.applyInstalledPlan(args[0], args[1], args[2], {
@@ -659,11 +638,8 @@ describe("add command", () => {
 		});
 
 		lifecycleMocks.configuredPackageManager.mockReset();
-		lifecycleMocks.hasProjectDevDependency.mockReset();
 
 		lifecycleMocks.loadManagedProject.mockReset();
-		lifecycleMocks.loadProjectRegistry.mockReset();
-		lifecycleMocks.runPackageManagerOperation.mockReset();
 
 		promptMocks.cancel.mockReset();
 		promptMocks.intro.mockReset();
@@ -683,7 +659,6 @@ describe("add command", () => {
 
 		promptMocks.text.mockReset();
 
-		lifecycleMocks.hasProjectDevDependency.mockResolvedValue(false);
 		lifecycleMocks.configuredPackageManager.mockImplementation(
 			(config: { readonly packageManager?: unknown }) =>
 				["pnpm", "npm", "Yarn", "Bun"].includes(String(config.packageManager))
@@ -691,11 +666,6 @@ describe("add command", () => {
 					: "pnpm",
 		);
 
-		lifecycleMocks.loadProjectRegistry.mockResolvedValue(
-			loadDefinitionRegistry(),
-		);
-
-		lifecycleMocks.runPackageManagerOperation.mockResolvedValue(true);
 		promptMocks.spinner.mockImplementation(() => ({
 			start: promptMocks.spinnerStart,
 			stop: promptMocks.spinnerStop,
@@ -754,1255 +724,6 @@ describe("add command", () => {
 				},
 			],
 			undefined,
-			undefined,
-		);
-	});
-
-	it("installs, registers, reloads, and adds a single-addon registry", async () => {
-		const addon = defineAddon<ForgeConfig>({
-			id: "@acme/sentry",
-			name: "Sentry",
-			version: "1.0.0",
-			category: "tooling",
-			exclusive: false,
-			targetMode: "multiple",
-			when: () => false,
-			contribute: () => [],
-		});
-
-		const firstParty = loadDefinitionRegistry();
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: {
-					packageManager: "pnpm",
-					slug: "acme",
-					web: "nextjs",
-				},
-			}),
-		);
-
-		lifecycleMocks.loadProjectRegistry
-			.mockResolvedValueOnce(firstParty)
-			.mockResolvedValueOnce({
-				catalog: [
-					...firstParty.catalog,
-					{
-						available: true,
-						category: "tooling",
-						description: "Sentry observability.",
-						experimental: false,
-						hidden: false,
-						id: "@acme/sentry",
-						keywords: ["sentry"],
-						kind: "addon",
-						name: "Sentry",
-						summary: "Add Sentry.",
-						targetMode: "multiple",
-					},
-				],
-				descriptors: [
-					{
-						apiVersion: 1,
-						id: "@acme/forge-sentry",
-						source: "npm",
-						units: [{ id: "@acme/sentry", kind: "addon" }],
-						version: "1.4.2",
-					},
-				],
-				registry: {
-					...firstParty.registry,
-					addons: [...firstParty.registry.addons, addon],
-				},
-			});
-
-		await runAdd("@acme/forge-sentry", { yes: true });
-
-		expect(lifecycleMocks.runPackageManagerOperation).toHaveBeenCalledWith(
-			".",
-			{
-				args: ["add", "-D", "-w", "@acme/forge-sentry"],
-				command: "pnpm",
-			},
-		);
-
-		expect(lifecycleMocks.loadProjectRegistry).toHaveBeenLastCalledWith(".", [
-			"@acme/forge-sentry",
-		]);
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{
-				packageManager: "pnpm",
-				slug: "acme",
-				web: "nextjs",
-			},
-			[
-				{
-					definitionId: "@acme/sentry",
-					targets: [{ kind: "project" }],
-				},
-			],
-			undefined,
-			["@acme/forge-sentry"],
-		);
-
-		expect(promptMocks.spinnerStart).toHaveBeenCalledWith(
-			"We're installing @acme/forge-sentry...",
-		);
-
-		expect(promptMocks.spinnerStop).toHaveBeenCalledWith(
-			"We've installed @acme/forge-sentry!",
-		);
-	});
-
-	it.each(packageManagerCommands)(
-		"uses the exact %s command for a Forge-driven registry install",
-		async (packageManager, command, args) => {
-			const before = loadDefinitionRegistry();
-			const after = registryFixture({
-				base: before,
-				id: "@acme/forge-empty",
-				units: [],
-			});
-
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({ config: { packageManager, slug: "acme" } }),
-			);
-
-			lifecycleMocks.loadProjectRegistry
-				.mockResolvedValueOnce(before)
-				.mockResolvedValueOnce(after);
-
-			await runAdd("@acme/forge-empty", { yes: true });
-
-			expect(lifecycleMocks.runPackageManagerOperation).toHaveBeenCalledWith(
-				".",
-				{ args, command },
-			);
-		},
-	);
-
-	it("scopes the addon picker to a multi-addon registry package", async () => {
-		const firstParty = loadDefinitionRegistry();
-		const addons = [
-			defineAddon<ForgeConfig>({
-				id: "@acme/sentry",
-				name: "Sentry",
-				version: "1.0.0",
-				category: "tooling",
-				exclusive: false,
-				targetMode: "multiple",
-				when: () => false,
-				contribute: () => [],
-			}),
-			defineAddon<ForgeConfig>({
-				id: "@acme/replay",
-				name: "Replay",
-				version: "1.0.0",
-				category: "tooling",
-				exclusive: false,
-				targetMode: "multiple",
-				when: () => false,
-				contribute: () => [],
-			}),
-		];
-
-		const catalogEntries = addons.map(
-			(addon): LoadedDefinitionRegistry["catalog"][number] => ({
-				available: true,
-				category: "tooling",
-				description: `${addon.name} observability.`,
-				experimental: false,
-				frameworkSources: {},
-				hidden: false,
-				id: addon.id,
-				keywords: [addon.name.toLowerCase()],
-				kind: "addon",
-				name: addon.name,
-				source: "@acme/forge-sentry",
-				summary: `Add ${addon.name}.`,
-				targetMode: "multiple",
-			}),
-		);
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-		lifecycleMocks.loadProjectRegistry
-			.mockResolvedValueOnce(firstParty)
-			.mockResolvedValueOnce({
-				catalog: [...firstParty.catalog, ...catalogEntries],
-				descriptors: [
-					{
-						apiVersion: 1,
-						id: "@acme/forge-sentry",
-						source: "npm",
-						units: addons.map((addon) => ({
-							id: addon.id,
-							kind: "addon",
-						})),
-						version: "1.4.2",
-					},
-				],
-				registry: {
-					...firstParty.registry,
-					addons: [...firstParty.registry.addons, ...addons],
-				},
-			});
-
-		promptMocks.select.mockResolvedValue("@acme/replay");
-
-		await runAdd("@acme/forge-sentry", { yes: true });
-
-		expect(promptMocks.select).toHaveBeenCalledWith({
-			message: "Which addon do you want to add?",
-			options: catalogEntries.map((entry) => ({
-				hint: entry.summary,
-				label: entry.name,
-				value: entry.id,
-			})),
-		});
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{
-					definitionId: "@acme/replay",
-					targets: [{ kind: "project" }],
-				},
-			],
-			undefined,
-			["@acme/forge-sentry"],
-		);
-	});
-
-	it("registers an adapter-only package and announces newly derived support", async () => {
-		const tanstackModule: DiscoveredModule = {
-			framework: "tanstack-start",
-			id: "abcde",
-			packageName: "@acme/web",
-			root: "apps/web",
-			slots: {
-				auth: "app/api/auth/[...all]/route.ts",
-				layout: "app/layout.tsx",
-				trpc: "app/api/trpc/[trpc]/route.ts",
-			},
-			template: { id: "tanstack-start/base", version: 1 },
-			type: "app",
-		};
-
-		const sentry = defineAddon<ForgeConfig>({
-			id: "@acme/sentry",
-			name: "Sentry",
-			version: "1.0.0",
-			category: "tooling",
-			exclusive: false,
-			targetMode: "single",
-			when: () => false,
-			contribute: () => [],
-		});
-
-		const adapter = defineAdapter<ForgeConfig>({
-			addon: "@acme/sentry",
-			framework: "tanstack-start",
-			contribute: () => [],
-		});
-
-		const firstParty = loadDefinitionRegistry();
-		const before: LoadedDefinitionRegistry = {
-			catalog: firstParty.catalog,
-			descriptors: [
-				{
-					apiVersion: 1,
-					id: "@acme/forge-sentry",
-					source: "npm",
-					units: [{ id: "@acme/sentry", kind: "addon" }],
-					version: "1.4.2",
-				},
-			],
-			registry: {
-				...firstParty.registry,
-				addons: [...firstParty.registry.addons, sentry],
-			},
-		};
-
-		const after: LoadedDefinitionRegistry = {
-			...before,
-			descriptors: [
-				...before.descriptors,
-				{
-					apiVersion: 1,
-					id: "@acme/forge-sentry-tanstack",
-					source: "npm",
-					units: [
-						{
-							addon: "@acme/sentry",
-							framework: "tanstack-start",
-							kind: "adapter",
-						},
-					],
-					version: "1.0.0",
-				},
-			],
-			registry: {
-				...before.registry,
-				adapters: [...before.registry.adapters, adapter],
-			},
-		};
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: { slug: "acme", web: "tanstack-start" },
-				installs: [
-					{
-						definitionId: "@acme/sentry",
-						targets: [{ kind: "project" }],
-					},
-				],
-				modules: [tanstackModule],
-				registries: ["@acme/forge-sentry"],
-			}),
-		);
-
-		lifecycleMocks.loadProjectRegistry
-			.mockResolvedValueOnce(before)
-			.mockResolvedValueOnce(after);
-
-		await runAdd("@acme/forge-sentry-tanstack", { yes: true });
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "tanstack-start" },
-			[
-				{
-					definitionId: "@acme/sentry",
-					targets: [{ kind: "module", moduleId: "abcde" }],
-				},
-			],
-			undefined,
-			["@acme/forge-sentry", "@acme/forge-sentry-tanstack"],
-		);
-
-		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
-			"Sentry now supports TanStack Start.",
-		);
-	});
-
-	it("exits cleanly when re-adding an adapter-only registered package", async () => {
-		const loaded = registryFixture({
-			id: "@acme/forge-adapter",
-			units: [{ addon: "vitest", framework: "nextjs", kind: "adapter" }],
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ registries: ["@acme/forge-adapter"] }),
-		);
-
-		lifecycleMocks.loadProjectRegistry.mockResolvedValue(loaded);
-
-		await runAdd("@acme/forge-adapter", { yes: true });
-
-		expect(promptMocks.logWarn).toHaveBeenCalledWith(
-			"@acme/forge-adapter is already part of this project.",
-		);
-
-		expect(lifecycleMocks.runPackageManagerOperation).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-	});
-
-	it("shows the scoped picker when re-adding a multi-addon package", async () => {
-		const sentry = defineAddon<ForgeConfig>({
-			id: "@acme/sentry",
-			name: "Sentry",
-			version: "1.0.0",
-			category: "tooling",
-			exclusive: false,
-			targetMode: "multiple",
-			when: () => false,
-			contribute: () => [],
-		});
-
-		const replay = defineAddon<ForgeConfig>({
-			...sentry,
-			id: "@acme/replay",
-			name: "Replay",
-		});
-
-		const loaded = registryFixture({
-			addons: [sentry, replay],
-			id: "@acme/forge-observability",
-			units: [
-				{ id: sentry.id, kind: "addon" },
-				{ id: replay.id, kind: "addon" },
-			],
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ registries: ["@acme/forge-observability"] }),
-		);
-
-		lifecycleMocks.loadProjectRegistry.mockResolvedValue(loaded);
-		promptMocks.select.mockResolvedValue(replay.id);
-
-		await runAdd("@acme/forge-observability", { yes: true });
-
-		expect(promptMocks.select).toHaveBeenCalledWith({
-			message: "Which addon do you want to add?",
-			options: [sentry, replay].map((addon) => ({
-				hint: `Add ${addon.name}.`,
-				label: addon.name,
-				value: addon.id,
-			})),
-		});
-
-		expect(lifecycleMocks.runPackageManagerOperation).not.toHaveBeenCalled();
-	});
-
-	it("includes uncataloged addons when re-adding a registry package", async () => {
-		const cataloged = defineAddon<ForgeConfig>({
-			id: "@acme/sentry",
-			name: "Sentry",
-			version: "1.0.0",
-			category: "tooling",
-			exclusive: false,
-			targetMode: "multiple",
-			when: () => false,
-			contribute: () => [],
-		});
-
-		const uncataloged = defineAddon<ForgeConfig>({
-			...cataloged,
-			id: "@acme/x",
-			name: "X",
-		});
-
-		const fixture = registryFixture({
-			addons: [cataloged, uncataloged],
-			id: "@acme/forge-observability",
-			units: [
-				{ id: cataloged.id, kind: "addon" },
-				{ id: uncataloged.id, kind: "addon" },
-			],
-		});
-
-		const loaded: LoadedDefinitionRegistry = {
-			...fixture,
-			catalog: fixture.catalog.filter((entry) => entry.id !== uncataloged.id),
-		};
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ registries: ["@acme/forge-observability"] }),
-		);
-
-		lifecycleMocks.loadProjectRegistry.mockResolvedValue(loaded);
-		promptMocks.select.mockResolvedValue(uncataloged.id);
-
-		await runAdd("@acme/forge-observability", { yes: true });
-
-		expect(promptMocks.select).toHaveBeenCalledWith({
-			message: "Which addon do you want to add?",
-			options: [
-				{
-					hint: `Add ${cataloged.name}.`,
-					label: cataloged.name,
-					value: cataloged.id,
-				},
-				{ label: uncataloged.name, value: uncataloged.id },
-			],
-		});
-
-		expect(lifecycleMocks.runPackageManagerOperation).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{
-					definitionId: uncataloged.id,
-					targets: [{ kind: "project" }],
-				},
-			],
-			undefined,
-			["@acme/forge-observability"],
-		);
-	});
-
-	it("applies target predicates while retargeting adapter installs", async () => {
-		const addon = defineAddon<ForgeConfig>({
-			id: "@acme/sentry",
-			name: "Sentry",
-			version: "1.0.0",
-			category: "tooling",
-			exclusive: false,
-			targetMode: "multiple",
-			target: (_config, module) => module.id !== reactRouterModule.id,
-			when: () => false,
-			contribute: () => [],
-		});
-
-		const nextAdapter = defineAdapter<ForgeConfig>({
-			addon: addon.id,
-			framework: "nextjs",
-			contribute: () => [],
-		});
-
-		const routerAdapter = defineAdapter<ForgeConfig>({
-			addon: addon.id,
-			framework: "react-router",
-			contribute: () => [],
-		});
-
-		const before = registryFixture({
-			adapters: [nextAdapter],
-			addons: [addon],
-			id: "@acme/forge-sentry",
-			units: [{ id: addon.id, kind: "addon" }],
-		});
-
-		const after = registryFixture({
-			adapters: [routerAdapter],
-			base: before,
-			id: "@acme/forge-sentry-router",
-			units: [{ addon: addon.id, framework: "react-router", kind: "adapter" }],
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				installs: [
-					{
-						definitionId: addon.id,
-						targets: [{ kind: "module", moduleId: adminModule.id }],
-					},
-				],
-				modules: [appModule, adminModule, reactRouterModule],
-				registries: ["@acme/forge-sentry"],
-			}),
-		);
-
-		lifecycleMocks.loadProjectRegistry
-			.mockResolvedValueOnce(before)
-			.mockResolvedValueOnce(after);
-
-		await runAdd("@acme/forge-sentry-router", { yes: true });
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{
-					definitionId: addon.id,
-					targets: [{ kind: "module", moduleId: adminModule.id }],
-				},
-			],
-			undefined,
-			["@acme/forge-sentry", "@acme/forge-sentry-router"],
-		);
-	});
-
-	it("does not move a single-target install that remains compatible", async () => {
-		const addon = defineAddon<ForgeConfig>({
-			id: "@acme/single",
-			name: "Single",
-			version: "1.0.0",
-			category: "tooling",
-			exclusive: false,
-			targetMode: "single",
-			when: () => false,
-			contribute: () => [],
-		});
-
-		const nextAdapter = defineAdapter<ForgeConfig>({
-			addon: addon.id,
-			framework: "nextjs",
-			contribute: () => [],
-		});
-
-		const routerAdapter = defineAdapter<ForgeConfig>({
-			addon: addon.id,
-			framework: "react-router",
-			contribute: () => [],
-		});
-
-		const before = registryFixture({
-			adapters: [nextAdapter],
-			addons: [addon],
-			id: "@acme/forge-single",
-			units: [{ id: addon.id, kind: "addon" }],
-		});
-
-		const after = registryFixture({
-			adapters: [routerAdapter],
-			base: before,
-			id: "@acme/forge-single-router",
-			units: [{ addon: addon.id, framework: "react-router", kind: "adapter" }],
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				installs: [
-					{
-						definitionId: addon.id,
-						targets: [{ kind: "module", moduleId: adminModule.id }],
-					},
-				],
-				modules: [appModule, adminModule, reactRouterModule],
-				registries: ["@acme/forge-single"],
-			}),
-		);
-
-		lifecycleMocks.loadProjectRegistry
-			.mockResolvedValueOnce(before)
-			.mockResolvedValueOnce(after);
-
-		await runAdd("@acme/forge-single-router", { yes: true });
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{
-					definitionId: addon.id,
-					targets: [{ kind: "module", moduleId: adminModule.id }],
-				},
-			],
-			undefined,
-			["@acme/forge-single", "@acme/forge-single-router"],
-		);
-	});
-
-	it("retargets existing support and adds a mixed package addon in one plan", async () => {
-		const sentry = defineAddon<ForgeConfig>({
-			id: "@acme/sentry",
-			name: "Sentry",
-			version: "1.0.0",
-			category: "tooling",
-			exclusive: false,
-			targetMode: "single",
-			when: () => false,
-			contribute: () => [],
-		});
-
-		const replay = defineAddon<ForgeConfig>({
-			...sentry,
-			id: "@acme/replay",
-			name: "Replay",
-			targetMode: "multiple",
-		});
-
-		const adapter = defineAdapter<ForgeConfig>({
-			addon: sentry.id,
-			framework: "nextjs",
-			contribute: () => [],
-		});
-
-		const before = registryFixture({
-			addons: [sentry],
-			id: "@acme/forge-sentry",
-			units: [{ id: sentry.id, kind: "addon" }],
-		});
-
-		const after = registryFixture({
-			adapters: [adapter],
-			addons: [replay],
-			base: before,
-			id: "@acme/forge-mixed",
-			units: [
-				{ addon: sentry.id, framework: "nextjs", kind: "adapter" },
-				{ id: replay.id, kind: "addon" },
-			],
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				installs: [{ definitionId: sentry.id, targets: [{ kind: "project" }] }],
-				registries: ["@acme/forge-sentry"],
-			}),
-		);
-
-		lifecycleMocks.loadProjectRegistry
-			.mockResolvedValueOnce(before)
-			.mockResolvedValueOnce(after);
-
-		await runAdd("@acme/forge-mixed", { yes: true });
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{
-					definitionId: sentry.id,
-					targets: [{ kind: "module", moduleId: appModule.id }],
-				},
-				{ definitionId: replay.id, targets: [{ kind: "project" }] },
-			],
-			undefined,
-			["@acme/forge-sentry", "@acme/forge-mixed"],
-		);
-
-		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
-			"Sentry now supports Next.js.",
-		);
-	});
-
-	it("warns when a newly registered package has zero units", async () => {
-		const before = loadDefinitionRegistry();
-		const after = registryFixture({
-			base: before,
-			id: "@acme/forge-empty",
-			units: [],
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-		lifecycleMocks.loadProjectRegistry
-			.mockResolvedValueOnce(before)
-			.mockResolvedValueOnce(after);
-
-		await runAdd("@acme/forge-empty", { yes: true });
-
-		expect(promptMocks.logWarn).toHaveBeenCalledWith(
-			"@acme/forge-empty doesn't provide anything this project can use yet.",
-		);
-	});
-
-	it("groups newly supported frameworks by addon", async () => {
-		const addon = defineAddon<ForgeConfig>({
-			id: "@acme/sentry",
-			name: "Sentry",
-			version: "1.0.0",
-			category: "tooling",
-			exclusive: false,
-			targetMode: "multiple",
-			when: () => false,
-			contribute: () => [],
-		});
-
-		const before = registryFixture({
-			addons: [addon],
-			id: "@acme/forge-sentry",
-			units: [{ id: addon.id, kind: "addon" }],
-		});
-
-		const adapters = ["nextjs", "react-router"].map((framework) =>
-			defineAdapter<ForgeConfig>({
-				addon: addon.id,
-				framework,
-				contribute: () => [],
-			}),
-		);
-
-		const after = registryFixture({
-			adapters,
-			base: before,
-			id: "@acme/forge-sentry-web",
-			units: adapters.map((adapter) => ({
-				addon: adapter.addon,
-				framework: adapter.framework,
-				kind: "adapter",
-			})),
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				installs: [{ definitionId: addon.id, targets: [{ kind: "project" }] }],
-				modules: [appModule, reactRouterModule],
-				registries: ["@acme/forge-sentry"],
-			}),
-		);
-
-		lifecycleMocks.loadProjectRegistry
-			.mockResolvedValueOnce(before)
-			.mockResolvedValueOnce(after);
-
-		await runAdd("@acme/forge-sentry-web", { yes: true });
-
-		expect(promptMocks.logSuccess).toHaveBeenCalledTimes(1);
-		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
-			"Sentry now supports Next.js and React Router.",
-		);
-	});
-
-	it("keeps support announcements separate for addons with the same name", async () => {
-		const nextAddon = defineAddon<ForgeConfig>({
-			id: "@acme/sentry-next",
-			name: "Sentry",
-			version: "1.0.0",
-			category: "tooling",
-			exclusive: false,
-			targetMode: "multiple",
-			when: () => false,
-			contribute: () => [],
-		});
-
-		const routerAddon = defineAddon<ForgeConfig>({
-			...nextAddon,
-			id: "@acme/sentry-router",
-		});
-
-		const before = registryFixture({
-			addons: [nextAddon, routerAddon],
-			id: "@acme/forge-sentry",
-			units: [
-				{ id: nextAddon.id, kind: "addon" },
-				{ id: routerAddon.id, kind: "addon" },
-			],
-		});
-
-		const adapters = [
-			defineAdapter<ForgeConfig>({
-				addon: nextAddon.id,
-				framework: "nextjs",
-				contribute: () => [],
-			}),
-			defineAdapter<ForgeConfig>({
-				addon: routerAddon.id,
-				framework: "react-router",
-				contribute: () => [],
-			}),
-		];
-
-		const after = registryFixture({
-			adapters,
-			base: before,
-			id: "@acme/forge-sentry-web",
-			units: adapters.map((adapter) => ({
-				addon: adapter.addon,
-				framework: adapter.framework,
-				kind: "adapter",
-			})),
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				installs: [
-					{ definitionId: nextAddon.id, targets: [{ kind: "project" }] },
-					{ definitionId: routerAddon.id, targets: [{ kind: "project" }] },
-				],
-				modules: [appModule, reactRouterModule],
-				registries: ["@acme/forge-sentry"],
-			}),
-		);
-
-		lifecycleMocks.loadProjectRegistry
-			.mockResolvedValueOnce(before)
-			.mockResolvedValueOnce(after);
-
-		await runAdd("@acme/forge-sentry-web", { yes: true });
-
-		expect(promptMocks.logSuccess).toHaveBeenCalledTimes(2);
-		expect(promptMocks.logSuccess).toHaveBeenNthCalledWith(
-			1,
-			"Sentry now supports Next.js.",
-		);
-
-		expect(promptMocks.logSuccess).toHaveBeenNthCalledWith(
-			2,
-			"Sentry now supports React Router.",
-		);
-
-		expect(promptMocks.logWarn).not.toHaveBeenCalled();
-	});
-
-	it("adds an uncataloged addon from an installed registry", async () => {
-		const addon = defineAddon<ForgeConfig>({
-			id: "@acme/x",
-			name: "X",
-			version: "1.0.0",
-			category: "tooling",
-			exclusive: false,
-			targetMode: "multiple",
-			when: () => false,
-			contribute: () => [],
-		});
-
-		const fixture = registryFixture({
-			addons: [addon],
-			id: "@acme/forge-x",
-			units: [{ id: addon.id, kind: "addon" }],
-		});
-
-		const loaded: LoadedDefinitionRegistry = {
-			...fixture,
-			catalog: fixture.catalog.filter((entry) => entry.id !== addon.id),
-		};
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ registries: ["@acme/forge-x"] }),
-		);
-
-		lifecycleMocks.loadProjectRegistry.mockResolvedValue(loaded);
-
-		await runAdd(addon.id, {});
-
-		expect(lifecycleMocks.runPackageManagerOperation).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[{ definitionId: addon.id, targets: [{ kind: "project" }] }],
-			undefined,
-			["@acme/forge-x"],
-		);
-	});
-
-	it("rejects a versioned registry package before installing it", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-
-			await expect(runAdd("@acme/pkg@1.0.0", { yes: true })).rejects.toThrow(
-				"exit:1",
-			);
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				'We can\'t add "@acme/pkg@1.0.0" with a version. Pass the bare package name "@acme/pkg" instead.',
-			);
-
-			expect(lifecycleMocks.runPackageManagerOperation).not.toHaveBeenCalled();
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	describe("registry consent", () => {
-		const exit = () =>
-			vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
-
-		function interactiveSession(ci?: string) {
-			const stdin = process.stdin.isTTY;
-			const stdout = process.stdout.isTTY;
-			process.stdin.isTTY = true;
-			process.stdout.isTTY = true;
-			vi.stubEnv("CI", ci ?? "");
-
-			return () => {
-				process.stdin.isTTY = stdin;
-				process.stdout.isTTY = stdout;
-				vi.unstubAllEnvs();
-			};
-		}
-
-		function emptyRegistryProject() {
-			const before = loadDefinitionRegistry();
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({ config: { packageManager: "pnpm", slug: "acme" } }),
-			);
-
-			lifecycleMocks.loadProjectRegistry
-				.mockResolvedValueOnce(before)
-				.mockResolvedValueOnce(
-					registryFixture({ base: before, id: "@acme/forge-empty", units: [] }),
-				);
-		}
-
-		beforeEach(() => {
-			promptMocks.confirm.mockReset();
-			releaseMocks.resolveRegistryRelease.mockReset();
-			releaseMocks.resolveRegistryRelease.mockResolvedValue({
-				publisher: "acme-bot",
-				version: "2.3.4",
-			});
-		});
-
-		it("installs after the user accepts the id, version and publisher", async () => {
-			const restore = interactiveSession();
-			emptyRegistryProject();
-			promptMocks.confirm.mockResolvedValue(true);
-
-			try {
-				await runAdd("@acme/forge-empty", {});
-			} finally {
-				restore();
-			}
-
-			expect(releaseMocks.resolveRegistryRelease).toHaveBeenCalledWith(
-				".",
-				"pnpm",
-				"@acme/forge-empty",
-			);
-
-			expect(promptMocks.confirm).toHaveBeenCalledWith(
-				expect.objectContaining({
-					message:
-						"@acme/forge-empty 2.3.4 is a third-party package published by acme-bot. Do you want to install it?",
-				}),
-			);
-
-			expect(lifecycleMocks.runPackageManagerOperation).toHaveBeenCalledWith(
-				".",
-				{
-					args: ["add", "-D", "-w", "@acme/forge-empty@2.3.4"],
-					command: "pnpm",
-				},
-			);
-		});
-
-		it("still asks when the release lookup fails", async () => {
-			const restore = interactiveSession();
-			emptyRegistryProject();
-			releaseMocks.resolveRegistryRelease.mockResolvedValue(undefined);
-			promptMocks.confirm.mockResolvedValue(true);
-
-			try {
-				await runAdd("@acme/forge-empty", {});
-			} finally {
-				restore();
-			}
-
-			expect(promptMocks.confirm).toHaveBeenCalledWith(
-				expect.objectContaining({
-					message:
-						"We couldn't look up @acme/forge-empty, so we can't show its version or publisher. Do you want to install it anyway?",
-				}),
-			);
-
-			expect(lifecycleMocks.runPackageManagerOperation).toHaveBeenCalledWith(
-				".",
-				{ args: ["add", "-D", "-w", "@acme/forge-empty"], command: "pnpm" },
-			);
-		});
-
-		it("names the version alone when the registry records no publisher", async () => {
-			const restore = interactiveSession();
-			emptyRegistryProject();
-			releaseMocks.resolveRegistryRelease.mockResolvedValue({
-				publisher: undefined,
-				version: "2.3.4",
-			});
-
-			promptMocks.confirm.mockResolvedValue(true);
-
-			try {
-				await runAdd("@acme/forge-empty", {});
-			} finally {
-				restore();
-			}
-
-			expect(promptMocks.confirm).toHaveBeenCalledWith(
-				expect.objectContaining({
-					message:
-						"@acme/forge-empty 2.3.4 is a third-party package. Do you want to install it?",
-				}),
-			);
-		});
-
-		it("exits zero without installing when the user declines", async () => {
-			const restore = interactiveSession();
-			const exitSpy = exit();
-			emptyRegistryProject();
-			promptMocks.confirm.mockResolvedValue(false);
-
-			try {
-				await expect(runAdd("@acme/forge-empty", {})).rejects.toThrow("exit:0");
-				expect(promptMocks.cancel).toHaveBeenCalledWith(
-					"We didn't install @acme/forge-empty.",
-				);
-
-				expect(
-					lifecycleMocks.runPackageManagerOperation,
-				).not.toHaveBeenCalled();
-
-				expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-			} finally {
-				exitSpy.mockRestore();
-				restore();
-			}
-		});
-
-		it("exits nonzero without installing when the user cancels", async () => {
-			const restore = interactiveSession();
-			const exitSpy = exit();
-			emptyRegistryProject();
-			promptMocks.confirm.mockResolvedValue(Symbol.for("clack:cancel"));
-			promptMocks.isCancel.mockReturnValue(true);
-
-			try {
-				await expect(runAdd("@acme/forge-empty", {})).rejects.toThrow("exit:1");
-				expect(promptMocks.cancel).toHaveBeenCalledWith(
-					"We didn't install @acme/forge-empty.",
-				);
-
-				expect(
-					lifecycleMocks.runPackageManagerOperation,
-				).not.toHaveBeenCalled();
-
-				expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-			} finally {
-				exitSpy.mockRestore();
-				restore();
-			}
-		});
-
-		it("refuses under CI without --yes and names the flag", async () => {
-			const restore = interactiveSession("1");
-			const exitSpy = exit();
-			emptyRegistryProject();
-
-			try {
-				await expect(runAdd("@acme/forge-empty", {})).rejects.toThrow("exit:1");
-				expect(promptMocks.logError).toHaveBeenCalledWith(
-					expect.stringContaining("--yes"),
-				);
-
-				expect(promptMocks.confirm).not.toHaveBeenCalled();
-				expect(releaseMocks.resolveRegistryRelease).not.toHaveBeenCalled();
-				expect(
-					lifecycleMocks.runPackageManagerOperation,
-				).not.toHaveBeenCalled();
-			} finally {
-				exitSpy.mockRestore();
-				restore();
-			}
-		});
-
-		it("skips the prompt with --yes", async () => {
-			const restore = interactiveSession("1");
-			emptyRegistryProject();
-
-			try {
-				await runAdd("@acme/forge-empty", { yes: true });
-			} finally {
-				restore();
-			}
-
-			expect(promptMocks.confirm).not.toHaveBeenCalled();
-			expect(lifecycleMocks.runPackageManagerOperation).toHaveBeenCalledWith(
-				".",
-				{ args: ["add", "-D", "-w", "@acme/forge-empty"], command: "pnpm" },
-			);
-		});
-
-		it("does not ask for a package the project already has", async () => {
-			const restore = interactiveSession();
-			emptyRegistryProject();
-			lifecycleMocks.hasProjectDevDependency.mockResolvedValue(true);
-
-			try {
-				await runAdd("@acme/forge-empty", {});
-			} finally {
-				restore();
-			}
-
-			expect(promptMocks.confirm).not.toHaveBeenCalled();
-			expect(lifecycleMocks.runPackageManagerOperation).not.toHaveBeenCalled();
-		});
-	});
-
-	it("honors --no-install with a manual command", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-
-			await expect(
-				runAdd("@acme/forge-sentry", { "no-install": true }),
-			).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				'We can\'t add @acme/forge-sentry without installing it. Run "pnpm add -D -w @acme/forge-sentry" inside the project, then try again.',
-			);
-
-			expect(lifecycleMocks.runPackageManagerOperation).not.toHaveBeenCalled();
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("soft-fails a registry install with manual guidance", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-			lifecycleMocks.runPackageManagerOperation.mockResolvedValue(false);
-
-			await expect(runAdd("@acme/forge-sentry", { yes: true })).rejects.toThrow(
-				"exit:1",
-			);
-
-			expect(promptMocks.spinnerStop).toHaveBeenCalledWith(
-				"We couldn't install @acme/forge-sentry.",
-			);
-
-			expect(promptMocks.logWarn).toHaveBeenCalledWith(
-				'The install didn\'t finish, so run "pnpm add -D -w @acme/forge-sentry" yourself inside the project, then try again.',
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("adds the sole addon when re-adding its registered package", async () => {
-		const firstParty = loadDefinitionRegistry();
-		const sentry = defineAddon<ForgeConfig>({
-			id: "@acme/sentry",
-			name: "Sentry",
-			version: "1.0.0",
-			category: "tooling",
-			exclusive: false,
-			targetMode: "multiple",
-			when: () => false,
-			contribute: () => [],
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ registries: ["@acme/forge-sentry"] }),
-		);
-
-		lifecycleMocks.loadProjectRegistry.mockResolvedValue({
-			catalog: [
-				...firstParty.catalog,
-				{
-					available: true,
-					category: "tooling",
-					description: "Sentry observability.",
-					experimental: false,
-					hidden: false,
-					id: "@acme/sentry",
-					keywords: ["sentry"],
-					kind: "addon",
-					name: "Sentry",
-					summary: "Add Sentry.",
-					targetMode: "multiple",
-				},
-			],
-			descriptors: [
-				{
-					apiVersion: 1,
-					id: "@acme/forge-sentry",
-					source: "npm",
-					units: [{ id: "@acme/sentry", kind: "addon" }],
-					version: "1.4.2",
-				},
-			],
-			registry: {
-				...firstParty.registry,
-				addons: [...firstParty.registry.addons, sentry],
-			},
-		});
-
-		await runAdd("@acme/forge-sentry", { yes: true });
-
-		expect(lifecycleMocks.runPackageManagerOperation).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{
-					definitionId: "@acme/sentry",
-					targets: [{ kind: "project" }],
-				},
-			],
-			undefined,
-			["@acme/forge-sentry"],
 		);
 	});
 
@@ -2025,23 +746,6 @@ describe("add command", () => {
 			{ slug: "acme", style: "tailwind", web: "nextjs" },
 			[{ definitionId: "tailwind", targets: [{ kind: "project" }] }],
 			undefined,
-			undefined,
-		);
-	});
-
-	it("forwards opted-in registries when applying an addon", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ registries: ["@acme/forge-sentry"] }),
-		);
-
-		await runAdd("tailwind", {});
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", style: "tailwind", web: "nextjs" },
-			[{ definitionId: "tailwind", targets: [{ kind: "project" }] }],
-			undefined,
-			["@acme/forge-sentry"],
 		);
 	});
 
@@ -2066,16 +770,13 @@ describe("add command", () => {
 			{ slug: "acme", style: "tailwind", web: "nextjs" },
 			[{ definitionId: "tailwind", targets: [{ kind: "project" }] }],
 			undefined,
-			undefined,
 		);
 	});
 
 	it("keeps hidden addons out of the search results", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation(((
-			code?: string | number | null,
-		) => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
 			throw new Error(`exit:${code ?? 0}`);
-		}) as never);
+		});
 
 		try {
 			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
@@ -2116,11 +817,9 @@ describe("add command", () => {
 	});
 
 	it("cancels the run when the addon search is dismissed", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation(((
-			code?: string | number | null,
-		) => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
 			throw new Error(`exit:${code ?? 0}`);
-		}) as never);
+		});
 
 		try {
 			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
@@ -2156,7 +855,6 @@ describe("add command", () => {
 			{ slug: "acme", style: "tailwind", web: "nextjs" },
 			[{ definitionId: "tailwind", targets: [{ kind: "project" }] }],
 			undefined,
-			undefined,
 		);
 	});
 
@@ -2169,7 +867,6 @@ describe("add command", () => {
 			".",
 			{ orm: "prisma", slug: "acme", web: "nextjs" },
 			[{ definitionId: "prisma", targets: [{ kind: "project" }] }],
-			undefined,
 			undefined,
 		);
 	});
@@ -2196,7 +893,6 @@ describe("add command", () => {
 					{ definitionId: "prisma", targets: [{ kind: "project" }] },
 					{ definitionId: "oxc", targets: [{ kind: "project" }] },
 				],
-				registryIds: undefined,
 				noInstall,
 				resolution: [{ resolutionPolicy: "accept-forge" }],
 			});
@@ -2234,11 +930,9 @@ describe("add command", () => {
 	});
 
 	it("refuses to switch package managers", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation(((
-			code?: string | number | null,
-		) => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
 			throw new Error(`exit:${code ?? 0}`);
-		}) as never);
+		});
 
 		try {
 			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
@@ -2256,11 +950,9 @@ describe("add command", () => {
 	});
 
 	it("requires an orm before adding better-auth", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation(((
-			code?: string | number | null,
-		) => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
 			throw new Error(`exit:${code ?? 0}`);
-		}) as never);
+		});
 
 		try {
 			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
@@ -2303,7 +995,6 @@ describe("add command", () => {
 				},
 			],
 			undefined,
-			undefined,
 		);
 	});
 
@@ -2318,7 +1009,6 @@ describe("add command", () => {
 			".",
 			{ addons: ["lefthook", "commitlint"], slug: "acme" },
 			[{ definitionId: "commitlint", targets: [{ kind: "project" }] }],
-			undefined,
 			undefined,
 		);
 	});
@@ -2339,7 +1029,6 @@ describe("add command", () => {
 					targets: [{ kind: "module", moduleId: appModule.id }],
 				},
 			],
-			undefined,
 			undefined,
 		);
 	});
@@ -2363,7 +1052,6 @@ describe("add command", () => {
 				},
 			],
 			undefined,
-			undefined,
 		);
 	});
 
@@ -2383,7 +1071,6 @@ describe("add command", () => {
 					targets: [{ kind: "module", moduleId: appModule.id }],
 				},
 			],
-			undefined,
 			undefined,
 		);
 	});
@@ -2415,7 +1102,6 @@ describe("add command", () => {
 				},
 			],
 			undefined,
-			undefined,
 		);
 	});
 
@@ -2440,7 +1126,6 @@ describe("add command", () => {
 					],
 				},
 			],
-			undefined,
 			undefined,
 		);
 	});
@@ -2477,7 +1162,6 @@ describe("add command", () => {
 				},
 			],
 			undefined,
-			undefined,
 		);
 	});
 
@@ -2500,11 +1184,9 @@ describe("add command", () => {
 	});
 
 	it("shows a friendly error when no module is compatible", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation(((
-			code?: string | number | null,
-		) => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
 			throw new Error(`exit:${code ?? 0}`);
-		}) as never);
+		});
 
 		try {
 			lifecycleMocks.loadManagedProject.mockResolvedValue(
@@ -2530,7 +1212,7 @@ describe("add command", () => {
 		"names unsupported $framework for an adapter-backed addon",
 		async ({ framework, name }) => {
 			const addon = defineAddon<ForgeConfig>({
-				id: "@acme/adapter-only",
+				id: "adapter-only",
 				name: "Adapter Only",
 				version: "1.0.0",
 				category: "tooling",
@@ -2546,12 +1228,10 @@ describe("add command", () => {
 				contribute: () => [],
 			});
 
-			const registry = registryFixture({
-				id: "@acme/forge-adapter-only",
-				addons: [addon],
-				adapters: [adapter],
-				units: [{ id: addon.id, kind: "addon" }],
-			});
+			const loaded = registryWith({ addons: [addon], adapters: [adapter] });
+			const registry = vi
+				.spyOn(generators, "loadDefinitionRegistry")
+				.mockReturnValue(loaded);
 
 			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
 				throw new Error(`exit:${code ?? 0}`);
@@ -2564,8 +1244,6 @@ describe("add command", () => {
 				managedProject({ modules: [{ ...reactRouterModule, framework }] }),
 			);
 
-			lifecycleMocks.loadProjectRegistry.mockResolvedValue(registry);
-
 			try {
 				await expect(runAdd(addon.id, {})).rejects.toThrow("exit:1");
 
@@ -2576,6 +1254,7 @@ describe("add command", () => {
 				expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
 				expect(switchMocks.runSwitch).not.toHaveBeenCalled();
 			} finally {
+				registry.mockRestore();
 				exit.mockRestore();
 			}
 		},
@@ -2583,7 +1262,7 @@ describe("add command", () => {
 
 	it("refuses an adapter-backed addon when no modules are compatible", async () => {
 		const addon = defineAddon<ForgeConfig>({
-			id: "@acme/no-targets",
+			id: "no-targets",
 			name: "No Targets",
 			version: "1.0.0",
 			category: "tooling",
@@ -2593,8 +1272,7 @@ describe("add command", () => {
 			contribute: () => [],
 		});
 
-		const registry = registryFixture({
-			id: "@acme/forge-no-targets",
+		const loaded = registryWith({
 			addons: [addon],
 			adapters: [
 				defineAdapter<ForgeConfig>({
@@ -2603,8 +1281,11 @@ describe("add command", () => {
 					contribute: () => [],
 				}),
 			],
-			units: [{ id: addon.id, kind: "addon" }],
 		});
+
+		const registry = vi
+			.spyOn(generators, "loadDefinitionRegistry")
+			.mockReturnValue(loaded);
 
 		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
 			throw new Error(`exit:${code ?? 0}`);
@@ -2613,8 +1294,6 @@ describe("add command", () => {
 		lifecycleMocks.loadManagedProject.mockResolvedValue(
 			managedProject({ modules: [packageModule] }),
 		);
-
-		lifecycleMocks.loadProjectRegistry.mockResolvedValue(registry);
 
 		try {
 			await expect(runAdd(addon.id, {})).rejects.toThrow("exit:1");
@@ -2626,13 +1305,14 @@ describe("add command", () => {
 			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
 			expect(switchMocks.runSwitch).not.toHaveBeenCalled();
 		} finally {
+			registry.mockRestore();
 			exit.mockRestore();
 		}
 	});
 
 	it("applies target predicates when adding directly", async () => {
 		const addon = defineAddon<ForgeConfig>({
-			id: "@acme/admin-only",
+			id: "admin-only",
 			name: "Admin Only",
 			version: "1.0.0",
 			category: "tooling",
@@ -2644,19 +1324,20 @@ describe("add command", () => {
 			contribute: () => [],
 		});
 
-		const registry = registryFixture({
-			addons: [addon],
-			id: "@acme/forge-admin-only",
-			units: [{ id: addon.id, kind: "addon" }],
-		});
+		const loaded = registryWith({ addons: [addon] });
+		const registry = vi
+			.spyOn(generators, "loadDefinitionRegistry")
+			.mockReturnValue(loaded);
 
 		lifecycleMocks.loadManagedProject.mockResolvedValue(
 			managedProject({ modules: [appModule, adminModule] }),
 		);
 
-		lifecycleMocks.loadProjectRegistry.mockResolvedValue(registry);
-
-		await runAdd(addon.id, {});
+		try {
+			await runAdd(addon.id, {});
+		} finally {
+			registry.mockRestore();
+		}
 
 		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
 			".",
@@ -2668,16 +1349,13 @@ describe("add command", () => {
 				},
 			],
 			undefined,
-			undefined,
 		);
 	});
 
 	it("refuses to add Hono to an existing project", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation(((
-			code?: string | number | null,
-		) => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
 			throw new Error(`exit:${code ?? 0}`);
-		}) as never);
+		});
 
 		try {
 			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
@@ -2691,11 +1369,9 @@ describe("add command", () => {
 	});
 
 	it("refuses to add Expo to an existing project", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation(((
-			code?: string | number | null,
-		) => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
 			throw new Error(`exit:${code ?? 0}`);
-		}) as never);
+		});
 
 		try {
 			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
@@ -2729,16 +1405,13 @@ describe("add command", () => {
 				},
 			],
 			undefined,
-			undefined,
 		);
 	});
 
 	it("shows a friendly error when the addon id is unknown", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation(((
-			code?: string | number | null,
-		) => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
 			throw new Error(`exit:${code ?? 0}`);
-		}) as never);
+		});
 
 		try {
 			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
@@ -2773,16 +1446,5 @@ describe("add command", () => {
 		} finally {
 			exit.mockRestore();
 		}
-	});
-
-	it("rethrows unexpected registry failures instead of hiding them", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-
-		await expect(runAdd("mock-broken", {})).rejects.toThrow(
-			"Registry Offline: mock-broken",
-		);
-
-		expect(promptMocks.logError).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
 	});
 });

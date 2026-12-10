@@ -2,7 +2,6 @@ import { join } from "node:path";
 import type { CatalogEntry } from "@ryuugg/generators";
 import { listCatalogEntries } from "@ryuugg/generators";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { loadDiscoveryRegistry } from "../src/commands/lifecycle";
 import {
 	buildListEnvelope,
 	buildListOutput,
@@ -10,10 +9,7 @@ import {
 	runList,
 	selectListEntries,
 } from "../src/commands/list";
-import {
-	loadAdoptedDiscoveryFixture,
-	loadDiscoveryFixture,
-} from "./discovery-fixtures";
+import { inDirectory, writeAdoptedProject } from "./discovery-fixtures";
 import { withTempDir, writeJson } from "./lifecycle-fixtures";
 
 const catalog = listCatalogEntries();
@@ -122,7 +118,6 @@ describe("forge list builders", () => {
 				keywords: [],
 				kind: "addon",
 				name: "Longest",
-				frameworkSources: {},
 				source: "first-party",
 				targetMode: "multiple",
 				summary: "Second.",
@@ -237,40 +232,10 @@ describe("forge list builders", () => {
 		`);
 	});
 
-	it("skips the injected registry loader when first-party is set", async () => {
-		const loader = vi.fn(() => Promise.reject(new Error("must not be called")));
-
-		await runList("drizzle", { "first-party": true }, loader);
-
-		expect(loader).not.toHaveBeenCalled();
-		expect(promptMocks.logMessage).toHaveBeenCalledWith(
-			buildListOutput(catalog, { query: "drizzle" }),
-		);
-	});
-
-	it("renders an exact third-party row through an injected registry", async () => {
-		const loaded = await loadDiscoveryFixture();
-
-		await runList("sentry", {}, () => Promise.resolve(loaded));
-
-		expect(promptMocks.logMessage).toHaveBeenCalledWith(
-			[
-				"Addons",
-				"  Sentry  @acme/sentry  Add Sentry observability. [@acme/forge-sentry]",
-				"",
-				"1 entry. Run forge info <id> for details.",
-				"",
-			].join("\n"),
-		);
-	});
-
-	it("renders exact first-party provenance for an adopted project", async () => {
+	it("lists the first party catalog in an adopted project", async () => {
 		await withTempDir("list-adopted", async (directory) => {
-			const loaded = await loadAdoptedDiscoveryFixture(directory);
-
-			expect(loaded.descriptors).toEqual([]);
-
-			await runList("drizzle", {}, () => Promise.resolve(loaded));
+			await writeAdoptedProject(directory);
+			await inDirectory(directory, () => runList("drizzle", {}));
 
 			expect(promptMocks.logMessage).toHaveBeenCalledWith(
 				[
@@ -281,36 +246,18 @@ describe("forge list builders", () => {
 					"",
 				].join("\n"),
 			);
+
+			expect(promptMocks.logWarn).not.toHaveBeenCalled();
 		});
 	});
 
-	it("writes pure registry JSON with source on every entry", async () => {
-		const loaded = await loadDiscoveryFixture();
-		const envelope = buildListEnvelope(loaded.catalog, { query: "" });
-		const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
-		try {
-			await runList(undefined, { json: true }, () => Promise.resolve(loaded));
-
-			expect(consoleLog).toHaveBeenCalledWith(
-				JSON.stringify(envelope, null, "\t"),
-			);
-
-			expect(JSON.parse(JSON.stringify(envelope))).toEqual(envelope);
-			expect(envelope.entries.every((entry) => entry.source.length > 0)).toBe(
-				true,
-			);
-		} finally {
-			consoleLog.mockRestore();
-		}
-	});
-
-	it("keeps degraded discovery warnings out of JSON stdout", async () => {
-		await withTempDir("list-json-registry-failure", async (directory) => {
+	it("warns about third party registries on stderr and keeps JSON stdout pure", async () => {
+		await withTempDir("list-json-registries", async (directory) => {
 			await writeJson(join(directory, ".forge/manifest.json"), {
 				config: {},
 				installs: [],
 				modules: {},
-				registries: ["@fixture/missing-registry"],
+				registries: ["@acme/forge-registry"],
 				schemaVersion: 1,
 			});
 
@@ -331,9 +278,7 @@ describe("forge list builders", () => {
 			});
 
 			try {
-				await runList(undefined, { json: true }, () =>
-					loadDiscoveryRegistry(directory),
-				);
+				await inDirectory(directory, () => runList(undefined, { json: true }));
 			} finally {
 				consoleLog.mockRestore();
 			}
@@ -344,10 +289,8 @@ describe("forge list builders", () => {
 			);
 
 			expect(stderr).toEqual([
-				"We couldn't load this project's registries (Registry Not Installed: @fixture/missing-registry), so we're showing the first-party catalog.",
+				"This project uses the third party registry @acme/forge-registry. We don't support third party registries yet.",
 			]);
-
-			expect(promptMocks.logWarn).toHaveBeenCalledTimes(1);
 		});
 	});
 

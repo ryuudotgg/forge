@@ -46,13 +46,12 @@ export function failingAddonRegistry(failure: Error) {
 				category: addon.category,
 				description: "Test refusal.",
 				experimental: false,
-				frameworkSources: {},
 				hidden: false,
 				id: addon.id,
 				keywords: [],
 				kind: "addon",
 				name: addon.name,
-				source: "@ryuugg/generators",
+				source: "first-party",
 				summary: "Test refusal.",
 				targetMode: addon.targetMode,
 			} satisfies (typeof loaded.catalog)[number],
@@ -159,8 +158,6 @@ export function managedProject(options?: {
 	readonly config?: ForgeConfig;
 	readonly installs?: ReadonlyArray<InstallRecord>;
 	readonly modules?: ReadonlyArray<DiscoveredModule>;
-	readonly registries?: ReadonlyArray<string>;
-	readonly registryDescriptors?: Manifest["registryDescriptors"];
 }): ManagedProject {
 	return {
 		config: options?.config ?? { slug: "acme", web: "nextjs" },
@@ -169,12 +166,6 @@ export function managedProject(options?: {
 			config: {},
 			installs: [...(options?.installs ?? [])],
 			modules: {},
-			...(options?.registries === undefined
-				? {}
-				: { registries: options.registries }),
-			...(options?.registryDescriptors === undefined
-				? {}
-				: { registryDescriptors: options.registryDescriptors }),
 		},
 		modules: options?.modules ?? [appModule],
 		projectRoot: ".",

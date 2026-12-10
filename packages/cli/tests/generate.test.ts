@@ -430,7 +430,6 @@ describe("generate step", () => {
 			.spyOn(generators, "loadDefinitionRegistry")
 			.mockReturnValue({
 				catalog: [],
-				descriptors: [],
 				registry: defineRegistry({
 					frameworks: [fakeFramework],
 					templates: [fakeTemplate],

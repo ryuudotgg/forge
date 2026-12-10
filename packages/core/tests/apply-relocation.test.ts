@@ -124,8 +124,6 @@ function installed(
 				manifest.installs,
 				registry,
 				{},
-				undefined,
-				undefined,
 				moves === undefined
 					? undefined
 					: { modules, records: manifest.modules, directoryMoves: moves },

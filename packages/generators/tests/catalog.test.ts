@@ -1,7 +1,10 @@
 import { deriveAddonFrameworks } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
 import {
+	AddonNotFoundError,
 	authenticationProviders,
+	authMethods,
+	authPlugins,
 	backends,
 	builtins,
 	getCatalogEntry,
@@ -12,7 +15,6 @@ import {
 	loadDefinitionRegistry,
 	mobileFrameworks,
 	nativeStyleFrameworks,
-	RegistryLoadError,
 	rpcProviders,
 	styleFrameworks,
 	webFrameworks,
@@ -279,14 +281,26 @@ describe("catalog", () => {
 		expect(await listCatalogEntries()).toHaveLength(size);
 	});
 
-	it("throws a registry load error for an unknown addon", () => {
+	it("throws an addon not found error for an unknown addon", () => {
 		expect(() => loadAddonDefinition("does-not-exist")).toThrow(
-			RegistryLoadError,
+			AddonNotFoundError,
 		);
 
 		expect(() => loadAddonDefinition("does-not-exist")).toThrow(
 			"Addon Not Found: does-not-exist",
 		);
+	});
+
+	it("keeps every id forge add accepts clear of npm scope syntax", () => {
+		const ids = [
+			...loadDefinitionRegistry().catalog.map((entry) => entry.id),
+			...builtins.addons.map((addon) => addon.id),
+			...webFrameworks.ids,
+			...authMethods.ids,
+			...authPlugins.ids,
+		];
+
+		expect(ids.filter((id) => id.startsWith("@"))).toEqual([]);
 	});
 
 	it("keeps curated catalog entries aligned with loadable definitions", async () => {

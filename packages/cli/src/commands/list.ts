@@ -2,13 +2,12 @@ import { log } from "@clack/prompts";
 import {
 	type CatalogEntry,
 	type CatalogKind,
-	type LoadedDefinitionRegistry,
 	loadDefinitionRegistry,
 	matchQuery,
 } from "@ryuugg/generators";
 import color from "picocolors";
 import { listOr } from "../utils/list";
-import { loadDiscoveryRegistry } from "./lifecycle";
+import { guardDiscovery } from "./lifecycle";
 
 const groupOrder: ReadonlyArray<readonly [CatalogKind, string]> = [
 	["framework", "Frameworks"],
@@ -109,11 +108,7 @@ function formatRow(entry: CatalogEntry, widths: ColumnWidths, summary: string) {
 	const name = displayName(entry);
 	const namePadding = " ".repeat(widths.name - name.length + 2);
 	const idPadding = " ".repeat(widths.id - entry.id.length + 2);
-
-	const provenance =
-		entry.source === "first-party" ? "" : ` ${color.dim(`[${entry.source}]`)}`;
-
-	return `  ${color.bold(name)}${namePadding}${color.dim(entry.id)}${idPadding}${summary}${provenance}`;
+	return `  ${color.bold(name)}${namePadding}${color.dim(entry.id)}${idPadding}${summary}`;
 }
 
 export function buildListOutput(
@@ -164,12 +159,9 @@ export function buildListOutput(
 export async function runList(
 	query: string | undefined,
 	values: Record<string, string | boolean | string[] | undefined>,
-	loadRegistry: () => Promise<LoadedDefinitionRegistry> = () =>
-		loadDiscoveryRegistry("."),
 ) {
-	const loadedRegistry = await (values["first-party"] === true
-		? loadDefinitionRegistry()
-		: loadRegistry());
+	await guardDiscovery(".");
+	const { catalog } = loadDefinitionRegistry();
 
 	const options = {
 		kind: parseCatalogKind(values.kind),
@@ -178,15 +170,11 @@ export async function runList(
 
 	if (values.json === true) {
 		console.log(
-			JSON.stringify(
-				buildListEnvelope(loadedRegistry.catalog, options),
-				null,
-				"\t",
-			),
+			JSON.stringify(buildListEnvelope(catalog, options), null, "\t"),
 		);
 
 		return;
 	}
 
-	log.message(buildListOutput(loadedRegistry.catalog, options));
+	log.message(buildListOutput(catalog, options));
 }

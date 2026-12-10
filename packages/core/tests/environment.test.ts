@@ -14,12 +14,9 @@ import {
 	dependencyFormatFor,
 	Environment,
 	type PackageManager,
-	packageManagerAddDevCommand,
 	packageManagerExecCommand,
 	packageManagerInstallCommand,
-	packageManagerRemoveCommand,
 	packageManagers,
-	packageManagerViewCommand,
 	runtimeCommand,
 	Subprocess,
 	SubprocessError,
@@ -456,100 +453,6 @@ describe("environment", () => {
 		expect(runtimeCommand("Node.js")).toBe("node");
 		expect(runtimeCommand("Bun")).toBe("bun");
 		expect(runtimeCommand("Deno")).toBe("deno");
-	});
-
-	it("maps every package manager to its dev-dependency add command", () => {
-		expect(
-			Object.values(packageManagers).map(({ displayName }) => [
-				displayName,
-				packageManagerAddDevCommand(displayName, "@acme/forge-sentry"),
-			]),
-		).toEqual([
-			[
-				"pnpm",
-				{
-					command: "pnpm",
-					args: ["add", "-D", "-w", "@acme/forge-sentry"],
-				},
-			],
-			[
-				"npm",
-				{ command: "npm", args: ["install", "-D", "@acme/forge-sentry"] },
-			],
-			["Yarn", { command: "yarn", args: ["add", "-D", "@acme/forge-sentry"] }],
-			["Bun", { command: "bun", args: ["add", "-d", "@acme/forge-sentry"] }],
-		]);
-	});
-
-	it("maps every package manager to its latest release view command", () => {
-		expect(
-			Object.values(packageManagers).map(({ displayName }) => [
-				displayName,
-				packageManagerViewCommand(displayName, "@acme/forge-sentry"),
-			]),
-		).toEqual([
-			[
-				"pnpm",
-				{
-					command: "pnpm",
-					args: [
-						"view",
-						"@acme/forge-sentry@latest",
-						"version",
-						"_npmUser.name",
-						"--json",
-					],
-				},
-			],
-			[
-				"npm",
-				{
-					command: "npm",
-					args: [
-						"view",
-						"@acme/forge-sentry@latest",
-						"version",
-						"_npmUser.name",
-						"--json",
-					],
-				},
-			],
-			[
-				"Yarn",
-				{
-					command: "yarn",
-					args: [
-						"npm",
-						"info",
-						"@acme/forge-sentry@latest",
-						"--fields",
-						"version",
-						"--json",
-					],
-				},
-			],
-			[
-				"Bun",
-				{
-					command: "bun",
-					args: ["info", "@acme/forge-sentry@latest", "--json"],
-				},
-			],
-		]);
-	});
-
-	it("maps every package manager to its dependency remove command", () => {
-		expect(
-			Object.values(packageManagers).map(({ displayName }) => [
-				displayName,
-				packageManagerRemoveCommand(displayName, "@acme/forge-sentry"),
-			]),
-		).toEqual([
-			["pnpm", { command: "pnpm", args: ["remove", "@acme/forge-sentry"] }],
-			["npm", { command: "npm", args: ["uninstall", "@acme/forge-sentry"] }],
-			["Yarn", { command: "yarn", args: ["remove", "@acme/forge-sentry"] }],
-			["Bun", { command: "bun", args: ["remove", "@acme/forge-sentry"] }],
-		]);
 	});
 
 	it("derives the dependency format from the package manager", () => {

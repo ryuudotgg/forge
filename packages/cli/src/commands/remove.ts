@@ -1,17 +1,6 @@
 import { basename } from "node:path";
-import {
-	confirm,
-	intro,
-	isCancel,
-	log,
-	multiselect,
-	select,
-} from "@clack/prompts";
-import {
-	type InstallRecord,
-	isAddonCompatibleWithModule,
-	packageManagerRemoveCommand,
-} from "@ryuugg/core";
+import { intro, isCancel, log, multiselect, select } from "@clack/prompts";
+import type { InstallRecord } from "@ryuugg/core";
 import {
 	type AddonCatalogEntry,
 	authChoice,
@@ -23,9 +12,8 @@ import {
 	findRemovalBlockers,
 	hasAuthChoice,
 	type LoadedDefinitionRegistry,
-	loadAddonDefinition,
+	loadDefinitionRegistry,
 	primaryWebAppName,
-	RegistryLoadError,
 	removeWebAppConfig,
 	resolveAuthMethods,
 	webFrameworks,
@@ -41,12 +29,9 @@ import {
 	applyInstalledPlan,
 	configuredPackageManager,
 	generatedRemovalPaths,
-	hasProjectDevDependency,
 	loadManagedProject,
-	loadProjectRegistry,
-	runPackageManagerOperation,
 } from "./lifecycle";
-import { type ResolutionArguments, resolutionArguments } from "./resolution";
+import { resolutionArguments } from "./resolution";
 import { secondaryAppModules } from "./secondary-apps";
 
 function moduleLabel(
@@ -75,14 +60,6 @@ function removeTargets(
 	);
 
 	return targets.length > 0 ? { ...record, targets } : undefined;
-}
-
-function descriptorAddonIds(
-	descriptor: LoadedDefinitionRegistry["descriptors"][number],
-) {
-	return descriptor.units.flatMap((unit) =>
-		unit.kind === "addon" ? [unit.id] : [],
-	);
 }
 
 function assertNoRemovalBlockers(
@@ -144,158 +121,6 @@ function assertNoRemovalBlockers(
 		log.error(`We can't remove ${label} until you remove ${names}.`);
 		process.exit(1);
 	}
-}
-
-function registrySupportsLiveUnits(
-	descriptor: LoadedDefinitionRegistry["descriptors"][number],
-	installs: ReadonlyArray<InstallRecord>,
-	modules: ReadonlyArray<{
-		readonly framework?: string;
-		readonly id: string;
-		readonly template: { readonly id: string };
-	}>,
-) {
-	const installedTargets = new Map(
-		installs.map((install) => [install.definitionId, install.targets]),
-	);
-
-	return descriptor.units.some((unit) => {
-		if (unit.kind === "addon") return installedTargets.has(unit.id);
-		if (unit.kind === "framework")
-			return modules.some((module) => module.framework === unit.id);
-
-		if (unit.kind === "template")
-			return modules.some((module) => module.template.id === unit.id);
-
-		const targets = installedTargets.get(unit.addon) ?? [];
-		return targets.some(
-			(target) =>
-				target.kind === "module" &&
-				modules.some(
-					(module) =>
-						module.id === target.moduleId &&
-						module.framework === unit.framework,
-				),
-		);
-	});
-}
-
-function retargetAfterDeregistration(
-	installs: ReadonlyArray<InstallRecord>,
-	loaded: LoadedDefinitionRegistry,
-	modules: ReadonlyArray<Parameters<typeof isAddonCompatibleWithModule>[1]>,
-	config: ForgeConfig,
-): ReadonlyArray<InstallRecord> {
-	return installs.map((install) => {
-		if (install.targets.some((target) => target.kind === "project"))
-			return install;
-
-		const addon = loaded.registry.addons.find(
-			(entry) => entry.id === install.definitionId,
-		);
-
-		if (addon === undefined) return install;
-
-		const hasAdapters = loaded.registry.adapters.some(
-			(adapter) => adapter.addon === addon.id,
-		);
-
-		if (addon.compatibility === undefined && !hasAdapters)
-			return {
-				definitionId: install.definitionId,
-				targets: [{ kind: "project" }],
-			};
-
-		const compatibleModules = modules.filter(
-			(module) =>
-				(addon.target?.(config, module) ?? true) &&
-				isAddonCompatibleWithModule(
-					addon,
-					module,
-					loaded.registry.frameworks,
-					loaded.registry.adapters,
-				),
-		);
-
-		const compatibleIds = new Set(compatibleModules.map((module) => module.id));
-		const retainedTargets = install.targets.filter(
-			(target) =>
-				target.kind === "module" && compatibleIds.has(target.moduleId),
-		);
-
-		if (retainedTargets.length === install.targets.length) return install;
-		if (retainedTargets.length > 0)
-			return { definitionId: install.definitionId, targets: retainedTargets };
-
-		if (addon.compatibility === undefined)
-			return {
-				definitionId: install.definitionId,
-				targets: [{ kind: "project" }],
-			};
-
-		const fallbackModules =
-			addon.targetMode === "single"
-				? compatibleModules.slice(0, 1)
-				: compatibleModules;
-
-		return fallbackModules.length === 0
-			? install
-			: {
-					definitionId: install.definitionId,
-					targets: fallbackModules.map(
-						(module): InstallRecord["targets"][number] => ({
-							kind: "module",
-							moduleId: module.id,
-						}),
-					),
-				};
-	});
-}
-
-async function deregisterPackage(
-	project: Awaited<ReturnType<typeof loadManagedProject>>,
-	descriptor: LoadedDefinitionRegistry["descriptors"][number],
-	nextConfig: ForgeConfig,
-	nextInstalls: ReadonlyArray<InstallRecord>,
-	resolution: ResolutionArguments,
-) {
-	const registryIds = (project.manifest.registries ?? []).filter(
-		(entry) => entry !== descriptor.id,
-	);
-
-	const nextRegistry = await loadProjectRegistry(
-		project.projectRoot,
-		registryIds,
-	);
-
-	const reconciledInstalls = retargetAfterDeregistration(
-		nextInstalls,
-		nextRegistry,
-		project.modules,
-		nextConfig,
-	);
-
-	await applyInstalledPlan(
-		project.projectRoot,
-		nextConfig,
-		reconciledInstalls,
-		undefined,
-		registryIds,
-		...resolution,
-	);
-
-	if (!(await hasProjectDevDependency(project.projectRoot, descriptor.id)))
-		return;
-
-	const operation = packageManagerRemoveCommand(
-		configuredPackageManager(project.config),
-		descriptor.id,
-	);
-
-	if (!(await runPackageManagerOperation(project.projectRoot, operation)))
-		log.warn(
-			`We removed ${descriptor.id} from Forge, but couldn't uninstall its unused devDependency.`,
-		);
 }
 
 async function promptForInstalledAddonId(
@@ -462,7 +287,6 @@ async function removeWebApp(
 			nextConfig,
 			project.manifest.installs,
 			undefined,
-			project.manifest.registries,
 			options,
 			{
 				modules: project.modules,
@@ -499,7 +323,6 @@ async function removeWebApp(
 					project.projectRoot,
 					config,
 					project.manifest.installs,
-					project.manifest.registries,
 					project.modules,
 					project.manifest.modules,
 					removal.roots,
@@ -523,7 +346,6 @@ async function removeWebApp(
 		nextConfig,
 		nextInstalls,
 		undefined,
-		project.manifest.registries,
 		options,
 		{
 			...(generatedRemovals.length === 0 ? {} : { generatedRemovals }),
@@ -586,9 +408,6 @@ function installedAddonNamed(
 				loaded.registry.addons.find((addon) => addon.id === name)?.name ?? name,
 		};
 
-	if (loaded.descriptors.some((descriptor) => descriptor.id === name))
-		return undefined;
-
 	const choice = authChoice(name);
 	return choice !== undefined && hasAuthChoice(config, choice)
 		? {
@@ -632,11 +451,7 @@ export async function runRemove(
 ) {
 	const resolution = resolutionArguments(values);
 	const project = await loadManagedProject(".", "remove");
-	const loadedRegistry = await loadProjectRegistry(
-		project.projectRoot,
-		project.manifest.registries ?? [],
-	);
-
+	const loadedRegistry = loadDefinitionRegistry();
 	if (
 		addonId !== undefined &&
 		(await chooseWebAppOverAddon(project, loadedRegistry, addonId, values)) &&
@@ -662,10 +477,9 @@ export async function runRemove(
 	}
 
 	const choice = addonId === undefined ? undefined : authChoice(addonId);
-	const removableIds = new Set([
-		...project.manifest.installs.map((install) => install.definitionId),
-		...loadedRegistry.descriptors.map((entry) => entry.id),
-	]);
+	const removableIds = new Set(
+		project.manifest.installs.map((install) => install.definitionId),
+	);
 
 	if (
 		choice !== undefined &&
@@ -685,64 +499,6 @@ export async function runRemove(
 		));
 
 	intro(`We're removing "${resolvedAddonId}"...`);
-	const directDescriptor = loadedRegistry.descriptors.find(
-		(entry) => entry.id === resolvedAddonId,
-	);
-
-	if (directDescriptor !== undefined) {
-		const stripsLiveSupport = registrySupportsLiveUnits(
-			directDescriptor,
-			project.manifest.installs,
-			project.modules,
-		);
-
-		const removeRegistry = await confirm({
-			message: stripsLiveSupport
-				? `Removing ${directDescriptor.id} will also remove addons or support this project still uses. Do you want to continue?`
-				: `Do you want to remove ${directDescriptor.id} from this project?`,
-			active: "Yes",
-			inactive: "No",
-		});
-
-		if (isCancel(removeRegistry)) cancel();
-		if (!removeRegistry) return;
-
-		const ownedAddonIds = descriptorAddonIds(directDescriptor);
-		const nextInstalls = project.manifest.installs.filter(
-			(install) => !ownedAddonIds.includes(install.definitionId),
-		);
-
-		const nextConfig = ownedAddonIds.reduce(
-			(config, id) => configWithoutInstall(config, id),
-			project.config satisfies ForgeConfig,
-		);
-
-		for (const ownedAddonId of ownedAddonIds) {
-			const ownedAddon = loadedRegistry.registry.addons.find(
-				(entry) => entry.id === ownedAddonId,
-			);
-
-			if (ownedAddon !== undefined)
-				assertNoRemovalBlockers(
-					ownedAddon,
-					nextConfig,
-					nextInstalls,
-					project,
-					loadedRegistry,
-				);
-		}
-
-		await deregisterPackage(
-			project,
-			directDescriptor,
-			nextConfig,
-			nextInstalls,
-			resolution,
-		);
-
-		return;
-	}
-
 	const install = project.manifest.installs.find(
 		(entry) => entry.definitionId === resolvedAddonId,
 	);
@@ -752,23 +508,13 @@ export async function runRemove(
 		process.exit(1);
 	}
 
-	const catalogEntry = loadedRegistry.catalog.find(
-		(entry) => entry.id === resolvedAddonId && entry.kind === "addon",
+	const addon = loadedRegistry.registry.addons.find(
+		(entry) => entry.id === resolvedAddonId,
 	);
 
-	let addon: ReturnType<typeof loadAddonDefinition>["addon"];
-	try {
-		addon =
-			loadedRegistry.registry.addons.find(
-				(entry) => entry.id === resolvedAddonId,
-			) ?? loadAddonDefinition(catalogEntry?.id ?? resolvedAddonId).addon;
-	} catch (error) {
-		if (error instanceof RegistryLoadError) {
-			log.error(`We couldn't find "${resolvedAddonId}" in this project.`);
-			process.exit(1);
-		}
-
-		throw error;
+	if (addon === undefined) {
+		log.error(`We couldn't find "${resolvedAddonId}" in this project.`);
+		process.exit(1);
 	}
 
 	if (addon.category === "packageManager") {
@@ -827,48 +573,6 @@ export async function runRemove(
 			loadedRegistry,
 		);
 
-	const registryIds = project.manifest.registries;
-	const descriptor = loadedRegistry.descriptors.find((entry) =>
-		entry.units.some(
-			(unit) => unit.kind === "addon" && unit.id === resolvedAddonId,
-		),
-	);
-
-	const ownedAddonIds =
-		descriptor === undefined ? [] : descriptorAddonIds(descriptor);
-
-	const removedLastRegistryAddon =
-		removedEverywhere &&
-		descriptor !== undefined &&
-		!nextInstalls.some((entry) => ownedAddonIds.includes(entry.definitionId));
-
-	let deregistered = false;
-	if (
-		removedLastRegistryAddon &&
-		descriptor !== undefined &&
-		!registrySupportsLiveUnits(descriptor, nextInstalls, project.modules)
-	) {
-		const removeRegistry = await confirm({
-			message: `Do you also want to remove ${descriptor.id} from this project?`,
-			active: "Yes",
-			inactive: "No",
-		});
-
-		if (isCancel(removeRegistry)) cancel();
-
-		if (removeRegistry) {
-			await deregisterPackage(
-				project,
-				descriptor,
-				nextConfig satisfies ForgeConfig,
-				nextInstalls,
-				resolution,
-			);
-
-			deregistered = true;
-		}
-	}
-
 	const remainingTargets = new Set(
 		nextInstalls
 			.find((entry) => entry.definitionId === resolvedAddonId)
@@ -887,17 +591,11 @@ export async function runRemove(
 		? `We removed ${addon.name}.`
 		: `We removed ${addon.name} from ${listAnd.format(removedLabels)}.`;
 
-	if (deregistered) {
-		log.success(removed);
-		return;
-	}
-
 	const applied = await applyInstalledPlan(
 		project.projectRoot,
 		nextConfig,
 		nextInstalls,
 		undefined,
-		registryIds,
 		...resolution,
 	);
 

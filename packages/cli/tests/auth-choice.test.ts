@@ -1,4 +1,5 @@
 import { defineAddon } from "@ryuugg/core";
+import * as generators from "@ryuugg/generators";
 import { type ForgeConfig, loadDefinitionRegistry } from "@ryuugg/generators";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAdd } from "../src/commands/add";
@@ -18,10 +19,7 @@ const lifecycleMocks = vi.hoisted(() => ({
 	applyInstalledPlan: vi.fn(),
 	configuredPackageManager: vi.fn(),
 	generatedRemovalPaths: vi.fn(),
-	hasProjectDevDependency: vi.fn(),
 	loadManagedProject: vi.fn(),
-	loadProjectRegistry: vi.fn(),
-	runPackageManagerOperation: vi.fn(),
 }));
 
 const interactive = vi.hoisted(() => vi.fn());
@@ -66,10 +64,6 @@ beforeEach(() => {
 	interactive.mockReturnValue(false);
 	lifecycleMocks.loadManagedProject.mockResolvedValue(
 		managedProject({ config: base }),
-	);
-
-	lifecycleMocks.loadProjectRegistry.mockResolvedValue(
-		loadDefinitionRegistry(),
 	);
 
 	lifecycleMocks.configuredPackageManager.mockImplementation(
@@ -235,10 +229,9 @@ describe("auth choice lifecycle", () => {
 		},
 	);
 
-	it("adds a labelled method with unchanged installs, registries and resolution flags", async () => {
+	it("adds a labelled method with unchanged installs and resolution flags", async () => {
 		const project = managedProject({
 			config: base,
-			registries: ["@acme/addons"],
 			installs: [
 				{ definitionId: "better-auth", targets: [{ kind: "project" }] },
 			],
@@ -253,7 +246,6 @@ describe("auth choice lifecycle", () => {
 			{ ...base, authMethods: ["email-password", "google"] },
 			project.manifest.installs,
 			undefined,
-			project.manifest.registries,
 			{ resolutionPolicy: "keep-user" },
 		);
 
@@ -284,7 +276,6 @@ describe("auth choice lifecycle", () => {
 			{ ...base, emailProvider: "resend" },
 			project.manifest.installs,
 			undefined,
-			project.manifest.registries,
 			{ resolutionPolicy: "accept-forge" },
 		);
 
@@ -311,7 +302,6 @@ describe("auth choice lifecycle", () => {
 			base,
 			project.manifest.installs,
 			undefined,
-			project.manifest.registries,
 		);
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith("We removed Admin.");
@@ -335,7 +325,6 @@ describe("auth choice lifecycle", () => {
 			".",
 			{ ...base, authPlugins: ["two-factor"], emailProvider: "resend" },
 			[],
-			undefined,
 			undefined,
 		);
 	});
@@ -404,7 +393,6 @@ describe("auth choice lifecycle", () => {
 				{ ...config, authPlugins: ["two-factor"] },
 				[],
 				undefined,
-				undefined,
 			);
 
 			expect(promptMocks.logInfo).toHaveBeenCalledExactlyOnceWith(
@@ -432,11 +420,11 @@ describe("auth choice lifecycle", () => {
 		);
 	});
 
-	it("keeps a colliding third party addon ahead of the auth plugin", async () => {
+	it("keeps a colliding catalog addon ahead of the auth plugin", async () => {
 		const loaded = loadDefinitionRegistry();
 		const addon = defineAddon<ForgeConfig>({
 			id: "admin",
-			name: "Third Party Admin",
+			name: "Catalog Admin",
 			version: "1.0.0",
 			category: "tooling",
 			exclusive: false,
@@ -445,7 +433,7 @@ describe("auth choice lifecycle", () => {
 			contribute: () => [],
 		});
 
-		lifecycleMocks.loadProjectRegistry.mockResolvedValue({
+		vi.spyOn(generators, "loadDefinitionRegistry").mockReturnValue({
 			...loaded,
 			registry: {
 				...loaded.registry,
@@ -467,7 +455,6 @@ describe("auth choice lifecycle", () => {
 			project.config,
 			[{ definitionId: "admin", targets: [{ kind: "project" }] }],
 			undefined,
-			undefined,
 		);
 
 		lifecycleMocks.applyInstalledPlan.mockClear();
@@ -485,19 +472,18 @@ describe("auth choice lifecycle", () => {
 			project.config,
 			[],
 			undefined,
-			undefined,
 		);
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
-			"We removed Third Party Admin.",
+			"We removed Catalog Admin.",
 		);
 	});
 
-	it("keeps a colliding third party addon ahead of the auth plugin label", async () => {
+	it("keeps a colliding catalog addon ahead of the auth plugin label", async () => {
 		const loaded = loadDefinitionRegistry();
 		const addon = defineAddon<ForgeConfig>({
 			id: "admin",
-			name: "Third Party Admin",
+			name: "Catalog Admin",
 			version: "1.0.0",
 			category: "tooling",
 			exclusive: false,
@@ -506,7 +492,7 @@ describe("auth choice lifecycle", () => {
 			contribute: () => [],
 		});
 
-		lifecycleMocks.loadProjectRegistry.mockResolvedValue({
+		vi.spyOn(generators, "loadDefinitionRegistry").mockReturnValue({
 			...loaded,
 			registry: {
 				...loaded.registry,
@@ -563,7 +549,6 @@ describe("auth choice lifecycle", () => {
 				{ ...base, webApps: config.webApps },
 				project.manifest.installs,
 				undefined,
-				undefined,
 			);
 		});
 
@@ -580,7 +565,6 @@ describe("auth choice lifecycle", () => {
 					".",
 					{ ...base, authPlugins: ["admin"], webApps: [] },
 					project.manifest.installs,
-					undefined,
 					undefined,
 					{},
 					{ modules: [], records: {}, removedRoots: [] },

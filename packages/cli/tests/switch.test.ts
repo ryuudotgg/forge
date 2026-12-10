@@ -56,7 +56,6 @@ const request: Parameters<typeof runSwitch>[1] = {
 	addon: loadAddonDefinition("oxc").addon,
 	holder: loadAddonDefinition("biome").addon,
 	installs,
-	registryIds: ["@acme/forge-tools"],
 	noInstall: false,
 	resolution: [{ resolutionPolicy: "accept-forge" }],
 };
@@ -167,7 +166,6 @@ describe("exclusive addon switch", () => {
 			{ slug: "acme", web: "nextjs", linter: "oxc" },
 			installs,
 			undefined,
-			request.registryIds,
 			{
 				resolutionPolicy: "accept-forge",
 				departing: { definitionIds: ["biome"], committedPaths: ["a.ts"] },
@@ -324,7 +322,6 @@ describe("exclusive addon switch", () => {
 			{ slug: "acme", web: "nextjs", linter: "oxc" },
 			installs,
 			undefined,
-			request.registryIds,
 			{
 				resolutionPolicy: "accept-forge",
 				departing: { definitionIds: ["biome"], committedPaths: ["a.ts"] },
@@ -337,7 +334,6 @@ describe("exclusive addon switch", () => {
 			{ slug: "acme", web: "nextjs", linter: "oxc" },
 			installs,
 			undefined,
-			request.registryIds,
 			{
 				resolutionPolicy: "keep-user",
 				departing: { definitionIds: ["biome"], committedPaths: ["a.ts"] },
@@ -423,7 +419,6 @@ describe("exclusive addon switch", () => {
 			{ slug: "acme", web: "nextjs", linter: "oxc" },
 			installs,
 			undefined,
-			request.registryIds,
 			{ departing: { definitionIds: ["biome"], committedPaths: [] } },
 		);
 

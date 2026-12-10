@@ -29,15 +29,6 @@ The externalized install also pulled undici, a dependency of
 `@effect/platform-node`, and redis, one of its peers. The bundle imports
 neither.
 
-A registry package still loads under the bundle. It resolves `effect` from the
-project it is installed in, not from the CLI, so a registry that imports
-`effect` must declare it as a dependency rather than lean on a copy the CLI
-used to hoist. The registry smoke covers this with a fixture that declares its
-own `effect` and returns an Effect from its `contribute`, which the bundled CLI
-runs. A registry pinned to a different effect version is untested. The
-externalized build had the same exposure: it shared the CLI's copy only when
-the project happened to dedupe it, and never when Forge ran through npx.
-
 Only `@ryuugg/forge` publishes. `@ryuugg/core` and `@ryuugg/generators` are
 private workspace packages: they keep their place in the monorepo and reach
 users only inside the CLI bundle. The tarball smoke fails if either loses
