@@ -1,16 +1,20 @@
-import { ensuredModuleTarget, surfaceDependencies } from "@ryuugg/core";
-import { apiHostFramework } from "../api-host";
+import {
+	ensuredModuleTarget,
+	surfaceDependencies,
+	surfaceScripts,
+} from "@ryuugg/core";
+import { apiHostFramework, apiHostModule } from "../api-host";
 import type { ForgeConfig } from "../config";
+import { pmRunIn, resolvePackageManager } from "../pm";
 import { standaloneBackendInPlay } from "../registry/backends";
 import { catalogRef, type VersionKey, versions } from "../versions";
-import { primaryWebAppName } from "../web-apps";
 
 function driverHostModule(config: ForgeConfig) {
-	if (standaloneBackendInPlay(config) !== undefined) return "server";
-
 	const host = apiHostFramework(config);
-	return host === "react-router" || host === "tanstack-start"
-		? primaryWebAppName(config)
+	return standaloneBackendInPlay(config) !== undefined ||
+		host === "react-router" ||
+		host === "tanstack-start"
+		? apiHostModule(config)
 		: undefined;
 }
 
@@ -35,5 +39,28 @@ export function hostDriverDependencies(
 				type: "dependencies" as const,
 			})),
 		),
+	];
+}
+
+export function databaseHostContributions(config: ForgeConfig) {
+	const module = apiHostModule(config);
+	if (module === undefined) return [];
+
+	const pm = resolvePackageManager(config);
+	const dbPackage = {
+		name: `@${config.slug ?? "my-app"}/db`,
+		path: "../../packages/db",
+	};
+
+	return [
+		surfaceDependencies(ensuredModuleTarget(module), "packageJson", [
+			{ name: dbPackage.name, version: "workspace:*", type: "dependencies" },
+		]),
+		surfaceScripts(ensuredModuleTarget(module), "packageJson", {
+			"db:generate": pmRunIn(pm, dbPackage, "generate"),
+			"db:migrate": pmRunIn(pm, dbPackage, "migrate"),
+			"db:push": pmRunIn(pm, dbPackage, "push"),
+			"db:studio": pmRunIn(pm, dbPackage, "studio"),
+		}),
 	];
 }

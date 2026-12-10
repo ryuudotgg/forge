@@ -1,5 +1,5 @@
 import { isCancel, select } from "@clack/prompts";
-import { uiLibraries } from "@ryuugg/generators";
+import { hasUiPackage, uiLibraries } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
 import { cancel } from "../../utils/cancel";
 import { listAnd } from "../../utils/list";
@@ -14,9 +14,9 @@ const uiLibraryStep = defineStep<typeof uiLibrarySchema.Type>({
 	schema: uiLibrarySchema,
 	configKey: "uiLibrary",
 
-	dependencies: ["web", "webApps"],
+	dependencies: ["web", "webApps", "styleFramework"],
 
-	shouldRun: (config) => !!config.web,
+	shouldRun: hasUiPackage,
 
 	async execute(config, interactive) {
 		if (!interactive) {

@@ -1,4 +1,9 @@
-import { type FrameworkDefinition, GeneratorError } from "@ryuugg/core";
+import {
+	type AppConfig,
+	type FrameworkDefinition,
+	GeneratorError,
+	type PackageConfig,
+} from "@ryuugg/core";
 import {
 	backends,
 	type ForgeConfig,
@@ -14,7 +19,9 @@ import { nextjsFramework } from "./frameworks/nextjs";
 import { reactRouterFramework } from "./frameworks/react-router";
 import { tanstackRouterFramework } from "./frameworks/tanstack-router";
 import { tanstackStartFramework } from "./frameworks/tanstack-start";
+import { standaloneBackendInPlay } from "./registry/backends";
 import { type RpcHostFramework, rpcDescriptors } from "./rpc";
+import { primaryWebAppName } from "./web-apps";
 
 export const apiHostFrameworks: ReadonlyArray<FrameworkDefinition> = [
 	expressFramework,
@@ -52,6 +59,22 @@ export function apiHostFramework(config: ForgeConfig): string | undefined {
 	return config.backend === undefined || config.backend === "self"
 		? config.web
 		: config.backend;
+}
+
+export function isApiHostModule(
+	config: ForgeConfig,
+	module: AppConfig | PackageConfig,
+): boolean {
+	return (
+		module.type === "app" &&
+		module.framework === apiHostFramework(config) &&
+		module.slots.api !== undefined
+	);
+}
+
+export function apiHostModule(config: ForgeConfig): string | undefined {
+	if (standaloneBackendInPlay(config) !== undefined) return "server";
+	return config.web === undefined ? undefined : primaryWebAppName(config);
 }
 
 export function apiHostError(

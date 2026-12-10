@@ -1028,6 +1028,30 @@ describe("init command", () => {
 		});
 	});
 
+	it("explains a UI package mapping without a style", async () => {
+		await withTempDir("init-unstyled-ui", async (directory) => {
+			await fixture(directory);
+
+			const invalidMapping = await Effect.runPromise(
+				Effect.flip(
+					buildAdoptionPlanForTest(
+						directory,
+						config,
+						[{ kind: "ui", root: "packages/ui" }],
+						[],
+					),
+				),
+			);
+
+			if (!(invalidMapping instanceof Error))
+				throw new Error("Expected an invalid mapping error");
+
+			expect(invalidMapping.message).toBe(
+				'We can\'t adopt "packages/ui" as a UI package without a styling framework. Choose Tailwind CSS or leave it unmanaged.',
+			);
+		});
+	});
+
 	it("reports capture hashing failures", async () => {
 		await withTempDir("init-hashing-failure", async (directory) => {
 			await fixture(directory);
@@ -1090,7 +1114,7 @@ describe("init command", () => {
 			const plan = await Effect.runPromise(
 				buildAdoptionPlanForTest(
 					directory,
-					config,
+					{ ...config, style: "tailwind" },
 					[
 						{ kind: "web-app", root: "apps/admin" },
 						{ kind: "web-app", root: "apps/web" },

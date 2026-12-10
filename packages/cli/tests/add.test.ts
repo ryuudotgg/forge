@@ -699,7 +699,7 @@ describe("add command", () => {
 			id: "hono-host",
 			packageName: "@acme/server",
 			root: "apps/server",
-			slots: { orpc: "src/index.ts" },
+			slots: { api: "src/routes", orpc: "src/index.ts" },
 			template: { id: "hono/base", version: 1 },
 			type: "app",
 		};
@@ -961,6 +961,26 @@ describe("add command", () => {
 
 			expect(promptMocks.logError).toHaveBeenCalledWith(
 				"You need to add an ORM before you can use Better Auth.",
+			);
+
+			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
+		} finally {
+			exit.mockRestore();
+		}
+	});
+
+	it("requires a style before adding the ui package", async () => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
+			throw new Error(`exit:${code ?? 0}`);
+		});
+
+		try {
+			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
+
+			await expect(runAdd("ui", {})).rejects.toThrow("exit:1");
+
+			expect(promptMocks.logError).toHaveBeenCalledWith(
+				"You need a web app with Tailwind CSS before you can use the UI package.",
 			);
 
 			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();

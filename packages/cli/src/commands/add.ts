@@ -14,6 +14,7 @@ import {
 	authChoice,
 	configWithInstall,
 	type ForgeConfig,
+	hasUiPackage,
 	installChange,
 	type LoadedDefinitionRegistry,
 	loadDefinitionRegistry,
@@ -418,6 +419,14 @@ export async function runAdd(
 
 	if (addon.id === "better-auth" && !orms.normalize(project.config.orm)) {
 		log.error("You need to add an ORM before you can use Better Auth.");
+		process.exit(1);
+	}
+
+	if (addon.id === "ui" && !hasUiPackage(project.config)) {
+		log.error(
+			"You need a web app with Tailwind CSS before you can use the UI package.",
+		);
+
 		process.exit(1);
 	}
 

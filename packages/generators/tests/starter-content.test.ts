@@ -15,6 +15,7 @@ const config: ForgeConfig = {
 	authMethods: ["passkey", "email-otp", "magic-link"],
 	authPlugins: ["organization"],
 	emailProvider: "resend",
+	style: "tailwind",
 	addons: ["vitest"],
 	webApps: [{ name: "site", framework: "nextjs" }],
 };

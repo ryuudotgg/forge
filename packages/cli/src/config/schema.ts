@@ -134,6 +134,15 @@ export function withFrameworkPlatforms(
 		: { ...config, platforms: [...selected, ...missing] };
 }
 
+export function uiLibraryIssue(
+	data: Record<string, unknown>,
+): string | undefined {
+	if (data.uiLibrary === undefined) return undefined;
+	if (data.web === undefined) return "A UI library needs a web framework.";
+	if (data.style === undefined)
+		return "A UI library needs a styling framework.";
+}
+
 export function configIssue(data: Record<string, unknown>): string | undefined {
 	if (data.webName !== undefined && data.web === undefined)
 		return "A web app name needs a web framework.";

@@ -14,6 +14,7 @@ import {
 	type LoadedDefinitionRegistry,
 	loadDefinitionRegistry,
 	primaryWebAppName,
+	recordsUnstyledUi,
 	removeWebAppConfig,
 	resolveAuthMethods,
 	webFrameworks,
@@ -523,7 +524,10 @@ export async function runRemove(
 	}
 
 	let nextInstalls = project.manifest.installs;
-	if (install.targets.some((target) => target.kind === "project"))
+	if (
+		install.targets.some((target) => target.kind === "project") ||
+		recordsUnstyledUi(project.config, [install])
+	)
 		nextInstalls = nextInstalls.filter(
 			(entry) => entry.definitionId !== resolvedAddonId,
 		);
@@ -564,6 +568,13 @@ export async function runRemove(
 		? configWithoutInstall(project.config, resolvedAddonId)
 		: project.config;
 
+	const removesUi =
+		resolvedAddonId === "tailwind" &&
+		recordsUnstyledUi(nextConfig, nextInstalls);
+
+	if (removesUi)
+		nextInstalls = nextInstalls.filter((entry) => entry.definitionId !== "ui");
+
 	if (removedEverywhere)
 		assertNoRemovalBlockers(
 			addon,
@@ -587,9 +598,11 @@ export async function runRemove(
 			: [],
 	);
 
-	const removed = removedEverywhere
-		? `We removed ${addon.name}.`
-		: `We removed ${addon.name} from ${listAnd.format(removedLabels)}.`;
+	const removed = removesUi
+		? `We removed ${addon.name} and the UI package.`
+		: removedEverywhere
+			? `We removed ${addon.name}.`
+			: `We removed ${addon.name} from ${listAnd.format(removedLabels)}.`;
 
 	const applied = await applyInstalledPlan(
 		project.projectRoot,

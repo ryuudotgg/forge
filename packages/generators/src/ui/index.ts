@@ -12,6 +12,7 @@ import { pmDlx, resolvePackageManager } from "../pm";
 import type { FirstPartyAddonMetadata } from "../registry/types";
 import { catalogRef } from "../versions";
 import { renderUiTemplate } from "./shared";
+import { hasUiPackage } from "./web";
 
 const ui = defineAddon<ForgeConfig, "ui">({
 	id: "ui",
@@ -21,11 +22,10 @@ const ui = defineAddon<ForgeConfig, "ui">({
 	exclusive: true,
 	dependencies: [{ id: "typescript", type: "addon" }],
 	targetMode: "multiple",
-	when: (config) => !!config.web,
+	when: hasUiPackage,
 	contribute: ({ config }) => {
 		const slug = config.slug ?? "my-app";
 		const pm = resolvePackageManager(config);
-		const useTailwind = config.style === "tailwind";
 
 		const uiLibrary = config.uiLibrary ?? "base-ui";
 		const useBaseUi = uiLibrary === "base-ui";
@@ -72,6 +72,7 @@ const ui = defineAddon<ForgeConfig, "ui">({
 			{ ...deps.sonner, type: "dependencies" },
 			{ ...deps.inputOtp, type: "dependencies" },
 			{ ...deps.zod, type: "dependencies" },
+			{ ...deps.twAnimateCss, type: "dependencies" },
 			{
 				name: `@${slug}/tsconfig`,
 				version: "workspace:*",
@@ -81,21 +82,17 @@ const ui = defineAddon<ForgeConfig, "ui">({
 			{ ...deps.typesReact, type: "devDependencies" },
 			{ ...deps.typesReactDom, type: "devDependencies" },
 			{ ...deps.typescript, type: "devDependencies" },
+			{ ...deps.tailwindcss, type: "devDependencies" },
+			{ ...deps.shadcn, type: "devDependencies" },
 		];
 
 		if (useBaseUi) uiDeps.push({ ...deps.baseUiReact, type: "dependencies" });
-
-		if (useTailwind) {
-			uiDeps.push({ ...deps.tailwindcss, type: "devDependencies" });
-			uiDeps.push({ ...deps.twAnimateCss, type: "dependencies" });
-			uiDeps.push({ ...deps.shadcn, type: "devDependencies" });
-		}
 
 		return [
 			ensurePackageModule("ui", "packages/ui", {
 				packageType: "library",
 				template: { id: "ui", version: 1 },
-				capabilities: ["react", "ui", useTailwind ? "tailwind" : "css"],
+				capabilities: ["react", "ui", "tailwind"],
 				slots: {
 					globalsCss: "src/styles/globals.css",
 					utils: "src/lib/utils.ts",

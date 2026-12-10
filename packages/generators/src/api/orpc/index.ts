@@ -7,7 +7,7 @@ import {
 	surfaceJson,
 } from "@ryuugg/core";
 import { Effect } from "effect";
-import { apiHostFramework, rpcProviderError } from "../../api-host";
+import { isApiHostModule, rpcProviderError } from "../../api-host";
 import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
 import type { FirstPartyAddonMetadata } from "../../registry/types";
@@ -21,10 +21,7 @@ const orpc = defineAddon<ForgeConfig, "orpc">({
 	exclusive: false,
 	dependencies: [{ id: "typescript", type: "addon" }],
 	targetMode: "single",
-	target: (config, module) =>
-		module.type === "app" &&
-		module.framework === apiHostFramework(config) &&
-		module.slots.orpc !== undefined,
+	target: isApiHostModule,
 	when: (config) => config.rpc === "orpc",
 	contribute: ({ config, frameworks }) => {
 		const failure = rpcProviderError(config, "orpc", frameworks);

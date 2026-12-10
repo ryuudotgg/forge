@@ -1,5 +1,4 @@
-import "@__SLUG__/ui/globals.css";
-
+// __UI_IMPORTS__
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 
 import { Providers } from "../providers";

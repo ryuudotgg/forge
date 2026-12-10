@@ -384,6 +384,34 @@ describe("create command", () => {
 		});
 	});
 
+	it("refuses a UI library without a style", async () => {
+		await withTempDir("create-ui-library", async (directory) => {
+			const configPath = join(directory, "forge.config.json");
+			await writeFile(
+				configPath,
+				JSON.stringify({ web: "nextjs", uiLibrary: "radix" }),
+			);
+
+			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
+				throw new Error(`exit:${code ?? 0}`);
+			});
+
+			try {
+				await expect(runCreate({ config: configPath })).rejects.toThrow(
+					"exit:1",
+				);
+
+				expect(promptMocks.logError.mock.calls).toEqual([
+					["A UI library needs a styling framework."],
+				]);
+
+				expect(orchestratorMocks.orchestrate).not.toHaveBeenCalled();
+			} finally {
+				exit.mockRestore();
+			}
+		});
+	});
+
 	it.each([
 		{ orm: "prisma", databaseProvider: "nile" },
 		{ orm: "drizzle", databaseProvider: "prisma-postgres" },

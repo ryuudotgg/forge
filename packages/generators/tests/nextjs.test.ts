@@ -85,6 +85,7 @@ describe("nextjs/base template", () => {
 			orm: "drizzle",
 			rpc: "trpc",
 			slug: "acme",
+			style: "tailwind",
 			web: "nextjs",
 		});
 
@@ -95,6 +96,7 @@ describe("nextjs/base template", () => {
 		const ormOnly = contributionsFor({
 			orm: "prisma",
 			slug: "acme",
+			style: "tailwind",
 			web: "nextjs",
 		});
 
@@ -102,8 +104,30 @@ describe("nextjs/base template", () => {
 			'transpilePackages: ["@acme/db", "@acme/ui"],',
 		);
 
-		const bare = contributionsFor({ slug: "acme", web: "nextjs" });
+		const bare = contributionsFor({
+			slug: "acme",
+			style: "tailwind",
+			web: "nextjs",
+		});
+
 		expect(textSurface(bare, "frameworkConfig").content).toContain(
+			'transpilePackages: ["@acme/ui"],',
+		);
+
+		const unstyled = contributionsFor({ slug: "acme", web: "nextjs" });
+		expect(textSurface(unstyled, "frameworkConfig").content).toContain(
+			"transpilePackages: [],",
+		);
+
+		const remoteHost = contributionsFor({
+			backend: "hono",
+			orm: "drizzle",
+			slug: "acme",
+			style: "tailwind",
+			web: "nextjs",
+		});
+
+		expect(textSurface(remoteHost, "frameworkConfig").content).toContain(
 			'transpilePackages: ["@acme/ui"],',
 		);
 	});
@@ -114,6 +138,7 @@ describe("nextjs/base template", () => {
 			orm: "drizzle",
 			rpc: "trpc",
 			slug: "meisai",
+			style: "tailwind",
 			web: "nextjs",
 		});
 
@@ -195,6 +220,7 @@ describe("nextjs/base template", () => {
 		const contributions = contributionsFor({
 			name: "Acme App",
 			slug: "acme",
+			style: "tailwind",
 			web: "nextjs",
 		});
 
@@ -231,7 +257,11 @@ describe("nextjs/base template", () => {
 	});
 
 	it("maps the ui tsconfig path and names the web package", () => {
-		const contributions = contributionsFor({ slug: "acme", web: "nextjs" });
+		const contributions = contributionsFor({
+			slug: "acme",
+			style: "tailwind",
+			web: "nextjs",
+		});
 
 		expect(jsonSurface(contributions, "tsconfig").value).toMatchObject({
 			extends: "@acme/tsconfig/nextjs.json",
@@ -266,7 +296,10 @@ describe("nextjs/base template", () => {
 	});
 
 	it("falls back to the my-app slug", () => {
-		const contributions = contributionsFor({ web: "nextjs" });
+		const contributions = contributionsFor({
+			style: "tailwind",
+			web: "nextjs",
+		});
 
 		expect(textSurface(contributions, "frameworkConfig").content).toContain(
 			'transpilePackages: ["@my-app/ui"],',

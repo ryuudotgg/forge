@@ -445,7 +445,10 @@ export function buildAdoptionPlan(
 
 			if (prototype === undefined)
 				return yield* new InitPlanningError({
-					message: `Adoption Mapping Invalid: ${mapping.root} cannot be mapped as ${mapping.kind} with this configuration.`,
+					message:
+						mapping.kind === "ui"
+							? `We can't adopt "${mapping.root}" as a UI package without a styling framework. Choose Tailwind CSS or leave it unmanaged.`
+							: `Adoption Mapping Invalid: ${mapping.root} cannot be mapped as ${mapping.kind} with this configuration.`,
 				});
 
 			const id = yield* configStore.generateId(usedIds);

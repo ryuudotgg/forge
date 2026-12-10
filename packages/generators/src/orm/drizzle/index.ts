@@ -7,7 +7,6 @@ import {
 	surfaceDependencies,
 	surfaceJson,
 	surfaceLines,
-	surfaceScripts,
 } from "@ryuugg/core";
 import {
 	type AuthField,
@@ -25,12 +24,14 @@ import {
 	resolveDatabaseProvider,
 } from "../../data/providers";
 import { deps } from "../../deps";
-import { pmRun, pmRunIn, resolvePackageManager } from "../../pm";
+import { pmRun, resolvePackageManager } from "../../pm";
 import type { FirstPartyAddonMetadata } from "../../registry/types";
 import { interpolate, readTemplate } from "../../template";
 import { catalogRef } from "../../versions";
-import { primaryWebAppName } from "../../web-apps";
-import { hostDriverDependencies } from "../host-drivers";
+import {
+	databaseHostContributions,
+	hostDriverDependencies,
+} from "../host-drivers";
 import {
 	drizzleTableRelations,
 	drizzleUserRelations,
@@ -91,7 +92,6 @@ const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
 		const slug = config.slug ?? "my-app";
 
 		const pm = resolvePackageManager(config);
-		const dbPackage = { name: `@${slug}/db`, path: "../../packages/db" };
 		const provider = resolveDatabaseProvider(config);
 
 		const usesAuth = config.authentication === "better-auth";
@@ -253,21 +253,7 @@ const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
 					]
 				: []),
 
-			...(config.web === undefined
-				? []
-				: [
-						surfaceDependencies(
-							ensuredModuleTarget(primaryWebAppName(config)),
-							"packageJson",
-							[
-								{
-									name: `@${slug}/db`,
-									version: "workspace:*",
-									type: "dependencies",
-								},
-							],
-						),
-					]),
+			...databaseHostContributions(config),
 			...hostDriverDependencies(config, provider.drizzle.runtimeDeps),
 
 			surfaceLines(
@@ -289,21 +275,6 @@ const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
 						}),
 					]
 				: []),
-
-			...(config.web === undefined
-				? []
-				: [
-						surfaceScripts(
-							ensuredModuleTarget(primaryWebAppName(config)),
-							"packageJson",
-							{
-								"db:generate": pmRunIn(pm, dbPackage, "generate"),
-								"db:migrate": pmRunIn(pm, dbPackage, "migrate"),
-								"db:push": pmRunIn(pm, dbPackage, "push"),
-								"db:studio": pmRunIn(pm, dbPackage, "studio"),
-							},
-						),
-					]),
 		];
 	},
 });

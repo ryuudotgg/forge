@@ -276,7 +276,7 @@ describe("lifecycle", () => {
 
 			await applyInstalledPlan(
 				directory,
-				{ slug: "acme", web: "nextjs" },
+				{ slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
 			);
@@ -285,7 +285,12 @@ describe("lifecycle", () => {
 				await readJson(join(directory, ".forge/manifest.json")),
 			);
 
-			expect(manifest.config).toEqual({ slug: "acme", web: "nextjs" });
+			expect(manifest.config).toEqual({
+				slug: "acme",
+				style: "tailwind",
+				web: "nextjs",
+			});
+
 			expect(manifest.installs).toEqual([
 				tailwindInstall,
 				{
@@ -604,7 +609,7 @@ describe("lifecycle", () => {
 			await scaffoldWebModule(directory);
 			await applyInstalledPlan(
 				directory,
-				{ slug: "acme", web: "nextjs" },
+				{ slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
 			);
@@ -612,7 +617,12 @@ describe("lifecycle", () => {
 			const project = await loadManagedProject(directory, "add");
 
 			expect(project.projectRoot).toBe(directory);
-			expect(project.config).toStrictEqual({ slug: "acme", web: "nextjs" });
+			expect(project.config).toStrictEqual({
+				slug: "acme",
+				style: "tailwind",
+				web: "nextjs",
+			});
+
 			expect(project.manifest.installs).toEqual([
 				tailwindInstall,
 				{
@@ -627,12 +637,38 @@ describe("lifecycle", () => {
 		});
 	});
 
+	it("refuses a UI package recorded without a style", async () => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
+			throw new Error(`exit:${code ?? 0}`);
+		});
+
+		try {
+			await withTempDir("lifecycle-unstyled-ui", async (directory) => {
+				await scaffoldWebModule(directory);
+				await expect(
+					applyInstalledPlan(
+						directory,
+						{ slug: "acme", web: "nextjs" },
+						[{ definitionId: "ui", targets: [{ kind: "project" }] }],
+						commandVersions,
+					),
+				).rejects.toThrow("exit:1");
+			});
+
+			expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(
+				"This project has a UI package but no styling framework. Run forge add tailwind to keep it, or forge remove ui to drop it.",
+			);
+		} finally {
+			exit.mockRestore();
+		}
+	});
+
 	it("normalizes a legacy backend in loaded config and subsequent updates", async () => {
 		await withTempDir("lifecycle-legacy-backend", async (directory) => {
 			await scaffoldWebModule(directory);
 			await applyInstalledPlan(
 				directory,
-				{ backend: "self", slug: "acme", web: "nextjs" },
+				{ backend: "self", slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
 			);

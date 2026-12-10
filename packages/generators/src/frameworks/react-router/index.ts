@@ -27,6 +27,7 @@ import type {
 } from "../../registry/types";
 import { rpcDescriptor, rpcProviderTemplate } from "../../rpc";
 import { interpolate, readTemplate } from "../../template";
+import { webRootMarkers, webUiDependencies, webUiPaths } from "../../ui/web";
 import { catalogRef } from "../../versions";
 import {
 	type WebAppInstance,
@@ -103,7 +104,6 @@ const reactRouterBaseTemplate: TemplateDefinition<
 	dependencies: [
 		{ id: "root", type: "addon" },
 		{ id: "typescript", type: "addon" },
-		{ id: "ui", type: "addon" },
 	],
 	when: (config) =>
 		webAppInstances(config).some(
@@ -140,7 +140,11 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 	const servesApiRoutes =
 		instance.primary && apiHostFramework(renderConfig) === "react-router";
 
-	const vars = { PROJECT_NAME: projectName, SLUG: slug };
+	const vars = {
+		PROJECT_NAME: projectName,
+		SLUG: slug,
+		...webRootMarkers(config, "react-router"),
+	};
 
 	const providersTemplate = readTemplate(
 		"frameworks/react-router/app/providers.tsx",
@@ -208,7 +212,7 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 		compilerOptions: {
 			paths: {
 				"@/*": ["./app/*"],
-				[`@${slug}/ui/*`]: ["../../packages/ui/src/*"],
+				...webUiPaths(config),
 			},
 			rootDirs: [".", "./.react-router/types"],
 		},
@@ -226,11 +230,7 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 		catalog?: string;
 		type: "dependencies" | "devDependencies";
 	}> = [
-		{
-			name: `@${slug}/ui`,
-			version: "workspace:*",
-			type: "dependencies",
-		},
+		...webUiDependencies(config),
 		{ ...catalogRef("react", config), type: "dependencies" },
 		{ ...catalogRef("reactDom", config), type: "dependencies" },
 		{ ...deps.reactRouter, type: "dependencies" },

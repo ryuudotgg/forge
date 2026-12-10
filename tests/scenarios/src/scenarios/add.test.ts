@@ -475,12 +475,7 @@ describe("add", () => {
 				"packages/ui/package.json",
 			);
 
-			const uiConfigBefore = await readJson<UiModuleConfig>(uiConfigPath);
-			const uiPackageBefore = await readJson<UiPackageJson>(uiPackageJsonPath);
-
-			expect(uiConfigBefore.capabilities).toContain("css");
-			expect(uiConfigBefore.capabilities).not.toContain("tailwind");
-			expect(uiPackageBefore.devDependencies?.tailwindcss).toBeUndefined();
+			expect(await pathExists(uiConfigPath)).toBe(false);
 
 			await addAddon(workspace.projectRoot, "tailwind");
 
@@ -509,6 +504,12 @@ describe("add", () => {
 
 			expect(uiPackageAfter.devDependencies?.shadcn).toBe("catalog:");
 			expect(uiPackageAfter.dependencies?.["tw-animate-css"]).toBe("catalog:");
+			expect(
+				await readFile(
+					join(workspace.projectRoot, "apps/web/app/layout.tsx"),
+					"utf-8",
+				),
+			).toContain('import "@acme/ui/globals.css";');
 		});
 	}, 120_000);
 

@@ -4,7 +4,11 @@ import { formatSchemaError } from "@ryuugg/core";
 import { platforms, webAppNamesIssue } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
 import { buildFlagOverrides, decodeChoice, options } from "../cli";
-import { acceptedConfigKeys, droppedValueIssue } from "../config/schema";
+import {
+	acceptedConfigKeys,
+	droppedValueIssue,
+	uiLibraryIssue,
+} from "../config/schema";
 import { orchestrate } from "../orchestrator";
 import { presets } from "../presets";
 import { announcedKeyIssue, steps } from "../steps";
@@ -165,7 +169,9 @@ export async function runCreate(
 		}
 	}
 
-	const droppedIssue = droppedValueIssue(initialConfig);
+	const droppedIssue =
+		droppedValueIssue(initialConfig) ?? uiLibraryIssue(initialConfig);
+
 	if (droppedIssue !== undefined) {
 		log.error(droppedIssue);
 		process.exit(1);

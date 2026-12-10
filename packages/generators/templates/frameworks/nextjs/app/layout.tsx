@@ -1,6 +1,4 @@
-import "@__SLUG__/ui/globals.css";
-
-import { cn } from "@__SLUG__/ui/lib/utils";
+// __UI_IMPORTS__
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
@@ -21,11 +19,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn(
-        geistMono.variable,
-        geistSans.variable,
-        "bg-background font-sans text-foreground antialiased",
-      )}
+      className={__HTML_CLASS_NAME__}
     >
       <body>
         <Providers>{children}</Providers>

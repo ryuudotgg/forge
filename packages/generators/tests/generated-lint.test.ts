@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { ForgeConfig } from "../src";
+import { type ForgeConfig, webFrameworks } from "../src";
 import { plannedProject } from "./planner-harness";
 
 const resolve = createRequire(import.meta.url).resolve;
@@ -62,6 +62,23 @@ async function writeProject(config: ForgeConfig) {
 	return root;
 }
 
+async function expectLintClean(config: ForgeConfig, linter: "biome" | "oxc") {
+	const root = await writeProject(config);
+	try {
+		for (const [command, ...args] of checks[linter]) {
+			const result = spawnSync(process.execPath, [command, ...args], {
+				cwd: root,
+				encoding: "utf-8",
+				env: singleThreaded,
+			});
+
+			expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+		}
+	} finally {
+		await rm(root, { force: true, recursive: true });
+	}
+}
+
 describe("generated lint", () => {
 	it.each([
 		{ slug: "meisai", linter: "biome" },
@@ -73,20 +90,30 @@ describe("generated lint", () => {
 	] as const)(
 		"passes $linter as generated for the $slug Hono project",
 		async ({ slug, linter }) => {
-			const root = await writeProject(meisaiConfig(slug, linter));
-			try {
-				for (const [command, ...args] of checks[linter]) {
-					const result = spawnSync(process.execPath, [command, ...args], {
-						cwd: root,
-						encoding: "utf-8",
-						env: singleThreaded,
-					});
+			await expectLintClean(meisaiConfig(slug, linter), linter);
+		},
+		60_000,
+	);
 
-					expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-				}
-			} finally {
-				await rm(root, { force: true, recursive: true });
-			}
+	it.each(
+		webFrameworks.ids.flatMap((web) =>
+			(["biome", "oxc"] as const).map((linter) => ({ web, linter })),
+		),
+	)(
+		"passes $linter as generated for an unstyled $web project",
+		async ({ web, linter }) => {
+			await expectLintClean(
+				{
+					linter,
+					name: "tiny",
+					packageManager: "pnpm",
+					platforms: ["web"],
+					runtime: "Node.js",
+					slug: "tiny",
+					web,
+				},
+				linter,
+			);
 		},
 		60_000,
 	);
