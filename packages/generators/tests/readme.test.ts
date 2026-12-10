@@ -281,6 +281,20 @@ describe("README commands", () => {
 });
 
 describe("empty variables", () => {
+	it("reads a long padded note in linear time", () => {
+		const padded = `A=""#${" ".repeat(200_000)}note`;
+		const started = performance.now();
+
+		expect(emptyVariables(padded)).toEqual([{ name: "A", note: "note" }]);
+		expect(performance.now() - started).toBeLessThan(500);
+	});
+
+	it("reads a generator directive with no space after the hash", () => {
+		expect(
+			emptyVariables(["#@use  pnpm dlx make-secret", 'SECRET=""'].join("\n")),
+		).toEqual([{ name: "SECRET", use: "pnpm dlx make-secret" }]);
+	});
+
 	it("reads quoted and bare empties with their notes and generators", () => {
 		expect(
 			emptyVariables(

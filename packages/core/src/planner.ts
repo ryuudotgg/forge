@@ -1499,8 +1499,7 @@ const makePlanner = Effect.gen(function* () {
 					const content = yield* contribution.render(project);
 					const existing = derived.get(path);
 					if (
-						existing !== undefined &&
-						existing.generators.includes(entry.definitionId) &&
+						existing?.generators.includes(entry.definitionId) &&
 						existing.content === content &&
 						existing.update === contribution.update
 					)

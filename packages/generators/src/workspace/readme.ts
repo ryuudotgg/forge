@@ -250,32 +250,55 @@ interface EmptyVariable {
 	readonly use?: string;
 }
 
-const assignment =
-	/^(?<name>[A-Za-z_][A-Za-z0-9_]*)=(?<value>""|''|)\s*(?:#\s*(?<note>.*))?$/;
+const variableName = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-const useDirective = /^#\s*@use\s+(?<command>.+)$/;
+function useCommand(line: string) {
+	if (!line.startsWith("#")) return undefined;
+
+	const directive = line.slice(1).trimStart();
+	if (!directive.startsWith("@use ")) return undefined;
+
+	const command = directive.slice("@use ".length).trim();
+	return command === "" ? undefined : command;
+}
+
+function emptyAssignment(line: string) {
+	const equals = line.indexOf("=");
+	if (equals === -1) return undefined;
+
+	const name = line.slice(0, equals);
+	if (!variableName.test(name)) return undefined;
+
+	const value = line.slice(equals + 1);
+	const rest = (
+		value.startsWith('""') || value.startsWith("''") ? value.slice(2) : value
+	).trim();
+
+	if (rest === "") return { name };
+	if (!rest.startsWith("#")) return undefined;
+
+	const note = rest.slice(1).trim();
+	return note === "" ? { name } : { name, note };
+}
+
 export function emptyVariables(
 	envExample: string,
 ): ReadonlyArray<EmptyVariable> {
 	const variables: EmptyVariable[] = [];
 
 	let use: string | undefined;
-	for (const line of envExample.split("\n")) {
-		const directive = useDirective.exec(line.trim())?.groups?.command;
-		if (directive !== undefined) {
-			use = directive.trim();
+	for (const raw of envExample.split("\n")) {
+		const line = raw.trim();
+
+		const command = useCommand(line);
+		if (command !== undefined) {
+			use = command;
 			continue;
 		}
 
-		const match = assignment.exec(line.trim())?.groups;
-		if (match?.name !== undefined) {
-			const note = match.note?.trim();
-			variables.push({
-				name: match.name,
-				...(note === undefined || note === "" ? {} : { note }),
-				...(use === undefined ? {} : { use }),
-			});
-		}
+		const variable = emptyAssignment(line);
+		if (variable !== undefined)
+			variables.push(use === undefined ? variable : { ...variable, use });
 
 		use = undefined;
 	}
