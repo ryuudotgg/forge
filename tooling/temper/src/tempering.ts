@@ -104,6 +104,71 @@ export function parseAddedLines(diff: string): Map<string, Set<number>> {
 	return added;
 }
 
+export interface LineCount {
+	added: number;
+	removed: number;
+}
+
+export interface TestDelta {
+	readonly cases: LineCount;
+	readonly sourceLines: LineCount;
+	readonly testLines: LineCount;
+}
+
+type LineKind = "sourceLines" | "testLines";
+
+const CODE_FILE = /\.[cm]?[jt]sx?$/;
+const TEMPLATE_PATH = /^packages\/generators\/templates\//;
+const TEST_PATH = /(?:^|\/)(?:tests|fixtures)\/|\.test\.[^/]+$/;
+const TEST_CASE = /^\s*(?:it|test)(?:\.\w+)*\s*[(<`]/;
+
+// Git quotes a header path that holds a quote, a backslash or a control character.
+function headerKind(row: string): LineKind | undefined {
+	const path = row
+		.slice(4)
+		.trim()
+		.replace(/^"(.*)"$/, "$1")
+		.replace(/^[ab]\//, "");
+
+	if (!CODE_FILE.test(path)) return undefined;
+
+	return TEST_PATH.test(path) && !TEMPLATE_PATH.test(path)
+		? "testLines"
+		: "sourceLines";
+}
+
+export function parseTestDelta(diff: string): TestDelta {
+	const delta: TestDelta = {
+		cases: { added: 0, removed: 0 },
+		sourceLines: { added: 0, removed: 0 },
+		testLines: { added: 0, removed: 0 },
+	};
+
+	function tally(
+		kind: LineKind | undefined,
+		sign: keyof LineCount,
+		text: string,
+	): void {
+		if (!kind) return;
+		delta[kind][sign]++;
+		if (kind === "testLines" && TEST_CASE.test(text)) delta.cases[sign]++;
+	}
+
+	let before: LineKind | undefined;
+	let after: LineKind | undefined;
+	let inHunk = false;
+	for (const row of diff.split("\n"))
+		if (row.startsWith("diff --git ")) inHunk = false;
+		else if (row.startsWith("@@")) inHunk = true;
+		else if (!inHunk && row.startsWith("--- ")) before = headerKind(row);
+		else if (!inHunk && row.startsWith("+++ ")) after = headerKind(row);
+		else if (inHunk && row.startsWith("+")) tally(after, "added", row.slice(1));
+		else if (inHunk && row.startsWith("-"))
+			tally(before, "removed", row.slice(1));
+
+	return delta;
+}
+
 export function toRanges(lines: readonly number[]): LineRange[] {
 	const ranges: LineRange[] = [];
 	for (const line of [...lines].sort((a, b) => a - b)) {
@@ -158,11 +223,23 @@ export function freshSteel(
 	return `**Fresh Steel:** ${pct} tempered with ${plural(brittle, "brittle line")} in ${list}.`;
 }
 
+function signed({ added, removed }: LineCount): string {
+	return `+${added.toLocaleString("en-US")} -${removed.toLocaleString("en-US")}`;
+}
+
+function proofLoad(delta: TestDelta | undefined): string {
+	if (!delta)
+		return "**Proof Load:** not weighed (the diff could not be read).";
+
+	return `**Proof Load:** ${signed(delta.cases)} test cases and ${signed(delta.testLines)} test lines against ${signed(delta.sourceLines)} source lines.`;
+}
+
 export function render(
 	reports: readonly PackageReport[],
 	tempered: number,
 	brittle: number,
 	brittleRefs: readonly string[],
+	delta: TestDelta | undefined,
 ): string {
 	return [
 		MARKER,
@@ -177,5 +254,7 @@ export function render(
 		),
 		"",
 		freshSteel(tempered, brittle, brittleRefs),
+		"",
+		proofLoad(delta),
 	].join("\n");
 }
