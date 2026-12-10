@@ -25,7 +25,8 @@
 		"enabled": true,
 		"automerge": true,
 		"automergeType": "pr",
-		"platformAutomerge": true
+		"platformAutomerge": true,
+		"schedule": ["before 4am"]
 	},
 	"osvVulnerabilityAlerts": true,
 	"customManagers": [
@@ -35,7 +36,8 @@
 			"managerFilePatterns": ["/^packages/generators/src/versions\\.ts$/"],
 			"matchStrings": [
 				"name: \"(?<depName>[^\"]+)\",\\s+version: \"(?<currentValue>[^\"]+)\""
-			]
+			],
+			"depTypeTemplate": "scaffold"
 		},
 		{
 			"customType": "regex",
@@ -65,6 +67,14 @@
 	],
 	"packageRules": [
 		{
+			"matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+			"automerge": true
+		},
+		{
+			"matchUpdateTypes": ["major"],
+			"reviewers": ["ryuudotgg"]
+		},
+		{
 			"groupName": "clack",
 			"matchPackageNames": ["@clack/**"]
 		},
@@ -78,21 +88,122 @@
 			"matchUpdateTypes": ["major"]
 		},
 		{
-			"groupName": "scaffolded versions",
-			"matchFileNames": ["packages/generators/src/versions.ts"],
-			"matchManagers": ["custom.regex"],
-			"matchPackageNames": ["!effect", "!@effect/**"],
+			"groupName": "other scaffolded versions",
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
 			"matchUpdateTypes": ["minor", "patch"]
 		},
 		{
-			"groupName": "scaffolded versions",
-			"matchDepTypes": ["pnpm.catalog.scaffold"],
-			"matchUpdateTypes": ["minor", "patch"]
+			"groupName": "react and next.js",
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
+			"matchPackageNames": [
+				"react",
+				"react-dom",
+				"next",
+				"next-themes",
+				"server-only",
+				"@types/react",
+				"@types/react-dom"
+			]
+		},
+		{
+			"groupName": "tanstack",
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
+			"matchPackageNames": ["@tanstack/**"]
+		},
+		{
+			"groupName": "react router",
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
+			"matchPackageNames": ["react-router", "@react-router/**", "isbot"]
+		},
+		{
+			"groupName": "expo and react native",
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
+			"matchPackageNames": [
+				"expo",
+				"expo-*",
+				"react-native",
+				"react-native-*",
+				"nativewind"
+			]
+		},
+		{
+			"groupName": "better auth",
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
+			"matchPackageNames": ["better-auth", "@better-auth/**", "@polar-sh/**"]
+		},
+		{
+			"groupName": "orms",
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
+			"matchPackageNames": [
+				"drizzle-orm",
+				"drizzle-kit",
+				"drizzle-zod",
+				"prisma",
+				"@prisma/**",
+				"pg",
+				"postgres",
+				"mysql2",
+				"@neondatabase/serverless",
+				"@libsql/client",
+				"@planetscale/database",
+				"@types/pg",
+				"@types/better-sqlite3"
+			]
+		},
+		{
+			"groupName": "rpc",
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
+			"matchPackageNames": ["@orpc/**", "@trpc/**", "superjson"]
+		},
+		{
+			"groupName": "api servers",
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
+			"matchPackageNames": [
+				"hono",
+				"@hono/**",
+				"fastify",
+				"@fastify/**",
+				"express",
+				"cors",
+				"srvx",
+				"@types/express",
+				"@types/cors"
+			]
+		},
+		{
+			"groupName": "email",
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
+			"matchPackageNames": [
+				"resend",
+				"postmark",
+				"nodemailer",
+				"react-email",
+				"@react-email/**"
+			]
+		},
+		{
+			"groupName": "tooling",
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
+			"matchPackageNames": [
+				"@biomejs/biome",
+				"oxlint",
+				"oxfmt",
+				"@commitlint/**",
+				"lefthook",
+				"sherif",
+				"turbo",
+				"typescript",
+				"vitest",
+				"tsdown",
+				"tsx",
+				"vite",
+				"@vitejs/**",
+				"dotenv-cli"
+			]
 		},
 		{
 			"addLabels": ["framework-major"],
-			"matchFileNames": ["packages/generators/src/versions.ts"],
-			"matchManagers": ["custom.regex"],
+			"matchDepTypes": ["scaffold", "pnpm.catalog.scaffold"],
 			"matchUpdateTypes": ["major"]
 		},
 		{
@@ -102,6 +213,12 @@
 		{
 			"groupName": "github actions",
 			"matchFileNames": ["packages/generators/templates/tooling/github/*.yml"]
+		},
+		{
+			"enabled": false,
+			"matchDepTypes": ["engines"],
+			"matchFileNames": ["packages/cli/package.json"],
+			"matchPackageNames": ["node"]
 		},
 		{
 			"matchFileNames": [
@@ -114,7 +231,6 @@
 	"rangeStrategy": "bump",
 	"rebaseWhen": "conflicted",
 	"minimumReleaseAge": "1440 minutes",
-	"reviewers": ["ryuudotgg"],
 	"vulnerabilityAlerts": {
 		"vulnerabilityFixStrategy": "highest"
 	}

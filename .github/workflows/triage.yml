@@ -4,9 +4,6 @@ on:
   issues:
     types: [opened, labeled]
 
-  issue_comment:
-    types: [created]
-
 permissions:
   issues: write
 
@@ -21,7 +18,6 @@ jobs:
     steps:
       - uses: balazsorban44/nissuer@92ef22afd6a75e5e588f5d689a1fd3433f596f82 # 1.10.0
         with:
-          comment-unhelpful-weight: 0.5
           reproduction-comment: ".github/comments/invalid-reproduction.md"
           reproduction-invalid-label: "missing reproduction"
           label-comments: |

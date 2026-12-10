@@ -72,7 +72,7 @@ jobs:
       - name: Smoke Test
         id: smoke
         continue-on-error: ${{ inputs.mode == 'floating' }}
-        run: pnpm --filter @ryuugg/scenarios exec vitest run src/scenarios/install- ${{ github.event_name != 'merge_group' && 'src/scenarios/multi-pm.smoke.test.ts' || '' }} --shard=${{ matrix.shard }}/2 --maxWorkers=3 --reporter=default --reporter=github-actions --reporter=json --outputFile.json=.cache/install-smoke.json
+        run: pnpm --filter @ryuugg/scenarios exec vitest run src/scenarios/install- src/scenarios/multi-pm.smoke.test.ts --shard=${{ matrix.shard }}/2 --maxWorkers=3 --reporter=default --reporter=github-actions --reporter=json --outputFile.json=.cache/install-smoke.json
         env:
           FORGE_SMOKE_SNAPSHOT: ${{ inputs.mode }}
           FORGE_SMOKE_TIMINGS: .cache/install-smoke-timings.jsonl

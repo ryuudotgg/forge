@@ -126,12 +126,11 @@ projects remain in the scratch directory.
 ### Install smoke snapshots
 
 The install smoke in `.depot/workflows/smoke.yml` scaffolds real projects and
-installs them. On pull requests, `main` and the merge queue every install is
-pinned: it runs the package manager's frozen lockfile install against a
-lockfile committed under `tests/scenarios/snapshots`, one file per case and
-install. Rerunning an unchanged commit installs the same tree, so the gate
-fails only for what the commit changed. The timing report lists each case's
-lockfile hash.
+installs them. On pull requests and `main` every install is pinned: it runs
+the package manager's frozen lockfile install against a lockfile committed
+under `tests/scenarios/snapshots`, one file per case and install. Rerunning an
+unchanged commit installs the same tree, so the gate fails only for what the
+commit changed. The timing report lists each case's lockfile hash.
 
 When a change moves what a case installs (a bump in
 `packages/generators/src/versions.ts`, a new template dependency), the frozen
