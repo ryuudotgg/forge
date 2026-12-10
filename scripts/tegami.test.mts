@@ -19,7 +19,11 @@ const script = fileURLToPath(new URL("./tegami.mts", import.meta.url));
 
 const env = Object.fromEntries(
 	Object.entries(process.env).filter(
-		([key]) => key !== "CI" && key !== "GITHUB_ACTIONS" && !/TOKEN/.test(key),
+		([key]) =>
+			key !== "CI" &&
+			key !== "GITHUB_ACTIONS" &&
+			key !== "FORCE_COLOR" &&
+			!/TOKEN/.test(key),
 	),
 );
 
@@ -482,9 +486,6 @@ function githubSandbox(): GitHubSandbox {
 	const root = mkdtempSync(join(tmpdir(), "forge-tegami-publish-"));
 	const origin = join(root, "origin.git");
 
-	write(root, "bin/pnpm", "#!/bin/sh\nexit 0\n");
-	chmodSync(join(root, "bin/pnpm"), 0o755);
-
 	git(root, "init", "--quiet", "--bare", origin);
 	return { root, origin };
 }
@@ -498,6 +499,12 @@ function withGitHub(
 	const requests = join(root, "requests.jsonl");
 
 	rmSync(requests, { force: true });
+
+	// tegami spawns through tinyexec, which puts node_modules/.bin and the Node binary's own directory ahead of PATH, so a stub on PATH loses to the runner's corepack pnpm.
+	write(cwd, "node_modules/.bin/pnpm", "#!/bin/sh\nexit 0\n");
+	chmodSync(join(cwd, "node_modules/.bin/pnpm"), 0o755);
+	write(cwd, ".git/info/exclude", "node_modules/\n");
+
 	run(cwd, "git", ["remote", "remove", "origin"]);
 	git(cwd, "remote", "add", "origin", origin);
 	run(cwd, "git", ["push", "--quiet", origin, "HEAD:refs/heads/main"]);
@@ -518,7 +525,8 @@ function withGitHub(
 			FORGE_TEST_PULLS: join(root, "pulls.json"),
 			FORGE_TEST_REQUESTS: requests,
 			GITHUB_TOKEN: "fake",
-			PATH: `${join(root, "bin")}:${process.env.PATH}`,
+			npm_config_registry: "http://127.0.0.1:9/",
+			PATH: `${join(cwd, "node_modules/.bin")}:${process.env.PATH}`,
 			...extraEnv,
 		},
 	);
