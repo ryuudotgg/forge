@@ -213,6 +213,7 @@ function changeLines(changes: ReadonlyArray<VersionChange> | undefined) {
 
 function issueBody(
 	failures: ReadonlyArray<Failure>,
+	incomplete: ReadonlyArray<string>,
 	sha: string,
 	runUrl: string | undefined,
 ) {
@@ -248,6 +249,10 @@ function issueBody(
 			names("unchanged"),
 		),
 		...section("Failed floating, no pinned run", names("unpinned")),
+		...section(
+			"Jobs that failed or left no complete report",
+			incomplete.map((name) => `- ${name}`),
+		),
 		"Drifted cases still pass on pull requests, which install the snapshot. To take the newer versions, fix the cause and delete the case's files under `tests/scenarios/snapshots` in the same pull request; its smoke run resolves them again and commits the result. A case that also fails on the snapshot fails on pull requests too.",
 		"",
 		"The first nightly run with every case green closes this issue.",
@@ -301,9 +306,15 @@ const count = (kind: FailureKind) =>
 	failures.filter((failure) => failure.kind === kind).length;
 
 const green = incomplete.length === 0 && failures.length === 0;
-const report = count("drift") > 0 || count("broken") > 0;
+const report =
+	count("drift") > 0 ||
+	count("broken") > 0 ||
+	count("unpinned") > 0 ||
+	incomplete.length > 0;
+
 const body = issueBody(
 	failures,
+	incomplete,
 	process.env.GITHUB_SHA ?? "main",
 	process.env.DRIFT_RUN_URL,
 );
@@ -317,7 +328,7 @@ const summary = [
 		? [`- Incomplete reports: ${incomplete.join(", ")}`]
 		: []),
 	"",
-	...(failures.length > 0 ? [body, ""] : []),
+	...(report ? [body, ""] : []),
 ].join("\n");
 
 process.stdout.write(summary);

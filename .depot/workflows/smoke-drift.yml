@@ -45,5 +45,6 @@ jobs:
         run: node tests/scenarios/scripts/smoke-drift.mts .cache/install-smoke
         env:
           DRIFT_EXPECTED_ARTIFACTS: install-smoke-floating-1,install-smoke-floating-2,install-smoke-floating-email
+          DRIFT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}/checks
           DRIFT_WRITE_ISSUE: ${{ github.ref == 'refs/heads/main' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
