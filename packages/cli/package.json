@@ -26,6 +26,9 @@
 		"url": "https://ryuu.gg"
 	},
 	"type": "module",
+	"engines": {
+		"node": ">=22"
+	},
 	"bin": "./dist/index.mjs",
 	"files": [
 		"dist",

@@ -7,6 +7,7 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -445,40 +446,61 @@ describe("tegami note", () => {
 	});
 });
 
-const fakeFetch = `import { appendFileSync } from "node:fs";
-
-globalThis.fetch = async (input, init = {}) => {
-	const url = new URL(String(input));
-	const method = init.method ?? "GET";
-	const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
-	appendFileSync(process.env.FORGE_TEST_REQUESTS, \`\${JSON.stringify({ method, url: url.href, body })}\\n\`);
-
-	if (url.host === "registry.npmjs.org") return new Response(null, { status: 404 });
-	if (url.pathname.startsWith("/repos/ryuudotgg/forge/releases/tags/")) return new Response(null, { status: 404 });
-	if (method === "POST" && url.pathname === "/repos/ryuudotgg/forge/releases") return Response.json({ id: 1 }, { status: 201 });
-	if (url.pathname === "/repos/ryuudotgg/forge/pulls") return method === "GET" ? Response.json([]) : Response.json({ number: 1 }, { status: 201 });
-
-	return new Response(\`Unexpected Request: \${method} \${url.href}\`, { status: 500 });
-};
-`;
+const fakeGitHub = fileURLToPath(
+	new URL("./fixtures/fake-github.mjs", import.meta.url),
+);
 
 interface SentRequest {
 	method: string;
 	url: string;
-	body?: { name?: string; body?: string; prerelease?: boolean };
+	body?: {
+		name?: string;
+		title?: string;
+		body?: string;
+		prerelease?: boolean;
+		parents?: string[];
+		force?: boolean;
+		ref?: string;
+		sha?: string;
+		author?: unknown;
+		committer?: unknown;
+		reviewers?: string[];
+	};
 }
 
-function withGitHub(cwd: string, command: string) {
-	const sandbox = mkdtempSync(join(tmpdir(), "forge-tegami-publish-"));
-	const origin = join(sandbox, "origin.git");
-	const requests = join(sandbox, "requests.jsonl");
+interface GitHubSandbox {
+	readonly root: string;
+	readonly origin: string;
+}
 
-	write(sandbox, "fetch.mjs", fakeFetch);
-	write(sandbox, "bin/pnpm", "#!/bin/sh\nexit 0\n");
-	chmodSync(join(sandbox, "bin/pnpm"), 0o755);
+interface GitHubRun {
+	readonly env?: Record<string, string>;
+	readonly sandbox?: GitHubSandbox;
+}
 
-	git(sandbox, "init", "--quiet", "--bare", origin);
+function githubSandbox(): GitHubSandbox {
+	const root = mkdtempSync(join(tmpdir(), "forge-tegami-publish-"));
+	const origin = join(root, "origin.git");
+
+	write(root, "bin/pnpm", "#!/bin/sh\nexit 0\n");
+	chmodSync(join(root, "bin/pnpm"), 0o755);
+
+	git(root, "init", "--quiet", "--bare", origin);
+	return { root, origin };
+}
+
+function withGitHub(
+	cwd: string,
+	command: string,
+	{ env: extraEnv = {}, sandbox = githubSandbox() }: GitHubRun = {},
+) {
+	const { root, origin } = sandbox;
+	const requests = join(root, "requests.jsonl");
+
+	rmSync(requests, { force: true });
+	run(cwd, "git", ["remote", "remove", "origin"]);
 	git(cwd, "remote", "add", "origin", origin);
+	run(cwd, "git", ["push", "--quiet", origin, "HEAD:refs/heads/main"]);
 	git(
 		cwd,
 		"config",
@@ -489,12 +511,15 @@ function withGitHub(cwd: string, command: string) {
 	const result = run(
 		cwd,
 		process.execPath,
-		["--import", join(sandbox, "fetch.mjs"), script, command],
+		["--import", fakeGitHub, script, command],
 		{
 			CI: "true",
+			FORGE_TEST_ORIGIN: origin,
+			FORGE_TEST_PULLS: join(root, "pulls.json"),
 			FORGE_TEST_REQUESTS: requests,
 			GITHUB_TOKEN: "fake",
-			PATH: `${join(sandbox, "bin")}:${process.env.PATH}`,
+			PATH: `${join(root, "bin")}:${process.env.PATH}`,
+			...extraEnv,
 		},
 	);
 
@@ -512,8 +537,8 @@ function publish(cwd: string) {
 	return withGitHub(cwd, "publish");
 }
 
-function versionRequest(cwd: string) {
-	const result = withGitHub(cwd, "version");
+function versionRequest(cwd: string, options: GitHubRun = {}) {
+	const result = withGitHub(cwd, "version", options);
 	const pulls = result.sent.filter(
 		({ method, url }) =>
 			method === "POST" &&
@@ -779,5 +804,224 @@ describe("tegami version request", () => {
 			),
 			body.slice(-120),
 		);
+	});
+});
+
+const api = "https://api.github.com/repos/ryuudotgg/forge";
+const versionBranch = "tegami/version-packages";
+const pinnedDay = { FORGE_TEST_NOW: "2026-10-05T12:00:00Z" };
+
+function pendingRelease() {
+	const cwd = fixtureRepo();
+	commitChange(
+		cwd,
+		"2026-10-01-yarn-hang.md",
+		"### 🐛 Yarn installs finish",
+		"`forge create` no longer hangs when Yarn asks for a linker.",
+		"fix: stop the yarn hang (#57)",
+	);
+
+	return cwd;
+}
+
+function restore(cwd: string) {
+	git(cwd, "reset", "--quiet", "--hard", "HEAD");
+	git(cwd, "clean", "--quiet", "-fd");
+}
+
+function inOrigin({ root, origin }: GitHubSandbox, ...args: string[]) {
+	return run(root, "git", ["--git-dir", origin, ...args]).stdout;
+}
+
+function versionHead(sandbox: GitHubSandbox) {
+	return inOrigin(
+		sandbox,
+		"rev-parse",
+		"--verify",
+		"--quiet",
+		`refs/heads/${versionBranch}`,
+	);
+}
+
+function sentTo(sent: SentRequest[], method: string, path: string) {
+	return sent.filter(
+		(request) => request.method === method && request.url === `${api}${path}`,
+	);
+}
+
+describe("tegami version branch", () => {
+	test("is created through the API on top of main", () => {
+		const cwd = pendingRelease();
+		const sandbox = githubSandbox();
+		const main = git(cwd, "rev-parse", "HEAD");
+
+		const result = versionRequest(cwd, { sandbox });
+		const head = versionHead(sandbox);
+		const [commit] = sentTo(result.sent, "POST", "/git/commits");
+
+		assert.equal(result.status, 0, result.output);
+		assert.equal(inOrigin(sandbox, "show", "-s", "--format=%P", head), main);
+		assert.equal(
+			inOrigin(sandbox, "rev-parse", `${head}^{tree}`),
+			git(cwd, "write-tree"),
+		);
+
+		assert.equal(commit?.body?.author, undefined);
+		assert.equal(commit?.body?.committer, undefined);
+		assert.ok(
+			result.sent.every(({ body }) => body?.force === undefined),
+			JSON.stringify(result.sent),
+		);
+
+		assert.equal(sentTo(result.sent, "GET", `/commits/${head}`).length, 1);
+		assert.equal(result.pulls.length, 1);
+		assert.equal(result.pulls[0]?.body?.title, "chore: release 0.0.1");
+		assert.deepEqual(
+			sentTo(result.sent, "POST", "/pulls/1/requested_reviewers").map(
+				({ body }) => body?.reviewers,
+			),
+			[["ryuudotgg"]],
+		);
+	});
+
+	test("with a second change before the merge moves forward and updates the pull request", () => {
+		const cwd = pendingRelease();
+		const sandbox = githubSandbox();
+
+		const first = versionRequest(cwd, { sandbox, env: pinnedDay });
+		const released = versionHead(sandbox);
+
+		assert.equal(first.status, 0, first.output);
+		restore(cwd);
+		commitChange(
+			cwd,
+			"2026-10-02-bun-default.md",
+			"### 🚨 Bun is the default runtime",
+			"Pass `--runtime node` to keep Node.",
+			"feat: default to bun (#58)",
+		);
+
+		const main = git(cwd, "rev-parse", "HEAD");
+		const again = versionRequest(cwd, { sandbox, env: pinnedDay });
+		const [update] = sentTo(again.sent, "PATCH", "/pulls/1");
+
+		assert.equal(again.status, 0, again.output);
+		assert.equal(
+			inOrigin(sandbox, "show", "-s", "--format=%P", versionHead(sandbox)),
+			`${main} ${released}`,
+		);
+
+		assert.deepEqual(again.pulls, []);
+		assert.ok(update?.body?.body?.includes("Bun is the default runtime"));
+		assert.equal(
+			sentTo(again.sent, "POST", "/pulls/1/requested_reviewers").length,
+			1,
+		);
+	});
+
+	test("already holding this release leaves the branch and pull request alone", () => {
+		const cwd = pendingRelease();
+		const sandbox = githubSandbox();
+
+		const first = versionRequest(cwd, { sandbox, env: pinnedDay });
+		const released = versionHead(sandbox);
+
+		assert.equal(first.status, 0, first.output);
+		restore(cwd);
+
+		const again = versionRequest(cwd, { sandbox, env: pinnedDay });
+
+		assert.equal(again.status, 0, again.output);
+		assert.equal(versionHead(sandbox), released);
+		assert.deepEqual(sentTo(again.sent, "POST", "/git/commits"), []);
+		assert.deepEqual(again.pulls, []);
+		assert.deepEqual(sentTo(again.sent, "PATCH", "/pulls/1"), []);
+		assert.equal(
+			sentTo(again.sent, "POST", "/pulls/1/requested_reviewers").length,
+			1,
+		);
+	});
+
+	test("refuses a run whose main has moved on", () => {
+		const cwd = pendingRelease();
+		const sandbox = githubSandbox();
+
+		write(cwd, "later.txt", "newer work\n");
+		git(cwd, "add", "-A");
+		git(cwd, "commit", "--quiet", "-m", "feat: newer work (#60)");
+		git(cwd, "push", "--quiet", sandbox.origin, "HEAD:refs/heads/main");
+		git(cwd, "reset", "--quiet", "--hard", "HEAD~1");
+
+		const result = versionRequest(cwd, { sandbox });
+
+		assert.equal(result.status, 1, result.output);
+		assert.ok(result.output.includes("Main Moved:"), result.output);
+		assert.equal(versionHead(sandbox), "");
+		assert.deepEqual(result.pulls, []);
+	});
+
+	test("refuses when main moves before the branch does", () => {
+		const cwd = pendingRelease();
+		const sandbox = githubSandbox();
+
+		const result = versionRequest(cwd, {
+			sandbox,
+			env: { FORGE_TEST_ADVANCE_MAIN: "1" },
+		});
+
+		assert.equal(result.status, 1, result.output);
+		assert.ok(result.output.includes("Main Moved:"), result.output);
+		assert.deepEqual(sentTo(result.sent, "POST", "/git/refs"), []);
+		assert.equal(versionHead(sandbox), "");
+	});
+
+	test("refuses a commit GitHub did not sign before moving the branch", () => {
+		const cwd = pendingRelease();
+		const sandbox = githubSandbox();
+
+		const result = versionRequest(cwd, {
+			sandbox,
+			env: { FORGE_TEST_UNSIGNED: "1" },
+		});
+
+		assert.equal(result.status, 1, result.output);
+		assert.ok(
+			result.output.includes("Unsigned Version Commit:"),
+			result.output,
+		);
+
+		assert.equal(versionHead(sandbox), "");
+		assert.deepEqual(result.pulls, []);
+	});
+
+	test("that moved during the run asks for Release again", () => {
+		const cwd = pendingRelease();
+
+		const result = versionRequest(cwd, {
+			env: { FORGE_TEST_REF_STATUS: "422" },
+		});
+
+		assert.equal(result.status, 1, result.output);
+		assert.ok(
+			result.output.includes(
+				`If ${versionBranch} changed during this run, press Release again`,
+			),
+			result.output,
+		);
+
+		assert.deepEqual(result.pulls, []);
+	});
+
+	test("refuses a dirty checkout before versioning", () => {
+		const cwd = pendingRelease();
+		write(cwd, "stray.txt", "left by setup\n");
+
+		const result = versionRequest(cwd);
+
+		assert.equal(result.status, 1, result.output);
+		assert.ok(result.output.includes("Dirty Checkout:"), result.output);
+		assert.ok(result.output.includes("stray.txt"), result.output);
+		assert.ok(existsSync(join(cwd, ".tegami/2026-10-01-yarn-hang.md")));
+		assert.deepEqual(result.sent, []);
 	});
 });

@@ -24,9 +24,19 @@ import { github } from "tegami/plugins/github";
 import { isCI } from "tegami/utils";
 
 const [command, ...flags] = process.argv.slice(2);
-let applied = false;
 
-const repo = "https://github.com/ryuudotgg/forge";
+const owner = "ryuudotgg";
+const repoSlug = `${owner}/forge`;
+const repo = `https://github.com/${repoSlug}`;
+const versionBranch = "tegami/version-packages";
+
+interface VersionRun {
+	readonly context: TegamiContext;
+	readonly draft: Draft;
+}
+
+const previousVersions = new Map<string, string | undefined>();
+let versionRun: VersionRun | undefined;
 
 interface Category {
 	emoji: string;
@@ -478,6 +488,11 @@ function forge(): TegamiPlugin {
 				changelogSection(this, pkg);
 		},
 		initCliDraft(draft) {
+			if (command === "version" && isCI()) requireCleanCheckout(this.cwd);
+
+			for (const pkg of this.graph.getPackages())
+				previousVersions.set(pkg.id, pkg.version);
+
 			readNotes(this, draft);
 
 			if (command === "version" && !draft.hasPending())
@@ -485,8 +500,8 @@ function forge(): TegamiPlugin {
 					"No Pending Change Files: add one under .tegami/ naming @ryuugg/forge",
 				);
 		},
-		applyCliDraft() {
-			applied = true;
+		applyCliDraft(draft) {
+			versionRun = { context: this, draft };
 		},
 		beforePublishAll({ plan }) {
 			if (!plan.options.dryRun && !isCI())
@@ -535,6 +550,295 @@ function releaseTitle(graph: PackageGraph) {
 	return `chore: release ${graph.getByName("@ryuugg/forge")[0]?.version}`;
 }
 
+function gitBytes(cwd: string, args: readonly string[]) {
+	const result = spawnSync("git", args, {
+		cwd,
+		maxBuffer: Number.POSITIVE_INFINITY,
+	});
+
+	if (result.status !== 0)
+		throw new Error(
+			`Git Failed: git ${args.join(" ")}: ${result.stderr?.toString().trim() || result.error}`,
+		);
+
+	return result.stdout;
+}
+
+function gitText(cwd: string, ...args: string[]) {
+	return gitBytes(cwd, args).toString().trim();
+}
+
+interface StagedChange {
+	readonly path: string;
+	readonly oldMode: string;
+	readonly newMode: string;
+	readonly sha: string;
+	readonly status: string;
+}
+
+function stagedChanges(cwd: string): StagedChange[] {
+	const parts = gitBytes(cwd, [
+		"diff",
+		"--cached",
+		"--raw",
+		"--no-abbrev",
+		"--no-renames",
+		"-z",
+		"HEAD",
+	])
+		.toString()
+		.split("\0");
+
+	const changes = [];
+	for (let index = 0; index + 1 < parts.length; index += 2) {
+		const [oldMode = "", newMode = "", , sha = "", status = ""] = (
+			parts[index] ?? ""
+		)
+			.slice(1)
+			.split(" ");
+
+		changes.push({
+			path: parts[index + 1] ?? "",
+			oldMode,
+			newMode,
+			sha,
+			status,
+		});
+	}
+
+	return changes;
+}
+
+function requireCleanCheckout(cwd: string) {
+	const dirty = gitText(cwd, "status", "--porcelain");
+	if (dirty)
+		throw new Error(
+			`Dirty Checkout: the Release workflow versions a clean checkout of main, found\n${dirty}`,
+		);
+}
+
+function field(value: unknown, path: readonly (string | number)[]): unknown {
+	let current = value;
+	for (const key of path) {
+		if (typeof current !== "object" || current === null) return undefined;
+		current = Reflect.get(current, key);
+	}
+
+	return current;
+}
+
+function stringAt(value: unknown, path: readonly (string | number)[]) {
+	const found = field(value, path);
+	if (typeof found !== "string")
+		throw new Error(`Unexpected GitHub Response: no ${path.join(".")}`);
+
+	return found;
+}
+
+function githubApi(method: string, path: string, body?: unknown) {
+	const token = process.env.GITHUB_TOKEN;
+	if (!token)
+		throw new Error(
+			"Missing GitHub Token: set GITHUB_TOKEN to open the version pull request",
+		);
+
+	const headers = new Headers({
+		Accept: "application/vnd.github+json",
+		Authorization: `Bearer ${token}`,
+		"X-GitHub-Api-Version": "2022-11-28",
+	});
+
+	if (body !== undefined) headers.set("Content-Type", "application/json");
+
+	return fetch(`https://api.github.com/repos/${repoSlug}${path}`, {
+		method,
+		headers,
+		body: body === undefined ? undefined : JSON.stringify(body),
+	});
+}
+
+async function json(response: Response, what: string): Promise<unknown> {
+	if (!response.ok)
+		throw new Error(
+			`GitHub Request Failed: ${what} answered ${response.status} ${await response.text()}`,
+		);
+
+	return response.json();
+}
+
+async function branchHead(branch: string) {
+	const response = await githubApi("GET", `/git/ref/heads/${branch}`);
+	if (response.status === 404) return undefined;
+	return stringAt(await json(response, `reading ${branch}`), ["object", "sha"]);
+}
+
+async function uploadTree(cwd: string, changes: readonly StagedChange[]) {
+	const entries = [];
+	for (const { path, oldMode, newMode, sha, status } of changes) {
+		if (status === "D") {
+			entries.push({ path, mode: oldMode, type: "blob", sha: null });
+			continue;
+		}
+
+		await json(
+			await githubApi("POST", "/git/blobs", {
+				content: gitBytes(cwd, ["cat-file", "blob", sha]).toString("base64"),
+				encoding: "base64",
+			}),
+			`uploading ${path}`,
+		);
+
+		entries.push({ path, mode: newMode, type: "blob", sha });
+	}
+
+	return stringAt(
+		await json(
+			await githubApi("POST", "/git/trees", {
+				base_tree: gitText(cwd, "rev-parse", "HEAD^{tree}"),
+				tree: entries,
+			}),
+			"creating the version tree",
+		),
+		["sha"],
+	);
+}
+
+async function holdsRelease(head: string, tree: string, main: string) {
+	const commit = await json(
+		await githubApi("GET", `/git/commits/${head}`),
+		"reading the version branch head",
+	);
+
+	const parents = field(commit, ["parents"]);
+	return (
+		field(commit, ["tree", "sha"]) === tree &&
+		Array.isArray(parents) &&
+		parents.some((parent) => field(parent, ["sha"]) === main)
+	);
+}
+
+async function moveVersionBranch(
+	title: string,
+	tree: string,
+	main: string,
+	head: string | undefined,
+) {
+	const sha = stringAt(
+		await json(
+			await githubApi("POST", "/git/commits", {
+				message: title,
+				tree,
+				parents: head ? [main, head] : [main],
+			}),
+			"creating the version commit",
+		),
+		["sha"],
+	);
+
+	const created = await json(
+		await githubApi("GET", `/commits/${sha}`),
+		"reading the version commit",
+	);
+
+	if (field(created, ["commit", "verification", "verified"]) !== true)
+		throw new Error(`Unsigned Version Commit: GitHub did not sign ${sha}`);
+
+	const live = await branchHead("main");
+	if (live !== main)
+		throw new Error(
+			`Main Moved: main is at ${live} but this run versioned ${main}, dispatch Release again`,
+		);
+
+	const moved = head
+		? await githubApi("PATCH", `/git/refs/heads/${versionBranch}`, { sha })
+		: await githubApi("POST", "/git/refs", {
+				ref: `refs/heads/${versionBranch}`,
+				sha,
+			});
+
+	if (moved.status === 422)
+		throw new Error(
+			`Version Branch Not Moved: GitHub answered 422 ${await moved.text()}. If ${versionBranch} changed during this run, press Release again`,
+		);
+
+	await json(moved, "moving the version branch");
+}
+
+async function upsertVersionPullRequest(title: string, body: string) {
+	const open = await json(
+		await githubApi(
+			"GET",
+			`/pulls?${new URLSearchParams({ head: `${owner}:${versionBranch}`, base: "main", state: "open" })}`,
+		),
+		"finding the version pull request",
+	);
+
+	const existing = field(open, [0, "number"]);
+	const number =
+		typeof existing === "number"
+			? existing
+			: field(
+					await json(
+						await githubApi("POST", "/pulls", {
+							title,
+							body,
+							head: versionBranch,
+							base: "main",
+						}),
+						"opening the version pull request",
+					),
+					["number"],
+				);
+
+	if (
+		typeof existing === "number" &&
+		(field(open, [0, "title"]) !== title || field(open, [0, "body"]) !== body)
+	)
+		await json(
+			await githubApi("PATCH", `/pulls/${existing}`, { title, body }),
+			"updating the version pull request",
+		);
+
+	await json(
+		await githubApi("POST", `/pulls/${number}/requested_reviewers`, {
+			reviewers: [owner],
+		}),
+		"requesting review on the version pull request",
+	);
+}
+
+async function openVersionPullRequest({ context, draft }: VersionRun) {
+	const { cwd, graph } = context;
+	const [pkg] = graph.getByName("@ryuugg/forge");
+
+	if (pkg && pkg.version !== previousVersions.get(pkg.id))
+		changelogSection(context, pkg);
+
+	gitText(cwd, "add", "-A");
+	const main = gitText(cwd, "rev-parse", "HEAD");
+	const tree = gitText(cwd, "write-tree");
+
+	const built = await uploadTree(cwd, stagedChanges(cwd));
+	if (built !== tree)
+		throw new Error(
+			`Version Tree Mismatch: GitHub built ${built} where git built ${tree}`,
+		);
+
+	const title = releaseTitle(graph);
+	const head = await branchHead(versionBranch);
+	if (!head || !(await holdsRelease(head, tree, main)))
+		await moveVersionBranch(title, tree, main, head);
+
+	const packageDraft = pkg && draft.getPackageDraft(pkg.id);
+	await upsertVersionPullRequest(
+		title,
+		versionPrBody(
+			bumpRows(graph, draft, (id) => previousVersions.get(id)),
+			packageDraft ? draftNotes(packageDraft) : [],
+		),
+	);
+}
+
 const paper = tegami({
 	generator: changelog,
 	npm: {
@@ -543,29 +847,13 @@ const paper = tegami({
 	},
 	plugins: [
 		github({
-			repo: "ryuudotgg/forge",
+			repo: repoSlug,
 			release: {
 				create({ pkg }) {
 					return { notes: changelogSection(this, pkg) };
 				},
 			},
-			versionPr: {
-				create({ draft, getPreviousVersion }) {
-					const [pkg] = this.graph.getByName("@ryuugg/forge");
-					const packageDraft = pkg && draft.getPackageDraft(pkg.id);
-					return {
-						title: releaseTitle(this.graph),
-						body: versionPrBody(
-							bumpRows(this.graph, draft, getPreviousVersion),
-							packageDraft ? draftNotes(packageDraft) : [],
-						),
-					};
-				},
-				commit({ type }) {
-					if (type === "version-packages")
-						return { title: releaseTitle(this.graph) };
-				},
-			},
+			versionPr: false,
 		}),
 		forge(),
 	],
@@ -590,7 +878,12 @@ if (command === "version" && flags.includes("--dry-run"))
 	});
 else await runCli(paper);
 
-if (command === "version" && !flags.includes("--dry-run") && !applied) {
-	console.error("No Publish Lock: tegami version wrote nothing");
-	process.exitCode = 1;
-}
+if (command === "version" && !flags.includes("--dry-run"))
+	if (!versionRun) {
+		console.error("No Publish Lock: tegami version wrote nothing");
+		process.exitCode = 1;
+	} else if (isCI())
+		await openVersionPullRequest(versionRun).catch((error: unknown) => {
+			console.error(error instanceof Error ? error.message : error);
+			process.exitCode = 1;
+		});

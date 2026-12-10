@@ -157,6 +157,13 @@ function parseMajor(version: string): number | undefined {
 }
 
 function checkCurrentRuntime(): EnvironmentCheck {
+	if (process.platform === "win32")
+		return {
+			ok: false,
+			message:
+				"Forge doesn't support Windows yet, but you can run it inside WSL.",
+		};
+
 	const { id, version } = detectRuntime();
 	const { displayName, minimumMajor } = runtimes[id];
 	const major = parseMajor(version);

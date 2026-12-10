@@ -7,6 +7,8 @@ export interface PackedManifest {
 	readonly name: string;
 	readonly version: string;
 	readonly bin?: string | Readonly<Record<string, string>>;
+	readonly engines?: Readonly<Record<string, string>>;
+	readonly os?: readonly string[];
 	readonly dependencies?: Readonly<Record<string, string>>;
 	readonly devDependencies?: Readonly<Record<string, string>>;
 	readonly peerDependencies?: Readonly<Record<string, string>>;
