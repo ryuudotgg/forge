@@ -122,10 +122,12 @@ const TEMPLATE_PATH = /^packages\/generators\/templates\//;
 const TEST_PATH = /(?:^|\/)(?:tests|fixtures)\/|\.test\.[^/]+$/;
 const TEST_CASE = /^\s*(?:it|test)(?:\.\w+)*\s*[(<`]/;
 
+// Git quotes a header path that holds a quote, a backslash or a control character.
 function headerKind(row: string): LineKind | undefined {
 	const path = row
 		.slice(4)
 		.trim()
+		.replace(/^"(.*)"$/, "$1")
 		.replace(/^[ab]\//, "");
 
 	if (!CODE_FILE.test(path)) return undefined;

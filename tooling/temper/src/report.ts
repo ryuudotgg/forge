@@ -155,6 +155,8 @@ function diffAgainstBase(paths: readonly string[]): string {
 			"diff",
 			"--unified=0",
 			"--no-color",
+			"--src-prefix=a/",
+			"--dst-prefix=b/",
 			diffRange,
 			"--",
 			...paths,
