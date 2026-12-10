@@ -1,3 +1,5 @@
+/// <reference types="node" />
+
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
