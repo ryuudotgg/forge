@@ -41,7 +41,7 @@ jobs:
           --health-retries 10
 
       mysql:
-        image: mysql:26.10@sha256:7b16ec7caa94ca7e92f4c5ec287de69d2e8738db056ceb629022951a6f6d910b
+        image: mysql:26.10@sha256:93c94e990e630c23f5ad4858b2c0484db7679c931b5cde924783c0cdc312223e
         env:
           MYSQL_ROOT_PASSWORD: mysql
         ports:
