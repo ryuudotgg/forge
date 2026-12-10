@@ -1,4 +1,4 @@
-import { basename, resolve } from "node:path";
+import { resolve } from "node:path";
 import { log } from "@clack/prompts";
 import {
 	Apply,
@@ -22,6 +22,7 @@ import {
 	type StarterRelease,
 	State,
 	StateError,
+	sourcePath,
 } from "@ryuugg/core";
 import {
 	backends,
@@ -41,6 +42,10 @@ import {
 	runCliEffect,
 	runCliEffectValue,
 } from "../runtime";
+import {
+	dependencyFingerprint,
+	tracksDependencies,
+} from "../utils/dependencies";
 import { listAnd } from "../utils/list";
 import { refusalMessage } from "../utils/refusal";
 import {
@@ -50,34 +55,12 @@ import {
 } from "./interactive-resolution";
 import { pendingWebAppRenameIssue } from "./web-app-renames";
 
-const DependencySectionsSchema = Schema.fromJsonString(
-	Schema.Struct({
-		dependencies: Schema.optional(Schema.Unknown),
-		devDependencies: Schema.optional(Schema.Unknown),
-		optionalDependencies: Schema.optional(Schema.Unknown),
-		peerDependencies: Schema.optional(Schema.Unknown),
-	}),
-);
-
 function dependencySnapshot(projectRoot: string, paths: ReadonlyArray<string>) {
 	return Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		return yield* Effect.forEach(paths, (path) =>
 			fs.readFileString(resolve(projectRoot, path)).pipe(
-				Effect.map((raw) => {
-					const sections = Schema.decodeUnknownResult(DependencySectionsSchema)(
-						raw,
-					);
-
-					return Result.isSuccess(sections)
-						? JSON.stringify([
-								sections.success.dependencies,
-								sections.success.devDependencies,
-								sections.success.optionalDependencies,
-								sections.success.peerDependencies,
-							])
-						: raw;
-				}),
+				Effect.map((raw) => dependencyFingerprint(path, raw)),
 				Effect.orElseSucceed(() => undefined),
 			),
 		);
@@ -440,13 +423,18 @@ export async function applyInstalledPlan(
 		seed,
 	);
 
-	const packageJsonPaths = [
+	const dependencyPaths = [
 		...plan.writes.map((write) => write.path),
 		...plan.removals,
-	].filter((path) => basename(path) === "package.json");
+	].filter(tracksDependencies);
 
 	const before = await runCliEffectValue(
-		dependencySnapshot(projectRoot, packageJsonPaths),
+		dependencySnapshot(
+			projectRoot,
+			dependencyPaths.map((path) =>
+				sourcePath(path, plan.directoryMoves ?? []),
+			),
+		),
 	);
 
 	const result = await applyLifecyclePlan(
@@ -479,7 +467,7 @@ export async function applyInstalledPlan(
 	);
 
 	const after = await runCliEffectValue(
-		dependencySnapshot(projectRoot, packageJsonPaths),
+		dependencySnapshot(projectRoot, dependencyPaths),
 	);
 
 	const replacedRuntime = announcedRuntime(manifest.config);

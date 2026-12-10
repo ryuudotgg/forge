@@ -452,7 +452,7 @@ describe("apply", () => {
 
 				expect(await pathExists(join(directory, path))).toBe(false);
 				expect(result.dropped).toEqual([
-					{ path, lines: '{ "files": { "includes": ["!**/legacy"] } }\n' },
+					{ path, lines: '{"files":{"includes":["!**/legacy"]}}\n' },
 				]);
 
 				expect(result.declined).toEqual([]);
@@ -3960,13 +3960,13 @@ describe("apply", () => {
 		});
 	});
 
-	it("reports comments in managed JSON surfaces as user modifications", async () => {
-		await withTempDir("apply-json-comment-refusal", async (directory) => {
+	it("merges managed JSON surfaces that carry comments and a byte order mark", async () => {
+		await withTempDir("apply-json-comment-merge", async (directory) => {
 			const base = '{\n\t"tasks": {}\n}\n';
 			const baseHash = await hashContent(base);
 			await writeText(
 				join(directory, "turbo.json"),
-				'{\n\t// user comment\n\t"tasks": {}\n}\n',
+				'\uFEFF{\n\t// user comment\n\t"tasks": {}\n}\n',
 			);
 
 			await Effect.runPromise(
@@ -3992,47 +3992,37 @@ describe("apply", () => {
 
 			const incoming = '{\n\t"tasks": { "build": {} }\n}\n';
 			const incomingHash = await hashContent(incoming);
-			const error = await Effect.runPromise(
-				Effect.flip(
-					Apply.applyPlan(directory, {
-						lockfile: {
-							artifacts: {
-								"project:surface:turboConfig": {
-									base: {
-										hash: incomingHash,
-										mergeKind: "json",
-										semanticsVersion: 1,
-									},
-									definitionIds: ["turbo"],
+			await Effect.runPromise(
+				Apply.applyPlan(directory, {
+					lockfile: {
+						artifacts: {
+							"project:surface:turboConfig": {
+								base: {
 									hash: incomingHash,
-									kind: "surface",
-									path: "turbo.json",
+									mergeKind: "json",
+									semanticsVersion: 1,
 								},
-							},
-						},
-						manifest: { config: {}, installs: [], modules: {} },
-						removals: [],
-						writes: [
-							{
-								artifactId: "project:surface:turboConfig",
-								content: incoming,
+								definitionIds: ["turbo"],
+								hash: incomingHash,
+								kind: "surface",
 								path: "turbo.json",
 							},
-						],
-					}).pipe(Effect.provide(coreLayer)),
-				),
+						},
+					},
+					manifest: { config: {}, installs: [], modules: {} },
+					removals: [],
+					writes: [
+						{
+							artifactId: "project:surface:turboConfig",
+							content: incoming,
+							path: "turbo.json",
+						},
+					],
+				}).pipe(Effect.provide(coreLayer)),
 			);
 
-			expect(error).toMatchObject({
-				message: "Managed File Modified",
-				path: "turbo.json",
-			});
-
-			if (!(error instanceof ApplyError))
-				throw new Error("Expected ApplyError");
-
-			expect(formatApplyError(error)).toBe(
-				"Forge cannot safely update these files:\nturbo.json was modified after Forge last managed it.\nRun again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours.",
+			expect(await readFile(join(directory, "turbo.json"), "utf-8")).toBe(
+				'\uFEFF{\n\t// user comment\n\t"tasks": { "build": {} }\n}\n',
 			);
 		});
 	});
@@ -4409,7 +4399,7 @@ describe("apply", () => {
 		);
 	});
 
-	it("resolves JSONC parse refusals according to policy", async () => {
+	it("refuses unreadable managed JSON and resolves it by policy", async () => {
 		const resolve = async (policy: "accept-forge" | "keep-user") => {
 			await withTempDir(
 				`apply-jsonc-resolution-${policy}`,
@@ -4418,7 +4408,7 @@ describe("apply", () => {
 					const base = '{\n\t"tasks": {}\n}\n';
 					const baseHash = await hashContent(base);
 
-					const user = '{\n\t// user comment\n\t"tasks": {}\n}\n';
+					const user = '{\n\t"tasks": {},,\n}\n';
 					const incoming = '{\n\t"tasks": { "build": {} }\n}\n';
 					const incomingHash = await hashContent(incoming);
 					await writeText(join(directory, "turbo.json"), user);
@@ -4515,6 +4505,51 @@ describe("apply", () => {
 
 		await resolve("keep-user");
 		await resolve("accept-forge");
+	});
+
+	it("says unreadable managed JSON could not be read, never that it was modified", async () => {
+		await withTempDir("apply-json-unreadable", async (directory) => {
+			const artifactId = "project:surface:turboConfig";
+			const base = '{\n\t"tasks": {}\n}\n';
+			const baseHash = await hashContent(base);
+			const incoming = '{\n\t"tasks": { "build": {} }\n}\n';
+			const incomingHash = await hashContent(incoming);
+			const artifact = (hash: string): LockfileArtifact => ({
+				base: { hash, mergeKind: "json", semanticsVersion: 1 },
+				definitionIds: ["turbo"],
+				hash,
+				kind: "surface",
+				path: "turbo.json",
+			});
+
+			await writeText(join(directory, "turbo.json"), '{\n\t"tasks": {\n');
+			await Effect.runPromise(
+				Effect.gen(function* () {
+					yield* State.writeBase(directory, baseHash, base);
+					yield* State.writeLockfile(directory, {
+						artifacts: { [artifactId]: artifact(baseHash) },
+					});
+				}).pipe(Effect.provide(coreLayer)),
+			);
+
+			const error = await Effect.runPromise(
+				Effect.flip(
+					Apply.applyPlan(directory, {
+						lockfile: { artifacts: { [artifactId]: artifact(incomingHash) } },
+						manifest: { config: {}, installs: [], modules: {} },
+						removals: [],
+						writes: [{ artifactId, content: incoming, path: "turbo.json" }],
+					}).pipe(Effect.provide(coreLayer)),
+				),
+			);
+
+			if (!(error instanceof ApplyError))
+				throw new Error("Expected ApplyError");
+
+			expect(formatApplyError(error)).toBe(
+				"Forge cannot safely update these files:\nturbo.json could not be read as JSON.\nRun again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours.",
+			);
+		});
 	});
 
 	it("refuses to remove a modified managed file", async () => {

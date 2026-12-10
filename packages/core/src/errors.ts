@@ -683,6 +683,7 @@ export const ApplyRefusalReason = Schema.Literals([
 	"move-source-missing",
 	"move-destination-exists",
 	"managed-file-modified",
+	"managed-file-unreadable",
 	"managed-base-damaged",
 	"unmanaged-file-exists",
 ]);
@@ -698,6 +699,7 @@ const ApplyErrorReason = Schema.Literals([
 	"file-read-failed",
 	"json-parse-failed",
 	"managed-file-modified",
+	"managed-file-unreadable",
 	"managed-base-damaged",
 	"managed-base-read-failed",
 	"resolution-label-unknown",
@@ -773,6 +775,7 @@ const applyRequiredFields = {
 	"file-read-failed": [],
 	"json-parse-failed": [],
 	"managed-file-modified": [],
+	"managed-file-unreadable": [],
 	"managed-base-damaged": [],
 	"managed-base-read-failed": [],
 	"resolution-label-unknown": ["detail"],
@@ -827,6 +830,7 @@ const applyMessages = {
 	"file-read-failed": () => "File Read Failed",
 	"json-parse-failed": () => "Managed JSON Parse Failed",
 	"managed-file-modified": () => "Managed File Modified",
+	"managed-file-unreadable": () => "Managed File Unreadable",
 	"managed-base-damaged": () => "Managed Base Damaged",
 	"managed-base-read-failed": (error: ApplyError) =>
 		`Managed Base Read Failed: ${error.path}`,

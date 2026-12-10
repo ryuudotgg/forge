@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, rm } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Layer, PlatformError, Schema } from "effect";
@@ -15,7 +15,7 @@ import {
 	type ResolutionPolicy,
 	State,
 } from "../src/index";
-import { hashContent, withTempDir, writeText } from "./harness";
+import { hashContent, readJson, withTempDir, writeText } from "./harness";
 
 const nodeLayer = NodeServices.layer;
 const coreLayer = Layer.mergeAll(
@@ -928,7 +928,7 @@ describe("apply edge coverage", () => {
 			).rejects.toThrow();
 
 			expect(await readFile(join(directory, residuePath), "utf-8")).toBe(
-				'{ "user": "kept" }\n',
+				'{"user":"kept"}\n',
 			);
 
 			expect(await readFile(join(directory, envPath), "utf-8")).toBe(
@@ -943,7 +943,7 @@ describe("apply edge coverage", () => {
 			await withTempDir(`apply-removal-parse-${mode}`, async (directory) => {
 				const path = "surface.json";
 				const base = mode === "base" ? "[]\n" : "{}\n";
-				const current = mode === "base" ? "{}\n" : "// user comment\n{}\n";
+				const current = mode === "base" ? "{}\n" : '{ "user": \n';
 				const hash = await hashContent(base);
 				await writeText(join(directory, path), current);
 				await Effect.runPromise(
@@ -971,7 +971,7 @@ describe("apply edge coverage", () => {
 					});
 				else
 					expect(error).toMatchObject({
-						message: "Managed File Modified",
+						message: "Managed File Unreadable",
 						path,
 					});
 			});
@@ -1535,10 +1535,10 @@ describe("apply edge coverage", () => {
 			await writeText(path, "existing\n");
 			const failingLayer = applyLayerWithFileSystem((fileSystem) => ({
 				...fileSystem,
-				readFileString: (target, encoding) =>
+				readFile: (target) =>
 					target === path
-						? systemFailure("readFileString", target)
-						: fileSystem.readFileString(target, encoding),
+						? systemFailure("readFile", target)
+						: fileSystem.readFile(target),
 			}));
 
 			const error = await Effect.runPromise(
@@ -1718,6 +1718,126 @@ describe("apply edge coverage", () => {
 			expect(
 				await readFile(join(directory, ".forge/lock.json"), "utf-8"),
 			).toContain('"artifacts": {}');
+		});
+	});
+
+	describe("json merges keep the project's bytes", () => {
+		const bom = String.fromCodePoint(0xfeff);
+		const path = "surface.json";
+
+		const seed = async (directory: string, base: string, current: string) => {
+			const hash = await hashContent(base);
+			await writeText(join(directory, path), current);
+			await Effect.runPromise(
+				Effect.gen(function* () {
+					yield* State.writeBase(directory, hash, base);
+					yield* State.writeLockfile(directory, {
+						artifacts: { surface: surfaceArtifact(path, hash, "json") },
+					});
+				}).pipe(Effect.provide(coreLayer)),
+			);
+		};
+
+		const update = async (directory: string, incoming: string) =>
+			Effect.runPromise(
+				Apply.applyPlan(directory, {
+					...emptyPlan([{ artifactId: "surface", content: incoming, path }]),
+					lockfile: {
+						artifacts: {
+							surface: surfaceArtifact(
+								path,
+								await hashContent(incoming),
+								"json",
+							),
+						},
+					},
+				}).pipe(Effect.provide(coreLayer)),
+			);
+
+		it("leaves the file and its lock hash alone when the merge changes no value", async () => {
+			await withTempDir("apply-json-noop", async (directory) => {
+				const base = '{ "b": 1, "a": 2 }\n';
+				const current = '{\n    "a": 2,\n    "b": 1\n}\n';
+				const incoming = '{"a":2,"b":1}\n';
+				await seed(directory, base, current);
+
+				const file = join(directory, path);
+				const inode = (await stat(file)).ino;
+				const before = await readJson(join(directory, ".forge/lock.json"));
+				await update(directory, incoming);
+
+				expect(await readFile(file, "utf-8")).toBe(current);
+				expect((await stat(file)).ino).toBe(inode);
+
+				const after = await readJson(join(directory, ".forge/lock.json"));
+				const incomingHash = await hashContent(incoming);
+				expect(after).toMatchObject({
+					artifacts: {
+						surface: {
+							base: { hash: incomingHash },
+							hash: await hashContent(base),
+						},
+					},
+				});
+
+				expect(after).not.toEqual(before);
+				expect(
+					await readFile(
+						join(directory, ".forge/bases", incomingHash),
+						"utf-8",
+					),
+				).toBe(incoming);
+			});
+		});
+
+		it("keeps a byte order mark when Forge rewrites an otherwise unedited file", async () => {
+			await withTempDir("apply-json-bom-render", async (directory) => {
+				const base = '{"tasks":{}}\n';
+				await seed(directory, base, `${bom}${base}`);
+				await update(directory, '{ "tasks": {} }\n');
+
+				expect(await readFile(join(directory, path), "utf-8")).toBe(
+					`${bom}{ "tasks": {} }\n`,
+				);
+			});
+		});
+
+		it("keeps the byte order mark and comments on removal residue", async () => {
+			await withTempDir("apply-json-bom-residue", async (directory) => {
+				await seed(
+					directory,
+					'{"managed":true}\n',
+					`${bom}{"managed":true,"user":"kept"}\n`,
+				);
+
+				await Effect.runPromise(
+					Apply.applyPlan(directory, { ...emptyPlan(), removals: [path] }).pipe(
+						Effect.provide(coreLayer),
+					),
+				);
+
+				expect(await readFile(join(directory, path), "utf-8")).toBe(
+					`${bom}{"user":"kept"}\n`,
+				);
+			});
+
+			await withTempDir("apply-json-comment-residue", async (directory) => {
+				await seed(
+					directory,
+					'{"managed":true}\n',
+					'{\n  // why\n  "managed": true\n}\n',
+				);
+
+				await Effect.runPromise(
+					Apply.applyPlan(directory, { ...emptyPlan(), removals: [path] }).pipe(
+						Effect.provide(coreLayer),
+					),
+				);
+
+				expect(await readFile(join(directory, path), "utf-8")).toBe(
+					"{\n  // why\n}\n",
+				);
+			});
 		});
 	});
 });

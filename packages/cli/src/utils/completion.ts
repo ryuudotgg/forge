@@ -11,8 +11,11 @@ export function completionLine(
 	applied: { readonly dependenciesChanged: boolean },
 	packageManager: PackageManager,
 ) {
-	if (!applied.dependenciesChanged) return done;
+	return applied.dependenciesChanged
+		? `${done} ${installLine(packageManager)}`
+		: done;
+}
 
-	const install = packageManagerCommand(packageManager);
-	return `${done} Run "${install} install" to update your dependencies.`;
+export function installLine(packageManager: PackageManager) {
+	return `Run "${packageManagerCommand(packageManager)} install" to update your dependencies.`;
 }

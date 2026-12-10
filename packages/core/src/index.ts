@@ -217,6 +217,7 @@ export {
 	mergeJson,
 	threeWayMergeJson,
 } from "./merge/json";
+export { parseJsonDocument } from "./merge/json-document";
 export type { LineMergeConflict, LineMergeResult } from "./merge/lines";
 export {
 	appendLines,
@@ -243,7 +244,7 @@ export type {
 } from "./planner";
 export { Planner } from "./planner";
 export type { DirectoryMove } from "./relocation";
-export { moveModules } from "./relocation";
+export { moveModules, sourcePath } from "./relocation";
 export type {
 	ModuleBucketTarget,
 	ProjectBucketTarget,

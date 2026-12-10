@@ -77,3 +77,22 @@ export function sortPackageJson(
 
 	return sorted;
 }
+
+const DEPENDENCY_KEYS = [
+	"dependencies",
+	"devDependencies",
+	"optionalDependencies",
+	"peerDependencies",
+];
+
+export function sortDependencyBlocks(
+	json: Record<string, unknown>,
+): Record<string, unknown> {
+	const sorted = { ...json };
+	for (const key of DEPENDENCY_KEYS) {
+		const block = sorted[key];
+		if (isRecord(block)) sorted[key] = sortObjectKeys(block);
+	}
+
+	return sorted;
+}
