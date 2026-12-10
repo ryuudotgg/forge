@@ -11,6 +11,7 @@ import { loadAddonDefinition, loadDefinitionRegistry } from "../src";
 import { nextjsFramework } from "../src/frameworks/nextjs";
 import { reactRouterFramework } from "../src/frameworks/react-router";
 import { tanstackStartFramework } from "../src/frameworks/tanstack-start";
+import { recordsUnstyledUi } from "../src/ui/web";
 import { plannedProject } from "./planner-harness";
 
 const { addon } = loadAddonDefinition("ui");
@@ -165,6 +166,19 @@ const baseConfig: ForgeConfig = {
 };
 
 describe("ui addon", () => {
+	it("flags a ui install only when the config has no ui package", () => {
+		const ui = [{ definitionId: "ui" }];
+
+		expect(recordsUnstyledUi({ web: "nextjs" }, ui)).toBe(true);
+		expect(recordsUnstyledUi({ style: "tailwind", web: "nextjs" }, ui)).toBe(
+			false,
+		);
+
+		expect(
+			recordsUnstyledUi({ web: "nextjs" }, [{ definitionId: "root" }]),
+		).toBe(false);
+	});
+
 	it("activates for a web framework styled with Tailwind", () => {
 		expect(addon.when({ style: "tailwind", web: "nextjs" })).toBe(true);
 		expect(addon.when({ style: "tailwind", web: "react-router" })).toBe(true);
