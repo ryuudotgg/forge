@@ -9,7 +9,9 @@ import {
 	metricPct,
 	type PackageReport,
 	parseAddedLines,
+	parseTestDelta,
 	render,
+	type TestDelta,
 	toRanges,
 } from "./tempering.ts";
 
@@ -145,21 +147,34 @@ const diffRange = ciBase
 	? `origin/${ciBase}...HEAD`
 	: git(["merge-base", "origin/main", "HEAD"], root).trim();
 
-const diff = git(
-	[
-		"-c",
-		"core.quotePath=false",
-		"diff",
-		"--unified=0",
-		"--no-color",
-		diffRange,
-		"--",
-		...sourceDirs,
-	],
-	root,
-);
+function diffAgainstBase(paths: readonly string[]): string {
+	return git(
+		[
+			"-c",
+			"core.quotePath=false",
+			"diff",
+			"--unified=0",
+			"--no-color",
+			diffRange,
+			"--",
+			...paths,
+		],
+		root,
+	);
+}
 
-const added = parseAddedLines(diff);
+function testDelta(): TestDelta | undefined {
+	try {
+		return parseTestDelta(
+			diffAgainstBase([".", ":(exclude)tests/scenarios/snapshots"]),
+		);
+	} catch (error) {
+		console.warn(`Proof Load Not Weighed: ${String(error)}`);
+		return undefined;
+	}
+}
+
+const added = parseAddedLines(diffAgainstBase(sourceDirs));
 
 const reports: PackageReport[] = [];
 const brittleRefs: string[] = [];
@@ -208,7 +223,7 @@ for (const [name, directory] of Object.entries(PACKAGES)) {
 	}
 }
 
-const body = render(reports, tempered, brittle, brittleRefs);
+const body = render(reports, tempered, brittle, brittleRefs, testDelta());
 if (process.env.GITHUB_STEP_SUMMARY)
 	appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${body}\n`);
 

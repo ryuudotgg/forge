@@ -165,10 +165,24 @@ package's temper and the _fresh steel_ number: how much of the PR's changed
 lines are covered. The comment updates in place on new pushes. It is
 narration, and no check reads it.
 
+The comment ends with the _proof load_: the test cases and test lines the PR
+adds and removes, against the source lines it adds and removes. Only code
+files count (`.ts`, `.tsx`, `.js`, `.jsx` and their module variants), and every
+changed line in one counts, blank lines and comments included. A code file
+under a `tests/` or `fixtures/` folder, or named `*.test.*`, is test, so the
+scenario utilities and the smoke scripts are test. Every other code file is
+source, including the templates under `packages/generators/templates` and the
+test files they scaffold. Lockfile snapshots, docs and workflows are not code,
+so they count as neither. A test case is a changed line that opens an `it` or
+`test` call, which makes the case count an estimate: an `it.each` table counts
+once, and an edit to the line that opens a case counts as one added and one
+removed.
+
 To reproduce locally, run `pnpm test:coverage` and then
-`node tooling/temper/report.ts`; it prints the same report to stdout,
+`node tooling/temper/src/report.ts`; it prints the same report to stdout,
 including uncommitted changes (diffed against the merge base with
-`origin/main`).
+`origin/main`). Stage a new file first, because the diff leaves untracked
+files out.
 
 ## Change files
 
