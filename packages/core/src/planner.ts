@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import { Context, Effect, Layer, Result } from "effect";
 import type {
 	AdapterDefinition,
@@ -8,6 +9,7 @@ import type {
 	EnsureModuleContribution,
 	FileUpdate,
 	ModuleTarget,
+	PlannedProject,
 	PlannedStarterGroup,
 	ResolvedModuleTarget,
 	SlotPath,
@@ -148,6 +150,9 @@ export function retargetAdoptedContribution(
 					}
 				: contribution;
 
+		case "DerivedTextFileContribution":
+			return contribution;
+
 		case "LeafTextFileContribution":
 			return {
 				...contribution,
@@ -263,6 +268,7 @@ function contributionTargets(
 ): ReadonlyArray<TargetRef> {
 	switch (contribution._tag) {
 		case "EnsureModuleContribution":
+		case "DerivedTextFileContribution":
 			return [];
 
 		case "LeafTextFileContribution":
@@ -499,7 +505,7 @@ interface RenderPlanningPhaseContract {
 	readonly result: RenderPlanningPhaseResult;
 }
 
-type RenderPlanningPhaseError = PlannerError | RendererError;
+type RenderPlanningPhaseError = GeneratorError | PlannerError | RendererError;
 
 function collectDependencyNames<ConfigValue>(
 	inputs: ReadonlyArray<SurfaceRenderContribution>,
@@ -1448,6 +1454,79 @@ const makePlanner = Effect.gen(function* () {
 		);
 	});
 
+	const collectDerivedFiles = Effect.fn("Planner.collectDerivedFiles")(
+		function* (
+			evaluated: EvaluationPhaseContract["evaluated"],
+			modules: ReadonlyArray<ManagedModuleRecord>,
+			moduleIdsByKey: ReadonlyMap<string, ModuleId>,
+			renderedSurfaces: ReadonlyArray<RenderedArtifact>,
+			leafFiles: ReadonlyArray<TargetedLeafFile>,
+		) {
+			const keysById = new Map(
+				[...moduleIdsByKey].map(([key, id]) => [id, key]),
+			);
+
+			const project: PlannedProject = {
+				files: new Map(
+					[...renderedSurfaces, ...leafFiles].map((file) => [
+						String(file.path),
+						file.content,
+					]),
+				),
+				modules: modules.map((module) => {
+					const key = keysById.get(module.id);
+					return {
+						config: module.config,
+						root: module.root,
+						...(key === undefined ? {} : { key }),
+					};
+				}),
+			};
+
+			const canonical = (path: string) =>
+				posix.normalize(path).replace(/\/+$/, "");
+
+			const claimed = new Set(
+				[...project.files.keys()].map((path) => canonical(path)),
+			);
+
+			const derived = new Map<string, TargetedLeafFile>();
+			for (const entry of evaluated)
+				for (const contribution of entry.contributions) {
+					if (contribution._tag !== "DerivedTextFileContribution") continue;
+
+					const path = canonical(contribution.path);
+					const content = yield* contribution.render(project);
+					const existing = derived.get(path);
+					if (
+						existing !== undefined &&
+						existing.generators.includes(entry.definitionId) &&
+						existing.content === content &&
+						existing.update === contribution.update
+					)
+						continue;
+
+					if (claimed.has(path) || existing !== undefined)
+						return yield* new PlannerError({
+							path,
+							reason: "leaf-file-conflict",
+						});
+
+					derived.set(path, {
+						bucket: { kind: "project" },
+						content,
+						generators: [entry.definitionId],
+						path: filePath(path),
+						...(contribution.update === undefined
+							? {}
+							: { update: contribution.update }),
+					});
+				}
+
+			return [...derived.values()];
+		},
+	);
+
 	const buildManifest = Effect.fn("Planner.buildManifest")(function* (
 		config: Record<string, unknown>,
 		installs: ReadonlyArray<InstallRecord>,
@@ -2004,15 +2083,27 @@ const makePlanner = Effect.gen(function* () {
 				),
 			);
 
-		const leafFiles: RenderPlanningPhaseContract["result"]["leafFiles"] =
-			ordered(
-				yield* collectLeafFiles(
+		const collectedLeafFiles = ordered(
+			yield* collectLeafFiles(
+				allEvaluated,
+				modules,
+				allModuleIdsByKey,
+				selectedTargets,
+			),
+		);
+
+		const leafFiles: RenderPlanningPhaseContract["result"]["leafFiles"] = [
+			...collectedLeafFiles,
+			...ordered(
+				yield* collectDerivedFiles(
 					allEvaluated,
 					modules,
 					allModuleIdsByKey,
-					selectedTargets,
+					renderedSurfaces,
+					collectedLeafFiles,
 				),
-			);
+			),
+		];
 
 		const writes: RenderPlanningPhaseContract["result"]["writes"] =
 			yield* buildWrites(modules, renderedSurfaces, leafFiles);

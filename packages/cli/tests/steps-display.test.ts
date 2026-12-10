@@ -4,7 +4,8 @@ import { version } from "../package.json" with { type: "json" };
 import introStep from "../src/steps/intro";
 import outroStep from "../src/steps/outro";
 import summaryStep from "../src/steps/summary";
-import { SKIP } from "../src/steps/types";
+import { type PartialConfig, SKIP } from "../src/steps/types";
+import { listAnd } from "../src/utils/list";
 import { webAppLabels } from "../src/utils/web-apps";
 
 const promptMocks = vi.hoisted(() => ({
@@ -222,8 +223,59 @@ describe("intro step", () => {
 });
 
 describe("outro step", () => {
-	it("celebrates the forged project when interactive", async () => {
-		await outroStep.execute({}, true);
+	const reference: PartialConfig = {
+		name: "acme",
+		orm: "drizzle",
+		packageManager: "pnpm",
+		path: "./acme",
+		slug: "acme",
+	};
+
+	const quoted = (dependenciesInstalled: boolean) =>
+		generators
+			.firstCommands(reference, { dependenciesInstalled })
+			.map(({ command }) => `"${command}"`);
+
+	it("quotes the README's first commands, install included, when dependencies were not installed", async () => {
+		await expect(outroStep.execute(reference, false)).resolves.toBe(SKIP);
+
+		expect(quoted(false)).toEqual([
+			'"pnpm install"',
+			'"pnpm --filter @acme/db run push"',
+			'"pnpm dev"',
+		]);
+
+		expect(promptMocks.outro).not.toHaveBeenCalled();
+		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
+			`We created acme in ./acme. Run "cd ./acme", then ${listAnd.format(quoted(false))}, in that order. README.md explains each one.`,
+		);
+	});
+
+	it("leaves the install out once create installed the dependencies", async () => {
+		await outroStep.execute(
+			{ ...reference, dependenciesInstalled: true },
+			false,
+		);
+
+		expect(quoted(true)).toEqual([
+			'"pnpm --filter @acme/db run push"',
+			'"pnpm dev"',
+		]);
+
+		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
+			`We created acme in ./acme. Run "cd ./acme", then ${listAnd.format(quoted(true))}, in that order. README.md explains each one.`,
+		);
+	});
+
+	it("prints the same commands before celebrating in the wizard", async () => {
+		await outroStep.execute(
+			{ ...reference, dependenciesInstalled: true },
+			true,
+		);
+
+		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
+			`Run "cd ./acme", then ${listAnd.format(quoted(true))}, in that order. README.md explains each one.`,
+		);
 
 		expect(promptMocks.outro).toHaveBeenCalledTimes(1);
 
@@ -234,30 +286,14 @@ describe("outro step", () => {
 		);
 	});
 
-	it("names the project path when non-interactive", async () => {
-		await expect(
-			outroStep.execute({ name: "acme", path: "./acme" }, false),
-		).resolves.toBe(SKIP);
-
-		expect(promptMocks.outro).not.toHaveBeenCalled();
-		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
-			"We created acme in ./acme.",
-		);
-	});
-
-	it("names the next commands when dependencies were not installed", async () => {
+	it("quotes a project path with spaces and the chosen package manager", async () => {
 		await outroStep.execute(
-			{
-				installDeps: false,
-				name: "acme",
-				packageManager: "Bun",
-				path: "./my acme",
-			},
+			{ name: "tiny", packageManager: "Bun", path: "./my tiny", slug: "tiny" },
 			false,
 		);
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
-			`We created acme in ./my acme. Run "cd "./my acme"", then "bun install" to install its dependencies.`,
+			`We created tiny in ./my tiny. Run "cd "./my tiny"", then "bun install" and "bun run dev", in that order. README.md explains each one.`,
 		);
 	});
 });

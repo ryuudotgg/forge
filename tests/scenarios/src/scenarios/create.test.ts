@@ -71,7 +71,7 @@ describe("create", () => {
 			});
 
 			expect(result.stdout).toContain(
-				'We created acme in ./project. Run "cd ./project", then "pnpm install" to install its dependencies.',
+				'We created acme in ./project. Run "cd ./project", then "pnpm install" and "pnpm dev", in that order. README.md explains each one.',
 			);
 		});
 	}, 120_000);

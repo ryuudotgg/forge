@@ -199,5 +199,11 @@ export {
 export { default as bun } from "./workspace/bun";
 export { probeWorkspaceCommandVersions } from "./workspace/command-versions";
 export { default as pnpm } from "./workspace/pnpm";
+export {
+	emptyVariables,
+	type FirstCommand,
+	type FirstCommandKind,
+	firstCommands,
+} from "./workspace/readme";
 export { default as root } from "./workspace/root";
 export { default as yarn } from "./workspace/yarn";

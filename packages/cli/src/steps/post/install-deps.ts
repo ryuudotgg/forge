@@ -42,10 +42,15 @@ async function runInstall(
 			`The ${pm} install didn't finish, so run it yourself inside the project when you're ready.`,
 		);
 
-		return;
+		return false;
 	}
 
 	s.stop("We've installed your dependencies!");
+	return true;
+}
+
+function installed(succeeded: boolean) {
+	return succeeded ? { dependenciesInstalled: true } : SKIP;
 }
 
 const installDepsStep = defineStep({
@@ -62,10 +67,7 @@ const installDepsStep = defineStep({
 		const pm = config.packageManager ?? "pnpm";
 		const cmd = packageManagerCommand(pm);
 		const dir = String(config.path);
-		if (!interactive) {
-			await runInstall(pm, cmd, dir);
-			return SKIP;
-		}
+		if (!interactive) return installed(await runInstall(pm, cmd, dir));
 
 		const shouldInstall = await confirm({
 			message: `Do you want to install dependencies with ${pm}?`,
@@ -76,7 +78,7 @@ const installDepsStep = defineStep({
 		if (isCancel(shouldInstall)) cancel();
 		if (!shouldInstall) return SKIP;
 
-		await runInstall(pm, cmd, dir);
+		return installed(await runInstall(pm, cmd, dir));
 	},
 });
 

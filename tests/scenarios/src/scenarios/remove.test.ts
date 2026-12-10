@@ -597,10 +597,8 @@ describe("remove", () => {
 			const webOriginal = await readFile(webLayout, "utf-8");
 			await appendFile(adminLayout, "// admin edit\n");
 			await appendFile(webLayout, "// web edit\n");
-			const survivorsBefore = await treeHashes(
-				workspace.projectRoot,
-				"apps/admin",
-			);
+			const { "README.md": _readmeBefore, ...survivorsBefore } =
+				await treeHashes(workspace.projectRoot, "apps/admin");
 
 			await runForge(
 				workspace.projectRoot,
@@ -613,9 +611,15 @@ describe("remove", () => {
 				`${webOriginal}// web edit\n`,
 			);
 
-			expect(await treeHashes(workspace.projectRoot, "apps/admin")).toEqual(
-				survivorsBefore,
+			const { "README.md": _readmeAfter, ...survivorsAfter } = await treeHashes(
+				workspace.projectRoot,
+				"apps/admin",
 			);
+
+			expect(survivorsAfter).toEqual(survivorsBefore);
+			expect(
+				await readFile(join(workspace.projectRoot, "README.md"), "utf-8"),
+			).not.toContain("apps/admin");
 		});
 	}, 120_000);
 

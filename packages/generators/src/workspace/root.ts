@@ -21,6 +21,7 @@ import {
 } from "../registry/frameworks-in-play";
 import type { FirstPartyAddonMetadata } from "../registry/types";
 import { packageOverrides } from "./overrides";
+import { readmeFile } from "./readme";
 
 const root = defineAddon<ForgeConfig, "root">({
 	id: "root",
@@ -168,6 +169,7 @@ function buildContributions(
 			},
 		}),
 		leafTextFile(projectTarget(), ".nvmrc", `v${nodeVersion}\n`),
+		readmeFile(config, frameworks),
 	];
 }
 

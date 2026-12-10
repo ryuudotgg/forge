@@ -35,6 +35,7 @@ it("marks only starter content and preserves the write-once paths", async () => 
 	).toEqual(["apps/web/src/routeTree.gen.ts", "packages/email/src/custom.ts"]);
 
 	const starterPaths = [
+		"README.md",
 		"apps/site/app/page.tsx",
 		"apps/web/public/favicon.svg",
 		"apps/site/app/icon.svg",
