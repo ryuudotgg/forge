@@ -727,6 +727,40 @@ describe("add command", () => {
 		);
 	});
 
+	it("adds oRPC to a host that records only its tRPC slot", async () => {
+		const host: DiscoveredModule = {
+			framework: "hono",
+			id: "hono-host",
+			packageName: "@acme/server",
+			root: "apps/server",
+			slots: { trpc: "src/routes/trpc.ts" },
+			template: { id: "hono/base", version: 1 },
+			type: "app",
+		};
+
+		lifecycleMocks.loadManagedProject.mockResolvedValue(
+			managedProject({
+				config: { slug: "acme", backend: "hono", web: "tanstack-router" },
+				modules: [host],
+			}),
+		);
+
+		await runAdd("orpc", {});
+
+		expect(promptMocks.logError).not.toHaveBeenCalled();
+		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
+			".",
+			{ slug: "acme", backend: "hono", web: "tanstack-router", rpc: "orpc" },
+			[
+				{
+					definitionId: "orpc",
+					targets: [{ kind: "module", moduleId: host.id }],
+				},
+			],
+			undefined,
+		);
+	});
+
 	it("searches the curated addon catalog when called without an id", async () => {
 		lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
 		promptMocks.text.mockResolvedValue("tailwind");

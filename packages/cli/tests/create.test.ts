@@ -384,6 +384,25 @@ describe("create command", () => {
 		});
 	});
 
+	it("keeps a UI library when the web platform supplies the framework", async () => {
+		await withTempDir("create-ui-library-default-web", async (directory) => {
+			const configPath = join(directory, "forge.config.json");
+			await writeFile(
+				configPath,
+				JSON.stringify({
+					platforms: ["web"],
+					style: "tailwind",
+					uiLibrary: "radix",
+				}),
+			);
+
+			await runCreate({ config: configPath });
+
+			expect(promptMocks.logError).not.toHaveBeenCalled();
+			expect(orchestratorMocks.orchestrate).toHaveBeenCalledTimes(1);
+		});
+	});
+
 	it("refuses a UI library without a style", async () => {
 		await withTempDir("create-ui-library", async (directory) => {
 			const configPath = join(directory, "forge.config.json");

@@ -61,6 +61,8 @@ export function apiHostFramework(config: ForgeConfig): string | undefined {
 		: config.backend;
 }
 
+const apiSlots = ["api", "trpc", "orpc", "auth"] as const;
+
 export function isApiHostModule(
 	config: ForgeConfig,
 	module: AppConfig | PackageConfig,
@@ -68,7 +70,7 @@ export function isApiHostModule(
 	return (
 		module.type === "app" &&
 		module.framework === apiHostFramework(config) &&
-		module.slots.api !== undefined
+		apiSlots.some((slot) => module.slots[slot] !== undefined)
 	);
 }
 
