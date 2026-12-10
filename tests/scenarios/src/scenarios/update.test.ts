@@ -1,6 +1,7 @@
 import { appendFile, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { createAdoptedProject } from "../utils/adopted";
 import {
 	createProject,
 	pathExists,
@@ -342,6 +343,32 @@ describe("update", () => {
 			);
 
 			expect(result.stdout + result.stderr).not.toContain("FiberFailure");
+		});
+	}, 240_000);
+
+	it("keeps a project adopted by a pre-release build working", async () => {
+		await withScenarioWorkspace("update-adopted", async (workspace) => {
+			await createAdoptedProject(workspace);
+
+			const manifestPath = join(workspace.projectRoot, ".forge/manifest.json");
+			expect(await readFile(manifestPath, "utf-8")).toContain('"versions"');
+
+			const run = async (args: string[]) => {
+				const result = await tryRunForge(workspace.projectRoot, args, {
+					workspaceRoot: workspace.workspaceRoot,
+				});
+
+				expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+				return await readFile(manifestPath, "utf-8");
+			};
+
+			expect(
+				await run(["update", "--keep-user", "--no-install"]),
+			).not.toContain('"versions"');
+
+			expect(await run(["add", "vitest", "--no-install"])).toContain(
+				'"definitionId": "vitest"',
+			);
 		});
 	}, 240_000);
 });

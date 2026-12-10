@@ -279,17 +279,13 @@ export const options = {
 
 	"dry-run": {
 		type: "boolean",
-		description: "Preview adoption without writing files.",
-	},
-
-	reconcile: {
-		type: "boolean",
-		description: "Reconcile the project immediately after adoption.",
+		description: "Preview the change without writing files.",
 	},
 
 	yes: {
 		type: "boolean",
-		description: "Accept detected defaults and proposed module mappings.",
+		description:
+			"Don't ask which web app you mean, and stop when Forge needs a name.",
 	},
 } as const satisfies Record<string, CLIOption>;
 
@@ -331,15 +327,8 @@ export const sections: CLISection[] = [
 		keys: ["kind", "json"],
 	},
 	{
-		title: "forge init options",
-		keys: ["dry-run", "reconcile", "yes"],
-	},
-	{
 		title: "forge add/remove/update options",
 		keys: ["keep-user", "accept-forge", "yes"],
-		descriptions: {
-			yes: "Don't ask which web app you mean, and stop when Forge needs a name.",
-		},
 	},
 	{
 		title: "forge add <framework> options",

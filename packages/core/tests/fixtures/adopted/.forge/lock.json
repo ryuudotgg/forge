@@ -1,0 +1,584 @@
+{
+  "artifacts": {
+    "module:bpioc:file:forge.json": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "f0be674f219c8c9e1b66044d763be8837e836c7a8b8942811954280ddf25a3d2",
+      "kind": "file",
+      "path": "apps/web/forge.json"
+    },
+    "module:ucgfp:file:forge.json": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "d1fe63da3d3603bf74e9146fc7c1904cb161cc1f846935748652492c02adcbb0",
+      "kind": "file",
+      "path": "packages/ui/forge.json"
+    },
+    "module:rzcuc:file:forge.json": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "4d032d54397fa5eb429269c58be800bd68f4a3dd5fb605c9a103c1126d68542c",
+      "kind": "file",
+      "path": "sites/admin/forge.json"
+    },
+    "project:surface:gitattributes": {
+      "base": {
+        "hash": "7a717291cd7bf2dc62e4ce7d11081db55696e5772a702381b3a8691f70859999",
+        "mergeKind": "lines",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "root"
+      ],
+      "hash": "7a717291cd7bf2dc62e4ce7d11081db55696e5772a702381b3a8691f70859999",
+      "kind": "surface",
+      "path": ".gitattributes"
+    },
+    "project:surface:rootPackageJson": {
+      "base": {
+        "hash": "4adbfe0879674ddf089e3c5e8dc1abd73f07697485aca5054145ecf2355a9e6a",
+        "mergeKind": "json",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "root"
+      ],
+      "hash": "4adbfe0879674ddf089e3c5e8dc1abd73f07697485aca5054145ecf2355a9e6a",
+      "kind": "surface",
+      "path": "package.json"
+    },
+    "project:surface:workspaceConfig": {
+      "base": {
+        "hash": "417b8ba71b438a836e48978a8b13286ef717bf887ff150500210c7084c79f1cb",
+        "mergeKind": "json",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "root"
+      ],
+      "hash": "417b8ba71b438a836e48978a8b13286ef717bf887ff150500210c7084c79f1cb",
+      "kind": "surface",
+      "path": "turbo.json"
+    },
+    "project:surface:rootTsconfig": {
+      "definitionIds": [
+        "typescript"
+      ],
+      "hash": "f9f1649897e0fe6bd2728c07283d31b1837e55731a5fa69e82c37461d8e0134d",
+      "kind": "surface",
+      "path": "tsconfig.json",
+      "base": {
+        "hash": "f9f1649897e0fe6bd2728c07283d31b1837e55731a5fa69e82c37461d8e0134d",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:bpioc:surface:layout": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "4beabc59359adcf9ba431a616fbc0340ea6dc9855224685521ef86be26121f2a",
+      "kind": "surface",
+      "path": "apps/web/app/layout.tsx",
+      "base": {
+        "hash": "4beabc59359adcf9ba431a616fbc0340ea6dc9855224685521ef86be26121f2a",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:bpioc:surface:page": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "6334dd9baf85652323f6c21c4e53af6177122ac066741da0010f864a9fe2b1b5",
+      "kind": "surface",
+      "path": "apps/web/app/page.tsx",
+      "update": "starter",
+      "base": {
+        "hash": "6334dd9baf85652323f6c21c4e53af6177122ac066741da0010f864a9fe2b1b5",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:bpioc:surface:frameworkConfig": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "c27c6ec3387653d40ca674aabcd0fb912f7d2b1b7da0d0ed56cb12ca4fd2c8a6",
+      "kind": "surface",
+      "path": "apps/web/next.config.ts",
+      "base": {
+        "hash": "c27c6ec3387653d40ca674aabcd0fb912f7d2b1b7da0d0ed56cb12ca4fd2c8a6",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:bpioc:surface:tsconfig": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "6900960bb8bd66ae4c1a65d730ef57c57e55884150dca9709580250dbecfd0da",
+      "kind": "surface",
+      "path": "apps/web/tsconfig.json",
+      "base": {
+        "hash": "6900960bb8bd66ae4c1a65d730ef57c57e55884150dca9709580250dbecfd0da",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:bpioc:surface:packageJson": {
+      "base": {
+        "hash": "acb48d8c2d49c17a0ab4c26a1088935fdc4047cf7859471ee2ac30a3d8a622c4",
+        "mergeKind": "json",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "nextjs/base",
+        "ui"
+      ],
+      "hash": "acb48d8c2d49c17a0ab4c26a1088935fdc4047cf7859471ee2ac30a3d8a622c4",
+      "kind": "surface",
+      "path": "apps/web/package.json"
+    },
+    "module:rzcuc:surface:layout": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "4beabc59359adcf9ba431a616fbc0340ea6dc9855224685521ef86be26121f2a",
+      "kind": "surface",
+      "path": "sites/admin/app/layout.tsx",
+      "base": {
+        "hash": "4beabc59359adcf9ba431a616fbc0340ea6dc9855224685521ef86be26121f2a",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:rzcuc:surface:page": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "6334dd9baf85652323f6c21c4e53af6177122ac066741da0010f864a9fe2b1b5",
+      "kind": "surface",
+      "path": "sites/admin/app/page.tsx",
+      "update": "starter",
+      "base": {
+        "hash": "6334dd9baf85652323f6c21c4e53af6177122ac066741da0010f864a9fe2b1b5",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:rzcuc:surface:frameworkConfig": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "c27c6ec3387653d40ca674aabcd0fb912f7d2b1b7da0d0ed56cb12ca4fd2c8a6",
+      "kind": "surface",
+      "path": "sites/admin/next.config.ts",
+      "base": {
+        "hash": "c27c6ec3387653d40ca674aabcd0fb912f7d2b1b7da0d0ed56cb12ca4fd2c8a6",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:rzcuc:surface:tsconfig": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "6900960bb8bd66ae4c1a65d730ef57c57e55884150dca9709580250dbecfd0da",
+      "kind": "surface",
+      "path": "sites/admin/tsconfig.json",
+      "base": {
+        "hash": "6900960bb8bd66ae4c1a65d730ef57c57e55884150dca9709580250dbecfd0da",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:rzcuc:surface:packageJson": {
+      "base": {
+        "hash": "6f72a539d09c6867fabba57abba900cf068d423d8b49c674f6e7769b08703620",
+        "mergeKind": "json",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "nextjs/base",
+        "ui"
+      ],
+      "hash": "6f72a539d09c6867fabba57abba900cf068d423d8b49c674f6e7769b08703620",
+      "kind": "surface",
+      "path": "sites/admin/package.json"
+    },
+    "project:surface:gitignore": {
+      "base": {
+        "hash": "2bce6aa5f7d7163b0725aa9d3cde10303d9ab48b5486ed880c6180d0d6aaabe2",
+        "mergeKind": "lines",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "gitignore"
+      ],
+      "hash": "2bce6aa5f7d7163b0725aa9d3cde10303d9ab48b5486ed880c6180d0d6aaabe2",
+      "kind": "surface",
+      "path": ".gitignore"
+    },
+    "module:ucgfp:surface:packageJson": {
+      "base": {
+        "hash": "52c556366619df80344e9dcb3f92189e38607d688609ebe6c3cb17a06d60bd40",
+        "mergeKind": "json",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "52c556366619df80344e9dcb3f92189e38607d688609ebe6c3cb17a06d60bd40",
+      "kind": "surface",
+      "path": "packages/ui/package.json"
+    },
+    "module:ucgfp:surface:tsconfig": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "0809f4c95e0980b5983297993e575edcd9fdeb40e597e27c8fdcbc9a6c28df54",
+      "kind": "surface",
+      "path": "packages/ui/tsconfig.json",
+      "base": {
+        "hash": "0809f4c95e0980b5983297993e575edcd9fdeb40e597e27c8fdcbc9a6c28df54",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "project:file:.nvmrc": {
+      "definitionIds": [
+        "root"
+      ],
+      "hash": "d4b8a831ea4925f1c54be7746ec0b846cb04bbc35295b64ccdb2101bfcf5d70c",
+      "kind": "file",
+      "path": ".nvmrc",
+      "base": {
+        "hash": "d4b8a831ea4925f1c54be7746ec0b846cb04bbc35295b64ccdb2101bfcf5d70c",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "project:file:tooling/tsconfig/package.json": {
+      "definitionIds": [
+        "typescript"
+      ],
+      "hash": "3fc118c331d9c3437f28d251c07757c0c268ae9cdc5ecb6b68afabedb22c386c",
+      "kind": "file",
+      "path": "tooling/tsconfig/package.json",
+      "base": {
+        "hash": "3fc118c331d9c3437f28d251c07757c0c268ae9cdc5ecb6b68afabedb22c386c",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "project:file:tooling/tsconfig/base.json": {
+      "definitionIds": [
+        "typescript"
+      ],
+      "hash": "e99a19cdf046165009a5f0f4fa23b177d314496c54d1c1f0bdcfcb1d2b2b7534",
+      "kind": "file",
+      "path": "tooling/tsconfig/base.json",
+      "base": {
+        "hash": "e99a19cdf046165009a5f0f4fa23b177d314496c54d1c1f0bdcfcb1d2b2b7534",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "project:file:tooling/tsconfig/nextjs.json": {
+      "definitionIds": [
+        "typescript"
+      ],
+      "hash": "79c4f15c063141a8fd327d18724d7b37f4d03eb960cfce6c83407f844a522cc5",
+      "kind": "file",
+      "path": "tooling/tsconfig/nextjs.json",
+      "base": {
+        "hash": "79c4f15c063141a8fd327d18724d7b37f4d03eb960cfce6c83407f844a522cc5",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "project:file:tooling/tsconfig/react-library.json": {
+      "definitionIds": [
+        "typescript"
+      ],
+      "hash": "bfbaf5db8a7a864afd48c2af3cb16b7329ae58e56065eba118d378159b12f03f",
+      "kind": "file",
+      "path": "tooling/tsconfig/react-library.json",
+      "base": {
+        "hash": "bfbaf5db8a7a864afd48c2af3cb16b7329ae58e56065eba118d378159b12f03f",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:bpioc:file:apps/web/env.ts": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "e0cb906a5cddb750789be46c8e2403e256054fb99b4c1dd6ae38b2135fb5c38a",
+      "kind": "file",
+      "path": "apps/web/env.ts",
+      "base": {
+        "hash": "e0cb906a5cddb750789be46c8e2403e256054fb99b4c1dd6ae38b2135fb5c38a",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:bpioc:file:apps/web/app/providers.tsx": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "ca07933e0f569b0385c663ae828f3c929f92984f59d598f90ee07de16cf06d67",
+      "kind": "file",
+      "path": "apps/web/app/providers.tsx",
+      "base": {
+        "hash": "ca07933e0f569b0385c663ae828f3c929f92984f59d598f90ee07de16cf06d67",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:bpioc:file:apps/web/app/icon.svg": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "d8d1baf9e02d349a41ffe0c7d06619e3bf61d399cbeee6c04981ffaac5d78ce2",
+      "kind": "file",
+      "path": "apps/web/app/icon.svg",
+      "update": "starter",
+      "base": {
+        "hash": "d8d1baf9e02d349a41ffe0c7d06619e3bf61d399cbeee6c04981ffaac5d78ce2",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:rzcuc:file:sites/admin/env.ts": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "e0cb906a5cddb750789be46c8e2403e256054fb99b4c1dd6ae38b2135fb5c38a",
+      "kind": "file",
+      "path": "sites/admin/env.ts",
+      "base": {
+        "hash": "e0cb906a5cddb750789be46c8e2403e256054fb99b4c1dd6ae38b2135fb5c38a",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:rzcuc:file:sites/admin/app/providers.tsx": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "ca07933e0f569b0385c663ae828f3c929f92984f59d598f90ee07de16cf06d67",
+      "kind": "file",
+      "path": "sites/admin/app/providers.tsx",
+      "base": {
+        "hash": "ca07933e0f569b0385c663ae828f3c929f92984f59d598f90ee07de16cf06d67",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:rzcuc:file:sites/admin/app/icon.svg": {
+      "definitionIds": [
+        "nextjs/base"
+      ],
+      "hash": "d8d1baf9e02d349a41ffe0c7d06619e3bf61d399cbeee6c04981ffaac5d78ce2",
+      "kind": "file",
+      "path": "sites/admin/app/icon.svg",
+      "update": "starter",
+      "base": {
+        "hash": "d8d1baf9e02d349a41ffe0c7d06619e3bf61d399cbeee6c04981ffaac5d78ce2",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "project:file:pnpm-workspace.yaml": {
+      "base": {
+        "hash": "1b4b108e1f4146cd344323e3e7833ae1f5924fc34e399c7267a1edd3c28c48dd",
+        "mergeKind": "yaml",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      },
+      "definitionIds": [
+        "pnpm"
+      ],
+      "hash": "1b4b108e1f4146cd344323e3e7833ae1f5924fc34e399c7267a1edd3c28c48dd",
+      "kind": "file",
+      "path": "pnpm-workspace.yaml"
+    },
+    "module:ucgfp:file:packages/ui/src/lib/utils.ts": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "55bbdc94cef3e0c8a8bba386e94f97228dd2c967fe61466fc565378890550c08",
+      "kind": "file",
+      "path": "packages/ui/src/lib/utils.ts",
+      "base": {
+        "hash": "55bbdc94cef3e0c8a8bba386e94f97228dd2c967fe61466fc565378890550c08",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:ucgfp:file:packages/ui/src/styles/globals.css": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "8816355a5a5727806372088efb69bcacbe91065f830ebeb0d2c078bc2a030f5f",
+      "kind": "file",
+      "path": "packages/ui/src/styles/globals.css",
+      "update": "starter",
+      "base": {
+        "hash": "8816355a5a5727806372088efb69bcacbe91065f830ebeb0d2c078bc2a030f5f",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:ucgfp:file:packages/ui/src/components/button.tsx": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "2d67886ad7f9b63b79a55c8e43ec7a55de5bc1a3f5cab60841ffbd09f117d415",
+      "kind": "file",
+      "path": "packages/ui/src/components/button.tsx",
+      "update": "starter",
+      "base": {
+        "hash": "2d67886ad7f9b63b79a55c8e43ec7a55de5bc1a3f5cab60841ffbd09f117d415",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:ucgfp:file:packages/ui/postcss.config.mjs": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "c6a50ee33329359a0c0f83f9471981c7fe27e174844d01e1fe87cf10142316f3",
+      "kind": "file",
+      "path": "packages/ui/postcss.config.mjs",
+      "base": {
+        "hash": "c6a50ee33329359a0c0f83f9471981c7fe27e174844d01e1fe87cf10142316f3",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:ucgfp:file:packages/ui/components.json": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "265515c0a3bbec186f12d323cb11a01ed71b604cba27d704e94d5a249f66883b",
+      "kind": "file",
+      "path": "packages/ui/components.json",
+      "base": {
+        "hash": "265515c0a3bbec186f12d323cb11a01ed71b604cba27d704e94d5a249f66883b",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:bpioc:file:apps/web/components.json": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "4d76975e2254e7e7ac3fcc48e973a6a8c7850b37cb4192212d099c988fc99d83",
+      "kind": "file",
+      "path": "apps/web/components.json",
+      "base": {
+        "hash": "4d76975e2254e7e7ac3fcc48e973a6a8c7850b37cb4192212d099c988fc99d83",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:bpioc:file:apps/web/postcss.config.mjs": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "17945f705c3e64ea48e311ed68e1cf4c396246c80c22d86ce36f8694bf254ffb",
+      "kind": "file",
+      "path": "apps/web/postcss.config.mjs",
+      "base": {
+        "hash": "17945f705c3e64ea48e311ed68e1cf4c396246c80c22d86ce36f8694bf254ffb",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:rzcuc:file:sites/admin/components.json": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "4d76975e2254e7e7ac3fcc48e973a6a8c7850b37cb4192212d099c988fc99d83",
+      "kind": "file",
+      "path": "sites/admin/components.json",
+      "base": {
+        "hash": "4d76975e2254e7e7ac3fcc48e973a6a8c7850b37cb4192212d099c988fc99d83",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "module:rzcuc:file:sites/admin/postcss.config.mjs": {
+      "definitionIds": [
+        "ui"
+      ],
+      "hash": "17945f705c3e64ea48e311ed68e1cf4c396246c80c22d86ce36f8694bf254ffb",
+      "kind": "file",
+      "path": "sites/admin/postcss.config.mjs",
+      "base": {
+        "hash": "17945f705c3e64ea48e311ed68e1cf4c396246c80c22d86ce36f8694bf254ffb",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    },
+    "project:file:README.md": {
+      "definitionIds": [
+        "root"
+      ],
+      "hash": "9bbd6f136a99c6730e348aa6e17ca1925a4b946deb882207bc4363f7b4ece16d",
+      "kind": "file",
+      "path": "README.md",
+      "update": "starter",
+      "base": {
+        "hash": "9bbd6f136a99c6730e348aa6e17ca1925a4b946deb882207bc4363f7b4ece16d",
+        "mergeKind": "opaque",
+        "origin": "adopted",
+        "semanticsVersion": 1
+      }
+    }
+  },
+  "schemaVersion": 1
+}

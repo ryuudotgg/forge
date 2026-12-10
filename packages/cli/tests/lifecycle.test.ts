@@ -253,7 +253,7 @@ describe("lifecycle", () => {
 					await expect(run()).rejects.toThrow("exit:1");
 					expect(exit).toHaveBeenCalledExactlyOnceWith(1);
 					expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(
-						"This project's .forge/lock.json is missing, so Forge can't tell which files it manages. Restore it from version control, or delete the .forge directory and run forge init to adopt the project again.",
+						"This project's .forge/lock.json is missing, so Forge can't tell which files it manages. Restore it from version control.",
 					);
 
 					expect(
@@ -808,9 +808,8 @@ describe("lifecycle", () => {
 	});
 
 	it.each(
-		["add", "remove", "switch", "auth-choice", "init", "update"].flatMap(
-			(command) =>
-				["site", {}, [null]].map((webApps) => ({ command, webApps })),
+		["add", "remove", "switch", "auth-choice", "update"].flatMap((command) =>
+			["site", {}, [null]].map((webApps) => ({ command, webApps })),
 		),
 	)(
 		"refuses malformed webApps in $command before discovery or pairing",

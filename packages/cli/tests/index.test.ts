@@ -610,6 +610,32 @@ describe("CLI entry dispatch", () => {
 		expect(runCreate).not.toHaveBeenCalled();
 	});
 
+	it("answers forge init like any unknown command", async () => {
+		const runCreate = vi.fn(async () => {});
+		const init = createTestCli({
+			defaultCommand: command(runCreate),
+			getSubcommand,
+		});
+
+		const unknown = createTestCli({
+			defaultCommand: command(runCreate),
+			getSubcommand,
+		});
+
+		await runCli(["init"], init.cli);
+		await runCli(["frobnicate"], unknown.cli);
+
+		for (const cli of [init, unknown]) {
+			expect(cli.error).toHaveBeenCalledExactlyOnceWith(
+				"We don't recognize that command. Run forge --help to see what forge can do.",
+			);
+
+			expect(cli.setExitCode).toHaveBeenCalledExactlyOnceWith(1);
+		}
+
+		expect(runCreate).not.toHaveBeenCalled();
+	});
+
 	it("reports runtime, option, command, and command-runner failures", async () => {
 		const runCreate = vi.fn(
 			async (

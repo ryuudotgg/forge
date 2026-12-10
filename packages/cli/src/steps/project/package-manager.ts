@@ -1,12 +1,6 @@
 import { isCancel, log, select } from "@clack/prompts";
-import {
-	buildPackageManagerCheck,
-	checkPackageManager,
-	checkPackageManagerInstalled,
-	packageManagers,
-} from "@ryuugg/core";
+import { checkPackageManager, packageManagers } from "@ryuugg/core";
 import { Result, Schema } from "effect";
-import type { PinnedPackageManager } from "../../commands/adoption";
 import { runCliEffectValue } from "../../runtime";
 import { cancel } from "../../utils/cancel";
 import { defineStep, type PartialConfig } from "../types";
@@ -34,68 +28,50 @@ function getSmartDefault(
 
 async function requirePackageManager(
 	packageManager: typeof packageManagerSchema.Type,
-	pin: PinnedPackageManager | undefined,
 ) {
-	const checks =
-		pin?.packageManager === packageManager
-			? [
-					buildPackageManagerCheck(packageManager, pin.version),
-					await runCliEffectValue(checkPackageManagerInstalled(packageManager)),
-				]
-			: [await runCliEffectValue(checkPackageManager(packageManager))];
-
-	const failed = checks.find((check) => !check.ok);
-	if (failed !== undefined) {
-		log.error(failed.message);
+	const check = await runCliEffectValue(checkPackageManager(packageManager));
+	if (!check.ok) {
+		log.error(check.message);
 		process.exit(1);
 	}
 }
 
-export function createPackageManagerStep(pin?: PinnedPackageManager) {
-	return defineStep<typeof packageManagerSchema.Type>({
-		id: "packageManager",
-		group: "project",
-		schema: packageManagerSchema,
-		configKey: "packageManager",
+const packageManagerStep = defineStep<typeof packageManagerSchema.Type>({
+	id: "packageManager",
+	group: "project",
+	schema: packageManagerSchema,
+	configKey: "packageManager",
 
-		dependencies: ["runtime"],
+	dependencies: ["runtime"],
 
-		shouldRun: () => true,
+	shouldRun: () => true,
 
-		async validate(value) {
-			const result = Schema.decodeUnknownResult(packageManagerSchema)(value);
-			if (Result.isFailure(result)) return;
-			await requirePackageManager(result.success, pin);
-		},
+	async validate(value) {
+		const result = Schema.decodeUnknownResult(packageManagerSchema)(value);
+		if (Result.isFailure(result)) return;
+		await requirePackageManager(result.success);
+	},
 
-		async execute(config, interactive) {
-			if (pin !== undefined) {
-				await requirePackageManager(pin.packageManager, pin);
-				return pin.packageManager;
-			}
+	async execute(config, interactive) {
+		const smartDefault = getSmartDefault(config.runtime);
+		if (!interactive) {
+			await requirePackageManager(smartDefault);
+			return smartDefault;
+		}
 
-			const smartDefault = getSmartDefault(config.runtime);
-			if (!interactive) {
-				await requirePackageManager(smartDefault, pin);
-				return smartDefault;
-			}
+		const packageManager = await select({
+			message: "What package manager do you want to use?",
+			options: packageManagerOptions.map((option) => ({
+				label: option === smartDefault ? `${option} (Recommended)` : option,
+				value: option,
+			})),
+		});
 
-			const packageManager = await select({
-				message: "What package manager do you want to use?",
-				options: packageManagerOptions.map((option) => ({
-					label: option === smartDefault ? `${option} (Recommended)` : option,
-					value: option,
-				})),
-			});
+		if (isCancel(packageManager)) cancel();
 
-			if (isCancel(packageManager)) cancel();
-
-			await requirePackageManager(packageManager, pin);
-			return packageManager;
-		},
-	});
-}
-
-const packageManagerStep = createPackageManagerStep();
+		await requirePackageManager(packageManager);
+		return packageManager;
+	},
+});
 
 export default packageManagerStep;

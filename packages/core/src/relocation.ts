@@ -137,20 +137,3 @@ export function sourcePath(
 		),
 	);
 }
-
-export function relocateInstalls(
-	installs: Manifest["installs"],
-	changes: RootChanges,
-): Manifest["installs"] {
-	return installs.map((install) => ({
-		...install,
-		...(install.versions === undefined
-			? {}
-			: {
-					versions: install.versions.map((version) => ({
-						...version,
-						root: relocatePath(version.root, changes),
-					})),
-				}),
-	}));
-}

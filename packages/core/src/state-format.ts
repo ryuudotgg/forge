@@ -76,22 +76,6 @@ export type InstallTarget = typeof InstallTargetSchema.Type;
 const InstallRecordSchema = Schema.Struct({
 	definitionId: Schema.String,
 	targets: Schema.Array(InstallTargetSchema),
-	versions: Schema.optional(
-		Schema.Array(
-			Schema.Struct({
-				name: Schema.String,
-				root: Schema.String,
-				section: Schema.Literals([
-					"dependencies",
-					"devDependencies",
-					"optionalDependencies",
-					"peerDependencies",
-				]),
-				specifier: Schema.String,
-				version: Schema.optional(Schema.String),
-			}),
-		),
-	),
 });
 
 export type InstallRecord = typeof InstallRecordSchema.Type;

@@ -1,5 +1,6 @@
-import { mkdir, readdir, readFile, rename } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { NodeFileSystem, NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Layer, PlatformError, Schema } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -23,6 +24,10 @@ import {
 	writeJson,
 	writeText,
 } from "./harness";
+
+const adoptedFixture = fileURLToPath(
+	new URL("./fixtures/adopted", import.meta.url),
+);
 
 const projectLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
@@ -100,7 +105,7 @@ describe("project state", () => {
 					reason: "lockfile-missing",
 					filePath: join(directory, ".forge/lock.json"),
 					message:
-						"This project's .forge/lock.json is missing, so Forge can't tell which files it manages. Restore it from version control, or delete the .forge directory and run forge init to adopt the project again.",
+						"This project's .forge/lock.json is missing, so Forge can't tell which files it manages. Restore it from version control.",
 				});
 			}
 
@@ -166,6 +171,54 @@ describe("project state", () => {
 
 			expect(manifest.cliVersion).toBeUndefined();
 			expect(await readFile(path)).toEqual(before);
+		});
+	});
+
+	it("drops adopted install versions on the first apply and keeps the rest", async () => {
+		await withTempDir("state-adopted", async (directory) => {
+			await cp(adoptedFixture, directory, { recursive: true });
+			const path = join(directory, ".forge/manifest.json");
+			const raw = await readJson<Record<string, unknown>>(path);
+			const rawLockfile = await readJson<Lockfile>(
+				join(directory, ".forge/lock.json"),
+			);
+
+			expect(JSON.stringify(raw.installs)).toContain('"versions"');
+			expect(
+				Object.values(rawLockfile.artifacts).some(
+					(artifact) => artifact.base?.origin === "adopted",
+				),
+			).toBe(true);
+
+			const read = Effect.all([
+				State.readManifest(directory),
+				State.readLockfile(directory),
+			]).pipe(Effect.provide(projectLayer));
+
+			const [manifest, lockfile] = await Effect.runPromise(read);
+			const baseContents: Record<string, string> = {};
+			for (const [artifactId, artifact] of Object.entries(lockfile.artifacts))
+				if (artifact.base !== undefined)
+					baseContents[artifactId] = await readFile(
+						join(directory, ".forge/bases", artifact.base.hash),
+						"utf-8",
+					);
+
+			await Effect.runPromise(
+				Apply.applyPlan(directory, {
+					baseContents,
+					lockfile,
+					manifest,
+					removals: [],
+					writes: [],
+				}).pipe(Effect.provide(projectLayer)),
+			);
+
+			expect(await readFile(path, "utf-8")).not.toContain('"versions"');
+			expect(await Effect.runPromise(read)).toEqual([
+				{ ...manifest, cliVersion: "test-cli-version" },
+				lockfile,
+			]);
 		});
 	});
 

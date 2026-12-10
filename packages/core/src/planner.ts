@@ -65,8 +65,6 @@ import {
 	type DirectoryMove,
 	moveModules,
 	previousLockfileAtNextRoots,
-	relocateInstalls,
-	rootChanges,
 } from "./relocation";
 import {
 	type RenderBucket,
@@ -492,7 +490,6 @@ export interface PlannedFile {
 export interface ProjectPlan {
 	readonly directoryMoves?: ReadonlyArray<DirectoryMove>;
 	readonly generatedRemovals?: ReadonlyArray<string>;
-	readonly dependencyNames: Readonly<Record<string, ReadonlyArray<string>>>;
 	readonly lockfile: Lockfile;
 	readonly manifest: Manifest;
 	readonly removalRootRelocations?: Readonly<Record<string, string>>;
@@ -502,7 +499,6 @@ export interface ProjectPlan {
 }
 
 interface RenderPlanningPhaseResult {
-	readonly dependencyNames: ProjectPlan["dependencyNames"];
 	readonly leafFiles: TargetingPhaseContract["result"]["leafFiles"];
 	readonly lockfile: Lockfile;
 	readonly manifest: Manifest;
@@ -520,57 +516,6 @@ interface RenderPlanningPhaseContract {
 }
 
 type RenderPlanningPhaseError = GeneratorError | PlannerError | RendererError;
-
-function collectDependencyNames<ConfigValue>(
-	inputs: ReadonlyArray<SurfaceRenderContribution>,
-	definitions: ReadonlyArray<Definition<ConfigValue>>,
-): ProjectPlan["dependencyNames"] {
-	const directNames = new Map<string, Set<string>>();
-	for (const input of inputs) {
-		if (input.contribution._tag !== "ManagedDependenciesSurfaceContribution")
-			continue;
-
-		const names = directNames.get(input.definitionId) ?? new Set<string>();
-		for (const dependency of input.contribution.dependencies)
-			names.add(dependency.name);
-
-		directNames.set(input.definitionId, names);
-	}
-
-	const definitionsById = new Map(
-		definitions.map((definition) => [definition.id, definition]),
-	);
-
-	const collectedNames = new Map<string, ReadonlySet<string>>();
-	const collect = (definitionId: string): ReadonlySet<string> => {
-		const existing = collectedNames.get(definitionId);
-		if (existing !== undefined) return existing;
-
-		const names = new Set(directNames.get(definitionId));
-		const definition = definitionsById.get(definitionId);
-		if (definition !== undefined)
-			for (const dependency of definition.dependencies) {
-				const dependencyDefinition = definitionsById.get(dependency.id);
-				if (dependencyDefinition === undefined) continue;
-				for (const name of collect(dependencyDefinition.id)) names.add(name);
-			}
-
-		collectedNames.set(definitionId, names);
-		return names;
-	};
-
-	const entries: Array<readonly [string, ReadonlyArray<string>]> =
-		definitions.map((definition) => [
-			definition.id,
-			[...collect(definition.id)].sort(),
-		]);
-
-	return Object.fromEntries(
-		entries.sort(([left], [right]) =>
-			left < right ? -1 : left > right ? 1 : 0,
-		),
-	);
-}
 
 interface TemplateAddition {
 	readonly framework: string;
@@ -816,47 +761,22 @@ function buildTargetCandidates<ConfigValue>(
 	return compatibleModules;
 }
 
-export function mergeInstallRecords(installs: ReadonlyArray<InstallRecord>) {
-	const records = new Map<
-		string,
-		{
-			targets: InstallTarget[];
-			versions: NonNullable<InstallRecord["versions"]>[number][];
-		}
-	>();
-
+function mergeInstallRecords(installs: ReadonlyArray<InstallRecord>) {
+	const records = new Map<string, InstallTarget[]>();
 	for (const install of installs) {
-		const existing = records.get(install.definitionId) ?? {
-			targets: [],
-			versions: [],
-		};
-
-		const targets = [...existing.targets];
+		const targets = [...(records.get(install.definitionId) ?? [])];
 		for (const target of install.targets) {
 			const key = installTargetKey(target);
 			if (targets.some((entry) => installTargetKey(entry) === key)) continue;
 			targets.push(target);
 		}
 
-		const versions = [...existing.versions];
-		for (const version of install.versions ?? []) {
-			const exists = versions.some(
-				(entry) =>
-					entry.root === version.root &&
-					entry.section === version.section &&
-					entry.name === version.name,
-			);
-
-			if (!exists) versions.push(version);
-		}
-
-		records.set(install.definitionId, { targets, versions });
+		records.set(install.definitionId, targets);
 	}
 
-	return [...records.entries()].map(([definitionId, record]) => ({
+	return [...records.entries()].map(([definitionId, targets]) => ({
 		definitionId,
-		targets: record.targets,
-		...(record.versions.length === 0 ? {} : { versions: record.versions }),
+		targets,
 	}));
 }
 
@@ -2155,9 +2075,6 @@ const makePlanner = Effect.gen(function* () {
 				selectedTargets,
 			);
 
-		const dependencyNames: RenderPlanningPhaseContract["result"]["dependencyNames"] =
-			collectDependencyNames(managedInputs, definitions);
-
 		const importOrder = registry.addons.find(
 			(addon) =>
 				addon.importOrder !== undefined &&
@@ -2215,22 +2132,12 @@ const makePlanner = Effect.gen(function* () {
 		const writes: RenderPlanningPhaseContract["result"]["writes"] =
 			yield* buildWrites(modules, renderedSurfaces, leafFiles);
 
-		const builtManifest: RenderPlanningPhaseContract["result"]["manifest"] =
+		const manifest: RenderPlanningPhaseContract["result"]["manifest"] =
 			yield* buildManifest(
 				intent.config,
 				defaultCreateInstalls.filter((install) => install.targets.length > 0),
 				modules,
 			);
-
-		const changes = rootChanges(
-			existingManifest.modules,
-			builtManifest.modules,
-		);
-
-		const manifest = {
-			...builtManifest,
-			installs: relocateInstalls(builtManifest.installs, changes),
-		};
 
 		for (const move of seed?.directoryMoves ?? [])
 			if (manifest.modules[move.moduleId]?.root !== move.to)
@@ -2258,7 +2165,6 @@ const makePlanner = Effect.gen(function* () {
 			...(seed?.directoryMoves === undefined
 				? {}
 				: { directoryMoves: seed.directoryMoves }),
-			dependencyNames,
 			lockfile,
 			manifest,
 			...(seed?.generatedRemovals === undefined
@@ -2282,18 +2188,12 @@ const makePlanner = Effect.gen(function* () {
 		config: ConfigValue,
 		registry: DefinitionRegistry<ConfigValue>,
 		commandVersions: Readonly<Record<string, string>>,
-		seed?: InstalledPlanningSeed,
 	) {
-		return yield* plan(
-			projectRoot,
-			registry,
-			{
-				_tag: "Create",
-				commandVersions,
-				config,
-			},
-			seed,
-		);
+		return yield* plan(projectRoot, registry, {
+			_tag: "Create",
+			commandVersions,
+			config,
+		});
 	});
 
 	const planInstalled = Effect.fn("Planner.planInstalled")(function* <
