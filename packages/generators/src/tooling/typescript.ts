@@ -5,14 +5,14 @@ import {
 	projectTarget,
 	surfaceJson,
 } from "@ryuugg/core";
-import type { ForgeConfig } from "../config";
 import {
 	frameworksInPlay,
 	frameworkTsconfigPresets,
 } from "../registry/frameworks-in-play";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 
-const typescript = defineAddon<ForgeConfig, "typescript">({
+const typescript = defineAddon<ResolvedForgeConfig, "typescript">({
 	id: "typescript",
 	name: "TypeScript",
 	version: "0.1.0",
@@ -21,7 +21,7 @@ const typescript = defineAddon<ForgeConfig, "typescript">({
 	targetMode: "single",
 	when: () => true,
 	contribute: ({ config, frameworks }) => {
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 		const presets = frameworkTsconfigPresets(
 			frameworksInPlay(config, frameworks),
 		);
@@ -90,16 +90,9 @@ const typescript = defineAddon<ForgeConfig, "typescript">({
 	},
 });
 
-export const typescriptMetadata = {
+export default catalogued(typescript, {
 	description:
 		"Adds the standard TypeScript project scaffolding and managed tsconfig surfaces.",
-	experimental: false,
-	hidden: false,
-	id: "typescript",
 	keywords: ["ts", "tsconfig", "typescript"],
-	kind: "addon",
-	name: "TypeScript",
 	summary: "Add TypeScript project support.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default typescript;
+});

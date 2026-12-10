@@ -2,7 +2,7 @@ import { type Contribution, ensuredModuleTarget } from "@ryuugg/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ForgeConfig } from "../src";
-import { loadDefinitionRegistry } from "../src";
+import { loadDefinitionRegistry, resolveForgeConfig } from "../src";
 import { tanstackStartFramework } from "../src/frameworks/tanstack-start";
 import { versions } from "../src/versions";
 
@@ -18,7 +18,7 @@ const template = (() => {
 function contributionsFor(config: ForgeConfig): ReadonlyArray<Contribution> {
 	const result = template.contribute({
 		commandVersions: {},
-		config,
+		config: resolveForgeConfig(config),
 		frameworks: [tanstackStartFramework],
 	});
 
@@ -75,9 +75,12 @@ function leafFile(contributions: ReadonlyArray<Contribution>, path: string) {
 
 describe("tanstack-start/base template", () => {
 	it("activates only for the tanstack-start web framework", () => {
-		expect(template.when({ web: "tanstack-start" })).toBe(true);
-		expect(template.when({ web: "nextjs" })).toBe(false);
-		expect(template.when({})).toBe(false);
+		expect(template.when(resolveForgeConfig({ web: "tanstack-start" }))).toBe(
+			true,
+		);
+
+		expect(template.when(resolveForgeConfig({ web: "nextjs" }))).toBe(false);
+		expect(template.when(resolveForgeConfig({}))).toBe(false);
 	});
 
 	it("declares the verified framework contract and slot map", () => {

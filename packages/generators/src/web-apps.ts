@@ -5,6 +5,7 @@ import {
 	standaloneBackendDevPort,
 	webDevPort,
 } from "./origins";
+import type { ResolvedForgeConfig } from "./resolved-config";
 
 export interface WebAppConfig {
 	readonly name: string;
@@ -60,18 +61,18 @@ export function webAppNamesIssue(config: ForgeConfig): string | undefined {
 	}
 }
 
-export function webAppInstances(config: ForgeConfig): WebAppInstance[] {
+export type WebAppPlacement = Omit<WebAppInstance, "packageName">;
+
+export function webAppPlacements(config: ForgeConfig): WebAppPlacement[] {
 	if (config.web === undefined) return [];
 
-	const slug = config.slug ?? "my-app";
 	const primaryName = primaryWebAppName(config);
 	const secondaryApps = config.webApps ?? [];
 	const primaryPort = webDevPort(config.web);
-	const instances: WebAppInstance[] = [
+	const placements: WebAppPlacement[] = [
 		{
 			key: primaryName,
 			root: `apps/${primaryName}`,
-			packageName: `@${slug}/${primaryName}`,
 			framework: config.web,
 			port: primaryPort,
 			primary: true,
@@ -84,10 +85,9 @@ export function webAppInstances(config: ForgeConfig): WebAppInstance[] {
 		positionalPort += 1;
 		if (positionalPort === standaloneBackendDevPort) positionalPort += 1;
 
-		instances.push({
+		placements.push({
 			key: app.name,
 			root: `apps/${app.name}`,
-			packageName: `@${slug}/${app.name}`,
 			framework: app.framework,
 			port: app.port ?? positionalPort,
 			primary: false,
@@ -95,14 +95,23 @@ export function webAppInstances(config: ForgeConfig): WebAppInstance[] {
 		});
 	}
 
-	return instances;
+	return placements;
+}
+
+export function webAppInstances(config: ResolvedForgeConfig): WebAppInstance[] {
+	return webAppPlacements(config).map(({ key, root, ...placement }) => ({
+		key,
+		root,
+		packageName: `@${config.slug}/${key}`,
+		...placement,
+	}));
 }
 
 export function withWebAppPorts(config: ForgeConfig): ForgeConfig {
 	const secondaryApps = config.webApps ?? [];
 	if (config.web === undefined || secondaryApps.length === 0) return config;
 
-	const ports = webAppInstances(config)
+	const ports = webAppPlacements(config)
 		.filter((instance) => !instance.primary)
 		.map((instance) => instance.port);
 
@@ -124,7 +133,7 @@ export function addWebAppConfig(
 	const usedPorts = new Set([
 		standaloneBackendDevPort,
 		emailPreviewPort,
-		...webAppInstances(stamped).map((instance) => instance.port),
+		...webAppPlacements(stamped).map((placement) => placement.port),
 	]);
 
 	let port = webDevPort(config.web) + 1;
@@ -157,7 +166,7 @@ export function webAppPortIssue(config: ForgeConfig): string | undefined {
 			: [[emailPreviewPort, "the email preview"]],
 	);
 
-	for (const instance of webAppInstances(config)) {
+	for (const instance of webAppPlacements(config)) {
 		if (
 			instance.port === standaloneBackendDevPort &&
 			standaloneApiOrigin(config) !== undefined
@@ -173,9 +182,9 @@ export function webAppPortIssue(config: ForgeConfig): string | undefined {
 }
 
 export function webAppRenderConfig(
-	config: ForgeConfig,
-	instance: WebAppInstance,
-): ForgeConfig {
+	config: ResolvedForgeConfig,
+	instance: WebAppPlacement,
+): ResolvedForgeConfig {
 	return instance.primary
 		? config
 		: {

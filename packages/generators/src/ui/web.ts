@@ -1,13 +1,12 @@
 import type { ForgeConfig, WebFramework } from "../config";
-
-export function webUiPackage(config: ForgeConfig): string | undefined {
-	return config.web !== undefined && config.style === "tailwind"
-		? `@${config.slug ?? "my-app"}/ui`
-		: undefined;
-}
+import type { ResolvedForgeConfig } from "../resolved-config";
 
 export function hasUiPackage(config: ForgeConfig): boolean {
-	return webUiPackage(config) !== undefined;
+	return config.web !== undefined && config.style === "tailwind";
+}
+
+export function webUiPackage(config: ResolvedForgeConfig): string | undefined {
+	return hasUiPackage(config) ? `@${config.slug}/ui` : undefined;
 }
 
 export function recordsUnstyledUi(
@@ -20,14 +19,14 @@ export function recordsUnstyledUi(
 	);
 }
 
-export function webUiDependencies(config: ForgeConfig) {
+export function webUiDependencies(config: ResolvedForgeConfig) {
 	const ui = webUiPackage(config);
 	return ui === undefined
 		? []
 		: [{ name: ui, version: "workspace:*", type: "dependencies" as const }];
 }
 
-export function webUiPaths(config: ForgeConfig) {
+export function webUiPaths(config: ResolvedForgeConfig) {
 	const ui = webUiPackage(config);
 	return ui === undefined ? {} : { [`${ui}/*`]: ["../../packages/ui/src/*"] };
 }
@@ -74,7 +73,7 @@ const rootMarkers: {
 };
 
 export function webRootMarkers(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	framework: WebFramework,
 ): Record<string, string> {
 	return rootMarkers[framework](webUiPackage(config));

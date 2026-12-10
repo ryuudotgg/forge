@@ -5,10 +5,10 @@ import {
 	surfaceJson,
 	surfaceScripts,
 } from "@ryuugg/core";
-import type { ForgeConfig } from "../config";
 import { deps } from "../deps";
 import { pmRun } from "../pm";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { houseIgnores } from "./ignores";
 import type { LinterTooling } from "./tooling";
 
@@ -29,7 +29,7 @@ export const biomeTooling: LinterTooling = {
 	},
 };
 
-const biome = defineAddon<ForgeConfig, "biome", "nextjs">({
+const biome = defineAddon<ResolvedForgeConfig, "biome", "nextjs">({
 	id: "biome",
 	name: "Biome",
 	version: "0.1.0",
@@ -107,16 +107,9 @@ const biome = defineAddon<ForgeConfig, "biome", "nextjs">({
 	],
 });
 
-export const biomeMetadata = {
+export default catalogued(biome, {
 	description:
 		"Adds Biome formatting and linting configuration to the managed project surfaces.",
-	experimental: false,
-	hidden: false,
-	id: "biome",
 	keywords: ["biome", "formatting", "linting"],
-	kind: "addon",
-	name: "Biome",
 	summary: "Add Biome formatting and linting.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default biome;
+});

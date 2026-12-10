@@ -393,7 +393,7 @@ describe("generate step", () => {
 			tsconfigPreset: { content: {}, name: "fake" },
 		});
 
-		const fakeTemplate = defineTemplate<generators.ForgeConfig>({
+		const fakeTemplate = defineTemplate<generators.ResolvedForgeConfig>({
 			id: "fake/base",
 			framework: "fake",
 			name: "Fake Base",
@@ -409,7 +409,7 @@ describe("generate step", () => {
 			],
 		});
 
-		const trpc = defineAddon<generators.ForgeConfig>({
+		const trpc = defineAddon<generators.ResolvedForgeConfig>({
 			id: "trpc",
 			name: "tRPC",
 			version: "0.1.0",
@@ -430,11 +430,14 @@ describe("generate step", () => {
 			.spyOn(generators, "loadDefinitionRegistry")
 			.mockReturnValue({
 				catalog: [],
-				registry: defineRegistry({
-					frameworks: [fakeFramework],
-					templates: [fakeTemplate],
-					addons: [trpc],
-				}),
+				registry: {
+					...defineRegistry({
+						frameworks: [fakeFramework],
+						templates: [fakeTemplate],
+						addons: [trpc],
+					}),
+					resolveConfig: generators.resolveForgeConfig,
+				},
 			});
 
 		try {

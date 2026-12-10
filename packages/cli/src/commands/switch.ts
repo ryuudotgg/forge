@@ -9,7 +9,11 @@ import {
 	trackedFiles,
 	workingTreeStatus,
 } from "@ryuugg/core";
-import { configWithSwitch, type ForgeConfig } from "@ryuugg/generators";
+import {
+	configWithSwitch,
+	type ForgeConfig,
+	type ResolvedForgeConfig,
+} from "@ryuugg/generators";
 import { Exit } from "effect";
 import { failureFromCause, runCliEffect } from "../runtime";
 import {
@@ -20,8 +24,8 @@ import {
 import type { ResolutionArguments } from "./resolution";
 
 interface SwitchRequest {
-	readonly addon: AddonDefinition<ForgeConfig>;
-	readonly holder: AddonDefinition<ForgeConfig>;
+	readonly addon: AddonDefinition<ResolvedForgeConfig>;
+	readonly holder: AddonDefinition<ResolvedForgeConfig>;
 	readonly installs: ReadonlyArray<InstallRecord>;
 	readonly noInstall: boolean;
 	readonly resolution: ResolutionArguments;

@@ -11,6 +11,7 @@ import {
 	type LoadedDefinitionRegistry,
 	listVisibleAddons,
 	loadDefinitionRegistry,
+	type ResolvedForgeConfig,
 	reservedWebAppNames,
 } from "@ryuugg/generators";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,8 +29,8 @@ import {
 } from "./lifecycle-fixtures";
 
 function registryWith(options: {
-	readonly adapters?: ReadonlyArray<AdapterDefinition<ForgeConfig>>;
-	readonly addons: ReadonlyArray<AddonDefinition<ForgeConfig>>;
+	readonly adapters?: ReadonlyArray<AdapterDefinition<ResolvedForgeConfig>>;
+	readonly addons: ReadonlyArray<AddonDefinition<ResolvedForgeConfig>>;
 }): LoadedDefinitionRegistry {
 	const base = loadDefinitionRegistry();
 	return {

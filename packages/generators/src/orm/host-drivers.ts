@@ -5,8 +5,9 @@ import {
 } from "@ryuugg/core";
 import { apiHostFramework, apiHostModule } from "../api-host";
 import type { ForgeConfig } from "../config";
-import { pmRunIn, resolvePackageManager } from "../pm";
-import { standaloneBackendInPlay } from "../registry/backends";
+import { standaloneBackendInPlay } from "../origins";
+import { pmRunIn } from "../pm";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { catalogRef, type VersionKey, versions } from "../versions";
 
 function driverHostModule(config: ForgeConfig) {
@@ -42,13 +43,13 @@ export function hostDriverDependencies(
 	];
 }
 
-export function databaseHostContributions(config: ForgeConfig) {
+export function databaseHostContributions(config: ResolvedForgeConfig) {
 	const module = apiHostModule(config);
 	if (module === undefined) return [];
 
-	const pm = resolvePackageManager(config);
+	const pm = config.pm;
 	const dbPackage = {
-		name: `@${config.slug ?? "my-app"}/db`,
+		name: `@${config.slug}/db`,
 		path: "../../packages/db",
 	};
 

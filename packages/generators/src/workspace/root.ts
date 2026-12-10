@@ -3,7 +3,6 @@ import {
 	type FrameworkDefinition,
 	GeneratorError,
 	leafTextFile,
-	packageManagerCommand,
 	projectTarget,
 	runtimeCommand,
 	surfaceDependencies,
@@ -12,18 +11,18 @@ import {
 	surfaceScripts,
 } from "@ryuugg/core";
 import { Effect } from "effect";
-import type { ForgeConfig } from "../config";
 import { resolveDatabaseProvider } from "../data/providers";
 import { deps } from "../deps";
 import {
 	frameworkBuildOutputs,
 	frameworksInPlay,
 } from "../registry/frameworks-in-play";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { packageOverrides } from "./overrides";
 import { readmeFile } from "./readme";
 
-const root = defineAddon<ForgeConfig, "root">({
+const root = defineAddon<ResolvedForgeConfig, "root">({
 	id: "root",
 	name: "Root Workspace",
 	version: "0.1.0",
@@ -36,8 +35,7 @@ const root = defineAddon<ForgeConfig, "root">({
 			const runtime = config.runtime ?? "Node.js";
 			const runtimeCommandName = runtimeCommand(runtime);
 
-			const packageManager = config.packageManager ?? "pnpm";
-			const packageManagerCommandName = packageManagerCommand(packageManager);
+			const packageManagerCommandName = config.pm;
 
 			const runtimeVersion = commandVersions[runtimeCommandName];
 			if (runtimeVersion === undefined)
@@ -73,32 +71,19 @@ const root = defineAddon<ForgeConfig, "root">({
 		}),
 });
 
-export const rootMetadata = {
-	description:
-		"Internal project bootstrap metadata and root workspace shaping for managed Forge projects.",
-	experimental: false,
-	hidden: true,
-	id: "root",
-	keywords: ["internal", "root", "workspace"],
-	kind: "addon",
-	name: "Root Workspace",
-	summary: "Internal root project bootstrap.",
-} as const satisfies FirstPartyAddonMetadata;
-
 function buildContributions(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	runtimeVersion: string,
 	packageManagerVersion: string,
 	nodeVersion: string,
 	frameworks: ReadonlyArray<FrameworkDefinition>,
 ) {
-	const slug = config.slug ?? "my-app";
+	const slug = config.slug;
 
 	const runtime = config.runtime ?? "Node.js";
 	const runtimeCommandName = runtimeCommand(runtime);
 
-	const packageManager = config.packageManager ?? "pnpm";
-	const packageManagerCommandName = packageManagerCommand(packageManager);
+	const packageManagerCommandName = config.pm;
 
 	const packageJson: Record<string, unknown> = {
 		name: slug,
@@ -173,4 +158,10 @@ function buildContributions(
 	];
 }
 
-export default root;
+export default catalogued(root, {
+	description:
+		"Internal project bootstrap metadata and root workspace shaping for managed Forge projects.",
+	hidden: true,
+	keywords: ["internal", "root", "workspace"],
+	summary: "Internal root project bootstrap.",
+});

@@ -2,7 +2,7 @@ import { type Contribution, ensuredModuleTarget } from "@ryuugg/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ForgeConfig } from "../src";
-import { loadDefinitionRegistry } from "../src";
+import { loadDefinitionRegistry, resolveForgeConfig } from "../src";
 import { nextjsFramework } from "../src/frameworks/nextjs";
 
 const template = (() => {
@@ -17,7 +17,7 @@ const template = (() => {
 function contributionsFor(config: ForgeConfig): ReadonlyArray<Contribution> {
 	const result = template.contribute({
 		commandVersions: {},
-		config,
+		config: resolveForgeConfig(config),
 		frameworks: [nextjsFramework],
 	});
 
@@ -74,9 +74,12 @@ function leafFile(contributions: ReadonlyArray<Contribution>, path: string) {
 
 describe("nextjs/base template", () => {
 	it("activates only for the nextjs web framework", () => {
-		expect(template.when({ web: "nextjs" })).toBe(true);
-		expect(template.when({ web: "react-router" })).toBe(false);
-		expect(template.when({})).toBe(false);
+		expect(template.when(resolveForgeConfig({ web: "nextjs" }))).toBe(true);
+		expect(template.when(resolveForgeConfig({ web: "react-router" }))).toBe(
+			false,
+		);
+
+		expect(template.when(resolveForgeConfig({}))).toBe(false);
 	});
 
 	it("transpiles the workspace packages behind the selected addons", () => {

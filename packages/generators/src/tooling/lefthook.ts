@@ -5,14 +5,15 @@ import {
 	surfaceDependencies,
 	surfaceScripts,
 } from "@ryuugg/core";
-import { type ForgeConfig, hasAddon } from "../config";
+import { hasAddon } from "../config";
 import { deps } from "../deps";
 import { toolingFor } from "../linters/tooling";
-import { installHook, pmExec, resolvePackageManager } from "../pm";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { installHook, pmExec } from "../pm";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { interpolate, readTemplate } from "../template";
 
-const lefthook = defineAddon<ForgeConfig, "lefthook">({
+const lefthook = defineAddon<ResolvedForgeConfig, "lefthook">({
 	id: "lefthook",
 	name: "Lefthook",
 	version: "0.1.0",
@@ -21,7 +22,7 @@ const lefthook = defineAddon<ForgeConfig, "lefthook">({
 	targetMode: "single",
 	when: (config) => hasAddon(config, "lefthook"),
 	contribute: ({ config }) => {
-		const pm = resolvePackageManager(config);
+		const pm = config.pm;
 
 		const lines = toolingFor(config)?.preCommit(pm) ?? [];
 		const preCommit =
@@ -55,16 +56,9 @@ const lefthook = defineAddon<ForgeConfig, "lefthook">({
 	},
 });
 
-export const lefthookMetadata = {
+export default catalogued(lefthook, {
 	description:
 		"Git hooks via lefthook for pre-commit formatting and commit-msg linting.",
-	experimental: false,
-	hidden: false,
-	id: "lefthook",
 	keywords: ["git", "hooks", "lefthook", "tooling"],
-	kind: "addon",
-	name: "Lefthook",
 	summary: "Add lefthook git hooks.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default lefthook;
+});

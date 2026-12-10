@@ -9,11 +9,12 @@ import {
 	surfaceLines,
 	surfaceScripts,
 } from "@ryuugg/core";
-import { type ForgeConfig, hasAddon } from "../config";
+import { hasAddon } from "../config";
 import { envFileLine } from "../data/providers";
 import { deps } from "../deps";
-import { pmRun, resolvePackageManager } from "../pm";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { pmRun } from "../pm";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { interpolate, readTemplate } from "../template";
 import { typesNodeRef } from "../versions";
 
@@ -24,7 +25,7 @@ function generateWorkerSecret() {
 	);
 }
 
-const worker = defineAddon<ForgeConfig, "worker">({
+const worker = defineAddon<ResolvedForgeConfig, "worker">({
 	id: "worker",
 	name: "Worker",
 	version: "0.1.0",
@@ -34,8 +35,8 @@ const worker = defineAddon<ForgeConfig, "worker">({
 	targetMode: "single",
 	when: (config) => hasAddon(config, "worker"),
 	contribute: ({ commandVersions, config }) => {
-		const slug = config.slug ?? "my-app";
-		const pm = resolvePackageManager(config);
+		const slug = config.slug;
+		const pm = config.pm;
 		return [
 			ensureAppModule("worker", "apps/worker", {
 				framework: "hono",
@@ -120,16 +121,9 @@ const worker = defineAddon<ForgeConfig, "worker">({
 	},
 });
 
-export const workerMetadata = {
+export default catalogued(worker, {
 	description:
 		"Adds a long-running Hono service with a health route, a bearer-authenticated trigger, and graceful drain.",
-	experimental: false,
-	hidden: false,
-	id: "worker",
 	keywords: ["hono", "job", "service", "worker"],
-	kind: "addon",
-	name: "Worker",
 	summary: "Add a background worker service.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default worker;
+});

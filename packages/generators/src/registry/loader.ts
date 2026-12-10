@@ -1,6 +1,7 @@
 import type { AddonDefinition, DependencyRef, TemplateRef } from "@ryuugg/core";
 import { Schema } from "effect";
 import type { ForgeConfig } from "../config";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { firstPartyCatalog, firstPartyRegistry } from "./first-party";
 import type {
 	AddonCatalogEntry,
@@ -58,7 +59,7 @@ export function loadDefinitionRegistry(): LoadedDefinitionRegistry {
 }
 
 export interface RemovalBlockers {
-	readonly dependents: ReadonlyArray<AddonDefinition<ForgeConfig>>;
+	readonly dependents: ReadonlyArray<AddonDefinition<ResolvedForgeConfig>>;
 	readonly frameworks: ReadonlyArray<string>;
 }
 
@@ -73,6 +74,7 @@ export function findRemovalBlockers(
 	if (!removed) return { dependents: [], frameworks: [] };
 
 	const byId = new Map(registry.addons.map((entry) => [entry.id, entry]));
+	const resolved = registry.resolveConfig(config);
 
 	const blocksRemoval = (dependent: {
 		readonly dependencies: ReadonlyArray<DependencyRef>;
@@ -91,7 +93,7 @@ export function findRemovalBlockers(
 			return (
 				alternative !== undefined &&
 				alternative.category === removed.category &&
-				alternative.when(config)
+				alternative.when(resolved)
 			);
 		});
 	};

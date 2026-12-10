@@ -1,5 +1,9 @@
-import { defineRegistry, runtimeCommand } from "@ryuugg/core";
-import orpc, { orpcMetadata } from "../api/orpc";
+import {
+	type DefinitionRegistry,
+	defineRegistry,
+	runtimeCommand,
+} from "@ryuugg/core";
+import orpc from "../api/orpc";
 import {
 	orpcNextjsAdapters,
 	orpcNextjsRecipe,
@@ -9,7 +13,7 @@ import {
 	orpcStandaloneRecipe,
 	orpcWebRecipe,
 } from "../api/orpc/recipe";
-import trpc, { trpcMetadata } from "../api/trpc";
+import trpc from "../api/trpc";
 import {
 	trpcAdapters,
 	trpcExpoRecipe,
@@ -21,7 +25,7 @@ import {
 	trpcHonoRecipe,
 	trpcRecipe,
 } from "../api/trpc/recipe";
-import betterAuth, { betterAuthMetadata } from "../auth/better-auth";
+import betterAuth from "../auth/better-auth";
 import {
 	betterAuthAdapters,
 	betterAuthExpoRecipe,
@@ -34,8 +38,8 @@ import {
 	betterAuthRecipe,
 } from "../auth/better-auth/recipe";
 import {
+	announcedBackends,
 	authenticationProviders,
-	backends,
 	type ForgeConfig,
 	linters,
 	mobileFrameworks,
@@ -45,290 +49,231 @@ import {
 	styleFrameworks,
 	webFrameworks,
 } from "../config";
-import email, { emailMetadata } from "../email";
-import expoBaseTemplate, {
-	expoBaseTemplateMetadata,
-	expoFramework,
-	expoFrameworkMetadata,
-} from "../frameworks/expo";
-import expressBaseTemplate, {
-	expressBaseTemplateMetadata,
-	expressFramework,
-	expressFrameworkMetadata,
-} from "../frameworks/express";
-import fastifyBaseTemplate, {
-	fastifyBaseTemplateMetadata,
-	fastifyFramework,
-	fastifyFrameworkMetadata,
-} from "../frameworks/fastify";
-import honoBaseTemplate, {
-	honoBaseTemplateMetadata,
-	honoFramework,
-	honoFrameworkMetadata,
-} from "../frameworks/hono";
-import nextjsBaseTemplate, {
-	nextjsBaseTemplateMetadata,
-	nextjsFramework,
-	nextjsFrameworkMetadata,
-} from "../frameworks/nextjs";
+import email from "../email";
+import expoBaseTemplate, { expoFramework } from "../frameworks/expo";
+import nextjsBaseTemplate, { nextjsFramework } from "../frameworks/nextjs";
 import reactRouterBaseTemplate, {
-	reactRouterBaseTemplateMetadata,
 	reactRouterFramework,
-	reactRouterFrameworkMetadata,
 } from "../frameworks/react-router";
 import tanstackRouterBaseTemplate, {
-	tanstackRouterBaseTemplateMetadata,
 	tanstackRouterFramework,
-	tanstackRouterFrameworkMetadata,
 } from "../frameworks/tanstack-router";
 import tanstackStartBaseTemplate, {
-	tanstackStartBaseTemplateMetadata,
 	tanstackStartFramework,
-	tanstackStartFrameworkMetadata,
 } from "../frameworks/tanstack-start";
-import biome, { biomeMetadata } from "../linters/biome";
-import oxc, { oxcMetadata } from "../linters/oxc";
-import drizzle, { drizzleMetadata } from "../orm/drizzle";
-import prisma, { prismaMetadata } from "../orm/prisma";
-import shared, { sharedMetadata } from "../shared";
-import nativewind, { nativewindMetadata } from "../style/nativewind";
-import tailwind, { tailwindMetadata } from "../style/tailwind";
+import biome from "../linters/biome";
+import oxc from "../linters/oxc";
+import drizzle from "../orm/drizzle";
+import prisma from "../orm/prisma";
+import type { ResolvedForgeConfig } from "../resolved-config";
+import { resolveForgeConfig } from "../resolved-config";
+import shared from "../shared";
+import nativewind from "../style/nativewind";
+import tailwind from "../style/tailwind";
 import { readTemplate } from "../template";
-import commitlint, { commitlintMetadata } from "../tooling/commitlint";
-import githubCi, { githubCiMetadata } from "../tooling/github-ci";
-import gitignore, { gitignoreMetadata } from "../tooling/gitignore";
-import lefthook, { lefthookMetadata } from "../tooling/lefthook";
-import typescript, { typescriptMetadata } from "../tooling/typescript";
-import vitest, { vitestMetadata } from "../tooling/vitest";
-import vscode, { vscodeMetadata } from "../tooling/vscode";
-import ui, { uiMetadata } from "../ui";
+import commitlint from "../tooling/commitlint";
+import githubCi from "../tooling/github-ci";
+import gitignore from "../tooling/gitignore";
+import lefthook from "../tooling/lefthook";
+import typescript from "../tooling/typescript";
+import vitest from "../tooling/vitest";
+import vscode from "../tooling/vscode";
+import ui from "../ui";
 import { uiAdapters, uiRecipe } from "../ui/recipe";
-import worker, { workerMetadata } from "../worker";
-import bun, { bunMetadata } from "../workspace/bun";
-import pnpm, { pnpmMetadata } from "../workspace/pnpm";
-import root, { rootMetadata } from "../workspace/root";
-import yarn, { yarnMetadata } from "../workspace/yarn";
+import worker from "../worker";
+import bun from "../workspace/bun";
+import pnpm from "../workspace/pnpm";
+import root from "../workspace/root";
+import yarn from "../workspace/yarn";
+import {
+	type BackendRow,
+	backendChoices,
+	backendRows,
+	standaloneBackendsOf,
+} from "./backends";
 import {
 	addonCatalogEntry,
 	announcedCatalogEntry,
 	type CatalogEntry,
+	type FrameworkCell,
 	frameworkCatalogEntry,
+	type LoadedDefinitionRegistry,
 	templateCatalogEntry,
 } from "./types";
 
-export const firstPartyRegistry = defineRegistry<ForgeConfig>({
-	adapters: [
-		...trpcAdapters,
-		...trpcHonoAdapters,
-		...trpcFastifyAdapters,
-		...trpcExpressAdapters,
-		...betterAuthAdapters,
-		...betterAuthHonoAdapters,
-		...betterAuthFastifyAdapters,
-		...betterAuthExpressAdapters,
-		...uiAdapters,
-		...orpcNextjsAdapters,
-		...orpcStandaloneAdapters,
-		...orpcRequestAdapters,
-	],
-	frameworks: [
-		expoFramework,
-		expressFramework,
-		fastifyFramework,
-		honoFramework,
-		nextjsFramework,
-		reactRouterFramework,
-		tanstackRouterFramework,
-		tanstackStartFramework,
-	],
-	templates: [
-		expoBaseTemplate,
-		expressBaseTemplate,
-		fastifyBaseTemplate,
-		honoBaseTemplate,
-		nextjsBaseTemplate,
-		reactRouterBaseTemplate,
-		tanstackRouterBaseTemplate,
-		tanstackStartBaseTemplate,
-	],
-	addons: [
-		root,
-		pnpm,
-		yarn,
-		bun,
-		typescript,
-		biome,
-		oxc,
-		gitignore,
-		commitlint,
-		lefthook,
-		vitest,
-		vscode,
-		githubCi,
-		shared,
-		email,
-		ui,
-		nativewind,
-		tailwind,
-		trpc,
-		orpc,
-		drizzle,
-		prisma,
-		betterAuth,
-		worker,
-	],
-	recipes: [
-		orpcNextjsRecipe,
-		orpcStandaloneRecipe,
-		orpcRequestRecipe,
-		orpcWebRecipe,
-		trpcRecipe,
-		trpcExpoRecipe,
-		trpcHonoRecipe,
-		trpcFastifyRecipe,
-		trpcExpressRecipe,
-		betterAuthRecipe,
-		betterAuthExpoRecipe,
-		betterAuthHonoRecipe,
-		betterAuthFastifyRecipe,
-		betterAuthExpressRecipe,
-		uiRecipe,
-	],
-	readTemplate,
-});
+const frameworkCells: ReadonlyArray<FrameworkCell> = [
+	{ framework: expoFramework, template: expoBaseTemplate },
+	{ framework: nextjsFramework, template: nextjsBaseTemplate },
+	{ framework: reactRouterFramework, template: reactRouterBaseTemplate },
+	{ framework: tanstackRouterFramework, template: tanstackRouterBaseTemplate },
+	{ framework: tanstackStartFramework, template: tanstackStartBaseTemplate },
+];
 
-export const firstPartyCatalog = [
-	frameworkCatalogEntry(expoFramework, expoFrameworkMetadata),
-	templateCatalogEntry(expoBaseTemplate, expoBaseTemplateMetadata),
-	frameworkCatalogEntry(expressFramework, expressFrameworkMetadata),
-	templateCatalogEntry(expressBaseTemplate, expressBaseTemplateMetadata),
-	frameworkCatalogEntry(fastifyFramework, fastifyFrameworkMetadata),
-	templateCatalogEntry(fastifyBaseTemplate, fastifyBaseTemplateMetadata),
-	frameworkCatalogEntry(honoFramework, honoFrameworkMetadata),
-	templateCatalogEntry(honoBaseTemplate, honoBaseTemplateMetadata),
-	frameworkCatalogEntry(nextjsFramework, nextjsFrameworkMetadata),
-	templateCatalogEntry(nextjsBaseTemplate, nextjsBaseTemplateMetadata),
-	frameworkCatalogEntry(reactRouterFramework, reactRouterFrameworkMetadata),
-	templateCatalogEntry(
-		reactRouterBaseTemplate,
-		reactRouterBaseTemplateMetadata,
-	),
-	frameworkCatalogEntry(
-		tanstackRouterFramework,
-		tanstackRouterFrameworkMetadata,
-	),
-	templateCatalogEntry(
-		tanstackRouterBaseTemplate,
-		tanstackRouterBaseTemplateMetadata,
-	),
-	frameworkCatalogEntry(tanstackStartFramework, tanstackStartFrameworkMetadata),
-	templateCatalogEntry(
-		tanstackStartBaseTemplate,
-		tanstackStartBaseTemplateMetadata,
-	),
-	addonCatalogEntry(root, rootMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(pnpm, pnpmMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(yarn, yarnMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(bun, bunMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(
-		typescript,
-		typescriptMetadata,
-		firstPartyRegistry.adapters,
-	),
-	addonCatalogEntry(biome, biomeMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(oxc, oxcMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(gitignore, gitignoreMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(
-		commitlint,
-		commitlintMetadata,
-		firstPartyRegistry.adapters,
-	),
-	addonCatalogEntry(lefthook, lefthookMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(vitest, vitestMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(vscode, vscodeMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(githubCi, githubCiMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(shared, sharedMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(email, emailMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(ui, uiMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(
-		nativewind,
-		nativewindMetadata,
-		firstPartyRegistry.adapters,
-	),
-	addonCatalogEntry(tailwind, tailwindMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(trpc, trpcMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(orpc, orpcMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(drizzle, drizzleMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(prisma, prismaMetadata, firstPartyRegistry.adapters),
-	addonCatalogEntry(
-		betterAuth,
-		betterAuthMetadata,
-		firstPartyRegistry.adapters,
-	),
-	addonCatalogEntry(worker, workerMetadata, firstPartyRegistry.adapters),
-	...webFrameworks.ids
-		.filter((id) => !webFrameworks.available(id))
-		.map((id) =>
-			announcedCatalogEntry("framework", id, webFrameworks.label(id)),
-		),
-	...backends.ids
-		.filter((id) => !backends.available(id))
-		.map((id) =>
-			announcedCatalogEntry("framework", id, backends.label(id), "backend"),
-		),
-	...mobileFrameworks.ids
-		.filter((id) => !mobileFrameworks.available(id))
-		.map((id) =>
-			announcedCatalogEntry(
-				"framework",
-				id,
-				mobileFrameworks.label(id),
-				"mobile",
+const addons = [
+	root,
+	pnpm,
+	yarn,
+	bun,
+	typescript,
+	biome,
+	oxc,
+	gitignore,
+	commitlint,
+	lefthook,
+	vitest,
+	vscode,
+	githubCi,
+	shared,
+	email,
+	ui,
+	nativewind,
+	tailwind,
+	trpc,
+	orpc,
+	drizzle,
+	prisma,
+	betterAuth,
+	worker,
+];
+
+export interface ForgeRegistry extends LoadedDefinitionRegistry {
+	readonly backends: ReturnType<typeof backendChoices>;
+}
+
+export function forgeRegistry(rows: ReadonlyArray<BackendRow>): ForgeRegistry {
+	const standaloneBackends = standaloneBackendsOf(rows);
+	const cells = [...frameworkCells, ...standaloneBackends].sort(
+		(left, right) => (left.framework.id < right.framework.id ? -1 : 1),
+	);
+
+	const registry: DefinitionRegistry<ResolvedForgeConfig, ForgeConfig> = {
+		...defineRegistry<ResolvedForgeConfig>({
+			adapters: [
+				...trpcAdapters,
+				...trpcHonoAdapters,
+				...trpcFastifyAdapters,
+				...trpcExpressAdapters,
+				...betterAuthAdapters,
+				...betterAuthHonoAdapters,
+				...betterAuthFastifyAdapters,
+				...betterAuthExpressAdapters,
+				...uiAdapters,
+				...orpcNextjsAdapters,
+				...orpcStandaloneAdapters,
+				...orpcRequestAdapters,
+			],
+			frameworks: cells.map((cell) => cell.framework),
+			templates: cells.map((cell) => cell.template),
+			addons,
+			recipes: [
+				orpcNextjsRecipe,
+				orpcStandaloneRecipe,
+				orpcRequestRecipe,
+				orpcWebRecipe,
+				trpcRecipe,
+				trpcExpoRecipe,
+				trpcHonoRecipe,
+				trpcFastifyRecipe,
+				trpcExpressRecipe,
+				betterAuthRecipe,
+				betterAuthExpoRecipe,
+				betterAuthHonoRecipe,
+				betterAuthFastifyRecipe,
+				betterAuthExpressRecipe,
+				uiRecipe,
+			],
+			readTemplate,
+		}),
+		resolveConfig: resolveForgeConfig,
+	};
+
+	const catalog: ReadonlyArray<CatalogEntry> = [
+		...cells.flatMap((cell) => [
+			frameworkCatalogEntry(cell.framework),
+			templateCatalogEntry(cell.template),
+		]),
+		...addons.map((addon) => addonCatalogEntry(addon, registry.adapters)),
+		...webFrameworks.ids
+			.filter((id) => !webFrameworks.available(id))
+			.map((id) =>
+				announcedCatalogEntry("framework", id, webFrameworks.label(id)),
 			),
+		...rows.flatMap((row) =>
+			row._tag === "Announced"
+				? [
+						announcedCatalogEntry(
+							"framework",
+							row.id,
+							announcedBackends[row.id],
+							"backend",
+						),
+					]
+				: [],
 		),
-	...authenticationProviders.ids
-		.filter((id) => !authenticationProviders.available(id))
-		.map((id) =>
-			announcedCatalogEntry(
-				"addon",
-				id,
-				authenticationProviders.label(id),
-				"auth",
+		...mobileFrameworks.ids
+			.filter((id) => !mobileFrameworks.available(id))
+			.map((id) =>
+				announcedCatalogEntry(
+					"framework",
+					id,
+					mobileFrameworks.label(id),
+					"mobile",
+				),
 			),
-		),
-	...styleFrameworks.ids
-		.filter((id) => !styleFrameworks.available(id))
-		.map((id) =>
-			announcedCatalogEntry("addon", id, styleFrameworks.label(id), "style"),
-		),
-	...nativeStyleFrameworks.ids
-		.filter((id) => !nativeStyleFrameworks.available(id))
-		.map((id) =>
-			announcedCatalogEntry(
-				"addon",
-				id,
-				nativeStyleFrameworks.label(id),
-				"nativeStyle",
+		...authenticationProviders.ids
+			.filter((id) => !authenticationProviders.available(id))
+			.map((id) =>
+				announcedCatalogEntry(
+					"addon",
+					id,
+					authenticationProviders.label(id),
+					"auth",
+				),
 			),
-		),
-	...linters.ids
-		.filter((id) => !linters.available(id))
-		.map((id) =>
-			announcedCatalogEntry("addon", id, linters.label(id), "linter"),
-		),
-	...rpcProviders.ids
-		.filter((id) => !rpcProviders.available(id))
-		.map((id) =>
-			announcedCatalogEntry("addon", id, rpcProviders.label(id), "addon"),
-		),
-	...projectRuntimes.ids
-		.filter((id) => !projectRuntimes.available(id))
-		.map((id) =>
-			announcedCatalogEntry(
-				"addon",
-				`${runtimeCommand(id)}-runtime`,
-				`${projectRuntimes.label(id)} runtime`,
-				"runtime",
+		...styleFrameworks.ids
+			.filter((id) => !styleFrameworks.available(id))
+			.map((id) =>
+				announcedCatalogEntry("addon", id, styleFrameworks.label(id), "style"),
 			),
-		),
-] as const satisfies ReadonlyArray<CatalogEntry>;
+		...nativeStyleFrameworks.ids
+			.filter((id) => !nativeStyleFrameworks.available(id))
+			.map((id) =>
+				announcedCatalogEntry(
+					"addon",
+					id,
+					nativeStyleFrameworks.label(id),
+					"nativeStyle",
+				),
+			),
+		...linters.ids
+			.filter((id) => !linters.available(id))
+			.map((id) =>
+				announcedCatalogEntry("addon", id, linters.label(id), "linter"),
+			),
+		...rpcProviders.ids
+			.filter((id) => !rpcProviders.available(id))
+			.map((id) =>
+				announcedCatalogEntry("addon", id, rpcProviders.label(id), "addon"),
+			),
+		...projectRuntimes.ids
+			.filter((id) => !projectRuntimes.available(id))
+			.map((id) =>
+				announcedCatalogEntry(
+					"addon",
+					`${runtimeCommand(id)}-runtime`,
+					`${projectRuntimes.label(id)} runtime`,
+					"runtime",
+				),
+			),
+	];
+
+	return { backends: backendChoices(rows), catalog, registry };
+}
+
+export const firstParty = forgeRegistry(backendRows);
+
+export const firstPartyRegistry = firstParty.registry;
+
+export const firstPartyCatalog = firstParty.catalog;
+
+export const backends = firstParty.backends;

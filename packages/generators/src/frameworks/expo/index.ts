@@ -12,54 +12,56 @@ import {
 	surfaceScripts,
 	type TemplateDefinition,
 } from "@ryuugg/core";
-import type { ForgeConfig } from "../../config";
 import { envFileLine } from "../../data/providers";
 import { deps } from "../../deps";
 import { appOrigin } from "../../origins";
-import { pmRun, resolvePackageManager } from "../../pm";
-import type {
-	FirstPartyFrameworkMetadata,
-	FirstPartyTemplateMetadata,
+import { pmRun } from "../../pm";
+import {
+	type Catalogued,
+	catalogued,
+	type FrameworkCatalogText,
 } from "../../registry/types";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { interpolate, readTemplate } from "../../template";
 import { catalogRef } from "../../versions";
 
-export const expoFramework: FrameworkDefinition<"expo"> = defineFramework({
-	id: "expo",
-	configFile: "app.json",
-	clientEnvPrefix: "EXPO_PUBLIC_",
-	buildOutputs: [],
-	ignoreDirs: [".expo/"],
-	name: "Expo",
-	sourceRoot: "src",
-	slots: ["layout", "page"],
-	tsconfigPreset: {
-		name: "expo",
-		content: {
-			$schema: "https://json.schemastore.org/tsconfig",
-			display: "Expo",
-			compilerOptions: {
-				noUncheckedIndexedAccess: true,
-				strict: true,
+export const expoFramework: Catalogued<
+	FrameworkDefinition<"expo">,
+	FrameworkCatalogText
+> = catalogued(
+	defineFramework({
+		id: "expo",
+		configFile: "app.json",
+		clientEnvPrefix: "EXPO_PUBLIC_",
+		buildOutputs: [],
+		ignoreDirs: [".expo/"],
+		name: "Expo",
+		sourceRoot: "src",
+		slots: ["layout", "page"],
+		tsconfigPreset: {
+			name: "expo",
+			content: {
+				$schema: "https://json.schemastore.org/tsconfig",
+				display: "Expo",
+				compilerOptions: {
+					noUncheckedIndexedAccess: true,
+					strict: true,
+				},
 			},
 		},
+	}),
+	{
+		category: "mobile",
+		description:
+			"Forge's first-party Expo framework for managed React Native mobile applications.",
+		keywords: ["app", "expo", "framework", "mobile", "react-native"],
+		summary: "Managed Expo mobile app host.",
 	},
-});
+);
 
-export const expoFrameworkMetadata: FirstPartyFrameworkMetadata = {
-	category: "mobile",
-	description:
-		"Forge's first-party Expo framework for managed React Native mobile applications.",
-	experimental: false,
-	hidden: false,
-	id: "expo",
-	keywords: ["app", "expo", "framework", "mobile", "react-native"],
-	kind: "framework",
-	name: "Expo",
-	summary: "Managed Expo mobile app host.",
-};
-
-const expoBaseTemplate: TemplateDefinition<ForgeConfig, "expo/base", "expo"> =
+const expoBaseTemplate: Catalogued<
+	TemplateDefinition<ResolvedForgeConfig, "expo/base", "expo">
+> = catalogued(
 	defineTemplate({
 		id: "expo/base",
 		framework: "expo",
@@ -72,28 +74,23 @@ const expoBaseTemplate: TemplateDefinition<ForgeConfig, "expo/base", "expo"> =
 		],
 		when: (config) => config.mobile === "expo",
 		contribute: ({ config }) => buildContributions(config),
-	});
-
-export const expoBaseTemplateMetadata: FirstPartyTemplateMetadata = {
-	description:
-		"A production-ready Expo base template that composes with Forge server addons.",
-	experimental: false,
-	hidden: false,
-	id: "expo/base",
-	keywords: ["base", "expo", "mobile", "react-native", "template"],
-	kind: "template",
-	name: "Base",
-	summary: "Base Expo mobile template.",
-};
+	}),
+	{
+		description:
+			"A production-ready Expo base template that composes with Forge server addons.",
+		keywords: ["base", "expo", "mobile", "react-native", "template"],
+		summary: "Base Expo mobile template.",
+	},
+);
 
 export function expoScheme(slug: string): string {
 	const scheme = slug.toLowerCase().replaceAll(/[^a-z0-9+.-]/g, "");
 	return /^[a-z]/.test(scheme) ? scheme : `app-${scheme}`;
 }
 
-function buildContributions(config: ForgeConfig) {
-	const slug = config.slug ?? "my-app";
-	const pm = resolvePackageManager(config);
+function buildContributions(config: ResolvedForgeConfig) {
+	const slug = config.slug;
+	const pm = config.pm;
 	const origin = appOrigin(config);
 	const useNativewind = config.nativeStyleFramework === "nativewind";
 	return [

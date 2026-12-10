@@ -1,9 +1,4 @@
-import { type PackageManagerId, packageManagerCommand } from "@ryuugg/core";
-import type { ForgeConfig } from "./config";
-
-export function resolvePackageManager(config: ForgeConfig): PackageManagerId {
-	return packageManagerCommand(config.packageManager ?? "pnpm");
-}
+import type { PackageManagerId } from "@ryuugg/core";
 
 export function pmRun(
 	pm: PackageManagerId,

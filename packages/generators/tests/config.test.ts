@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { backends, defineChoices } from "../src/config";
+import { backends } from "../src";
+import { defineChoices } from "../src/config";
 import {
 	addonConfigBindings,
 	authenticationProviders,
@@ -36,15 +37,18 @@ describe("generator config choices", () => {
 		expect(() => defineChoices({ web: "Web", WEB: "Other" })).toThrow(
 			"Choice Collision: web",
 		);
+
 		expect(() => defineChoices({ first: "Ｆoo", second: "foo" })).toThrow(
 			"Choice Collision: foo",
 		);
+
 		expect(() =>
 			defineChoices(
 				{ first: "First", second: "Second" },
 				{ aliases: { FIRST: "second" } },
 			),
 		).toThrow("Choice Collision: first");
+
 		expect(
 			defineChoices(
 				{ first: "First" },

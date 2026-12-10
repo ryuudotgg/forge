@@ -1,5 +1,6 @@
 import { isCancel, select } from "@clack/prompts";
 import {
+	builtins,
 	resolveApiHost,
 	rpcConsumer,
 	rpcProviderError,
@@ -40,14 +41,19 @@ export default defineStep<typeof rpcSchema.Type>({
 		(config.rpc !== undefined ||
 			(!!config.backend &&
 				rpcProviders.availableIds.some(
-					(id) => resolveApiHost(config, rpcConsumer(id).slot) !== undefined,
+					(id) =>
+						resolveApiHost(
+							config,
+							rpcConsumer(id).slot,
+							builtins.frameworks,
+						) !== undefined,
 				))),
 
 	validate: (value, config) => {
 		const id = rpcProviders.normalize(value);
 		if (id === undefined) return;
 
-		const failure = rpcProviderError(config, id);
+		const failure = rpcProviderError(config, id, builtins.frameworks);
 		if (failure !== undefined) throw failure;
 	},
 

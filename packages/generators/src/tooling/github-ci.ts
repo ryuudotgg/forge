@@ -1,11 +1,12 @@
 import { defineAddon, leafTextFile, projectTarget } from "@ryuugg/core";
-import { type ForgeConfig, hasAddon } from "../config";
+import { hasAddon } from "../config";
 import { toolingFor } from "../linters/tooling";
-import { pmRun, resolvePackageManager } from "../pm";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { pmRun } from "../pm";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { interpolate, readTemplate } from "../template";
 
-const githubCi = defineAddon<ForgeConfig, "github-ci">({
+const githubCi = defineAddon<ResolvedForgeConfig, "github-ci">({
 	id: "github-ci",
 	name: "GitHub CI",
 	version: "0.1.0",
@@ -14,8 +15,8 @@ const githubCi = defineAddon<ForgeConfig, "github-ci">({
 	targetMode: "single",
 	when: (config) => hasAddon(config, "github-ci"),
 	contribute: ({ config }) => {
-		const slug = config.slug ?? "my-app";
-		const pm = resolvePackageManager(config);
+		const slug = config.slug;
+		const pm = config.pm;
 		return [
 			leafTextFile(
 				projectTarget(),
@@ -42,16 +43,9 @@ const githubCi = defineAddon<ForgeConfig, "github-ci">({
 	},
 });
 
-export const githubCiMetadata = {
+export default catalogued(githubCi, {
 	description:
 		"GitHub Actions CI workflow plus a reusable setup composite action.",
-	experimental: false,
-	hidden: false,
-	id: "github-ci",
 	keywords: ["ci", "github", "tooling"],
-	kind: "addon",
-	name: "GitHub CI",
 	summary: "Add GitHub Actions CI.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default githubCi;
+});

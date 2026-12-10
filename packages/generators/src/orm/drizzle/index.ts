@@ -14,7 +14,7 @@ import {
 	authPluginFields,
 	authPluginTables,
 } from "../../auth/plugins";
-import type { Database, ForgeConfig } from "../../config";
+import type { Database } from "../../config";
 import {
 	drizzleForeignKeys,
 	drizzleKitCredentials,
@@ -24,8 +24,9 @@ import {
 	resolveDatabaseProvider,
 } from "../../data/providers";
 import { deps } from "../../deps";
-import { pmRun, resolvePackageManager } from "../../pm";
-import type { FirstPartyAddonMetadata } from "../../registry/types";
+import { pmRun } from "../../pm";
+import { catalogued } from "../../registry/types";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { interpolate, readTemplate } from "../../template";
 import { catalogRef, typesNodeRef } from "../../versions";
 import {
@@ -79,7 +80,7 @@ function drizzleAuthFields(
 		.join("");
 }
 
-const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
+const drizzle = defineAddon<ResolvedForgeConfig, "drizzle", "nextjs">({
 	id: "drizzle",
 	name: "Drizzle",
 	version: "0.1.0",
@@ -89,9 +90,9 @@ const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
 	targetMode: "single",
 	when: (config) => config.orm === "drizzle",
 	contribute: ({ commandVersions, config }) => {
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 
-		const pm = resolvePackageManager(config);
+		const pm = config.pm;
 		const provider = resolveDatabaseProvider(config);
 
 		const usesAuth = config.authentication === "better-auth";
@@ -291,16 +292,9 @@ const drizzle = defineAddon<ForgeConfig, "drizzle", "nextjs">({
 	},
 });
 
-export const drizzleMetadata = {
+export default catalogued(drizzle, {
 	description:
 		"Adds Drizzle ORM configuration, schema surfaces, and database tooling to a compatible app.",
-	experimental: false,
-	hidden: false,
-	id: "drizzle",
 	keywords: ["database", "drizzle", "orm", "sql"],
-	kind: "addon",
-	name: "Drizzle",
 	summary: "Add Drizzle ORM support.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default drizzle;
+});

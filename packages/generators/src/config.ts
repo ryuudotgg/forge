@@ -4,6 +4,7 @@ import type {
 	PackageManager,
 	Runtime,
 } from "@ryuugg/core";
+import type { ResolvedForgeConfig } from "./resolved-config";
 import type { WebAppConfig } from "./web-apps";
 
 export function defineChoices<const T extends Record<string, string>>(
@@ -116,23 +117,13 @@ export const webFrameworks = defineChoices({
 
 export type WebFramework = keyof typeof webFrameworks.definitions;
 
-export const backends = defineChoices(
-	{
-		self: "Same app",
-		convex: "Convex",
-		hono: "Hono",
-		elysia: "Elysia",
-		uwebsockets: "µWebSockets",
-		fastify: "Fastify",
-		express: "Express",
-	} as const,
-	{
-		aliases: { nextjs: "self", "next.js": "self" },
-		unavailable: ["convex", "elysia", "uwebsockets"],
-	},
-);
+export const announcedBackends = {
+	convex: "Convex",
+	elysia: "Elysia",
+	uwebsockets: "µWebSockets",
+} as const;
 
-export type Backend = keyof typeof backends.definitions;
+export type AnnouncedBackend = keyof typeof announcedBackends;
 
 export const rpcProviders = defineChoices({
 	trpc: "tRPC",
@@ -353,7 +344,7 @@ export type InstallChange =
 export function installChange(
 	addonId: string,
 	installedIds: ReadonlyArray<string>,
-	addons: ReadonlyArray<AddonDefinition<ForgeConfig>>,
+	addons: ReadonlyArray<AddonDefinition<ResolvedForgeConfig>>,
 ): InstallChange {
 	const binding = addonConfigBindings[addonId];
 	if (binding === undefined) return { _tag: "Open" };
@@ -393,7 +384,7 @@ export interface ForgeConfig {
 	readonly web?: WebFramework;
 	readonly webName?: string;
 	readonly webApps?: ReadonlyArray<WebAppConfig>;
-	readonly backend?: Backend;
+	readonly backend?: string;
 	readonly rpc?: RpcProvider;
 	readonly orm?: Orm;
 	readonly authentication?: AuthenticationProvider;

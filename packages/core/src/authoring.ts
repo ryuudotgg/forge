@@ -1218,12 +1218,13 @@ export interface AddonDefinition<
 	) => ContributionResult<Capability>;
 }
 
-export interface DefinitionRegistry<Config> {
+export interface DefinitionRegistry<Config, Input = Config> {
 	readonly adapters: ReadonlyArray<AdapterDefinition<Config>>;
 	readonly frameworks: ReadonlyArray<FrameworkDefinition>;
 	readonly templates: ReadonlyArray<TemplateDefinition<Config>>;
 	readonly addons: ReadonlyArray<AddonDefinition<Config>>;
 	readonly recipes: ReadonlyArray<TemplateRecipeDefinition>;
+	readonly resolveConfig: (input: Input) => Config;
 }
 
 export function defineFramework<
@@ -1437,6 +1438,7 @@ export function defineRegistry<Config>(
 		templates: registry.templates,
 		addons: registry.addons,
 		recipes,
+		resolveConfig: (input) => input,
 	};
 }
 

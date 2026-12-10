@@ -15,6 +15,7 @@ import {
 	hasSecondaryClients,
 	standaloneApiOrigin,
 } from "../../origins";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { interpolate, readTemplate } from "../../template";
 import {
 	authEmailMethods,
@@ -59,7 +60,7 @@ function clientEnvPrefix(config: ForgeConfig): string {
 }
 
 function authClientCall(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	standalone: boolean,
 	secondary = false,
 ): string {
@@ -99,8 +100,8 @@ function authClientCall(
 	].join("\n");
 }
 
-export function betterAuthTemplateVars(config: ForgeConfig) {
-	const slug = config.slug ?? "my-app";
+export function betterAuthTemplateVars(config: ResolvedForgeConfig) {
+	const slug = config.slug;
 	const provider = resolveDatabaseProvider(config);
 	const standalone = standaloneApiOrigin(config) !== undefined;
 	const providers = authSocialProviders(config);
@@ -118,7 +119,7 @@ export function betterAuthTemplateVars(config: ForgeConfig) {
 		PASSKEY_RP_ID: secondaryPasskeys
 			? "env.PASSKEY_RP_ID ?? relyingParty.hostname"
 			: "relyingParty.hostname",
-		APP_NAME: JSON.stringify(config.name ?? slug),
+		APP_NAME: JSON.stringify(config.name),
 		AUTH_ENV_NAMES: hasSecondaryClients(config) ? "env, webOrigins" : "env",
 		"\n__WEB_ORIGINS__\n": authEnvOrigins(config),
 		DATASOURCE_PROVIDER: provider.prisma.datasourceProvider,
@@ -199,7 +200,7 @@ function socialProvidersFunction(config: ForgeConfig): string {
 }
 
 export function betterAuthRecipeVars(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	framework: FrameworkDefinition,
 ) {
 	const values = betterAuthTemplateVars(config);
@@ -373,7 +374,7 @@ export function betterAuthRecipeVars(
 }
 
 export function renderBetterAuthTemplate(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	path: string,
 ): string {
 	return interpolate(
@@ -383,7 +384,7 @@ export function renderBetterAuthTemplate(
 }
 
 export function renderSecondaryAuthClient(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	framework: WebFramework,
 ): string {
 	const clientConfig = { ...config, web: framework };

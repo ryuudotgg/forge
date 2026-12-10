@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { builtins } from "../src";
+import { builtins, resolveForgeConfig } from "../src";
 import { plannedProject, serverEnvGroups } from "./planner-harness";
 
 const base = {
@@ -164,8 +164,13 @@ describe("worker addon", () => {
 
 	it("is opt-in, never recommended", () => {
 		const entry = builtins.addons.find((addon) => addon.id === "worker");
-		expect(entry?.when({ ...base, addons: [] })).toBe(false);
-		expect(entry?.when({ ...base, addons: ["worker"] })).toBe(true);
+		expect(entry?.when(resolveForgeConfig({ ...base, addons: [] }))).toBe(
+			false,
+		);
+
+		expect(
+			entry?.when(resolveForgeConfig({ ...base, addons: ["worker"] })),
+		).toBe(true);
 	});
 
 	it("groups NODE_ENV, PORT and the secret apart", async () => {

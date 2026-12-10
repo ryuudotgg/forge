@@ -13,6 +13,8 @@ import {
 } from "@ryuugg/core";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
+import type { ResolvedForgeConfig } from "../src";
+import { resolveForgeConfig } from "../src";
 import { expoFramework } from "../src/frameworks/expo";
 import { nextjsFramework } from "../src/frameworks/nextjs";
 import {
@@ -72,7 +74,7 @@ function rootEffect(
 ) {
 	const result = root.contribute({
 		commandVersions: versions,
-		config,
+		config: resolveForgeConfig(config),
 		frameworks,
 	});
 
@@ -92,12 +94,12 @@ function rootContributions(
 }
 
 function syncContributions(
-	addon: AddonDefinition<ForgeConfig>,
+	addon: AddonDefinition<ResolvedForgeConfig>,
 	config: ForgeConfig,
 ): ReadonlyArray<Contribution> {
 	const result = addon.contribute({
 		commandVersions: {},
-		config,
+		config: resolveForgeConfig(config),
 		frameworks: [nextjsFramework],
 	});
 
@@ -708,9 +710,12 @@ describe("yarn workspace", () => {
 
 describe("bun workspace", () => {
 	it("only runs for bun projects", () => {
-		expect(bun.when({ packageManager: "Bun" })).toBe(true);
-		expect(bun.when({ packageManager: "pnpm" })).toBe(false);
-		expect(bun.when({})).toBe(false);
+		expect(bun.when(resolveForgeConfig({ packageManager: "Bun" }))).toBe(true);
+		expect(bun.when(resolveForgeConfig({ packageManager: "pnpm" }))).toBe(
+			false,
+		);
+
+		expect(bun.when(resolveForgeConfig({}))).toBe(false);
 	});
 
 	it("trusts nothing when no referenced package needs a build script", () => {

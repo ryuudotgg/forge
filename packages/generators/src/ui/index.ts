@@ -6,17 +6,17 @@ import {
 	surfaceDependencies,
 	surfaceJson,
 } from "@ryuugg/core";
-import type { ForgeConfig } from "../config";
 import { deps } from "../deps";
-import { pmDlx, resolvePackageManager } from "../pm";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { pmDlx } from "../pm";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { catalogRef, typesNodeRef } from "../versions";
 import { renderUiTemplate } from "./shared";
 import { hasUiPackage } from "./web";
 
 const uiComponents = ["button", "input", "label"] as const;
 
-const ui = defineAddon<ForgeConfig, "ui">({
+const ui = defineAddon<ResolvedForgeConfig, "ui">({
 	id: "ui",
 	name: "UI Package",
 	version: "0.1.0",
@@ -26,8 +26,8 @@ const ui = defineAddon<ForgeConfig, "ui">({
 	targetMode: "multiple",
 	when: hasUiPackage,
 	contribute: ({ commandVersions, config }) => {
-		const slug = config.slug ?? "my-app";
-		const pm = resolvePackageManager(config);
+		const slug = config.slug;
+		const pm = config.pm;
 
 		const uiLibrary = config.uiLibrary ?? "base-ui";
 		const useBaseUi = uiLibrary === "base-ui";
@@ -133,16 +133,9 @@ const ui = defineAddon<ForgeConfig, "ui">({
 	},
 });
 
-export const uiMetadata = {
+export default catalogued(ui, {
 	description:
 		"Creates a reusable shared UI package with managed styling and utility surfaces.",
-	experimental: false,
-	hidden: false,
-	id: "ui",
 	keywords: ["components", "design system", "react", "ui"],
-	kind: "addon",
-	name: "UI Package",
 	summary: "Create a shared UI package.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default ui;
+});

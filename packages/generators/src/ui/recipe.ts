@@ -11,13 +11,13 @@ import {
 	surfaceDependencies,
 	surfaceJson,
 } from "@ryuugg/core";
-import type { ForgeConfig } from "../config";
 import { deps } from "../deps";
 import { nextjsFramework } from "../frameworks/nextjs";
 import { reactRouterFramework } from "../frameworks/react-router";
 import { tanstackRouterFramework } from "../frameworks/tanstack-router";
 import { tanstackStartFramework } from "../frameworks/tanstack-start";
 import { deriveRecipeAdapters } from "../registry/recipe-adapters";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { readTemplate } from "../template";
 import { renderUiTemplate, uiComponentsJson, uiStyle } from "./shared";
 
@@ -45,9 +45,9 @@ export const uiAdapters = deriveRecipeAdapters({
 		tanstackStartFramework,
 	],
 	readTemplate,
-	markers: ({ config, framework }: AdapterContext<ForgeConfig>) => ({
+	markers: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) => ({
 		SHADCN_STYLE: uiStyle(config),
-		SLUG: config.slug ?? "my-app",
+		SLUG: config.slug,
 		RSC: framework.id === "nextjs" ? "true" : "false",
 	}),
 	target: (_asset, context) => moduleTarget(context.module),
@@ -112,7 +112,7 @@ export const uiAdapters = deriveRecipeAdapters({
 					leafTextFile(
 						moduleTarget(context.module),
 						"postcss.config.mjs",
-						`export { default } from "@${context.config.slug ?? "my-app"}/ui/postcss.config";\n`,
+						`export { default } from "@${context.config.slug}/ui/postcss.config";\n`,
 					),
 				]
 			: [],

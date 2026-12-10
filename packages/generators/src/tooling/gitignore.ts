@@ -1,12 +1,12 @@
 import { defineAddon, projectTarget, surfaceLines } from "@ryuugg/core";
-import type { ForgeConfig } from "../config";
 import {
 	frameworkIgnoreDirs,
 	frameworksInPlay,
 } from "../registry/frameworks-in-play";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 
-const gitignore = defineAddon<ForgeConfig, "gitignore">({
+const gitignore = defineAddon<ResolvedForgeConfig, "gitignore">({
 	id: "gitignore",
 	name: ".gitignore",
 	version: "0.1.0",
@@ -65,16 +65,9 @@ const gitignore = defineAddon<ForgeConfig, "gitignore">({
 	},
 });
 
-export const gitignoreMetadata = {
+export default catalogued(gitignore, {
 	description:
 		"Adds Forge's managed .gitignore entries for common generated outputs and tooling.",
-	experimental: false,
-	hidden: false,
-	id: "gitignore",
 	keywords: ["git", "gitignore", "tooling"],
-	kind: "addon",
-	name: ".gitignore",
 	summary: "Add managed .gitignore entries.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default gitignore;
+});

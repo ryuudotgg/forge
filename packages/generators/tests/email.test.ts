@@ -4,8 +4,9 @@ import { join } from "node:path";
 import type { Contribution } from "@ryuugg/core";
 import { Effect, Schema } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resolveForgeConfig } from "../src";
 import type { EmailProvider, ForgeConfig } from "../src/config";
-import email, { emailMetadata } from "../src/email";
+import email from "../src/email";
 import { emailPreviewPort } from "../src/origins";
 import { readTemplate } from "../src/template";
 import { versions } from "../src/versions";
@@ -40,7 +41,7 @@ const providers: ReadonlyArray<{
 function contributionsOf(config: ForgeConfig): ReadonlyArray<Contribution> {
 	const result = email.contribute({
 		commandVersions: {},
-		config,
+		config: resolveForgeConfig(config),
 		frameworks: [],
 	});
 
@@ -72,7 +73,10 @@ describe("email addon", () => {
 				slug: "acme",
 			});
 
-			expect(email.when({ emailProvider: provider.id })).toBe(true);
+			expect(
+				email.when(resolveForgeConfig({ emailProvider: provider.id })),
+			).toBe(true);
+
 			expect(contributions).toEqual(
 				expect.arrayContaining([
 					expect.objectContaining({
@@ -164,8 +168,8 @@ describe("email addon", () => {
 	});
 
 	it("contributes nothing without a provider", async () => {
-		expect(emailMetadata.hidden).toBe(true);
-		expect(email.when({})).toBe(false);
+		expect(email.catalog.hidden).toBe(true);
+		expect(email.when(resolveForgeConfig({}))).toBe(false);
 		expect(contributionsOf({})).toEqual([]);
 		expect(await plannedDefinitionIds({})).not.toContain("email");
 		const plan = await plannedProject({});

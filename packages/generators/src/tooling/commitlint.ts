@@ -4,12 +4,13 @@ import {
 	projectTarget,
 	surfaceDependencies,
 } from "@ryuugg/core";
-import { type ForgeConfig, hasAddon } from "../config";
+import { hasAddon } from "../config";
 import { deps } from "../deps";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { readTemplate } from "../template";
 
-const commitlint = defineAddon<ForgeConfig, "commitlint">({
+const commitlint = defineAddon<ResolvedForgeConfig, "commitlint">({
 	id: "commitlint",
 	name: "commitlint",
 	version: "0.1.0",
@@ -31,16 +32,9 @@ const commitlint = defineAddon<ForgeConfig, "commitlint">({
 	],
 });
 
-export const commitlintMetadata = {
+export default catalogued(commitlint, {
 	description:
 		"Conventional commits enforcement via commitlint with config-conventional rules.",
-	experimental: false,
-	hidden: false,
-	id: "commitlint",
 	keywords: ["commitlint", "conventional", "tooling"],
-	kind: "addon",
-	name: "commitlint",
 	summary: "Enforce conventional commits.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default commitlint;
+});

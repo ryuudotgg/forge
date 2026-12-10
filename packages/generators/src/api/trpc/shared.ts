@@ -1,10 +1,10 @@
 import type { FrameworkDefinition } from "@ryuugg/core";
-import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { interpolate, readTemplate } from "../../template";
 
-export function trpcTemplateVars(config: ForgeConfig) {
-	const slug = config.slug ?? "my-app";
+export function trpcTemplateVars(config: ResolvedForgeConfig) {
+	const slug = config.slug;
 	const usesDb = config.orm !== undefined;
 	const usesAuth = config.authentication === "better-auth";
 	return {
@@ -48,7 +48,7 @@ export function trpcClientMarkers(
 }
 
 export function trpcRecipeMarkers(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	framework: FrameworkDefinition,
 	standalone: boolean,
 ) {
@@ -76,7 +76,10 @@ export function trpcWebDependencies(slug: string) {
 	];
 }
 
-export function renderTrpcTemplate(config: ForgeConfig, path: string): string {
+export function renderTrpcTemplate(
+	config: ResolvedForgeConfig,
+	path: string,
+): string {
 	return interpolate(
 		readTemplate(`api/trpc/${path}`),
 		trpcTemplateVars(config),

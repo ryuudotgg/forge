@@ -1,11 +1,11 @@
 import { catalogFile, defineAddon } from "@ryuugg/core";
-import type { ForgeConfig } from "../config";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { approvedBuilds } from "../versions";
 import { packageOverrides } from "./overrides";
 import { readPnpmCatalog, renderPnpmWorkspace } from "./pnpm-workspace-file";
 
-const pnpm = defineAddon<ForgeConfig, "pnpm">({
+const pnpm = defineAddon<ResolvedForgeConfig, "pnpm">({
 	id: "pnpm",
 	name: "pnpm Workspace",
 	version: "0.1.0",
@@ -28,16 +28,9 @@ const pnpm = defineAddon<ForgeConfig, "pnpm">({
 	],
 });
 
-export const pnpmMetadata = {
+export default catalogued(pnpm, {
 	description:
 		"Configures pnpm workspace behavior and workspace package manager metadata.",
-	experimental: false,
-	hidden: false,
-	id: "pnpm",
 	keywords: ["package manager", "pnpm", "workspace"],
-	kind: "addon",
-	name: "pnpm Workspace",
 	summary: "Set up pnpm workspace support.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default pnpm;
+});

@@ -21,14 +21,12 @@ import { selfHostedCorsRoute } from "../../client-cors";
 import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
 import { expoFramework } from "../../frameworks/expo";
-import { expressFramework } from "../../frameworks/express";
-import { fastifyFramework } from "../../frameworks/fastify";
-import { honoFramework } from "../../frameworks/hono";
 import { nextjsFramework } from "../../frameworks/nextjs";
 import { reactRouterFramework } from "../../frameworks/react-router";
 import { tanstackRouterFramework } from "../../frameworks/tanstack-router";
 import { tanstackStartFramework } from "../../frameworks/tanstack-start";
 import { deriveRecipeAdapters } from "../../registry/recipe-adapters";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import {
 	interpolate,
 	readTemplate,
@@ -67,6 +65,10 @@ const orpcWebFrameworks = [
 function orpcWebFramework(config: ForgeConfig) {
 	return orpcWebFrameworks.find((framework) => framework.id === config.web);
 }
+
+const orpcStandaloneRequestTypes: Readonly<
+	Record<string, "FastifyRequest" | "Request">
+> = { fastify: "FastifyRequest" };
 
 export const orpcStandaloneRecipe = defineTemplateRecipe({
 	addon: "orpc",
@@ -126,7 +128,7 @@ export const orpcNextjsAdapters = deriveRecipeAdapters({
 	frameworks: [nextjsFramework],
 	readTemplate,
 	requiredSlots: ["orpc"],
-	markers: ({ config }: AdapterContext<ForgeConfig>) => ({
+	markers: ({ config }: AdapterContext<ResolvedForgeConfig>) => ({
 		SLUG: orpcTemplateVars(config).SLUG,
 	}),
 	target: (_asset, context) => moduleTarget(context.module),
@@ -143,12 +145,12 @@ export const orpcNextjsAdapters = deriveRecipeAdapters({
 			moduleTarget(module),
 			"app/orpc-example/page.tsx",
 			interpolate(readTemplate("api/orpc/rsc/page.tsx"), {
-				PROJECT_NAME: config.name ?? config.slug ?? "my-app",
+				PROJECT_NAME: config.name,
 			}),
 		),
 		surfaceDependencies(moduleTarget(module), "packageJson", [
 			{
-				name: `@${config.slug ?? "my-app"}/orpc`,
+				name: `@${config.slug}/orpc`,
 				version: "workspace:*",
 				type: "dependencies",
 			},
@@ -168,7 +170,7 @@ export const orpcRequestAdapters = deriveRecipeAdapters({
 	frameworks: [reactRouterFramework, tanstackStartFramework],
 	readTemplate,
 	requiredSlots: ["orpc"],
-	markers: ({ config }: AdapterContext<ForgeConfig>) => ({
+	markers: ({ config }: AdapterContext<ResolvedForgeConfig>) => ({
 		SLUG: orpcTemplateVars(config).SLUG,
 	}),
 	target: (_asset, context) => moduleTarget(context.module),
@@ -191,14 +193,14 @@ export const orpcRequestAdapters = deriveRecipeAdapters({
 									? "routes/tanstack-start/orpc-example.auth.tsx"
 									: "routes/tanstack-start/orpc-example.tsx",
 							),
-							{ PROJECT_NAME: config.name ?? config.slug ?? "my-app" },
+							{ PROJECT_NAME: config.name },
 						),
 					),
 				]
 			: []),
 		surfaceDependencies(moduleTarget(module), "packageJson", [
 			{
-				name: `@${config.slug ?? "my-app"}/orpc`,
+				name: `@${config.slug}/orpc`,
 				version: "workspace:*",
 				type: "dependencies",
 			},
@@ -215,13 +217,12 @@ export const orpcRequestAdapters = deriveRecipeAdapters({
 
 export const orpcStandaloneAdapters = deriveRecipeAdapters({
 	recipe: orpcStandaloneRecipe,
-	frameworks: [honoFramework, expressFramework, fastifyFramework],
 	readTemplate,
 	requiredSlots: ["orpc"],
-	markers: ({ config, framework }: AdapterContext<ForgeConfig>) => ({
+	markers: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) => ({
 		SLUG: orpcTemplateVars(config).SLUG,
 		HEADERS_FROM_REQUEST: renderHeadersFromRequest(
-			framework.id === "fastify" ? "FastifyRequest" : "Request",
+			orpcStandaloneRequestTypes[framework.id] ?? "Request",
 		),
 		LIMIT_BODY: readTemplate("api/orpc/limit-body.ts").trimEnd(),
 	}),
@@ -234,7 +235,7 @@ export const orpcStandaloneAdapters = deriveRecipeAdapters({
 			...orpcWebRecipe.assets.map((asset) => {
 				const rendered = renderRecipeAsset(orpcWebRecipe, asset, framework, {
 					markers: {
-						SLUG: config.slug ?? "my-app",
+						SLUG: config.slug,
 						ENV_IMPORT: framework.id === "nextjs" ? "../env" : "../../env",
 						SERVER_URL: `${framework.clientEnvPrefix ?? "VITE_"}SERVER_URL`,
 						CLIENT_DIRECTIVE:
@@ -254,7 +255,7 @@ export const orpcStandaloneAdapters = deriveRecipeAdapters({
 		];
 	},
 	after: ({ config, module }) => {
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 		return [
 			surfaceDependencies(moduleTarget(module), "packageJson", [
 				{ name: `@${slug}/orpc`, version: "workspace:*", type: "dependencies" },
@@ -300,11 +301,11 @@ export const orpcExpoRecipe = defineTemplateRecipe({
 	],
 });
 
-export function expoOrpcClientContributions(config: ForgeConfig) {
+export function expoOrpcClientContributions(config: ResolvedForgeConfig) {
 	if (config.mobile !== "expo") return [];
 
 	const markers = {
-		SLUG: config.slug ?? "my-app",
+		SLUG: config.slug,
 		AUTH_IMPORT:
 			config.authentication === "better-auth"
 				? 'import { authClient } from "./auth-client";\n'
@@ -337,12 +338,14 @@ export function expoOrpcClientContributions(config: ForgeConfig) {
 	];
 }
 
-function orpcRequestClient(config: ForgeConfig, framework: FrameworkId) {
+function orpcRequestClient(
+	config: ResolvedForgeConfig,
+	framework: FrameworkId,
+) {
 	if (framework === "tanstack-start")
 		return renderOrpcTemplate(config, "request/client.tanstack-start.ts");
 
 	const serverClient = framework === "nextjs";
-
 	return interpolate(renderOrpcTemplate(config, "request/client.ts"), {
 		SERVER_CLIENT: serverClient
 			? readTemplate("api/orpc/request/client.nextjs.ts")
@@ -352,7 +355,7 @@ function orpcRequestClient(config: ForgeConfig, framework: FrameworkId) {
 }
 
 function orpcRequestClientFiles(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	framework: FrameworkDefinition,
 	module: AdapterModule,
 ) {
@@ -378,7 +381,7 @@ function orpcRequestClientFiles(
 	];
 }
 
-function secondaryOrpcClients(config: ForgeConfig) {
+function secondaryOrpcClients(config: ResolvedForgeConfig) {
 	return webAppInstances(config)
 		.filter((instance) => instance.client === true)
 		.flatMap((instance) => {
@@ -391,7 +394,7 @@ function secondaryOrpcClients(config: ForgeConfig) {
 			return orpcWebRecipe.assets.map((asset) => {
 				const rendered = renderRecipeAsset(orpcWebRecipe, asset, framework, {
 					markers: {
-						SLUG: config.slug ?? "my-app",
+						SLUG: config.slug,
 						ENV_IMPORT: framework.id === "nextjs" ? "../env" : "../../env",
 						SERVER_URL: `${framework.clientEnvPrefix ?? "VITE_"}SERVER_URL`,
 						CLIENT_DIRECTIVE:
@@ -410,8 +413,8 @@ function secondaryOrpcClients(config: ForgeConfig) {
 		});
 }
 
-function secondaryOrpcDependencies(config: ForgeConfig) {
-	const slug = config.slug ?? "my-app";
+function secondaryOrpcDependencies(config: ResolvedForgeConfig) {
+	const slug = config.slug;
 	return webAppInstances(config)
 		.filter((instance) => instance.client === true)
 		.map((instance) =>

@@ -12,15 +12,15 @@ import {
 	type TemplateDefinition,
 } from "@ryuugg/core";
 import { selfHostedCorsContributions } from "../../client-cors";
-import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
-import { hasSecondaryClients, nextServerEnvMarkers } from "../../origins";
-import { installHook, pmRun, resolvePackageManager } from "../../pm";
-import { standaloneBackendInPlay } from "../../registry/backends";
-import type {
-	FirstPartyFrameworkMetadata,
-	FirstPartyTemplateMetadata,
-} from "../../registry/types";
+import {
+	hasSecondaryClients,
+	nextServerEnvMarkers,
+	standaloneBackendInPlay,
+} from "../../origins";
+import { installHook, pmRun } from "../../pm";
+import { type Catalogued, catalogued } from "../../registry/types";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { rpcDescriptor } from "../../rpc";
 import { interpolate, readTemplate, replaceAnchor } from "../../template";
 import {
@@ -33,6 +33,7 @@ import { catalogRef, typesNodeRef } from "../../versions";
 import {
 	type WebAppInstance,
 	webAppInstances,
+	webAppPlacements,
 	webAppRenderConfig,
 } from "../../web-apps";
 import { homeScreenContributions, nextjsHomePage } from "../home-screen";
@@ -45,93 +46,86 @@ const nextjsSlots = {
 	auth: "app/api/auth/[...all]/route.ts",
 };
 
-export const nextjsFramework: FrameworkDefinition<"nextjs"> = defineFramework({
-	id: "nextjs",
-	configFile: "next.config.ts",
-	clientEnvPrefix: "NEXT_PUBLIC_",
-	buildOutputs: [".next/**", "!.next/cache/**"],
-	ignoreDirs: [".next/", "next-env.d.ts"],
-	name: "Next.js",
-	sourceRoot: "",
-	slots: [...Object.keys(nextjsSlots), "orpc"],
-	tsconfigPreset: {
-		name: "nextjs",
-		content: {
-			$schema: "https://json.schemastore.org/tsconfig",
-			display: "Next.js",
-			extends: "./base.json",
-			compilerOptions: {
-				declaration: false,
-				declarationMap: false,
-				plugins: [{ name: "next" }],
-				module: "ESNext",
-				moduleResolution: "Bundler",
-				allowJs: true,
-				jsx: "preserve",
-				noEmit: true,
+export const nextjsFramework: Catalogued<FrameworkDefinition<"nextjs">> =
+	catalogued(
+		defineFramework({
+			id: "nextjs",
+			configFile: "next.config.ts",
+			clientEnvPrefix: "NEXT_PUBLIC_",
+			buildOutputs: [".next/**", "!.next/cache/**"],
+			ignoreDirs: [".next/", "next-env.d.ts"],
+			name: "Next.js",
+			sourceRoot: "",
+			slots: [...Object.keys(nextjsSlots), "orpc"],
+			tsconfigPreset: {
+				name: "nextjs",
+				content: {
+					$schema: "https://json.schemastore.org/tsconfig",
+					display: "Next.js",
+					extends: "./base.json",
+					compilerOptions: {
+						declaration: false,
+						declarationMap: false,
+						plugins: [{ name: "next" }],
+						module: "ESNext",
+						moduleResolution: "Bundler",
+						allowJs: true,
+						jsx: "preserve",
+						noEmit: true,
+					},
+				},
 			},
+		}),
+		{
+			description:
+				"Forge's first-party Next.js host framework with managed app surfaces and slot-aware rendering.",
+			keywords: ["app", "framework", "next", "react", "web"],
+			summary: "Managed Next.js app host.",
 		},
-	},
-});
+	);
 
-export const nextjsFrameworkMetadata = {
-	description:
-		"Forge's first-party Next.js host framework with managed app surfaces and slot-aware rendering.",
-	experimental: false,
-	hidden: false,
-	id: "nextjs",
-	keywords: ["app", "framework", "next", "react", "web"],
-	kind: "framework",
-	name: "Next.js",
-	summary: "Managed Next.js app host.",
-} as const satisfies FirstPartyFrameworkMetadata;
-
-const nextjsBaseTemplate: TemplateDefinition<
-	ForgeConfig,
-	"nextjs/base",
-	"nextjs"
-> = defineTemplate({
-	id: "nextjs/base",
-	framework: "nextjs",
-	name: "Base",
-	version: 1,
-	category: "web",
-	dependencies: [
-		{ id: "root", type: "addon" },
-		{ id: "typescript", type: "addon" },
-	],
-	when: (config) =>
-		webAppInstances(config).some((instance) => instance.framework === "nextjs"),
-	contribute: ({ commandVersions, config }) =>
-		webAppInstances(config)
-			.filter((instance) => instance.framework === "nextjs")
-			.flatMap((instance) =>
-				buildContributions(config, instance, commandVersions),
+const nextjsBaseTemplate: Catalogued<
+	TemplateDefinition<ResolvedForgeConfig, "nextjs/base", "nextjs">
+> = catalogued(
+	defineTemplate({
+		id: "nextjs/base",
+		framework: "nextjs",
+		name: "Base",
+		version: 1,
+		category: "web",
+		dependencies: [
+			{ id: "root", type: "addon" },
+			{ id: "typescript", type: "addon" },
+		],
+		when: (config) =>
+			webAppPlacements(config).some(
+				(instance) => instance.framework === "nextjs",
 			),
-});
-
-export const nextjsBaseTemplateMetadata = {
-	description:
-		"A production-ready Next.js base template that composes cleanly with Forge addons.",
-	experimental: false,
-	hidden: false,
-	id: "nextjs/base",
-	keywords: ["base", "next", "starter", "template", "web"],
-	kind: "template",
-	name: "Base",
-	summary: "Base Next.js template.",
-} as const satisfies FirstPartyTemplateMetadata;
+		contribute: ({ commandVersions, config }) =>
+			webAppInstances(config)
+				.filter((instance) => instance.framework === "nextjs")
+				.flatMap((instance) =>
+					buildContributions(config, instance, commandVersions),
+				),
+	}),
+	{
+		description:
+			"A production-ready Next.js base template that composes cleanly with Forge addons.",
+		keywords: ["base", "next", "starter", "template", "web"],
+		summary: "Base Next.js template.",
+	},
+);
 
 function buildContributions(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	instance: WebAppInstance,
 	commandVersions: Readonly<Record<string, string>>,
 ) {
 	const renderConfig = webAppRenderConfig(config, instance);
-	const slug = config.slug ?? "my-app";
-	const projectName = config.name ?? slug;
+	const slug = config.slug;
+	const projectName = config.name;
 
-	const pm = resolvePackageManager(config);
+	const pm = config.pm;
 	const vars = {
 		PROJECT_NAME: projectName,
 		SLUG: slug,

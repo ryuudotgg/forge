@@ -8,13 +8,13 @@ import {
 } from "@ryuugg/core";
 import { Effect } from "effect";
 import { isApiHostModule, rpcProviderError } from "../../api-host";
-import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
-import type { FirstPartyAddonMetadata } from "../../registry/types";
+import { catalogued } from "../../registry/types";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { typesNodeRef } from "../../versions";
 import { renderOrpcTemplate } from "./shared";
 
-const orpc = defineAddon<ForgeConfig, "orpc">({
+const orpc = defineAddon<ResolvedForgeConfig, "orpc">({
 	id: "orpc",
 	name: "oRPC",
 	version: "0.1.0",
@@ -28,7 +28,7 @@ const orpc = defineAddon<ForgeConfig, "orpc">({
 		const failure = rpcProviderError(config, "orpc", frameworks);
 		if (failure !== undefined) return Effect.fail(failure);
 
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 		const moduleDeps: Array<{
 			name: string;
 			version: string;
@@ -95,16 +95,9 @@ const orpc = defineAddon<ForgeConfig, "orpc">({
 	},
 });
 
-export const orpcMetadata = {
+export default catalogued(orpc, {
 	description:
 		"Adds oRPC server and client files to compatible Forge application targets.",
-	experimental: false,
-	hidden: false,
-	id: "orpc",
 	keywords: ["api", "rpc", "orpc", "typescript"],
-	kind: "addon",
-	name: "oRPC",
 	summary: "Add oRPC to an app target.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default orpc;
+});

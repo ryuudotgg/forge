@@ -16,9 +16,11 @@ import {
 	builtins,
 	type ForgeConfig,
 	reservedWebAppNames,
+	resolveForgeConfig,
 	type WebAppInstance,
 	webAppInstances,
 	webAppNamesIssue,
+	webAppPlacements,
 	webFrameworks,
 } from "@ryuugg/generators";
 import { Effect, FileSystem } from "effect";
@@ -89,7 +91,8 @@ export function pairWebAppRenames(
 	const shapeIssue = webAppConfigShapeIssue(config) ?? webAppNamesIssue(config);
 	if (shapeIssue !== undefined) return { message: shapeIssue };
 
-	const configuredInstances = webAppInstances(config);
+	const resolved = resolveForgeConfig(config);
+	const configuredInstances = webAppInstances(resolved);
 	const instances = new Set(configuredInstances);
 	const remaining = new Set(
 		modules.filter(
@@ -115,8 +118,7 @@ export function pairWebAppRenames(
 			previous: {
 				root: module.root,
 				packageName:
-					module.packageName ??
-					`@${config.slug ?? "my-app"}/${basename(module.root)}`,
+					module.packageName ?? `@${resolved.slug}/${basename(module.root)}`,
 			},
 			next: {
 				root: instance.root,
@@ -264,7 +266,7 @@ export function checkWebAppRenames(
 			const missingRoots =
 				config === undefined
 					? []
-					: webAppInstances(config)
+					: webAppPlacements(config)
 							.filter(
 								(instance) =>
 									!modules.some((module) => module.root === instance.root),

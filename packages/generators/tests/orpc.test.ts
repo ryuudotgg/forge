@@ -8,6 +8,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	apiHostError,
+	builtins,
 	type ForgeConfig,
 	rpcConsumer,
 	rpcProviderError,
@@ -1321,17 +1322,25 @@ describe("rpcProviderError", () => {
 		{ backend: "fastify", web: "nextjs" },
 		{ backend: "self", web: "nextjs" },
 	])("accepts supported oRPC hosts with Next.js: %j", (config) => {
-		expect(rpcProviderError(config, "orpc")).toBeUndefined();
+		expect(
+			rpcProviderError(config, "orpc", builtins.frameworks),
+		).toBeUndefined();
 	});
 
 	it("requires an API host for a TanStack Router self host", () => {
 		expect(
-			rpcProviderError({ backend: "self", web: "tanstack-router" }, "orpc"),
+			rpcProviderError(
+				{ backend: "self", web: "tanstack-router" },
+				"orpc",
+				builtins.frameworks,
+			),
 		).toMatchObject({ reason: "api-host-required" });
 	});
 
 	it("accepts the supported pair", () => {
-		expect(rpcProviderError(supportedConfig, "orpc")).toBeUndefined();
+		expect(
+			rpcProviderError(supportedConfig, "orpc", builtins.frameworks),
+		).toBeUndefined();
 	});
 
 	it.each<ForgeConfig>([
@@ -1340,8 +1349,8 @@ describe("rpcProviderError", () => {
 		{ backend: "self", web: "tanstack-router" },
 		{ backend: "express", web: "nextjs", mobile: "expo" },
 	])("preserves tRPC host validation for %j", (config) => {
-		expect(rpcProviderError(config, "trpc")).toEqual(
-			apiHostError(config, rpcConsumer("trpc")),
+		expect(rpcProviderError(config, "trpc", builtins.frameworks)).toEqual(
+			apiHostError(config, rpcConsumer("trpc"), builtins.frameworks),
 		);
 	});
 });

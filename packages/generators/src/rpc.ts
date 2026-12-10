@@ -1,21 +1,11 @@
 import type { ForgeConfig, RpcProvider, WebFramework } from "./config";
 import { replaceAnchor } from "./template";
 
-export type RpcHostFramework =
-	| "nextjs"
-	| "react-router"
-	| "tanstack-start"
-	| "hono"
-	| "express"
-	| "fastify";
-
 export type RpcClientFramework = WebFramework | "expo";
 
 export interface RpcDescriptor {
 	readonly client: { readonly component: string; readonly module: string };
-	readonly routes: { readonly module: string; readonly register: string };
 	readonly support: {
-		readonly hosts: Readonly<Record<RpcHostFramework, boolean>>;
 		readonly clients: Readonly<Record<RpcClientFramework, boolean>>;
 	};
 }
@@ -23,16 +13,7 @@ export interface RpcDescriptor {
 export const rpcDescriptors: { readonly [Id in RpcProvider]: RpcDescriptor } = {
 	trpc: {
 		client: { component: "TRPCReactProvider", module: "@/trpc/react" },
-		routes: { module: "./routes/trpc.js", register: "registerTrpcRoutes" },
 		support: {
-			hosts: {
-				nextjs: true,
-				"react-router": true,
-				"tanstack-start": true,
-				hono: true,
-				express: true,
-				fastify: true,
-			},
 			clients: {
 				nextjs: true,
 				"react-router": true,
@@ -44,16 +25,7 @@ export const rpcDescriptors: { readonly [Id in RpcProvider]: RpcDescriptor } = {
 	},
 	orpc: {
 		client: { component: "ORPCReactProvider", module: "@/orpc/react" },
-		routes: { module: "./routes/orpc.js", register: "registerOrpcRoutes" },
 		support: {
-			hosts: {
-				nextjs: true,
-				"react-router": true,
-				"tanstack-start": true,
-				hono: true,
-				express: true,
-				fastify: true,
-			},
 			clients: {
 				nextjs: true,
 				"react-router": true,

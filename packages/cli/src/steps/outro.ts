@@ -1,5 +1,5 @@
 import { log, outro } from "@clack/prompts";
-import { firstCommands } from "@ryuugg/generators";
+import { firstCommands, resolveForgeConfig } from "@ryuugg/generators";
 import { shellArgument } from "../utils/completion";
 import { listAnd } from "../utils/list";
 import { rainbow } from "../utils/rainbow";
@@ -15,7 +15,7 @@ const outroStep = defineStep({
 
 	async execute(config, interactive) {
 		const path = String(config.path);
-		const commands = firstCommands(config, {
+		const commands = firstCommands(resolveForgeConfig(config), {
 			dependenciesInstalled: config.dependenciesInstalled === true,
 		}).map(({ command }) => `"${command}"`);
 

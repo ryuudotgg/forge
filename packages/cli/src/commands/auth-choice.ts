@@ -8,6 +8,7 @@ import {
 	hasAuthChoice,
 	pmRunIn,
 	resolveAuthMethods,
+	resolveForgeConfig,
 } from "@ryuugg/generators";
 import { configIssue, malformedConfigIssue, ormIssue } from "../config/schema";
 import { completionLine } from "../utils/completion";
@@ -92,7 +93,7 @@ export async function runAuthChoiceChange(
 
 	if (authChoiceChangesSchema(choice) && nextConfig.orm !== undefined) {
 		const database = {
-			name: `@${nextConfig.slug ?? "my-app"}/db`,
+			name: `@${resolveForgeConfig(nextConfig).slug}/db`,
 			path: "packages/db",
 		};
 

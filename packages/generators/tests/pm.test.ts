@@ -1,23 +1,18 @@
 import type { PackageManagerId } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
-import {
-	pmDlx,
-	pmExec,
-	pmRun,
-	pmRunIn,
-	resolvePackageManager,
-} from "../src/pm";
+import { pmDlx, pmExec, pmRun, pmRunIn } from "../src/pm";
+import { resolveForgeConfig } from "../src/resolved-config";
 
-describe("resolvePackageManager", () => {
+describe("resolveForgeConfig", () => {
 	it("defaults to pnpm when the config has no package manager", () => {
-		expect(resolvePackageManager({})).toBe("pnpm");
+		expect(resolveForgeConfig({}).pm).toBe("pnpm");
 	});
 
 	it("maps display names to package manager ids", () => {
-		expect(resolvePackageManager({ packageManager: "pnpm" })).toBe("pnpm");
-		expect(resolvePackageManager({ packageManager: "npm" })).toBe("npm");
-		expect(resolvePackageManager({ packageManager: "Yarn" })).toBe("yarn");
-		expect(resolvePackageManager({ packageManager: "Bun" })).toBe("bun");
+		expect(resolveForgeConfig({ packageManager: "pnpm" }).pm).toBe("pnpm");
+		expect(resolveForgeConfig({ packageManager: "npm" }).pm).toBe("npm");
+		expect(resolveForgeConfig({ packageManager: "Yarn" }).pm).toBe("yarn");
+		expect(resolveForgeConfig({ packageManager: "Bun" }).pm).toBe("bun");
 	});
 });
 

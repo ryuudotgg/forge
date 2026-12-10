@@ -303,6 +303,20 @@ describe("catalog", () => {
 		expect(ids.filter((id) => id.startsWith("@"))).toEqual([]);
 	});
 
+	it("keeps identity on each definition and out of its catalog text", () => {
+		for (const definition of [
+			...builtins.frameworks,
+			...builtins.templates,
+			...builtins.addons,
+		]) {
+			const text: unknown = Reflect.get(definition, "catalog");
+
+			expect(text, definition.id).toHaveProperty("summary");
+			for (const field of ["id", "name", "kind"])
+				expect(text, definition.id).not.toHaveProperty(field);
+		}
+	});
+
 	it("keeps curated catalog entries aligned with loadable definitions", async () => {
 		const catalog = await listCatalogEntries();
 		const { registry } = await loadDefinitionRegistry();

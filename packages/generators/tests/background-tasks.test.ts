@@ -1,6 +1,7 @@
 import { stripTypeScriptTypes } from "node:module";
 import { Script } from "node:vm";
 import { describe, expect, it } from "vitest";
+import { resolveForgeConfig } from "../src";
 import { renderBetterAuthTemplate } from "../src/auth/better-auth/shared";
 import type { ForgeConfig } from "../src/config";
 import { plannedProject } from "./planner-harness";
@@ -63,7 +64,7 @@ function backgroundResult(
 	bindings: Record<string, unknown> = {},
 ): unknown {
 	const source = renderBetterAuthTemplate(
-		config,
+		resolveForgeConfig(config),
 		"packages/auth/src/background.ts",
 	).replaceAll("export ", "");
 

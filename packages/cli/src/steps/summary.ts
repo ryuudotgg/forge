@@ -35,11 +35,12 @@ const summaryStep = defineStep({
 
 		const forgeConfig: ForgeConfig = config;
 		const loadedRegistry = await loadDefinitionRegistry();
+		const resolved = loadedRegistry.registry.resolveConfig(forgeConfig);
 		const template = loadedRegistry.registry.templates.find(
 			(entry) =>
 				entry.category === "web" &&
 				entry.framework === forgeConfig.web &&
-				entry.when(forgeConfig),
+				entry.when(resolved),
 		);
 
 		const framework = template
@@ -52,7 +53,7 @@ const summaryStep = defineStep({
 			.filter((entry) =>
 				loadedRegistry.registry.addons.some(
 					(definition) =>
-						definition.id === entry.id && definition.when(forgeConfig),
+						definition.id === entry.id && definition.when(resolved),
 				),
 			)
 			.map((entry) => entry.name);

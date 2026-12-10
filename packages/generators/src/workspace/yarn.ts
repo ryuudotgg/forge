@@ -4,10 +4,10 @@ import {
 	projectTarget,
 	surfaceLines,
 } from "@ryuugg/core";
-import type { ForgeConfig } from "../config";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 
-const yarn = defineAddon<ForgeConfig, "yarn">({
+const yarn = defineAddon<ResolvedForgeConfig, "yarn">({
 	id: "yarn",
 	name: "Yarn Workspace",
 	version: "0.1.0",
@@ -34,16 +34,9 @@ const yarn = defineAddon<ForgeConfig, "yarn">({
 	],
 });
 
-export const yarnMetadata = {
+export default catalogued(yarn, {
 	description:
 		"Configures Yarn workspace behavior with the node-modules linker for managed Forge projects.",
-	experimental: false,
-	hidden: false,
-	id: "yarn",
 	keywords: ["package manager", "workspace", "yarn"],
-	kind: "addon",
-	name: "Yarn Workspace",
 	summary: "Set up Yarn workspace support.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default yarn;
+});

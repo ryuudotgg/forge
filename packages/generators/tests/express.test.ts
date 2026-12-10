@@ -3,10 +3,10 @@ import {
 	apiHostError,
 	backends,
 	builtins,
-	expressFramework,
 	type ForgeConfig,
 	resolveApiHost,
 } from "../src";
+import { expressFramework } from "../src/frameworks/express";
 import { standaloneApiOrigin } from "../src/origins";
 import { plannedProject, serverEnvGroups } from "./planner-harness";
 

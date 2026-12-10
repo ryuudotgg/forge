@@ -16,7 +16,8 @@ import { resolveAuthPlugins } from "../auth/plugins";
 import type { EmailProvider, ForgeConfig } from "../config";
 import { deps } from "../deps";
 import { emailPreviewPort } from "../origins";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { readTemplate } from "../template";
 import vitest from "../tooling/vitest";
 import { catalogRef, typesNodeRef } from "../versions";
@@ -171,7 +172,7 @@ function testSource(config: ForgeConfig, provider: EmailProvider): string {
 	});
 }
 
-const email = defineAddon<ForgeConfig, "email">({
+const email = defineAddon<ResolvedForgeConfig, "email">({
 	id: "email",
 	name: "Email",
 	version: "0.1.0",
@@ -183,7 +184,7 @@ const email = defineAddon<ForgeConfig, "email">({
 	contribute: ({ commandVersions, config }) => {
 		if (config.emailProvider === undefined) return [];
 
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 		const provider = providers[config.emailProvider];
 		const lines = ['EMAIL_FROM=""', `${provider.keyVar}=""`];
 		return [
@@ -316,16 +317,10 @@ const email = defineAddon<ForgeConfig, "email">({
 	},
 });
 
-export const emailMetadata = {
-	id: "email",
-	name: "Email",
-	kind: "addon",
+export default catalogued(email, {
 	hidden: true,
-	experimental: false,
 	description:
 		"Creates a workspace package for sending email with your chosen provider.",
 	keywords: ["email", "resend", "postmark", "smtp"],
 	summary: "Send email from a workspace package.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default email;
+});

@@ -2,6 +2,7 @@ import { isCancel, log, select } from "@clack/prompts";
 import {
 	apiHostError,
 	authenticationProviders,
+	builtins,
 	resolveApiHost,
 } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
@@ -30,14 +31,14 @@ const authenticationStep = defineStep<typeof authenticationSchema.Type>({
 		!!config.orm &&
 		config.backend !== "convex" &&
 		(config.authentication !== undefined ||
-			resolveApiHost(config, "auth") !== undefined),
+			resolveApiHost(config, "auth", builtins.frameworks) !== undefined),
 
 	validate: (_value, config) => {
-		const failure = apiHostError(config, {
-			id: "better-auth",
-			name: "Better Auth",
-			slot: "auth",
-		});
+		const failure = apiHostError(
+			config,
+			{ id: "better-auth", name: "Better Auth", slot: "auth" },
+			builtins.frameworks,
+		);
 
 		if (failure !== undefined) throw failure;
 	},

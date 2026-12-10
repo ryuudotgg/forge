@@ -7,13 +7,14 @@ import {
 	surfaceJson,
 	surfaceScripts,
 } from "@ryuugg/core";
-import { type ForgeConfig, hasAddon } from "../config";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { hasAddon } from "../config";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { readTemplate } from "../template";
 import { catalogRef } from "../versions";
 import { primaryWebAppName } from "../web-apps";
 
-const vitest = defineAddon<ForgeConfig, "vitest">({
+const vitest = defineAddon<ResolvedForgeConfig, "vitest">({
 	id: "vitest",
 	name: "Vitest",
 	version: "0.1.0",
@@ -57,16 +58,9 @@ const vitest = defineAddon<ForgeConfig, "vitest">({
 	},
 });
 
-export const vitestMetadata = {
+export default catalogued(vitest, {
 	description:
 		"Vitest setup for fast, framework-agnostic tests in the generated web app.",
-	experimental: false,
-	hidden: false,
-	id: "vitest",
 	keywords: ["test", "testing", "tooling", "vitest"],
-	kind: "addon",
-	name: "Vitest",
 	summary: "Test the generated web app with Vitest.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default vitest;
+});

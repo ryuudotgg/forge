@@ -2,7 +2,7 @@ import {
 	type ForgeConfig,
 	primaryWebAppName,
 	secondaryClientOrigins,
-	webAppInstances,
+	webAppPlacements,
 	webFrameworks,
 } from "@ryuugg/generators";
 
@@ -10,13 +10,13 @@ export function webAppLabels(config: ForgeConfig): string[] {
 	if (!config.webApps?.length && primaryWebAppName(config) === "web")
 		return config.web ? [webFrameworks.label(config.web)] : [];
 
-	return webAppInstances(config).map(
+	return webAppPlacements(config).map(
 		(app) => `${app.key} (${webFrameworks.label(app.framework)})`,
 	);
 }
 
 function webAppOrigin(config: ForgeConfig, name: string) {
-	const instance = webAppInstances(config).find(
+	const instance = webAppPlacements(config).find(
 		(entry) => !entry.primary && entry.key === name,
 	);
 
