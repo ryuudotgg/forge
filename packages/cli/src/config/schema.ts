@@ -137,7 +137,15 @@ export function withFrameworkPlatforms(
 export function uiLibraryIssue(
 	data: Record<string, unknown>,
 ): string | undefined {
-	if (data.uiLibrary !== undefined && data.style === undefined)
+	if (data.uiLibrary === undefined) return undefined;
+	if (
+		data.web === undefined &&
+		Array.isArray(data.platforms) &&
+		!data.platforms.includes("web")
+	)
+		return "A UI library needs a web framework.";
+
+	if (data.style === undefined)
 		return "A UI library needs a styling framework.";
 }
 

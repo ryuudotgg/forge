@@ -1292,6 +1292,35 @@ describe("remove command", () => {
 		);
 	});
 
+	it("names the edited ui files tailwind removal keeps", async () => {
+		lifecycleMocks.loadManagedProject.mockResolvedValue(
+			managedProject({
+				config: { slug: "acme", style: "tailwind", web: "nextjs" },
+				installs: [
+					{ definitionId: "ui", targets: [{ kind: "project" }] },
+					{ definitionId: "tailwind", targets: [{ kind: "project" }] },
+				],
+			}),
+		);
+
+		lifecycleMocks.applyInstalledPlan.mockResolvedValue({
+			dependenciesChanged: false,
+			declined: [],
+			dropped: [],
+			retained: ["packages/ui/src/components/button.tsx"],
+		});
+
+		await runRemove("tailwind", {});
+
+		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
+			"We removed Tailwind CSS and the UI package.",
+		);
+
+		expect(promptMocks.logInfo).toHaveBeenCalledWith(
+			"We kept your edited file at packages/ui/src/components/button.tsx.",
+		);
+	});
+
 	it("drops opt-in addons from the config when fully removed", async () => {
 		lifecycleMocks.loadManagedProject.mockResolvedValue(
 			managedProject({

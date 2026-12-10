@@ -403,6 +403,37 @@ describe("create command", () => {
 		});
 	});
 
+	it("refuses a UI library without a web platform", async () => {
+		await withTempDir("create-ui-library-no-web", async (directory) => {
+			const configPath = join(directory, "forge.config.json");
+			await writeFile(
+				configPath,
+				JSON.stringify({
+					platforms: ["mobile"],
+					mobile: "expo",
+					style: "tailwind",
+					uiLibrary: "radix",
+				}),
+			);
+
+			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
+				throw new Error(`exit:${code ?? 0}`);
+			});
+
+			try {
+				await expect(runCreate({ config: configPath })).rejects.toThrow(
+					"exit:1",
+				);
+
+				expect(promptMocks.logError.mock.calls).toEqual([
+					["A UI library needs a web framework."],
+				]);
+			} finally {
+				exit.mockRestore();
+			}
+		});
+	});
+
 	it("refuses a UI library without a style", async () => {
 		await withTempDir("create-ui-library", async (directory) => {
 			const configPath = join(directory, "forge.config.json");

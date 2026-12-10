@@ -615,4 +615,6 @@ export async function runRemove(
 	log.success(
 		completionLine(removed, applied, configuredPackageManager(nextConfig)),
 	);
+
+	reportRetainedFiles(applied.retained);
 }
