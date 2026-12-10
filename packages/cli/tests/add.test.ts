@@ -699,7 +699,41 @@ describe("add command", () => {
 			id: "hono-host",
 			packageName: "@acme/server",
 			root: "apps/server",
-			slots: { orpc: "src/index.ts" },
+			slots: { api: "src/routes", orpc: "src/index.ts" },
+			template: { id: "hono/base", version: 1 },
+			type: "app",
+		};
+
+		lifecycleMocks.loadManagedProject.mockResolvedValue(
+			managedProject({
+				config: { slug: "acme", backend: "hono", web: "tanstack-router" },
+				modules: [host],
+			}),
+		);
+
+		await runAdd("orpc", {});
+
+		expect(promptMocks.logError).not.toHaveBeenCalled();
+		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
+			".",
+			{ slug: "acme", backend: "hono", web: "tanstack-router", rpc: "orpc" },
+			[
+				{
+					definitionId: "orpc",
+					targets: [{ kind: "module", moduleId: host.id }],
+				},
+			],
+			undefined,
+		);
+	});
+
+	it("adds oRPC to a host that records only its tRPC slot", async () => {
+		const host: DiscoveredModule = {
+			framework: "hono",
+			id: "hono-host",
+			packageName: "@acme/server",
+			root: "apps/server",
+			slots: { trpc: "src/routes/trpc.ts" },
 			template: { id: "hono/base", version: 1 },
 			type: "app",
 		};
@@ -961,6 +995,26 @@ describe("add command", () => {
 
 			expect(promptMocks.logError).toHaveBeenCalledWith(
 				"You need to add an ORM before you can use Better Auth.",
+			);
+
+			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
+		} finally {
+			exit.mockRestore();
+		}
+	});
+
+	it("requires a style before adding the ui package", async () => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
+			throw new Error(`exit:${code ?? 0}`);
+		});
+
+		try {
+			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
+
+			await expect(runAdd("ui", {})).rejects.toThrow("exit:1");
+
+			expect(promptMocks.logError).toHaveBeenCalledWith(
+				"You need a web app with Tailwind CSS before you can use the UI package.",
 			);
 
 			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();

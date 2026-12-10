@@ -25,6 +25,7 @@ import type {
 } from "../../registry/types";
 import { rpcDescriptor, rpcProviderTemplate } from "../../rpc";
 import { interpolate, readTemplate } from "../../template";
+import { webRootMarkers, webUiDependencies, webUiPaths } from "../../ui/web";
 import { catalogRef } from "../../versions";
 import {
 	type WebAppInstance,
@@ -93,7 +94,6 @@ const tanstackStartBaseTemplate: TemplateDefinition<
 	dependencies: [
 		{ id: "root", type: "addon" },
 		{ id: "typescript", type: "addon" },
-		{ id: "ui", type: "addon" },
 	],
 	when: (config) =>
 		webAppInstances(config).some(
@@ -126,6 +126,7 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 	const vars = {
 		PROJECT_NAME: projectName,
 		SLUG: slug,
+		...webRootMarkers(config, "tanstack-start"),
 		"// __TAILWIND_IMPORT__\n": useTailwind
 			? 'import tailwindcss from "@tailwindcss/vite";\n'
 			: "",
@@ -166,7 +167,7 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 		compilerOptions: {
 			paths: {
 				"@/*": ["./src/*"],
-				[`@${slug}/ui/*`]: ["../../packages/ui/src/*"],
+				...webUiPaths(config),
 			},
 		},
 		include: ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"],
@@ -179,11 +180,7 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 		catalog?: string;
 		type: "dependencies" | "devDependencies";
 	}> = [
-		{
-			name: `@${slug}/ui`,
-			version: "workspace:*",
-			type: "dependencies",
-		},
+		...webUiDependencies(config),
 		{ ...deps.tanstackReactRouter, type: "dependencies" },
 		{ ...deps.tanstackReactStart, type: "dependencies" },
 		{ ...deps.srvx, type: "dependencies" },

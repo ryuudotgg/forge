@@ -52,31 +52,24 @@ export const uiAdapters = deriveRecipeAdapters({
 	}),
 	target: (_asset, context) => moduleTarget(context.module),
 	before: (context) => {
-		const useTailwind = context.config.style === "tailwind";
 		const isNextjs = context.framework.id === "nextjs";
 		const target = moduleTarget(context.module);
-		const contributions: Array<Contribution> = [];
-		const webTailwindDeps: Array<{
-			name: string;
-			version: string;
-			catalog?: string;
-			type: "devDependencies";
-		}> = [];
+		const contributions: Array<Contribution> = [
+			surfaceDependencies(target, "packageJson", [
+				{ ...deps.tailwindcss, type: "devDependencies" },
+				{
+					...(isNextjs ? deps.tailwindPostcss : deps.tailwindVite),
+					type: "devDependencies",
+				},
+			]),
+		];
 
-		if (useTailwind) {
-			webTailwindDeps.push({ ...deps.tailwindcss, type: "devDependencies" });
-			webTailwindDeps.push({
-				...(isNextjs ? deps.tailwindPostcss : deps.tailwindVite),
-				type: "devDependencies",
-			});
-		}
-
-		if (isNextjs) {
+		if (isNextjs)
 			contributions.push(
 				ensurePackageModule("ui", "packages/ui", {
 					packageType: "library",
 					template: { id: "ui", version: 1 },
-					capabilities: ["react", "ui", useTailwind ? "tailwind" : "css"],
+					capabilities: ["react", "ui", "tailwind"],
 					slots: {
 						globalsCss: "src/styles/globals.css",
 						utils: "src/lib/utils.ts",
@@ -89,19 +82,9 @@ export const uiAdapters = deriveRecipeAdapters({
 					{ exports: { "./postcss.config": "./postcss.config.mjs" } },
 					{ priority: 1 },
 				),
-			);
-
-			if (useTailwind)
-				contributions.push(
-					surfaceDependencies(ensuredModuleTarget("ui"), "packageJson", [
-						{ ...deps.tailwindPostcss, type: "devDependencies" },
-					]),
-				);
-		}
-
-		if (webTailwindDeps.length > 0)
-			contributions.push(
-				surfaceDependencies(target, "packageJson", webTailwindDeps),
+				surfaceDependencies(ensuredModuleTarget("ui"), "packageJson", [
+					{ ...deps.tailwindPostcss, type: "devDependencies" },
+				]),
 			);
 
 		if (isNextjs)

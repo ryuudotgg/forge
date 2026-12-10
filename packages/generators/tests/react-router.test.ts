@@ -283,6 +283,7 @@ export default [
 	it("uses the verified package versions, scripts, and app tsconfig", () => {
 		const contributions = contributionsFor({
 			slug: "acme",
+			style: "tailwind",
 			web: "react-router",
 		});
 

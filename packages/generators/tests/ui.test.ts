@@ -11,6 +11,7 @@ import { loadAddonDefinition, loadDefinitionRegistry } from "../src";
 import { nextjsFramework } from "../src/frameworks/nextjs";
 import { reactRouterFramework } from "../src/frameworks/react-router";
 import { tanstackStartFramework } from "../src/frameworks/tanstack-start";
+import { recordsUnstyledUi } from "../src/ui/web";
 import { plannedProject } from "./planner-harness";
 
 const { addon } = loadAddonDefinition("ui");
@@ -165,10 +166,24 @@ const baseConfig: ForgeConfig = {
 };
 
 describe("ui addon", () => {
-	it("activates for any web framework", () => {
-		expect(addon.when({ web: "nextjs" })).toBe(true);
-		expect(addon.when({ web: "react-router" })).toBe(true);
-		expect(addon.when({})).toBe(false);
+	it("flags a ui install only when the config has no ui package", () => {
+		const ui = [{ definitionId: "ui" }];
+
+		expect(recordsUnstyledUi({ web: "nextjs" }, ui)).toBe(true);
+		expect(recordsUnstyledUi({ style: "tailwind", web: "nextjs" }, ui)).toBe(
+			false,
+		);
+
+		expect(
+			recordsUnstyledUi({ web: "nextjs" }, [{ definitionId: "root" }]),
+		).toBe(false);
+	});
+
+	it("activates for a web framework styled with Tailwind", () => {
+		expect(addon.when({ style: "tailwind", web: "nextjs" })).toBe(true);
+		expect(addon.when({ style: "tailwind", web: "react-router" })).toBe(true);
+		expect(addon.when({ web: "nextjs" })).toBe(false);
+		expect(addon.when({ style: "tailwind" })).toBe(false);
 	});
 
 	it("emits the shadcn components.json for the ui package and the web app", () => {
@@ -257,7 +272,7 @@ describe("ui addon", () => {
 		expect(baseUiNames).toContain("@base-ui/react");
 	});
 
-	it("gates the tailwind toolchain on the style selection", () => {
+	it("ships the tailwind toolchain with the ui package", () => {
 		const withTailwind = contributionsFor(baseConfig);
 		expect(dependencyEntries(withTailwind, "ui")).toEqual(
 			expect.arrayContaining([
@@ -343,36 +358,6 @@ describe("ui addon", () => {
 		expect(ensure.root).toBe("packages/ui");
 		expect(ensure.module).toMatchObject({
 			capabilities: ["react", "ui", "tailwind"],
-		});
-
-		const withoutStyle = contributionsFor({
-			slug: "acme",
-			web: "nextjs",
-		});
-
-		const names = dependencyEntries(withoutStyle, "ui").map(({ name }) => name);
-		for (const name of [
-			"tailwindcss",
-			"@tailwindcss/postcss",
-			"tw-animate-css",
-			"shadcn",
-		])
-			expect(names).not.toContain(name);
-
-		const webNames = (
-			dependencySurface(withoutStyle, "web")?.dependencies ?? []
-		).map(({ name }) => name);
-
-		for (const name of ["tailwindcss", "@tailwindcss/postcss"])
-			expect(webNames).not.toContain(name);
-
-		const cssEnsure = must(
-			withoutStyle.find(byTag("EnsureModuleContribution")),
-			"ui module",
-		);
-
-		expect(cssEnsure.module).toMatchObject({
-			capabilities: ["react", "ui", "css"],
 		});
 	});
 

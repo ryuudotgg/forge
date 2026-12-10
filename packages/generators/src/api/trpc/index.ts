@@ -7,7 +7,7 @@ import {
 	surfaceJson,
 } from "@ryuugg/core";
 import { Effect } from "effect";
-import { apiHostError, apiHostFramework, rpcConsumer } from "../../api-host";
+import { apiHostError, isApiHostModule, rpcConsumer } from "../../api-host";
 import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
 import type { FirstPartyAddonMetadata } from "../../registry/types";
@@ -21,10 +21,7 @@ const trpc = defineAddon<ForgeConfig, "trpc">({
 	exclusive: false,
 	dependencies: [{ id: "typescript", type: "addon" }],
 	targetMode: "single",
-	target: (config, module) =>
-		module.type === "app" &&
-		module.framework === apiHostFramework(config) &&
-		module.slots.trpc !== undefined,
+	target: isApiHostModule,
 	when: (config) => config.rpc === "trpc",
 	contribute: ({ config, frameworks }) => {
 		const failure = apiHostError(config, rpcConsumer("trpc"), frameworks);

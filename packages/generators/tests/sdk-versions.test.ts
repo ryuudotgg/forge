@@ -73,6 +73,7 @@ describe("SDK catalog updates", () => {
 				platforms: ["web", "mobile"],
 				runtime: "Node.js",
 				slug: "acme",
+				style: "tailwind",
 				web: "nextjs",
 			});
 

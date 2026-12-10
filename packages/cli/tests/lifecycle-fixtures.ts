@@ -113,6 +113,7 @@ export const appModule: DiscoveredModule = {
 	packageName: "@acme/web",
 	root: "apps/web",
 	slots: {
+		api: "app/api",
 		auth: "app/api/auth/[...all]/route.ts",
 		layout: "app/layout.tsx",
 		trpc: "app/api/trpc/[trpc]/route.ts",
@@ -134,6 +135,7 @@ export const reactRouterModule: DiscoveredModule = {
 	packageName: "@acme/legacy",
 	root: "apps/legacy",
 	slots: {
+		api: "app/routes/api",
 		auth: "app/routes/api.auth.$.ts",
 		layout: "app/layout.tsx",
 		trpc: "app/routes/api.trpc.$.ts",

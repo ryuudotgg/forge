@@ -276,7 +276,7 @@ describe("lifecycle", () => {
 
 			await applyInstalledPlan(
 				directory,
-				{ slug: "acme", web: "nextjs" },
+				{ slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
 			);
@@ -285,7 +285,12 @@ describe("lifecycle", () => {
 				await readJson(join(directory, ".forge/manifest.json")),
 			);
 
-			expect(manifest.config).toEqual({ slug: "acme", web: "nextjs" });
+			expect(manifest.config).toEqual({
+				slug: "acme",
+				style: "tailwind",
+				web: "nextjs",
+			});
+
 			expect(manifest.installs).toEqual([
 				tailwindInstall,
 				{
@@ -604,7 +609,7 @@ describe("lifecycle", () => {
 			await scaffoldWebModule(directory);
 			await applyInstalledPlan(
 				directory,
-				{ slug: "acme", web: "nextjs" },
+				{ slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
 			);
@@ -612,7 +617,12 @@ describe("lifecycle", () => {
 			const project = await loadManagedProject(directory, "add");
 
 			expect(project.projectRoot).toBe(directory);
-			expect(project.config).toStrictEqual({ slug: "acme", web: "nextjs" });
+			expect(project.config).toStrictEqual({
+				slug: "acme",
+				style: "tailwind",
+				web: "nextjs",
+			});
+
 			expect(project.manifest.installs).toEqual([
 				tailwindInstall,
 				{
@@ -627,12 +637,33 @@ describe("lifecycle", () => {
 		});
 	});
 
+	it("drops a UI package recorded without a style and says so", async () => {
+		await withTempDir("lifecycle-unstyled-ui", async (directory) => {
+			await scaffoldWebModule(directory);
+			await applyInstalledPlan(
+				directory,
+				{ slug: "acme", web: "nextjs" },
+				[{ definitionId: "ui", targets: [{ kind: "project" }] }],
+				commandVersions,
+			);
+
+			expect(
+				decodeManifest(await readJson(join(directory, ".forge/manifest.json")))
+					.installs,
+			).toEqual([]);
+		});
+
+		expect(promptMocks.logInfo).toHaveBeenCalledWith(
+			"We're removing the UI package because this project has no styling framework. Run forge add tailwind to bring it back.",
+		);
+	});
+
 	it("normalizes a legacy backend in loaded config and subsequent updates", async () => {
 		await withTempDir("lifecycle-legacy-backend", async (directory) => {
 			await scaffoldWebModule(directory);
 			await applyInstalledPlan(
 				directory,
-				{ backend: "self", slug: "acme", web: "nextjs" },
+				{ backend: "self", slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
 			);
@@ -666,7 +697,7 @@ describe("lifecycle", () => {
 				await scaffoldWebModule(directory);
 				await applyInstalledPlan(
 					directory,
-					{ slug: "acme", web: "nextjs" },
+					{ slug: "acme", style: "tailwind", web: "nextjs" },
 					[tailwindInstall],
 					commandVersions,
 				);
@@ -720,7 +751,7 @@ describe("lifecycle", () => {
 			await scaffoldWebModule(directory);
 			await applyInstalledPlan(
 				directory,
-				{ slug: "acme", web: "nextjs" },
+				{ slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
 			);

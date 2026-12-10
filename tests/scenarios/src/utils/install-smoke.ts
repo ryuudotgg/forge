@@ -466,8 +466,9 @@ export async function expectSchemaPush(
 	projectRoot: string,
 	env?: NodeJS.ProcessEnv,
 ) {
+	const server = join(projectRoot, "apps/server");
 	const push = await runCommand("pnpm", ["db:push"], {
-		cwd: join(projectRoot, "apps/web"),
+		cwd: (await pathExists(server)) ? server : join(projectRoot, "apps/web"),
 		env,
 	});
 

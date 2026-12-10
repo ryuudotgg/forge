@@ -489,7 +489,16 @@ describe("primary web app planning", () => {
 					"workspace:*",
 				);
 
-				expect(primary.dependencies).toHaveProperty("@acme/db", "workspace:*");
+				const apiHost = Schema.decodeSync(appPackageSchema)(
+					contentAt(
+						plan,
+						web === "tanstack-router"
+							? "apps/server/package.json"
+							: "apps/vault/package.json",
+					),
+				);
+
+				expect(apiHost.dependencies).toHaveProperty("@acme/db", "workspace:*");
 				expect(primary.dependencies).toHaveProperty(
 					"@acme/auth",
 					"workspace:*",

@@ -94,9 +94,7 @@ describe("summary step", () => {
 		expect(title).toBe("Forge Plan");
 		expect(body).toContain("Framework: Next.js");
 		expect(body).toContain("Template: Base");
-		expect(body).toContain(
-			"Addons: pnpm Workspace, TypeScript, .gitignore, UI Package",
-		);
+		expect(body).toContain("Addons: pnpm Workspace, TypeScript, .gitignore\n");
 
 		expect(body).toContain("Modules:");
 		expect(body).toContain("apps/web");

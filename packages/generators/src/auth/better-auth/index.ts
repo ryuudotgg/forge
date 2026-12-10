@@ -14,7 +14,7 @@ import { Effect } from "effect";
 import {
 	type ApiHostConsumer,
 	apiHostError,
-	apiHostFramework,
+	isApiHostModule,
 } from "../../api-host";
 import { authMethods, type ForgeConfig } from "../../config";
 import { envFileLine } from "../../data/providers";
@@ -70,10 +70,7 @@ const betterAuthAddon = defineAddon<ForgeConfig, "better-auth">({
 		{ id: "prisma", type: "addon" },
 	],
 	targetMode: "single",
-	target: (config, module) =>
-		module.type === "app" &&
-		module.framework === apiHostFramework(config) &&
-		module.slots.auth !== undefined,
+	target: isApiHostModule,
 	when: (config) => config.authentication === "better-auth",
 	contribute: ({ config, frameworks }) => {
 		const slug = config.slug ?? "my-app";

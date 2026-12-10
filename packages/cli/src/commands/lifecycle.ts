@@ -30,6 +30,7 @@ import {
 	loadDefinitionRegistry,
 	probeWorkspaceCommandVersions,
 	projectRuntimes,
+	recordsUnstyledUi,
 } from "@ryuugg/generators";
 import { Effect, Exit, FileSystem, Result, Schema } from "effect";
 import {
@@ -415,10 +416,18 @@ export async function applyInstalledPlan(
 		refusePendingWebAppRenames({ config, manifest, modules, projectRoot });
 	}
 
+	const dropsUi = recordsUnstyledUi(config, installs);
+	if (dropsUi)
+		log.info(
+			"We're removing the UI package because this project has no styling framework. Run forge add tailwind to bring it back.",
+		);
+
 	const plan = await planInstalledProject(
 		projectRoot,
 		config,
-		installs,
+		dropsUi
+			? installs.filter((install) => install.definitionId !== "ui")
+			: installs,
 		providedCommandVersions,
 		seed,
 	);

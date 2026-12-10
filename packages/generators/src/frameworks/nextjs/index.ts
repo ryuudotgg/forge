@@ -16,12 +16,19 @@ import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
 import { hasSecondaryClients, nextServerEnvMarkers } from "../../origins";
 import { installHook, pmRun, resolvePackageManager } from "../../pm";
+import { standaloneBackendInPlay } from "../../registry/backends";
 import type {
 	FirstPartyFrameworkMetadata,
 	FirstPartyTemplateMetadata,
 } from "../../registry/types";
 import { rpcDescriptor } from "../../rpc";
 import { interpolate, readTemplate, replaceAnchor } from "../../template";
+import {
+	webRootMarkers,
+	webUiDependencies,
+	webUiPackage,
+	webUiPaths,
+} from "../../ui/web";
 import { catalogRef } from "../../versions";
 import {
 	type WebAppInstance,
@@ -91,7 +98,6 @@ const nextjsBaseTemplate: TemplateDefinition<
 	dependencies: [
 		{ id: "root", type: "addon" },
 		{ id: "typescript", type: "addon" },
-		{ id: "ui", type: "addon" },
 	],
 	when: (config) =>
 		webAppInstances(config).some((instance) => instance.framework === "nextjs"),
@@ -119,10 +125,19 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 	const projectName = config.name ?? slug;
 
 	const pm = resolvePackageManager(config);
-	const vars = { PROJECT_NAME: projectName, SLUG: slug };
+	const vars = {
+		PROJECT_NAME: projectName,
+		SLUG: slug,
+		...webRootMarkers(config, "nextjs"),
+	};
 
-	const transpilePackages = [`@${slug}/ui`];
-	if (renderConfig.orm !== undefined) transpilePackages.push(`@${slug}/db`);
+	const ui = webUiPackage(config);
+	const transpilePackages = ui === undefined ? [] : [ui];
+	if (
+		renderConfig.orm !== undefined &&
+		standaloneBackendInPlay(config) === undefined
+	)
+		transpilePackages.push(`@${slug}/db`);
 
 	if (renderConfig.rpc !== undefined)
 		transpilePackages.push(`@${slug}/${config.rpc}`);
@@ -160,7 +175,7 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 		compilerOptions: {
 			paths: {
 				"@/*": ["./*"],
-				[`@${slug}/ui/*`]: ["../../packages/ui/src/*"],
+				...webUiPaths(config),
 			},
 			plugins: [{ name: "next" }],
 		},
@@ -175,11 +190,7 @@ function buildContributions(config: ForgeConfig, instance: WebAppInstance) {
 	};
 
 	const appDeps = [
-		{
-			name: `@${slug}/ui`,
-			version: "workspace:*",
-			type: "dependencies" as const,
-		},
+		...webUiDependencies(config),
 		{ ...deps.next, type: "dependencies" as const },
 		{ ...catalogRef("react", config), type: "dependencies" as const },
 		{ ...catalogRef("reactDom", config), type: "dependencies" as const },

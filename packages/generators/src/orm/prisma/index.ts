@@ -28,8 +28,10 @@ import { installHook, pmRun, pmRunIn, resolvePackageManager } from "../../pm";
 import type { FirstPartyAddonMetadata } from "../../registry/types";
 import { interpolate, readTemplate } from "../../template";
 import { catalogRef } from "../../versions";
-import { primaryWebAppName } from "../../web-apps";
-import { hostDriverDependencies } from "../host-drivers";
+import {
+	databaseHostContributions,
+	hostDriverDependencies,
+} from "../host-drivers";
 import { prismaUserRelations, renderPrismaAuthTables } from "./auth-schema";
 
 const authFieldTypes: Record<AuthField["type"], string> = {
@@ -104,7 +106,6 @@ const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
 		const slug = config.slug ?? "my-app";
 
 		const pm = resolvePackageManager(config);
-		const dbPackage = { name: `@${slug}/db`, path: "../../packages/db" };
 		const provider = resolveDatabaseProvider(config);
 
 		const usesAuth = config.authentication === "better-auth";
@@ -232,21 +233,7 @@ const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
 				render("packages/db/src/index.ts"),
 			),
 
-			...(config.web === undefined
-				? []
-				: [
-						surfaceDependencies(
-							ensuredModuleTarget(primaryWebAppName(config)),
-							"packageJson",
-							[
-								{
-									name: `@${slug}/db`,
-									version: "workspace:*",
-									type: "dependencies",
-								},
-							],
-						),
-					]),
+			...databaseHostContributions(config),
 			...hostDriverDependencies(config, provider.prisma.runtimeDeps),
 
 			surfaceLines(
@@ -275,21 +262,6 @@ const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
 				],
 				{ section: "Prisma" },
 			),
-
-			...(config.web === undefined
-				? []
-				: [
-						surfaceScripts(
-							ensuredModuleTarget(primaryWebAppName(config)),
-							"packageJson",
-							{
-								"db:generate": pmRunIn(pm, dbPackage, "generate"),
-								"db:migrate": pmRunIn(pm, dbPackage, "migrate"),
-								"db:push": pmRunIn(pm, dbPackage, "push"),
-								"db:studio": pmRunIn(pm, dbPackage, "studio"),
-							},
-						),
-					]),
 
 			// The generated client lives in the db package's source tree and is
 			// gitignored, so a fresh checkout has to regenerate it on install.

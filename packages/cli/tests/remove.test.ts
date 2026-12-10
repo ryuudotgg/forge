@@ -1271,6 +1271,56 @@ describe("remove command", () => {
 		);
 	});
 
+	it("drops the ui package along with tailwind", async () => {
+		lifecycleMocks.loadManagedProject.mockResolvedValue(
+			managedProject({
+				config: { slug: "acme", style: "tailwind", web: "nextjs" },
+				installs: [
+					{ definitionId: "ui", targets: [{ kind: "project" }] },
+					{ definitionId: "tailwind", targets: [{ kind: "project" }] },
+				],
+			}),
+		);
+
+		await runRemove("tailwind", {});
+
+		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
+			".",
+			{ slug: "acme", web: "nextjs" },
+			[],
+			undefined,
+		);
+	});
+
+	it("names the edited ui files tailwind removal keeps", async () => {
+		lifecycleMocks.loadManagedProject.mockResolvedValue(
+			managedProject({
+				config: { slug: "acme", style: "tailwind", web: "nextjs" },
+				installs: [
+					{ definitionId: "ui", targets: [{ kind: "project" }] },
+					{ definitionId: "tailwind", targets: [{ kind: "project" }] },
+				],
+			}),
+		);
+
+		lifecycleMocks.applyInstalledPlan.mockResolvedValue({
+			dependenciesChanged: false,
+			declined: [],
+			dropped: [],
+			retained: ["packages/ui/src/components/button.tsx"],
+		});
+
+		await runRemove("tailwind", {});
+
+		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
+			"We removed Tailwind CSS and the UI package.",
+		);
+
+		expect(promptMocks.logInfo).toHaveBeenCalledWith(
+			"We kept your edited file at packages/ui/src/components/button.tsx.",
+		);
+	});
+
 	it("drops opt-in addons from the config when fully removed", async () => {
 		lifecycleMocks.loadManagedProject.mockResolvedValue(
 			managedProject({
@@ -1487,14 +1537,16 @@ describe("remove command", () => {
 		try {
 			lifecycleMocks.loadManagedProject.mockResolvedValue(
 				managedProject({
-					installs: [{ definitionId: "ui", targets: [{ kind: "project" }] }],
+					installs: [
+						{ definitionId: "typescript", targets: [{ kind: "project" }] },
+					],
 				}),
 			);
 
-			await expect(runRemove("ui", {})).rejects.toThrow("exit:1");
+			await expect(runRemove("typescript", {})).rejects.toThrow("exit:1");
 
 			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"We can't remove UI Package because your Next.js app needs it.",
+				"We can't remove TypeScript because your Next.js app needs it.",
 			);
 
 			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();

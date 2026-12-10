@@ -1,4 +1,4 @@
-import appCss from "@__SLUG__/ui/globals.css?url";
+// __UI_IMPORTS__
 import type { ReactNode } from "react";
 import {
   isRouteErrorResponse,
@@ -14,7 +14,7 @@ import { Providers } from "./providers";
 
 export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-  { rel: "stylesheet", href: appCss },
+  // __UI_STYLESHEET__
 ];
 
 export function Layout({ children }: { children: ReactNode }) {

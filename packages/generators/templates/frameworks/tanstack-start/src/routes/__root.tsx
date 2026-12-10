@@ -1,4 +1,4 @@
-import appCss from "@__SLUG__/ui/globals.css?url";
+// __UI_IMPORTS__
 import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
@@ -14,10 +14,7 @@ export const Route = createRootRoute({
       },
       { title: "__PROJECT_NAME__" },
     ],
-    links: [
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      { rel: "stylesheet", href: appCss },
-    ],
+    // __HEAD_LINKS__
   }),
   shellComponent: RootDocument,
 });

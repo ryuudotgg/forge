@@ -191,6 +191,7 @@ async function initConfig(
 		platforms: ["web"],
 		runtime: "Node.js",
 		slug: "ajito",
+		style: "tailwind",
 		web: "nextjs",
 	});
 

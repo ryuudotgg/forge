@@ -138,6 +138,7 @@ describe("tanstack-router/base template", () => {
 		const contributions = contributionsFor({
 			name: "Acme App",
 			slug: "acme",
+			style: "tailwind",
 			web: "tanstack-router",
 		});
 
@@ -277,6 +278,7 @@ export default config;
 	it("uses the verified package versions, scripts, and app tsconfig", () => {
 		const contributions = contributionsFor({
 			slug: "acme",
+			style: "tailwind",
 			web: "tanstack-router",
 		});
 

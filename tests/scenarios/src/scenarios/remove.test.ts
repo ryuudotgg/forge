@@ -277,6 +277,7 @@ describe("remove", () => {
 			async (workspace) => {
 				await createProject(workspace, {
 					packageManager: "pnpm",
+					style: "tailwind",
 					web: "nextjs",
 					webApps: [{ name: "admin", framework: "nextjs" }],
 				});
@@ -316,6 +317,7 @@ describe("remove", () => {
 					packageManager: "pnpm",
 					platforms: ["web"],
 					runtime: "Node.js",
+					style: "tailwind",
 					web: "nextjs",
 					modules: [
 						{ kind: "web-app", root: "sites/admin" },
@@ -593,6 +595,7 @@ describe("remove", () => {
 				workspace.projectRoot,
 				"apps/admin/app/layout.tsx",
 			);
+
 			const webLayout = join(workspace.projectRoot, "apps/web/app/layout.tsx");
 			const webOriginal = await readFile(webLayout, "utf-8");
 			await appendFile(adminLayout, "// admin edit\n");
@@ -685,9 +688,8 @@ describe("remove", () => {
 				artifacts: Record<string, { generated?: boolean }>;
 			}>(lockfilePath);
 
-			for (const artifact of Object.values(lockfile.artifacts)) {
+			for (const artifact of Object.values(lockfile.artifacts))
 				delete artifact.generated;
-			}
 
 			await writeJson(lockfilePath, lockfile);
 			await writeFile(
@@ -724,6 +726,7 @@ describe("remove", () => {
 				workspace.projectRoot,
 				"apps/admin/package.json",
 			);
+
 			const packageJson = await readJson<Record<string, unknown>>(packagePath);
 
 			await writeJson(packagePath, { ...packageJson, custom: true });

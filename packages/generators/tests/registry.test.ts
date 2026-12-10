@@ -192,7 +192,7 @@ describe("removal blockers", () => {
 	});
 
 	it("blocks removing addons the active template depends on", () => {
-		for (const addonId of ["ui", "typescript", "root"]) {
+		for (const addonId of ["typescript", "root"]) {
 			const nextjsBlockers = findRemovalBlockers(
 				addonId,
 				{ web: "nextjs" },
@@ -242,9 +242,9 @@ describe("addon config bindings", () => {
 	});
 
 	it("covers every visible addon with a binding or guard", () => {
-		const templateInfra = new Set(
-			builtins.templates.flatMap((template) =>
-				template.dependencies
+		const dependedOn = new Set(
+			[...builtins.templates, ...builtins.addons].flatMap((definition) =>
+				definition.dependencies
 					.filter((dependency) => dependency.type === "addon")
 					.map((dependency) => dependency.id),
 			),
@@ -256,7 +256,7 @@ describe("addon config bindings", () => {
 				addonConfigBindings[addon.id] !== undefined ||
 				optionalAddons.normalize(addon.id) !== undefined ||
 				addon.category === "packageManager" ||
-				templateInfra.has(addon.id) ||
+				dependedOn.has(addon.id) ||
 				addon.when({});
 
 			expect(covered, addon.id).toBe(true);

@@ -257,9 +257,12 @@ describe("ui library step", () => {
 		);
 	});
 
-	it("only runs when a web framework is selected", () => {
+	it("only runs when a web framework has a style", () => {
 		expect(uiLibraryStep.shouldRun({})).toBe(false);
-		expect(uiLibraryStep.shouldRun({ web: "nextjs" })).toBe(true);
+		expect(uiLibraryStep.shouldRun({ web: "nextjs" })).toBe(false);
+		expect(uiLibraryStep.shouldRun({ web: "nextjs", style: "tailwind" })).toBe(
+			true,
+		);
 	});
 
 	it("round-trips every ui library id when non-interactive", async () => {

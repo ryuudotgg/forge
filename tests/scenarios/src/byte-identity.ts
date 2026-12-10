@@ -70,7 +70,9 @@ function idReplacements(
 		.map(({ id, root }) => [`"id": "${id}"`, `"id": "${root}"`]);
 }
 
-async function normalizedProject(root: string): Promise<Map<string, Buffer>> {
+export async function normalizedProject(
+	root: string,
+): Promise<Map<string, Buffer>> {
 	const files = await projectFiles(root);
 	const manifestPath = join(".forge", "manifest.json");
 	const manifestContent = files.get(manifestPath);
@@ -289,11 +291,12 @@ async function main(): Promise<void> {
 	if (differences !== 0 || failures !== 0) process.exitCode = 1;
 }
 
-await main().catch((error: unknown) => {
-	console.error(error instanceof Error ? error.message : String(error));
-	console.log(
-		"Byte identity: 0 configs compared, 0 skipped, 0 differing files, 1 failure.",
-	);
+if (import.meta.main)
+	await main().catch((error: unknown) => {
+		console.error(error instanceof Error ? error.message : String(error));
+		console.log(
+			"Byte identity: 0 configs compared, 0 skipped, 0 differing files, 1 failure.",
+		);
 
-	process.exitCode = 1;
-});
+		process.exitCode = 1;
+	});
