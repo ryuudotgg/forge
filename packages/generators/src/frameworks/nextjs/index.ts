@@ -35,6 +35,7 @@ import {
 	webAppInstances,
 	webAppRenderConfig,
 } from "../../web-apps";
+import { homeScreenContributions, nextjsHomePage } from "../home-screen";
 
 const nextjsSlots = {
 	layout: "app/layout.tsx",
@@ -256,9 +257,10 @@ function buildContributions(
 		surfaceText(
 			ensuredModuleTarget(instance.key),
 			"page",
-			interpolate(readTemplate("frameworks/nextjs/app/page.tsx"), vars),
+			nextjsHomePage(config, instance),
 			{ priority: 0, update: "starter" },
 		),
+		...homeScreenContributions(config, instance, nextjsFramework.sourceRoot),
 		surfaceText(
 			ensuredModuleTarget(instance.key),
 			"frameworkConfig",

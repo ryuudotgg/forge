@@ -56,7 +56,10 @@ function AcceptInvitation({ invitationId }: AcceptInvitationProps) {
       {state.status === "checking" && <p>Checking your session.</p>}
       {state.status === "signed-out" && (
         <p>
-          Sign in with the invited email address, then open this link again.
+          <a className="underline underline-offset-4" href="/sign-in">
+            Sign in
+          </a>{" "}
+          with the invited email address, then open this link again.
         </p>
       )}
       {(state.status === "ready" || state.status === "accepting") && (

@@ -139,9 +139,11 @@ describe("tanstack-start/base template", () => {
 			"<title>App icon</title>",
 		);
 
-		expect(textSurface(contributions, "page").content).toContain(
-			">Acme App</h1>",
-		);
+		expect(textSurface(contributions, "page").content).toContain("<Home />");
+
+		expect(
+			leafFile(contributions, "src/components/home.tsx").content,
+		).toContain(">Acme App</h1>");
 
 		expect(leafFile(contributions, "env.ts").content).toContain(
 			'clientPrefix: "VITE_"',

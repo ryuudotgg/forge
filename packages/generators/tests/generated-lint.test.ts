@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type ForgeConfig, webFrameworks } from "../src";
+import { authMethods, type ForgeConfig, webFrameworks } from "../src";
 import { plannedProject } from "./planner-harness";
 
 const resolve = createRequire(import.meta.url).resolve;
@@ -110,6 +110,147 @@ describe("generated lint", () => {
 					platforms: ["web"],
 					runtime: "Node.js",
 					slug: "tiny",
+					web,
+				},
+				linter,
+			);
+		},
+		60_000,
+	);
+
+	it.each([
+		{
+			web: "nextjs",
+			linter: "biome",
+			rpc: "orpc",
+			style: "tailwind",
+			plugins: ["two-factor"],
+			methods: ["email-password", "google", "apple", "passkey"],
+		},
+		{
+			web: "nextjs",
+			linter: "oxc",
+			rpc: "orpc",
+			style: "tailwind",
+			plugins: ["two-factor"],
+			methods: ["email-password", "google", "apple", "passkey"],
+		},
+		{
+			web: "tanstack-router",
+			linter: "biome",
+			rpc: "trpc",
+			style: "tailwind",
+			plugins: ["two-factor"],
+			methods: ["email-password", "google", "apple", "passkey"],
+		},
+		{
+			web: "tanstack-router",
+			linter: "oxc",
+			rpc: "trpc",
+			style: "tailwind",
+			plugins: ["two-factor"],
+			methods: ["email-password", "google", "apple", "passkey"],
+		},
+		{
+			web: "react-router",
+			linter: "biome",
+			rpc: "orpc",
+			style: "none",
+			plugins: [],
+			methods: authMethods.ids,
+		},
+		{
+			web: "react-router",
+			linter: "oxc",
+			rpc: "orpc",
+			style: "none",
+			plugins: [],
+			methods: authMethods.ids,
+		},
+		{
+			web: "tanstack-start",
+			linter: "biome",
+			rpc: "trpc",
+			style: "none",
+			plugins: [],
+			methods: authMethods.ids,
+		},
+		{
+			web: "tanstack-start",
+			linter: "oxc",
+			rpc: "trpc",
+			style: "none",
+			plugins: [],
+			methods: authMethods.ids,
+		},
+		{
+			web: "nextjs",
+			linter: "biome",
+			rpc: "trpc",
+			style: "tailwind",
+			plugins: [],
+			methods: ["email-otp", "passkey"],
+		},
+		{
+			web: "nextjs",
+			linter: "oxc",
+			rpc: "trpc",
+			style: "none",
+			plugins: [],
+			methods: ["email-otp", "passkey"],
+		},
+		{
+			web: "react-router",
+			linter: "biome",
+			rpc: "orpc",
+			style: "none",
+			plugins: [],
+			methods: ["google", "apple"],
+		},
+		{
+			web: "react-router",
+			linter: "oxc",
+			rpc: "orpc",
+			style: "tailwind",
+			plugins: [],
+			methods: ["google", "apple"],
+		},
+		{
+			web: "tanstack-start",
+			linter: "biome",
+			rpc: "orpc",
+			style: "tailwind",
+			plugins: [],
+			methods: ["magic-link"],
+		},
+		{
+			web: "tanstack-start",
+			linter: "oxc",
+			rpc: "orpc",
+			style: "none",
+			plugins: [],
+			methods: ["magic-link"],
+		},
+	] as const)(
+		"passes $linter with $methods sign in methods, $plugins plugins, $style style and $rpc on a $web project",
+		async ({ web, linter, rpc, style, methods, plugins }) => {
+			await expectLintClean(
+				{
+					authentication: "better-auth",
+					authMethods: [...methods],
+					authPlugins: [...plugins],
+					...(web === "tanstack-router" ? { backend: "hono" } : {}),
+					database: "sqlite",
+					emailProvider: "resend",
+					linter,
+					name: "acme",
+					orm: "drizzle",
+					packageManager: "pnpm",
+					platforms: ["web"],
+					rpc,
+					runtime: "Node.js",
+					slug: "acme",
+					...(style === "none" ? {} : { style }),
 					web,
 				},
 				linter,

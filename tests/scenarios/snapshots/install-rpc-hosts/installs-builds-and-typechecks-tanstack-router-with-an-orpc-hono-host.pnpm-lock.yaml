@@ -378,6 +378,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@acme/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@acme/orpc':
         specifier: workspace:*
         version: link:../../packages/orpc

@@ -610,7 +610,9 @@ describe("email templates", () => {
 
 		const groups = Object.fromEntries(
 			plan.writes.flatMap((write) =>
-				write.group === undefined ? [] : [[write.path, write.group]],
+				write.group === undefined || !write.path.startsWith("packages/email/")
+					? []
+					: [[write.path, write.group]],
 			),
 		);
 

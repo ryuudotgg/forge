@@ -493,9 +493,13 @@ describe("oRPC Next.js self host", () => {
 				const plan = await plannedProject(config);
 				const defaultPlan = await plannedProject({ ...config, rpc: undefined });
 
-				expect(writeContent(plan, "apps/web/app/page.tsx")).toBe(
-					writeContent(defaultPlan, "apps/web/app/page.tsx"),
+				expect(writeContent(plan, "apps/web/app/page.tsx")).toContain(
+					"<ApiStatus />",
 				);
+
+				expect(
+					writeContent(defaultPlan, "apps/web/app/page.tsx"),
+				).not.toContain("ApiStatus");
 
 				const server = writeContent(plan, "apps/web/orpc/server.ts");
 				const route = writeContent(

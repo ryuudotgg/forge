@@ -363,8 +363,9 @@ describe("accept invitation page", () => {
 			expect(page).toContain('import { authClient } from "@acme/auth/client";');
 			expect(page).toContain("authClient.organization.acceptInvitation({");
 			expect(page).toContain("authClient.getSession().then(");
+			expect(page).toContain('href="/sign-in"');
 			expect(page).toContain(
-				"Sign in with the invited email address, then open this link again.",
+				"with the invited email address, then open this link again.",
 			);
 
 			expect(page).toContain("We couldn't check your session.");
@@ -403,7 +404,7 @@ describe("accept invitation page", () => {
 		);
 	});
 
-	it("leaves a standalone primary without the auth package when no page needs it", async () => {
+	it("gives a standalone primary the auth package for its sign in screen", async () => {
 		const plan = await plannedProject({
 			...baseConfig,
 			authPlugins: ["two-factor"],
@@ -411,8 +412,8 @@ describe("accept invitation page", () => {
 			web: "tanstack-router",
 		});
 
-		expect(writeContent(plan, "apps/web/package.json")).not.toContain(
-			'"@acme/auth"',
+		expect(writeContent(plan, "apps/web/package.json")).toContain(
+			'"@acme/auth": "workspace:*"',
 		);
 	});
 });

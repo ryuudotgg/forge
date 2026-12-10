@@ -14,6 +14,8 @@ import { catalogRef, typesNodeRef } from "../versions";
 import { renderUiTemplate } from "./shared";
 import { hasUiPackage } from "./web";
 
+const uiComponents = ["button", "input", "label"] as const;
+
 const ui = defineAddon<ForgeConfig, "ui">({
 	id: "ui",
 	name: "UI Package",
@@ -116,11 +118,16 @@ const ui = defineAddon<ForgeConfig, "ui">({
 				renderUiTemplate(config, "packages/ui/src/styles/globals.css"),
 				{ update: "starter" },
 			),
-			leafTextFile(
-				ensuredModuleTarget("ui"),
-				"src/components/button.tsx",
-				renderUiTemplate(config, "packages/ui/src/components/button.tsx"),
-				{ update: "starter" },
+			...uiComponents.map((component) =>
+				leafTextFile(
+					ensuredModuleTarget("ui"),
+					`src/components/${component}.tsx`,
+					renderUiTemplate(
+						config,
+						`packages/ui/src/components/${component}.tsx`,
+					),
+					{ update: "starter" },
+				),
 			),
 		];
 	},

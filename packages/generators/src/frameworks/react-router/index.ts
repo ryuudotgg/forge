@@ -34,6 +34,7 @@ import {
 	webAppInstances,
 	webAppRenderConfig,
 } from "../../web-apps";
+import { homeScreenContributions } from "../home-screen";
 
 const reactRouterSlots = {
 	layout: "app/root.tsx",
@@ -170,8 +171,8 @@ function buildContributions(
 		},
 	);
 
-	const invitationRoute = instance.primary
-		? reactRouterInvitationRoute(renderConfig)
+	const authPageRoutes = instance.primary
+		? `${usesAuth ? '  route("sign-in", "routes/sign-in.tsx"),\n' : ""}${reactRouterInvitationRoute(renderConfig)}`
 		: "";
 
 	const extraRoutes = [
@@ -181,7 +182,7 @@ function buildContributions(
 		servesApiRoutes && usesAuth
 			? '  route("api/auth/*", "routes/api.auth.$.ts"),\n'
 			: "",
-		invitationRoute,
+		authPageRoutes,
 	].join("");
 
 	const routes = interpolate(
@@ -289,6 +290,11 @@ function buildContributions(
 				vars,
 			),
 			{ priority: 0 },
+		),
+		...homeScreenContributions(
+			config,
+			instance,
+			reactRouterFramework.sourceRoot,
 		),
 		surfaceText(
 			ensuredModuleTarget(instance.key),

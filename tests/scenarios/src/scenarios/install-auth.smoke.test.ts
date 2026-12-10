@@ -160,6 +160,22 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 									expect(html).toMatch(/<html[\s>]/i);
 								}
 
+								const signIn = await fetch(
+									`http://localhost:${primary.port}/sign-in`,
+								);
+
+								expect(signIn.status, primaryOutput()).toBe(200);
+								expect(
+									await readFile(
+										join(projectRoot, primary.root, "src/routeTree.gen.ts"),
+										"utf-8",
+									),
+								).toMatch(/["']\/sign-in["']/);
+
+								expect(
+									await bundleText(join(projectRoot, primary.root, "dist")),
+								).toContain("Checking your session.");
+
 								const primaryOrigin = `http://localhost:${primary.port}`;
 								const session = await signUpSession(
 									apiOrigin,

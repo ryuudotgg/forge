@@ -451,6 +451,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@meisai/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@meisai/trpc':
         specifier: workspace:*
         version: link:../../packages/trpc
