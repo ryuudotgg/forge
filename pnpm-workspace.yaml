@@ -44,7 +44,7 @@ catalogs:
     "@commitlint/config-conventional": ^21.2.4
     "@commitlint/types": ^21.2.3
     sherif: ^1.13.0
-    "@ryuugg/stanza": 0.3.3
+    "@ryuugg/stanza": 0.5.2
 
   # ===== MONOREPO =====
   monorepo:
