@@ -87,7 +87,7 @@ export async function GET() {
 					server: join(workspace.projectRoot, "apps/web/.next/server"),
 				},
 				[
-					"AUTH_SECRET",
+					"process.env.AUTH_SECRET",
 					"DATABASE_URL",
 					"globalThis.$client=",
 					"api.getSession",

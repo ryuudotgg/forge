@@ -2471,7 +2471,7 @@ export async function expectSelfHostedRpc(
 					client: join(projectRoot, "apps/web/dist/client"),
 					server: join(projectRoot, "apps/web/dist/server"),
 				},
-				["AUTH_SECRET", "DATABASE_URL", "@libsql"],
+				["process.env.AUTH_SECRET", "DATABASE_URL", "@libsql"],
 			);
 
 			await expectBrowserOrpcClientBundle(projectRoot);
