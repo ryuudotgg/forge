@@ -182,88 +182,10 @@ settings:
   excludeLinksFromLockfile: false
 
 catalogs:
-  default:
-    '@base-ui/react':
-      specifier: ^1.5.0
-      version: 1.9.0
-    '@better-auth/passkey':
-      specifier: 1.7.14
-      version: 1.7.14
-    '@commitlint/cli':
-      specifier: ^21.0.2
-      version: 21.3.0
-    '@commitlint/config-conventional':
-      specifier: ^21.0.2
-      version: 21.3.0
-    '@commitlint/types':
-      specifier: ^21.0.1
-      version: 21.3.0
-    '@hono/node-server':
-      specifier: 2.1.5
-      version: 2.1.5
+  database:
     '@libsql/client':
       specifier: ^0.18.0
       version: 0.18.0
-    '@orpc/client':
-      specifier: 1.16.1
-      version: 1.16.1
-    '@orpc/server':
-      specifier: 1.16.1
-      version: 1.16.1
-    '@orpc/tanstack-query':
-      specifier: 1.16.1
-      version: 1.16.1
-    '@react-email/ui':
-      specifier: 6.11.6
-      version: 6.11.6
-    '@t3-oss/env-core':
-      specifier: ^0.13.11
-      version: 0.13.11
-    '@t3-oss/env-nextjs':
-      specifier: ^0.13.11
-      version: 0.13.11
-    '@tailwindcss/postcss':
-      specifier: ^4.2.2
-      version: 4.3.5
-    '@tailwindcss/vite':
-      specifier: ^4.1.18
-      version: 4.3.5
-    '@tanstack/react-query':
-      specifier: ^5.90.5
-      version: 5.108.7
-    '@tanstack/react-router':
-      specifier: 1.170.46
-      version: 1.170.46
-    '@tanstack/router-cli':
-      specifier: 1.167.46
-      version: 1.167.46
-    '@tanstack/router-plugin':
-      specifier: 1.168.48
-      version: 1.168.48
-    '@types/node':
-      specifier: ^26.0.0
-      version: 26.6.11
-    '@types/react':
-      specifier: ^19.2.14
-      version: 19.3.3
-    '@types/react-dom':
-      specifier: ^19.2.3
-      version: 19.3.0
-    '@vitejs/plugin-react':
-      specifier: 6.1.2
-      version: 6.1.2
-    better-auth:
-      specifier: 1.7.14
-      version: 1.7.14
-    class-variance-authority:
-      specifier: ^0.7.1
-      version: 0.7.1
-    cn:
-      specifier: ^0.5.0
-      version: 0.5.2
-    dotenv-cli:
-      specifier: ^11.0.0
-      version: 11.1.0
     drizzle-kit:
       specifier: 1.0.0-rc.5-ab785fc
       version: 1.0.0-rc.5-ab785fc
@@ -273,54 +195,87 @@ catalogs:
     drizzle-zod:
       specifier: ^1.0.0-beta.12
       version: 1.0.0-beta.9-e89174b
+  framework:
+    '@better-auth/passkey':
+      specifier: 1.7.14
+      version: 1.7.14
+    '@hono/node-server':
+      specifier: 2.1.5
+      version: 2.1.5
+    '@orpc/client':
+      specifier: 1.16.1
+      version: 1.16.1
+    '@orpc/server':
+      specifier: 1.16.1
+      version: 1.16.1
+    '@orpc/tanstack-query':
+      specifier: 1.16.1
+      version: 1.16.1
+    '@tanstack/react-router':
+      specifier: 1.170.46
+      version: 1.170.46
+    better-auth:
+      specifier: 1.7.14
+      version: 1.7.14
     hono:
       specifier: 4.13.14
       version: 4.13.14
-    input-otp:
-      specifier: ^1.4.2
-      version: 1.5.0
-    lefthook:
-      specifier: ^2.1.9
-      version: 2.3.2
     next:
       specifier: 16.4.3
       version: 16.4.3
     next-themes:
       specifier: ^0.4.6
       version: 0.4.6
-    oxfmt:
-      specifier: 0.75.0
-      version: 0.75.0
-    oxlint:
-      specifier: 1.90.0
-      version: 1.90.0
     react:
       specifier: ^19.2.5
       version: 19.3.1
     react-dom:
       specifier: ^19.2.5
       version: 19.3.1
-    react-email:
-      specifier: 6.11.6
-      version: 6.11.6
-    resend:
-      specifier: ^6.32.0
-      version: 6.43.0
     server-only:
       specifier: ^0.0.1
       version: 0.0.1
-    shadcn:
-      specifier: ^4.2.0
-      version: 4.24.1
-    sherif:
-      specifier: ^1.11.1
-      version: 1.13.0
-    sonner:
-      specifier: ^2.0.7
-      version: 2.0.8
+  styling:
+    '@tailwindcss/postcss':
+      specifier: ^4.2.2
+      version: 4.3.5
+    '@tailwindcss/vite':
+      specifier: ^4.1.18
+      version: 4.3.5
     tailwindcss:
       specifier: ^4.2.2
       version: 4.3.5
+  tooling:
+    '@commitlint/cli':
+      specifier: ^21.0.2
+      version: 21.3.0
+    '@commitlint/config-conventional':
+      specifier: ^21.0.2
+      version: 21.3.0
+    '@commitlint/types':
+      specifier: ^21.0.1
+      version: 21.3.0
+    '@tanstack/router-cli':
+      specifier: 1.167.46
+      version: 1.167.46
+    '@tanstack/router-plugin':
+      specifier: 1.168.48
+      version: 1.168.48
+    '@vitejs/plugin-react':
+      specifier: 6.1.2
+      version: 6.1.2
+    lefthook:
+      specifier: ^2.1.9
+      version: 2.3.2
+    oxfmt:
+      specifier: 0.75.0
+      version: 0.75.0
+    oxlint:
+      specifier: 1.90.0
+      version: 1.90.0
+    sherif:
+      specifier: ^1.11.1
+      version: 1.13.0
     tsdown:
       specifier: ^0.23.0
       version: 0.23.9
@@ -330,15 +285,67 @@ catalogs:
     turbo:
       specifier: ^2.9.18
       version: 2.11.14
-    tw-animate-css:
-      specifier: ^1.4.0
-      version: 1.4.0
     typescript:
       specifier: 7.0.2
       version: 7.0.2
     vite:
       specifier: 8.3.5
       version: 8.3.5
+  types:
+    '@types/node':
+      specifier: ^26.0.0
+      version: 26.6.11
+    '@types/react':
+      specifier: ^19.2.14
+      version: 19.3.3
+    '@types/react-dom':
+      specifier: ^19.2.3
+      version: 19.3.0
+  ui:
+    '@base-ui/react':
+      specifier: ^1.5.0
+      version: 1.9.0
+    '@tanstack/react-query':
+      specifier: ^5.90.5
+      version: 5.108.7
+    input-otp:
+      specifier: ^1.4.2
+      version: 1.5.0
+    shadcn:
+      specifier: ^4.2.0
+      version: 4.24.1
+    sonner:
+      specifier: ^2.0.7
+      version: 2.0.8
+    tw-animate-css:
+      specifier: ^1.4.0
+      version: 1.4.0
+  utilities:
+    '@react-email/ui':
+      specifier: 6.11.6
+      version: 6.11.6
+    class-variance-authority:
+      specifier: ^0.7.1
+      version: 0.7.1
+    cn:
+      specifier: ^0.5.0
+      version: 0.5.2
+    dotenv-cli:
+      specifier: ^11.0.0
+      version: 11.1.0
+    react-email:
+      specifier: 6.11.6
+      version: 6.11.6
+    resend:
+      specifier: ^6.32.0
+      version: 6.43.0
+  validation:
+    '@t3-oss/env-core':
+      specifier: ^0.13.11
+      version: 0.13.11
+    '@t3-oss/env-nextjs':
+      specifier: ^0.13.11
+      version: 0.13.11
     zod:
       specifier: ^4.3.6
       version: 4.6.7
@@ -351,31 +358,31 @@ importers:
         specifier: workspace:*
         version: link:tooling/tsconfig
       '@commitlint/cli':
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 21.3.0(conventional-commits-parser@7.1.5)(typescript@7.0.2)
       '@commitlint/config-conventional':
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 21.3.0
       '@commitlint/types':
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 21.3.0
       lefthook:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 2.3.2
       oxfmt:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 0.75.0
       oxlint:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 1.90.0
       sherif:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 1.13.0
       turbo:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 2.11.14
       typescript:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 7.0.2
 
   apps/admin:
@@ -384,50 +391,50 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@t3-oss/env-nextjs':
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
       dotenv-cli:
-        specifier: 'catalog:'
+        specifier: catalog:utilities
         version: 11.1.0
       next:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 16.4.3(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-themes:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 19.3.1
       react-dom:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 19.3.1(react@19.3.1)
       server-only:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 0.0.1
       zod:
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 4.6.7
     devDependencies:
       '@acme/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
       '@tailwindcss/postcss':
-        specifier: 'catalog:'
+        specifier: catalog:styling
         version: 4.3.5
       '@types/node':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 26.6.11
       '@types/react':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 19.3.3
       '@types/react-dom':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 19.3.0(@types/react@19.3.3)
       tailwindcss:
-        specifier: 'catalog:'
+        specifier: catalog:styling
         version: 4.3.5
       typescript:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 7.0.2
 
   apps/server:
@@ -435,55 +442,55 @@ importers:
       '@acme/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@acme/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@acme/orpc':
         specifier: workspace:*
         version: link:../../packages/orpc
       '@hono/node-server':
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 2.1.5(hono@4.13.14)
       '@libsql/client':
-        specifier: 'catalog:'
+        specifier: catalog:database
         version: 0.18.0
       '@orpc/server':
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 1.16.1(@opentelemetry/api@1.9.1)(ws@8.23.1)
       '@t3-oss/env-core':
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
       better-auth:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 1.7.14(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.5-ab785fc)(drizzle-orm@1.0.0-rc.5-ab785fc(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(zod@4.6.7))(next@16.4.3(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       dotenv-cli:
-        specifier: 'catalog:'
+        specifier: catalog:utilities
         version: 11.1.0
       hono:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 4.13.14
       zod:
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 4.6.7
     devDependencies:
       '@acme/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
       '@types/node':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 26.6.11
       tsdown:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 0.23.9(tsx@4.23.15)(typescript@7.0.2)
       tsx:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 4.23.15
       typescript:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 7.0.2
 
   apps/web:
     dependencies:
-      '@acme/db':
-        specifier: workspace:*
-        version: link:../../packages/db
       '@acme/orpc':
         specifier: workspace:*
         version: link:../../packages/orpc
@@ -491,71 +498,71 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@orpc/client':
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 1.16.1(@opentelemetry/api@1.9.1)
       '@orpc/server':
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 1.16.1(@opentelemetry/api@1.9.1)(ws@8.23.1)
       '@orpc/tanstack-query':
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 1.16.1(@opentelemetry/api@1.9.1)(@orpc/client@1.16.1(@opentelemetry/api@1.9.1))(@tanstack/query-core@5.108.7)
       '@t3-oss/env-core':
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
       '@tanstack/react-query':
-        specifier: 'catalog:'
+        specifier: catalog:ui
         version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-router':
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 1.170.46(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-themes:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 19.3.1
       react-dom:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 19.3.1(react@19.3.1)
       zod:
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 4.6.7
     devDependencies:
       '@acme/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
       '@tailwindcss/vite':
-        specifier: 'catalog:'
+        specifier: catalog:styling
         version: 4.3.5(vite@8.3.5(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       '@tanstack/router-cli':
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 1.167.46
       '@tanstack/router-plugin':
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 1.168.48(@tanstack/react-router@1.170.46(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.2)(rolldown@1.4.0)(vite@8.3.5(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       '@types/node':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 26.6.11
       '@types/react':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 19.3.3
       '@types/react-dom':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 19.3.0(@types/react@19.3.3)
       '@vitejs/plugin-react':
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 6.1.2(vite@8.3.5(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       dotenv-cli:
-        specifier: 'catalog:'
+        specifier: catalog:utilities
         version: 11.1.0
       tailwindcss:
-        specifier: 'catalog:'
+        specifier: catalog:styling
         version: 4.3.5
       typescript:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 7.0.2
       vite:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 8.3.5(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
 
   packages/auth:
@@ -567,97 +574,97 @@ importers:
         specifier: workspace:*
         version: link:../email
       '@better-auth/passkey':
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 1.7.14(@better-auth/core@1.7.14(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.4(zod@4.6.7))(jose@6.3.1)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.14(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.5-ab785fc)(drizzle-orm@1.0.0-rc.5-ab785fc(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(zod@4.6.7))(next@16.4.3(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-call@1.4.4(zod@4.6.7))(nanostores@1.5.5)
       '@t3-oss/env-core':
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
       better-auth:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 1.7.14(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.5-ab785fc)(drizzle-orm@1.0.0-rc.5-ab785fc(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(zod@4.6.7))(next@16.4.3(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       zod:
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 4.6.7
     devDependencies:
       '@acme/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
       '@types/node':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 26.6.11
       typescript:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 7.0.2
 
   packages/db:
     dependencies:
       '@libsql/client':
-        specifier: 'catalog:'
+        specifier: catalog:database
         version: 0.18.0
       '@t3-oss/env-core':
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
       drizzle-orm:
-        specifier: 'catalog:'
+        specifier: catalog:database
         version: 1.0.0-rc.5-ab785fc(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(zod@4.6.7)
       drizzle-zod:
-        specifier: 'catalog:'
+        specifier: catalog:database
         version: 1.0.0-beta.9-e89174b(drizzle-orm@1.0.0-rc.5-ab785fc(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(zod@4.6.7))(zod@4.6.7)
       zod:
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 4.6.7
     devDependencies:
       '@acme/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
       '@types/node':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 26.6.11
       dotenv-cli:
-        specifier: 'catalog:'
+        specifier: catalog:utilities
         version: 11.1.0
       drizzle-kit:
-        specifier: 'catalog:'
+        specifier: catalog:database
         version: 1.0.0-rc.5-ab785fc
       typescript:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 7.0.2
 
   packages/email:
     dependencies:
       '@t3-oss/env-core':
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
       react:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 19.3.1
       react-dom:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 19.3.1(react@19.3.1)
       react-email:
-        specifier: 'catalog:'
+        specifier: catalog:utilities
         version: 6.11.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       resend:
-        specifier: 'catalog:'
+        specifier: catalog:utilities
         version: 6.43.0(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       zod:
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 4.6.7
     devDependencies:
       '@acme/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
       '@react-email/ui':
-        specifier: 'catalog:'
+        specifier: catalog:utilities
         version: 6.11.6(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 26.6.11
       '@types/react':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 19.3.3
       typescript:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 7.0.2
 
   packages/orpc:
@@ -669,75 +676,75 @@ importers:
         specifier: workspace:*
         version: link:../db
       '@orpc/server':
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 1.16.1(@opentelemetry/api@1.9.1)(ws@8.23.1)
     devDependencies:
       '@acme/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
       '@types/node':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 26.6.11
       typescript:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 7.0.2
 
   packages/ui:
     dependencies:
       '@base-ui/react':
-        specifier: 'catalog:'
+        specifier: catalog:ui
         version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       class-variance-authority:
-        specifier: 'catalog:'
+        specifier: catalog:utilities
         version: 0.7.1
       cn:
-        specifier: 'catalog:'
+        specifier: catalog:utilities
         version: 0.5.2
       input-otp:
-        specifier: 'catalog:'
+        specifier: catalog:ui
         version: 1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-themes:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 19.3.1
       react-dom:
-        specifier: 'catalog:'
+        specifier: catalog:framework
         version: 19.3.1(react@19.3.1)
       sonner:
-        specifier: 'catalog:'
+        specifier: catalog:ui
         version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tw-animate-css:
-        specifier: 'catalog:'
+        specifier: catalog:ui
         version: 1.4.0
       zod:
-        specifier: 'catalog:'
+        specifier: catalog:validation
         version: 4.6.7
     devDependencies:
       '@acme/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
       '@tailwindcss/postcss':
-        specifier: 'catalog:'
+        specifier: catalog:styling
         version: 4.3.5
       '@types/node':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 26.6.11
       '@types/react':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 19.3.3
       '@types/react-dom':
-        specifier: 'catalog:'
+        specifier: catalog:types
         version: 19.3.0(@types/react@19.3.3)
       shadcn:
-        specifier: 'catalog:'
+        specifier: catalog:ui
         version: 4.24.1
       tailwindcss:
-        specifier: 'catalog:'
+        specifier: catalog:styling
         version: 4.3.5
       typescript:
-        specifier: 'catalog:'
+        specifier: catalog:tooling
         version: 7.0.2
 
   tooling/github: {}
@@ -3398,6 +3405,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
