@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import type { Manifest } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
@@ -66,67 +66,6 @@ async function renameManifest(workspace: ScenarioProject, name = "vault") {
 }
 
 describe("web app renames", () => {
-	it("finishes a two app rename after only the first folder moved", async () => {
-		await withScenarioWorkspace("rename-resumed-batch", async (workspace) => {
-			await fixture(workspace);
-			await renameManifest(workspace);
-			const { projectRoot } = workspace;
-			const manifest = await readJson<Manifest>(
-				join(projectRoot, ".forge/manifest.json"),
-			);
-
-			const lockfile = await readJson(join(projectRoot, ".forge/lock.json"));
-			await writeJson(join(projectRoot, ".forge/state.json"), {
-				manifest,
-				lockfile,
-			});
-
-			await rename(
-				join(projectRoot, "apps/web"),
-				join(projectRoot, "apps/vault"),
-			);
-
-			const output = await runForge(projectRoot, ["update"], {
-				workspaceRoot: workspace.workspaceRoot,
-			});
-
-			expect(output.exitCode).toBe(0);
-			expect(await readdir(join(projectRoot, "apps"))).toEqual([
-				"marketing",
-				"server",
-				"vault",
-			]);
-
-			const next = await readJson<Manifest>(
-				join(projectRoot, ".forge/manifest.json"),
-			);
-
-			expect(Object.keys(next.modules).sort()).toEqual(
-				Object.keys(manifest.modules).sort(),
-			);
-
-			expect(
-				Object.values(next.modules)
-					.map((module) => module.root)
-					.sort(),
-			).toEqual(
-				Object.values(manifest.modules)
-					.map((module) =>
-						module.root === "apps/web"
-							? "apps/vault"
-							: module.root === "apps/site"
-								? "apps/marketing"
-								: module.root,
-					)
-					.sort(),
-			);
-
-			expect(await pathExists(join(projectRoot, ".forge/state.json"))).toBe(
-				false,
-			);
-		});
-	});
-
 	it("moves both edited apps, carries their records and leaves the committed rerun clean", async () => {
 		await withScenarioWorkspace("rename-web-app", async (workspace) => {
 			await fixture(workspace);

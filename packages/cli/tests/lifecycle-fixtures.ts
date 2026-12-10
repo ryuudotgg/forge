@@ -162,6 +162,7 @@ export function managedProject(options?: {
 }): ManagedProject {
 	return {
 		config: options?.config ?? { slug: "acme", web: "nextjs" },
+		journal: undefined,
 		manifest: {
 			config: {},
 			installs: [...(options?.installs ?? [])],

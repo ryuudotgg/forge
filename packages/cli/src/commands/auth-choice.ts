@@ -77,7 +77,7 @@ export async function runAuthChoiceChange(
 		nextConfig,
 		project.manifest.installs,
 		undefined,
-		...resolutionArguments(values),
+		{ ...resolutionArguments(values)[0], command: [direction, choice.id] },
 	);
 
 	const packageManager = configuredPackageManager(nextConfig);

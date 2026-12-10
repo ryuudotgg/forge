@@ -129,6 +129,7 @@ describe("lifecycle", () => {
 								},
 							],
 							commandVersions,
+							{ command: ["update"] },
 						),
 					).rejects.toThrow("exit:1");
 				});
@@ -280,6 +281,7 @@ describe("lifecycle", () => {
 				{ slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
+				{ command: ["update"] },
 			);
 
 			const manifest = decodeManifest(
@@ -613,6 +615,7 @@ describe("lifecycle", () => {
 				{ slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
+				{ command: ["update"] },
 			);
 
 			const project = await loadManagedProject(directory, "add");
@@ -646,6 +649,7 @@ describe("lifecycle", () => {
 				{ slug: "acme", web: "nextjs" },
 				[{ definitionId: "ui", targets: [{ kind: "project" }] }],
 				commandVersions,
+				{ command: ["update"] },
 			);
 
 			expect(
@@ -667,6 +671,7 @@ describe("lifecycle", () => {
 				{ backend: "self", slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
+				{ command: ["update"] },
 			);
 
 			const path = join(directory, ".forge/manifest.json");
@@ -688,6 +693,7 @@ describe("lifecycle", () => {
 				project.config,
 				project.manifest.installs,
 				commandVersions,
+				{ command: ["update"] },
 			);
 
 			expect(decodeManifest(await readJson(path)).config.backend).toBe("self");
@@ -704,6 +710,7 @@ describe("lifecycle", () => {
 					{ slug: "acme", style: "tailwind", web: "nextjs" },
 					[tailwindInstall],
 					commandVersions,
+					{ command: ["update"] },
 				);
 
 				const path = join(directory, ".forge/manifest.json");
@@ -727,6 +734,7 @@ describe("lifecycle", () => {
 					project.config,
 					project.manifest.installs,
 					commandVersions,
+					{ command: ["update"] },
 				);
 
 				expect(decodeManifest(await readJson(path)).config.runtime).toBe(
@@ -746,6 +754,7 @@ describe("lifecycle", () => {
 					reloaded.config,
 					reloaded.manifest.installs,
 					commandVersions,
+					{ command: ["update"] },
 				);
 
 				expect(promptMocks.logInfo).not.toHaveBeenCalled();
@@ -761,6 +770,7 @@ describe("lifecycle", () => {
 				{ slug: "acme", style: "tailwind", web: "nextjs" },
 				[tailwindInstall],
 				commandVersions,
+				{ command: ["update"] },
 			);
 
 			const path = join(directory, ".forge/manifest.json");
@@ -928,6 +938,7 @@ describe("lifecycle", () => {
 							},
 						],
 						commandVersions,
+						{ command: ["update"] },
 					),
 				).rejects.toThrow("exit:1");
 			});
@@ -954,6 +965,7 @@ describe("lifecycle", () => {
 				{ slug: "acme" },
 				[],
 				commandVersions,
+				{ command: ["update"] },
 			),
 		).rejects.toBe(defect);
 

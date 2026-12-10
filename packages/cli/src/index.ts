@@ -11,6 +11,7 @@ import {
 } from "./commands/registry";
 import { withCliRuntime } from "./runtime";
 import { printHelp } from "./utils/help";
+import { holdProjectLock, refuseUnfinishedJournal } from "./utils/project-lock";
 
 interface CliDependencies {
 	readonly checkRuntime: () => EnvironmentCheck;
@@ -120,7 +121,34 @@ export async function runCli(
 			return;
 		}
 
-		await withCliRuntime(() => command.run(commandArgs, values));
+		await withCliRuntime(async () => {
+			const identity = [
+				subcommand ?? "",
+				...commandArgs,
+				...(typeof values.name === "string" ? ["--name", values.name] : []),
+				...(values.client === true ? ["--client"] : []),
+			];
+
+			const release = command.locksProject
+				? await holdProjectLock(".", identity)
+				: undefined;
+
+			try {
+				if (
+					command.locksProject &&
+					(await (
+						await import("./utils/resume")
+					).finishInterrupted(".", identity))
+				)
+					return;
+
+				await command.run(commandArgs, values);
+				if (command.locksProject) await refuseUnfinishedJournal(".");
+			} finally {
+				release?.();
+			}
+		});
+
 		if (!machineOutput) cli.log();
 	} catch (error) {
 		cli.error(error instanceof Error ? error.message : error);

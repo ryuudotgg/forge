@@ -161,7 +161,7 @@ export function runUpdateEffect(
 				project.config,
 				project.manifest.installs,
 				undefined,
-				resolution,
+				{ ...resolution, command: ["update"] },
 				renames.length === 0
 					? undefined
 					: {

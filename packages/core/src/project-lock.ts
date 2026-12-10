@@ -1,0 +1,206 @@
+import { randomUUID } from "node:crypto";
+import { hostname } from "node:os";
+import { join } from "node:path";
+import { Context, Effect, FileSystem, Layer, Option, Schema } from "effect";
+import { LockHolderSchema, ProjectLockError } from "./errors";
+
+export const PROJECT_LOCK_PATH = ".forge/command.lock";
+
+const PROJECT_LOCK_TAKEOVER_PATH = `${PROJECT_LOCK_PATH}.takeover`;
+
+export type LockHolder = typeof LockHolderSchema.Type;
+
+const decodeHolder = Schema.decodeUnknownOption(
+	Schema.fromJsonString(LockHolderSchema),
+);
+
+export type LockAcquisition =
+	| { readonly _tag: "Unmanaged" }
+	| { readonly _tag: "Acquired" }
+	| { readonly _tag: "TookOver"; readonly previous: LockHolder };
+
+type LockClaim = LockAcquisition | { readonly _tag: "Contended" };
+
+const CLAIM_ATTEMPTS = 3;
+
+function processRunning(pid: number) {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return !(
+			error instanceof Error &&
+			"code" in error &&
+			error.code === "ESRCH"
+		);
+	}
+}
+
+const makeProjectLock = Effect.gen(function* () {
+	const fs = yield* FileSystem.FileSystem;
+
+	const lockFailed = (projectRoot: string) => (cause: unknown) =>
+		new ProjectLockError({
+			filePath: join(projectRoot, PROJECT_LOCK_PATH),
+			reason: "lock-failed",
+			cause,
+		});
+
+	const publish = Effect.fn("ProjectLock.publish")(function* (
+		projectRoot: string,
+		path: string,
+		holder: LockHolder,
+	) {
+		const draft = join(projectRoot, `${PROJECT_LOCK_PATH}.${randomUUID()}`);
+		return yield* fs.writeFileString(draft, `${JSON.stringify(holder)}\n`).pipe(
+			Effect.andThen(fs.link(draft, path)),
+			Effect.as(true),
+			Effect.catchTag("PlatformError", (error) =>
+				error.reason._tag === "AlreadyExists" ||
+				error.reason._tag === "NotFound"
+					? Effect.succeed(false)
+					: Effect.fail(lockFailed(projectRoot)(error)),
+			),
+			Effect.ensuring(fs.remove(draft, { force: true }).pipe(Effect.ignore)),
+		);
+	});
+
+	const readLock = Effect.fn("ProjectLock.readLock")(function* (
+		projectRoot: string,
+		relative = PROJECT_LOCK_PATH,
+	) {
+		return yield* fs.readFileString(join(projectRoot, relative)).pipe(
+			Effect.map(Option.some),
+			Effect.catchTag("PlatformError", (error) =>
+				error.reason._tag === "NotFound"
+					? Effect.succeed(Option.none<string>())
+					: Effect.fail(lockFailed(projectRoot)(error)),
+			),
+		);
+	});
+
+	const takeOver = Effect.fn("ProjectLock.takeOver")(function* (
+		projectRoot: string,
+		holder: LockHolder,
+		stale: string,
+		previous: LockHolder,
+	) {
+		const path = join(projectRoot, PROJECT_LOCK_PATH);
+		const takeover = join(projectRoot, PROJECT_LOCK_TAKEOVER_PATH);
+		if (!(yield* publish(projectRoot, takeover, holder))) {
+			const stranded = yield* readLock(projectRoot, PROJECT_LOCK_TAKEOVER_PATH);
+			const owner = Option.flatMap(stranded, decodeHolder);
+			if (
+				Option.isSome(stranded) &&
+				Option.isSome(owner) &&
+				owner.value.host === holder.host &&
+				!processRunning(owner.value.pid) &&
+				Option.getOrUndefined(
+					yield* readLock(projectRoot, PROJECT_LOCK_TAKEOVER_PATH),
+				) === stranded.value
+			)
+				yield* fs
+					.remove(takeover, { force: true })
+					.pipe(Effect.mapError(lockFailed(projectRoot)));
+
+			return { _tag: "Contended" } satisfies LockClaim;
+		}
+
+		return yield* Effect.gen(function* () {
+			const current = yield* readLock(projectRoot);
+			if (Option.isSome(current) && current.value !== stale)
+				return { _tag: "Contended" } satisfies LockClaim;
+
+			if (Option.isSome(current))
+				yield* fs.remove(path).pipe(Effect.mapError(lockFailed(projectRoot)));
+
+			return (yield* publish(projectRoot, path, holder))
+				? ({ _tag: "TookOver", previous } satisfies LockAcquisition)
+				: ({ _tag: "Contended" } satisfies LockClaim);
+		}).pipe(
+			Effect.ensuring(fs.remove(takeover, { force: true }).pipe(Effect.ignore)),
+		);
+	});
+
+	const claim = Effect.fn("ProjectLock.claim")(function* (
+		projectRoot: string,
+		holder: LockHolder,
+	) {
+		const path = join(projectRoot, PROJECT_LOCK_PATH);
+		if (yield* publish(projectRoot, path, holder))
+			return { _tag: "Acquired" } satisfies LockAcquisition;
+
+		const read = yield* readLock(projectRoot);
+		if (Option.isNone(read)) return { _tag: "Contended" } satisfies LockClaim;
+
+		const current = decodeHolder(read.value);
+		if (Option.isNone(current))
+			return yield* new ProjectLockError({
+				filePath: path,
+				reason: "lock-unreadable",
+			});
+
+		const previous = current.value;
+		if (previous.host !== holder.host)
+			return yield* new ProjectLockError({
+				filePath: path,
+				reason: "held-elsewhere",
+				holder: previous,
+			});
+
+		if (previous.pid === holder.pid)
+			return { _tag: "Acquired" } satisfies LockAcquisition;
+
+		if (processRunning(previous.pid))
+			return yield* new ProjectLockError({
+				filePath: path,
+				reason: "held",
+				holder: previous,
+			});
+
+		return yield* takeOver(projectRoot, holder, read.value, previous);
+	});
+
+	const acquire = Effect.fn("ProjectLock.acquire")(function* (
+		projectRoot: string,
+		command: ReadonlyArray<string>,
+	) {
+		const failed = lockFailed(projectRoot);
+		if (
+			!(yield* fs
+				.exists(join(projectRoot, ".forge"))
+				.pipe(Effect.mapError(failed)))
+		)
+			return { _tag: "Unmanaged" } satisfies LockAcquisition;
+
+		const holder = {
+			pid: process.pid,
+			host: hostname(),
+			command: [...command],
+		};
+
+		for (let attempt = 0; attempt < CLAIM_ATTEMPTS; attempt++) {
+			const claimed = yield* claim(projectRoot, holder);
+			if (claimed._tag !== "Contended") return claimed;
+		}
+
+		return yield* new ProjectLockError({
+			filePath: join(projectRoot, PROJECT_LOCK_PATH),
+			reason: "lock-contended",
+		});
+	});
+
+	return { acquire };
+});
+
+type ProjectLockService = Effect.Success<typeof makeProjectLock>;
+
+export class ProjectLock extends Context.Service<
+	ProjectLock,
+	ProjectLockService
+>()("ProjectLock") {
+	static readonly Default = Layer.effect(ProjectLock, makeProjectLock);
+	static readonly acquire = (
+		...args: Parameters<ProjectLockService["acquire"]>
+	) => ProjectLock.use((service) => service.acquire(...args));
+}

@@ -3430,7 +3430,7 @@ describe("apply", () => {
 			).pipe(Layer.provide(failingFileSystem));
 
 			const crashed = await Effect.runPromiseExit(
-				Apply.applyPlan(directory, nextPlan).pipe(
+				Apply.applyPlan(directory, nextPlan, { command: ["update"] }).pipe(
 					Effect.provide(crashingLayer),
 				),
 			);
@@ -3441,7 +3441,9 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				Apply.applyPlan(directory, nextPlan).pipe(Effect.provide(coreLayer)),
+				Apply.applyPlan(directory, nextPlan, { command: ["update"] }).pipe(
+					Effect.provide(coreLayer),
+				),
 			);
 
 			expect(await readFile(join(directory, "package.json"), "utf-8")).toBe(
@@ -3516,7 +3518,7 @@ describe("apply", () => {
 
 			const nextPlan = await planFor(newContent, 2);
 			const crashed = await Effect.runPromiseExit(
-				Apply.applyPlan(directory, nextPlan).pipe(
+				Apply.applyPlan(directory, nextPlan, { command: ["update"] }).pipe(
 					Effect.provide(crashingLayer),
 				),
 			);
@@ -3537,7 +3539,9 @@ describe("apply", () => {
 			});
 
 			await Effect.runPromise(
-				Apply.applyPlan(directory, nextPlan).pipe(Effect.provide(coreLayer)),
+				Apply.applyPlan(directory, nextPlan, { command: ["update"] }).pipe(
+					Effect.provide(coreLayer),
+				),
 			);
 
 			expect(await readFile(join(directory, "managed.txt"), "utf-8")).toBe(

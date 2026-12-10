@@ -411,6 +411,8 @@ const StateErrorReason = Schema.Literals([
 	"base-write-failed",
 	"base-directory-read-failed",
 	"base-remove-failed",
+	"command-interrupted",
+	"staging-remove-failed",
 ]);
 
 const StateErrorFields = Schema.Struct({
@@ -421,6 +423,7 @@ const StateErrorFields = Schema.Struct({
 	runningCliVersion: Schema.optional(Schema.String),
 	issues: Schema.optional(Schema.Array(Schema.String)),
 	registries: Schema.optional(Schema.Array(Schema.String)),
+	interruptedCommand: Schema.optional(Schema.Array(Schema.String)),
 	cause: optionalCause,
 });
 
@@ -453,6 +456,8 @@ const stateRequiredFields = {
 	"base-write-failed": [],
 	"base-directory-read-failed": [],
 	"base-remove-failed": [],
+	"command-interrupted": [],
+	"staging-remove-failed": [],
 } satisfies Record<
 	typeof StateErrorReason.Type,
 	ReadonlyArray<keyof StateErrorPayload>
@@ -541,7 +546,87 @@ const stateMessages = {
 	"base-write-failed": () => "Base Write Failed",
 	"base-directory-read-failed": () => "Base Directory Read Failed",
 	"base-remove-failed": () => "Base Remove Failed",
+	"staging-remove-failed": () => "Staging Remove Failed",
+	"command-interrupted": (error: StateError) => {
+		if (error.interruptedCommand === undefined)
+			return "An earlier Forge command stopped before it finished and left no record Forge can finish. Restore this project from version control, then delete .forge/state.json.";
+
+		const command = commandLabel(error.interruptedCommand);
+		if (error.interruptedCommand[0] === "create")
+			return `${command} stopped before it finished. Delete this project's directory and run ${command} again.`;
+
+		return `${command} stopped before it finished, so this project still has its earlier state. Run ${command} again with the same choices to finish it. If it still refuses, restore this project from version control and delete .forge/state.json.`;
+	},
 } satisfies Record<typeof StateErrorReason.Type, (error: StateError) => string>;
+
+export function commandLabel(command: ReadonlyArray<string>) {
+	return ["forge", ...command].join(" ");
+}
+
+const ProjectLockErrorReason = Schema.Literals([
+	"held",
+	"held-elsewhere",
+	"lock-unreadable",
+	"lock-contended",
+	"lock-failed",
+]);
+
+export const LockHolderSchema = Schema.Struct({
+	pid: Schema.Int,
+	host: Schema.String,
+	command: Schema.Array(Schema.String),
+});
+
+const ProjectLockErrorFields = Schema.Struct({
+	filePath: Schema.String,
+	reason: ProjectLockErrorReason,
+	holder: Schema.optional(LockHolderSchema),
+	cause: optionalCause,
+});
+
+const lockRequiredFields = {
+	held: ["holder"],
+	"held-elsewhere": ["holder"],
+	"lock-unreadable": [],
+	"lock-contended": [],
+	"lock-failed": [],
+} satisfies Record<
+	typeof ProjectLockErrorReason.Type,
+	ReadonlyArray<keyof typeof ProjectLockErrorFields.Type>
+>;
+
+export class ProjectLockError extends Schema.TaggedError<ProjectLockError>()(
+	"ProjectLockError",
+	ProjectLockErrorFields.pipe(
+		Schema.check(
+			Schema.makeFilter((payload) =>
+				lockRequiredFields[payload.reason].every(
+					(key) => payload[key] !== undefined,
+				),
+			),
+		),
+	),
+) {
+	override get message() {
+		return lockMessages[this.reason](this);
+	}
+}
+
+const lockMessages = {
+	held: (error: ProjectLockError) =>
+		`Another Forge command (${commandLabel(error.holder?.command ?? [])}) is running in this project. Wait for it to finish, then try again. If it isn't running, delete .forge/command.lock.`,
+	"held-elsewhere": (error: ProjectLockError) =>
+		`Another Forge command (${commandLabel(error.holder?.command ?? [])}) is running in this project on ${error.holder?.host ?? "another machine"}. If it has stopped, delete .forge/command.lock and try again.`,
+	"lock-unreadable": () =>
+		"We can't tell whether another Forge command is running in this project, because .forge/command.lock is unreadable. If none is running, delete that file and try again.",
+	"lock-contended": () =>
+		"Another Forge command started in this project at the same time. Run yours again once it finishes. If this keeps happening, delete .forge/command.lock.takeover.",
+	"lock-failed": (error: ProjectLockError) =>
+		`Command Lock Failed: ${formatCause(error.cause)}`,
+} satisfies Record<
+	typeof ProjectLockErrorReason.Type,
+	(error: ProjectLockError) => string
+>;
 
 export class DiscoveryError extends Schema.TaggedError<DiscoveryError>()(
 	"DiscoveryError",
@@ -730,6 +815,7 @@ const ApplyErrorReason = Schema.Literals([
 	"atomic-manifest-write-failed",
 	"atomic-lockfile-write-failed",
 	"atomic-state-publish-failed",
+	"resume-file-changed",
 ]);
 
 const ApplyPreflightSchema = Schema.Struct({
@@ -807,6 +893,7 @@ const applyRequiredFields = {
 	"atomic-manifest-write-failed": [],
 	"atomic-lockfile-write-failed": [],
 	"atomic-state-publish-failed": [],
+	"resume-file-changed": ["detail"],
 } satisfies Record<
 	typeof ApplyErrorReason.Type,
 	ReadonlyArray<keyof ApplyErrorPayload>
@@ -865,6 +952,8 @@ const applyMessages = {
 	"atomic-manifest-write-failed": () => "Atomic Manifest Write Failed",
 	"atomic-lockfile-write-failed": () => "Atomic Lockfile Write Failed",
 	"atomic-state-publish-failed": () => "Atomic State Publish Failed",
+	"resume-file-changed": (error: ApplyError) =>
+		`${error.path} changed after ${error.detail ?? "the last Forge command"} stopped, so Forge can't finish it safely. Put that file back, or restore this project from version control and delete .forge/state.json.`,
 } satisfies Record<typeof ApplyErrorReason.Type, (error: ApplyError) => string>;
 
 export const PlannerErrors = Schema.Union([

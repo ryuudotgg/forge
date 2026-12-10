@@ -21,6 +21,7 @@ import {
 	runtimeCommand,
 	type StarterRelease,
 	State,
+	type StateBundle,
 	StateError,
 	sourcePath,
 } from "@ryuugg/core";
@@ -47,6 +48,7 @@ import {
 	dependencyFingerprint,
 	tracksDependencies,
 } from "../utils/dependencies";
+import { interruptedMessage } from "../utils/interrupted";
 import { listAnd } from "../utils/list";
 import { refusalMessage } from "../utils/refusal";
 import {
@@ -127,7 +129,8 @@ function reportLifecycleFailure(
 		(failure.reason === "schema-version-unknown" ||
 			failure.reason === "cli-version-older" ||
 			failure.reason === "registries-unsupported" ||
-			failure.reason === "lockfile-missing")
+			failure.reason === "lockfile-missing" ||
+			failure.reason === "command-interrupted")
 	) {
 		log.error(failure.message);
 		process.exit(1);
@@ -162,7 +165,7 @@ function releasedLine(release: StarterRelease): string {
 	return `${files}, since they work together and ${listAnd.format(release.heldBy)} ${release.heldBy.length === 1 ? "has" : "have"} your changes.`;
 }
 
-function reportApplied(result: ApplyResult): ApplyResult {
+export function reportApplied(result: ApplyResult): ApplyResult {
 	for (const release of result.released) log.info(releasedLine(release));
 
 	if (result.declined.length === 0) return result;
@@ -213,6 +216,7 @@ export async function applyLifecyclePlan(
 
 export interface ManagedProject {
 	readonly config: Manifest["config"];
+	readonly journal: StateBundle | undefined;
 	readonly manifest: Manifest;
 	readonly modules: ReadonlyArray<DiscoveredModule>;
 	readonly projectRoot: string;
@@ -228,9 +232,19 @@ export function configuredPackageManager(
 
 export async function loadManagedProject(
 	projectRoot: string,
-	_command: string,
+	command: string,
 ): Promise<ManagedProject> {
 	const absoluteProjectRoot = resolve(projectRoot);
+	const journal = await runLifecycleEffect(
+		State.readStateBundle(absoluteProjectRoot),
+		"We couldn't read this project's Forge metadata.",
+	);
+
+	if (journal !== undefined && journal.command?.[0] !== command) {
+		log.error(interruptedMessage(absoluteProjectRoot, journal));
+		process.exit(1);
+	}
+
 	const manifest = await runLifecycleEffect(
 		State.readLockfile(absoluteProjectRoot).pipe(
 			Effect.andThen(State.readManifest(absoluteProjectRoot)),
@@ -275,6 +289,7 @@ export async function loadManagedProject(
 	const normalizedManifest = { ...manifest, config };
 	const project = {
 		config,
+		journal,
 		manifest: normalizedManifest,
 		modules,
 		projectRoot: absoluteProjectRoot,
@@ -296,7 +311,9 @@ function withOfferedRuntime(config: Manifest["config"]): Manifest["config"] {
 		: { ...config, runtime: "Node.js" };
 }
 
-function refusePendingWebAppRenames(project: ManagedProject): void {
+function refusePendingWebAppRenames(
+	project: Pick<ManagedProject, "config" | "manifest" | "modules">,
+): void {
 	const issue = pendingWebAppRenameIssue(
 		project.config,
 		project.modules,
@@ -400,8 +417,8 @@ export async function applyInstalledPlan(
 	projectRoot: string,
 	config: Manifest["config"],
 	installs: ReadonlyArray<InstallRecord>,
-	providedCommandVersions?: Readonly<Record<string, string>>,
-	options: ApplyOptions = {},
+	providedCommandVersions: Readonly<Record<string, string>> | undefined,
+	options: ApplyOptions & { readonly command: ReadonlyArray<string> },
 	seed?: InstalledPlanningSeed,
 ) {
 	const manifest = await runCliEffectValue(
@@ -413,7 +430,7 @@ export async function applyInstalledPlan(
 			seed?.modules ??
 			(await runCliEffectValue(ConfigStore.discover(projectRoot)));
 
-		refusePendingWebAppRenames({ config, manifest, modules, projectRoot });
+		refusePendingWebAppRenames({ config, manifest, modules });
 	}
 
 	const dropsUi = recordsUnstyledUi(config, installs);
@@ -436,6 +453,15 @@ export async function applyInstalledPlan(
 		...plan.writes.map((write) => write.path),
 		...plan.removals,
 	].filter(tracksDependencies);
+
+	const journal = await runCliEffectValue(State.readStateBundle(projectRoot));
+	const resumedWrites = new Set(
+		journal?.publication?.writes.map((write) => write.path),
+	);
+
+	const resumedDependencies = dependencyPaths.some((path) =>
+		resumedWrites.has(path),
+	);
 
 	const before = await runCliEffectValue(
 		dependencySnapshot(
@@ -487,6 +513,8 @@ export async function applyInstalledPlan(
 
 	return {
 		...result,
-		dependenciesChanged: before.some((entry, index) => entry !== after[index]),
+		dependenciesChanged:
+			resumedDependencies ||
+			before.some((entry, index) => entry !== after[index]),
 	};
 }

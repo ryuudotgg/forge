@@ -56,16 +56,20 @@ const generateStep = defineStep({
 			);
 
 			await runCliEffectValue(
-				Apply.applyPlan(projectRoot, {
-					lockfile: plan.lockfile,
-					manifest: plan.manifest,
-					removals: plan.removals,
-					writes: plan.writes.map((write) => ({
-						artifactId: write.artifactId,
-						content: write.content,
-						path: write.path,
-					})),
-				}),
+				Apply.applyPlan(
+					projectRoot,
+					{
+						lockfile: plan.lockfile,
+						manifest: plan.manifest,
+						removals: plan.removals,
+						writes: plan.writes.map((write) => ({
+							artifactId: write.artifactId,
+							content: write.content,
+							path: write.path,
+						})),
+					},
+					{ command: ["create"] },
+				),
 			);
 		} catch (error) {
 			const refusal = refusalMessage(error);
