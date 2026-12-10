@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { LockfileSchema } from "@ryuugg/core";
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	commitFixture,
@@ -12,16 +14,6 @@ import {
 	withScenarioWorkspace,
 	writeJson,
 } from "../utils/harness";
-
-interface LockArtifact {
-	readonly path: string;
-	hash: string;
-	readonly base?: { hash: string };
-}
-
-interface Lockfile {
-	readonly artifacts: Record<string, LockArtifact>;
-}
 
 interface Layout {
 	readonly packageManager: "pnpm" | "npm";
@@ -77,15 +69,19 @@ async function setVersions(
 	>,
 ) {
 	const lockPath = join(workspace.projectRoot, ".forge/lock.json");
-	const lock = await readJson<Lockfile>(lockPath);
+	let lock = Schema.decodeUnknownSync(LockfileSchema)(
+		await readJson<unknown>(lockPath),
+	);
+
 	for (const name of packages) {
 		const path = layout[name];
 		const { base, project } = versions[name];
-		const artifact = Object.values(lock.artifacts).find(
-			(entry) => entry.path === path,
-		);
+		const [id, artifact] =
+			Object.entries(lock.artifacts).find(([, entry]) => entry.path === path) ??
+			[];
 
-		if (artifact?.base === undefined) throw new Error(`Missing Base: ${path}`);
+		if (id === undefined || artifact?.base === undefined)
+			throw new Error(`Missing Base: ${path}`);
 
 		const basePath = join(workspace.projectRoot, ".forge/bases");
 		const oldBase = await readFile(join(basePath, artifact.base.hash), "utf-8");
@@ -93,15 +89,19 @@ async function setVersions(
 		const hash = createHash("sha256").update(newBase).digest("hex");
 
 		await writeFile(join(basePath, hash), newBase);
-		artifact.base.hash = hash;
-		artifact.hash = hash;
+		lock = {
+			artifacts: {
+				...lock.artifacts,
+				[id]: { ...artifact, base: { ...artifact.base, hash }, hash },
+			},
+		};
 
 		const filePath = join(workspace.projectRoot, path);
 		const current = await readFile(filePath, "utf-8");
 		await writeFile(filePath, withVersion(current, path, name, project));
 	}
 
-	await writeJson(lockPath, lock);
+	await writeJson(lockPath, Schema.encodeSync(LockfileSchema)(lock));
 }
 
 async function update(workspace: ScenarioProject, flags: string[]) {
