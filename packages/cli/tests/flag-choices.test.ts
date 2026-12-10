@@ -40,6 +40,7 @@ describe("choice flags", () => {
 					.filter((choice) => table.available(choice))
 					.map((choice) => table.label(choice)),
 			);
+
 			const message = `We don't support ${label} for --${key} yet, so pick ${available}.`;
 			it(`${key} accepts every spelling of ${id}`, () => {
 				for (const spelling of [
@@ -69,11 +70,10 @@ describe("choice flags", () => {
 		}
 	}
 
-	it("accepts environment record keys while storing display names", () => {
-		for (const [key, value] of Object.entries(runtimes))
-			expect(buildFlagOverrides({ runtime: key })).toEqual({
-				runtime: value.displayName,
-			});
+	it("accepts record keys while storing display names", () => {
+		expect(buildFlagOverrides({ runtime: "node" })).toEqual({
+			runtime: runtimes.node.displayName,
+		});
 
 		for (const [key, value] of Object.entries(packageManagers))
 			expect(buildFlagOverrides({ "package-manager": key })).toEqual({
@@ -85,9 +85,11 @@ describe("choice flags", () => {
 		expect(buildFlagOverrides({ backend: "NEXT.JS" })).toEqual({
 			backend: "self",
 		});
+
 		expect(buildFlagOverrides({ backend: "NEXTJS" })).toEqual({
 			backend: "self",
 		});
+
 		expect(buildFlagOverrides({ web: ["admin=NEXT.JS+client"] })).toEqual({
 			webApps: [{ name: "admin", framework: "nextjs", client: true }],
 		});
@@ -114,12 +116,75 @@ describe("choice flags", () => {
 			expect(error.mock.calls).toEqual([
 				['--orm takes Drizzle ORM or Prisma, not "nope".'],
 			]);
+
 			expect(mocks.prompt).not.toHaveBeenCalled();
 			expect(mocks.orchestrate).not.toHaveBeenCalled();
 			expect(mocks.logError).not.toHaveBeenCalled();
 			expect(
 				JSON.stringify([...error.mock.calls, ...log.mock.calls]),
 			).not.toMatch(/Invalid Configuration:|Expected undefined/);
+		},
+	);
+});
+
+describe("announced runtimes", () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	async function runCreateCli(args: ReadonlyArray<string>) {
+		const error = vi.fn();
+		const setExitCode = vi.fn();
+		await runCli(["create", ...args], {
+			checkRuntime: () => ({ ok: true, message: "" }),
+			defaultCommand,
+			getSubcommand,
+			error,
+			log: vi.fn(),
+			setExitCode,
+			exit: vi.fn(),
+			printHelp: vi.fn(),
+		});
+
+		return { errors: error.mock.calls, setExitCode };
+	}
+
+	it.each([
+		["bun", "Bun"],
+		["deno", "Deno"],
+	])("refuses --runtime %s with exit code 1", async (value, label) => {
+		const { errors, setExitCode } = await runCreateCli(["--runtime", value]);
+
+		expect(setExitCode).toHaveBeenCalledWith(1);
+		expect(errors).toEqual([
+			[`We don't support ${label} for --runtime yet, so pick Node.js.`],
+		]);
+
+		expect(mocks.orchestrate).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["bun", "Bun"],
+		["Deno", "Deno"],
+	])(
+		"refuses runtime %s in a config file with exit code 1",
+		async (value, label) => {
+			const directory = await mkdtemp(join(tmpdir(), "forge-runtime-"));
+			try {
+				const path = join(directory, "config.json");
+				await writeFile(path, JSON.stringify({ runtime: value }));
+
+				const { errors, setExitCode } = await runCreateCli(["--config", path]);
+
+				expect(setExitCode).toHaveBeenCalledWith(1);
+				expect(errors).toEqual([
+					[
+						`We don't support ${label} for "runtime" in your config file yet, so pick Node.js.`,
+					],
+				]);
+
+				expect(mocks.orchestrate).not.toHaveBeenCalled();
+			} finally {
+				await rm(directory, { recursive: true, force: true });
+			}
 		},
 	);
 });

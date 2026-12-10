@@ -39,9 +39,10 @@ import {
 	webFrameworks,
 } from "@ryuugg/generators";
 import { Effect, Exit, FileSystem, Option, Result, Schema } from "effect";
+import { withFrameworkPlatforms } from "../config/schema";
 import { orchestrate } from "../orchestrator";
 import { failureFromCause, runCliEffect, runCliEffectValue } from "../runtime";
-import { steps } from "../steps";
+import { announcedKeyIssue, steps } from "../steps";
 import { createAuthMethodsStep } from "../steps/auth/methods";
 import { firstPartyAddonIds, webAppsSchema } from "../steps/platforms/web-apps";
 import { createPackageManagerStep } from "../steps/project/package-manager";
@@ -175,6 +176,11 @@ export function readInitConfigFile(filePath: string): InitConfigFile {
 		);
 
 	const { modules: _modules, ...config } = result.success;
+	for (const key of Object.keys(config)) {
+		const announced = announcedKeyIssue(key);
+		if (announced !== undefined) reportFailure(announced);
+	}
+
 	return { config, modules: result.success.modules };
 }
 
@@ -891,11 +897,16 @@ export async function runInit(
 	};
 
 	const { webName, ...withoutWebName } = requestedConfig;
-	const initialConfig = {
+	const adoptedConfig = {
 		...withoutWebName,
 		...adoptedWebConfig(resolved, requestedConfig),
 		path: ".",
 	};
+
+	const initialConfig =
+		configFile?.config.platforms === undefined
+			? withFrameworkPlatforms(adoptedConfig)
+			: adoptedConfig;
 
 	const config = await orchestrate(initSteps(detection.commandPins), {
 		initialConfig,

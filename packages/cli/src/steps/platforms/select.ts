@@ -50,6 +50,9 @@ const platformsStep = defineStep<typeof platformsSchema.Type>({
 			const selectedPlatforms = await multiselect({
 				message: "What platforms do you want to support?",
 				required: true,
+				initialValues: platformChoices.ids.filter(
+					(platform) => config[platform] !== undefined,
+				),
 
 				options: choiceOptions(platformChoices),
 			});
@@ -62,6 +65,20 @@ const platformsStep = defineStep<typeof platformsSchema.Type>({
 
 			if (unavailable.length > 0) {
 				log.warn(unsupportedMessage(platformChoices, unavailable));
+				continue;
+			}
+
+			const dropped = platformChoices.ids.find(
+				(platform) =>
+					config[platform] !== undefined &&
+					!selectedPlatforms.includes(platform),
+			);
+
+			if (dropped !== undefined) {
+				log.warn(
+					`A ${dropped} framework needs the ${platformChoices.label(dropped)} platform.`,
+				);
+
 				continue;
 			}
 

@@ -1,12 +1,17 @@
-import { isCancel, select } from "@clack/prompts";
-import { runtimes } from "@ryuugg/core";
-import { Result, Schema } from "effect";
+import { isCancel, log, select } from "@clack/prompts";
+import { projectRuntimes } from "@ryuugg/generators";
+import { Schema } from "effect";
 import { cancel } from "../../utils/cancel";
+import {
+	availableChoice,
+	choiceOptions,
+	unsupportedMessage,
+} from "../../utils/choices";
 import { defineStep } from "../types";
 
-const runtimeOptions = Object.values(runtimes).map((r) => r.displayName);
-
-export const runtimeSchema = Schema.Literals(runtimeOptions);
+export const runtimeSchema = Schema.Literals(projectRuntimes.ids).pipe(
+	Schema.check(Schema.makeFilter(availableChoice(projectRuntimes))),
+);
 
 const runtimeStep = defineStep<typeof runtimeSchema.Type>({
 	id: "runtime",
@@ -18,25 +23,28 @@ const runtimeStep = defineStep<typeof runtimeSchema.Type>({
 
 	async execute(config, interactive) {
 		if (!interactive) {
-			if (config.runtime) {
-				const result = Schema.decodeResult(runtimeSchema)(config.runtime);
-				if (Result.isSuccess(result)) return result.success;
-			}
+			const normalized = projectRuntimes.normalize(config.runtime);
+			if (normalized && projectRuntimes.available(normalized))
+				return normalized;
 
 			return "Node.js";
 		}
 
-		const runtime = await select({
-			message: "What JavaScript runtime do you want to use?",
-			options: runtimeOptions.map((option, index) => ({
-				label: index === 0 ? `${option} (Recommended)` : option,
-				value: option,
-			})),
-		});
+		for (;;) {
+			const runtime = await select({
+				message: "What JavaScript runtime do you want to use?",
+				options: choiceOptions(projectRuntimes).map((option, index) =>
+					index === 0
+						? { ...option, label: `${option.label} (Recommended)` }
+						: option,
+				),
+			});
 
-		if (isCancel(runtime)) cancel();
+			if (isCancel(runtime)) cancel();
+			if (projectRuntimes.available(runtime)) return runtime;
 
-		return runtime;
+			log.warn(unsupportedMessage(projectRuntimes, [runtime]));
+		}
 	},
 });
 

@@ -463,7 +463,6 @@ describe("project steps", () => {
 
 		it("refuses a dangling symlink target", async () => {
 			const root = await mkdtemp(join(tmpdir(), "forge-path-"));
-
 			try {
 				const link = join(root, "acme");
 				await symlink(join(root, "gone"), link);
@@ -565,8 +564,8 @@ describe("project steps", () => {
 	describe("runtime", () => {
 		it("uses the configured runtime without prompting", async () => {
 			await expect(
-				runtimeStep.execute({ runtime: "Bun" }, false),
-			).resolves.toBe("Bun");
+				runtimeStep.execute(rawConfig({ runtime: "node" }), false),
+			).resolves.toBe("Node.js");
 
 			expect(promptMocks.select).not.toHaveBeenCalled();
 		});
@@ -578,20 +577,34 @@ describe("project steps", () => {
 			).resolves.toBe("Node.js");
 		});
 
-		it("marks Node.js as recommended and returns the selection", async () => {
-			promptMocks.select.mockResolvedValue("Deno");
+		it("marks Node.js as recommended and Bun and Deno as coming soon", async () => {
+			promptMocks.select.mockResolvedValue("Node.js");
 
-			await expect(runtimeStep.execute({}, true)).resolves.toBe("Deno");
+			await expect(runtimeStep.execute({}, true)).resolves.toBe("Node.js");
 
 			expect(promptMocks.select).toHaveBeenCalledWith(
 				expect.objectContaining({
 					options: [
 						{ label: "Node.js (Recommended)", value: "Node.js" },
-						{ label: "Bun", value: "Bun" },
-						{ label: "Deno", value: "Deno" },
+						{ label: "Bun", value: "Bun", hint: "coming soon" },
+						{ label: "Deno", value: "Deno", hint: "coming soon" },
 					],
 				}),
 			);
+		});
+
+		it("warns and asks again when an announced runtime is picked", async () => {
+			promptMocks.select
+				.mockResolvedValueOnce("Deno")
+				.mockResolvedValueOnce("Node.js");
+
+			await expect(runtimeStep.execute({}, true)).resolves.toBe("Node.js");
+
+			expect(promptMocks.logWarn).toHaveBeenCalledWith(
+				"We don't support Deno yet.",
+			);
+
+			expect(promptMocks.select).toHaveBeenCalledTimes(2);
 		});
 	});
 

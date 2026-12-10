@@ -31,10 +31,14 @@ import {
 	importRegistryPackage,
 	loadDefinitionRegistry,
 	probeWorkspaceCommandVersions,
+	projectRuntimes,
 	RegistryLoadError,
 } from "@ryuugg/generators";
 import { Effect, Exit, FileSystem, Result, Schema } from "effect";
-import { webAppConfigShapeIssue } from "../config/schema";
+import {
+	webAppConfigShapeIssue,
+	withFrameworkPlatforms,
+} from "../config/schema";
 import {
 	type CliServices,
 	failureFromCause,
@@ -289,8 +293,11 @@ export async function loadManagedProject(
 	}
 
 	const backend = backends.normalize(manifest.config.backend);
-	const config =
-		backend === undefined ? manifest.config : { ...manifest.config, backend };
+	const config = withFrameworkPlatforms(
+		withOfferedRuntime(
+			backend === undefined ? manifest.config : { ...manifest.config, backend },
+		),
+	);
 
 	const normalizedManifest = { ...manifest, config };
 	const project = {
@@ -301,6 +308,19 @@ export async function loadManagedProject(
 	};
 
 	return project;
+}
+
+function announcedRuntime(config: Manifest["config"]) {
+	const runtime = projectRuntimes.normalize(config.runtime);
+	return runtime === undefined || projectRuntimes.available(runtime)
+		? undefined
+		: runtime;
+}
+
+function withOfferedRuntime(config: Manifest["config"]): Manifest["config"] {
+	return announcedRuntime(config) === undefined
+		? config
+		: { ...config, runtime: "Node.js" };
 }
 
 function refusePendingWebAppRenames(project: ManagedProject): void {
@@ -509,11 +529,11 @@ export async function applyInstalledPlan(
 	options: ApplyOptions = {},
 	seed?: InstalledPlanningSeed,
 ) {
-	if (seed?.directoryMoves === undefined) {
-		const manifest = await runCliEffectValue(
-			State.readManifestOrDefault(projectRoot),
-		);
+	const manifest = await runCliEffectValue(
+		State.readManifestOrDefault(projectRoot),
+	);
 
+	if (seed?.directoryMoves === undefined) {
 		const modules =
 			seed?.modules ??
 			(await runCliEffectValue(ConfigStore.discover(projectRoot)));
@@ -571,6 +591,12 @@ export async function applyInstalledPlan(
 	const after = await runCliEffectValue(
 		dependencySnapshot(projectRoot, packageJsonPaths),
 	);
+
+	const replacedRuntime = announcedRuntime(manifest.config);
+	if (replacedRuntime !== undefined && announcedRuntime(config) === undefined)
+		log.info(
+			`We don't support ${projectRuntimes.label(replacedRuntime)} yet, so this project's runtime is now Node.js.`,
+		);
 
 	return {
 		...result,

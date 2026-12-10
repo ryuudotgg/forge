@@ -70,6 +70,17 @@ export const platforms = defineChoices(
 
 export type Platform = keyof typeof platforms.definitions;
 
+export const projectRuntimes = defineChoices(
+	{ "Node.js": "Node.js", Bun: "Bun", Deno: "Deno" } as const satisfies Record<
+		Runtime,
+		Runtime
+	>,
+	{
+		aliases: { node: "Node.js" },
+		unavailable: ["Bun", "Deno"],
+	},
+);
+
 export const authMethods = defineChoices({
 	"email-password": "Email and password",
 	google: "Google",

@@ -8,6 +8,7 @@ import {
 	databaseProviders,
 	databases,
 	type ForgeConfig,
+	projectRuntimes,
 	type WebFramework,
 	webFrameworks,
 } from "@ryuugg/generators";
@@ -227,7 +228,7 @@ export function runtimeFromPackageJson(
 	packageJson: PackageJson | undefined,
 	hasNvmrc: boolean,
 ): Runtime | undefined {
-	return oneDetected([
+	const runtime = oneDetected([
 		hasNvmrc || packageJson?.engines?.node !== undefined
 			? runtimes.node.displayName
 			: undefined,
@@ -238,6 +239,10 @@ export function runtimeFromPackageJson(
 			? runtimes.deno.displayName
 			: undefined,
 	]);
+
+	return runtime !== undefined && projectRuntimes.available(runtime)
+		? runtime
+		: undefined;
 }
 
 export function moduleProposal(

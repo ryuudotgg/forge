@@ -70,6 +70,15 @@ describe("forge list builders", () => {
 		expect(output).not.toContain("support is coming soon.");
 	});
 
+	it("lists the Bun and Deno runtimes under Coming Soon", () => {
+		const output = buildListOutput(catalog, { query: "runtime" });
+		const soon = output.slice(output.indexOf("Coming Soon"));
+
+		expect(output.indexOf("Coming Soon")).not.toBe(-1);
+		expect(soon).toContain("Bun runtime   bun-runtime   [addon]");
+		expect(soon).toContain("Deno runtime  deno-runtime  [addon]");
+	});
+
 	it("filters by query and kind before grouping", () => {
 		const queried = selectListEntries(catalog, {
 			query: "authentication",

@@ -274,6 +274,31 @@ describe("init command", () => {
 		});
 	});
 
+	it("refuses the announced custom auth UI key in an init config file", async () => {
+		await withTempDir("init-config-custom-ui", async (directory) => {
+			const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+				throw new Error("exit:1");
+			});
+
+			const logError = vi.spyOn(log, "error").mockImplementation(() => {});
+			try {
+				const path = join(directory, "init.json");
+				await writeJson(path, {
+					authenticationCustomUI: true,
+					modules: [{ kind: "web-app", root: "apps/web" }],
+				});
+
+				expect(() => readInitConfigFile(path)).toThrow("exit:1");
+				expect(logError).toHaveBeenLastCalledWith(
+					'Your config file sets "authenticationCustomUI". It only applies to WorkOS and Clerk, and we don\'t support them yet.',
+				);
+			} finally {
+				exit.mockRestore();
+				logError.mockRestore();
+			}
+		});
+	});
+
 	it("preserves v3 init-config field diagnostics", async () => {
 		await withTempDir("init-config-diagnostics", async (directory) => {
 			const exit = vi.spyOn(process, "exit").mockImplementation(() => {

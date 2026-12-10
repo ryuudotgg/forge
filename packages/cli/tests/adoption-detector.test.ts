@@ -1419,23 +1419,23 @@ describe("AdoptionDetector", () => {
 		);
 	});
 
-	it.each([
-		{ engine: "bun", runtime: "Bun" },
-		{ engine: "deno", runtime: "Deno" },
-	])("detects the $runtime runtime from engines", async (cell) => {
-		await withFixture(
-			cell.engine,
-			{
-				"eslint.config.js": "export default [];\n",
-				"package.json": json({ engines: { [cell.engine]: ">=1" } }),
-			},
-			async (root) => {
-				const result = await detect(root);
-				expect(result.config.runtime).toBe(cell.runtime);
-				expect(result.config).not.toHaveProperty("linter");
-			},
-		);
-	});
+	it.each(["bun", "deno"])(
+		"proposes no runtime from %s engines while it is announced",
+		async (engine) => {
+			await withFixture(
+				engine,
+				{
+					"eslint.config.js": "export default [];\n",
+					"package.json": json({ engines: { [engine]: ">=1" } }),
+				},
+				async (root) => {
+					const result = await detect(root);
+					expect(result.config).not.toHaveProperty("runtime");
+					expect(result.config).not.toHaveProperty("linter");
+				},
+			);
+		},
+	);
 
 	it("leaves dual node and bun runtime engines undefined", async () => {
 		await withFixture(

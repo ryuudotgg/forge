@@ -5,6 +5,7 @@ import {
 	assembleSchema,
 	configIssue,
 	droppedValueIssue,
+	withFrameworkPlatforms,
 } from "../src/config/schema";
 import { steps } from "../src/steps";
 
@@ -31,6 +32,14 @@ describe("dropped value validation", () => {
 			config: { desktop: "electron" },
 			message: "We don't support Desktop yet.",
 		},
+		{
+			config: { platforms: ["mobile"], web: "nextjs", mobile: "expo" },
+			message: "A web framework needs the Web platform.",
+		},
+		{
+			config: { platforms: ["web"], web: "nextjs", mobile: "expo" },
+			message: "A mobile framework needs the Mobile platform.",
+		},
 	])("rejects $config", ({ config, message }) => {
 		expect(droppedValueIssue(config)).toBe(message);
 		expect(configIssue(config)).toBe(message);
@@ -49,6 +58,8 @@ describe("dropped value validation", () => {
 		{ catalogs: "flat" },
 		{ packageManager: "npm" },
 		{ catalogs: "scoped", packageManager: "pnpm" },
+		{ web: "nextjs", mobile: "expo" },
+		{ platforms: ["web", "mobile"], web: "nextjs", mobile: "expo" },
 		{ database: "postgresql", databaseProvider: "nile", orm: "prisma" },
 		{
 			database: "postgresql",
@@ -58,6 +69,20 @@ describe("dropped value validation", () => {
 	])("keeps partial and supported config $config", (config) => {
 		expect(droppedValueIssue(config)).toBeUndefined();
 		expect(configIssue(config)).toBeUndefined();
+	});
+
+	it("adds the platform of each framework a config sets", () => {
+		const config = { platforms: ["web"], web: "nextjs", mobile: "expo" };
+
+		expect(withFrameworkPlatforms(config)).toEqual({
+			...config,
+			platforms: ["web", "mobile"],
+		});
+
+		expect(configIssue(withFrameworkPlatforms(config))).toBeUndefined();
+		expect(withFrameworkPlatforms({ mobile: "expo" })).toEqual({
+			mobile: "expo",
+		});
 	});
 
 	it("leaves a provider without a database to the final decode", () => {

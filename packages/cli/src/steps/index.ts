@@ -32,7 +32,7 @@ import webStyleFramework from "./style/web-framework";
 import summary from "./summary";
 import type { Step } from "./types";
 
-export const steps: Step[] = [
+const allSteps: Step[] = [
 	intro,
 
 	name,
@@ -76,3 +76,20 @@ export const steps: Step[] = [
 
 	outro,
 ];
+
+export const steps = allSteps.filter((step) => step.announced === undefined);
+
+const announcements: ReadonlyMap<string, string> = new Map(
+	allSteps.flatMap((step) =>
+		step.announced === undefined || step.configKey === null
+			? []
+			: [[step.configKey ?? step.id, step.announced] as const],
+	),
+);
+
+export function announcedKeyIssue(key: string): string | undefined {
+	const announcement = announcements.get(key);
+	return announcement === undefined
+		? undefined
+		: `Your config file sets ${JSON.stringify(key)}. ${announcement}`;
+}

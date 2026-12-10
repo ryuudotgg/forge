@@ -190,12 +190,79 @@ describe("create command", () => {
 				expect(promptMocks.logError).toHaveBeenCalledWith(
 					"Site isn't a valid web app name. Start with a lowercase letter and use only lowercase letters, numbers and hyphens.",
 				);
+
 				expect(orchestratorMocks.orchestrate).not.toHaveBeenCalled();
 			} finally {
 				exit.mockRestore();
 			}
 		});
 	});
+
+	it("adds the platform of a framework flag to a preset's platforms", async () => {
+		await runCreate({ preset: "default", mobile: "expo" });
+
+		expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
+			initialConfig: {
+				...defaultPreset,
+				mobile: "expo",
+				platforms: ["web", "mobile"],
+			},
+			interactive: true,
+		});
+	});
+
+	it("leaves a malformed platforms value to the config diagnostics", async () => {
+		await withTempDir("create-null-platforms", async (directory) => {
+			const configPath = join(directory, "forge.config.json");
+			await writeFile(configPath, JSON.stringify({ platforms: null }));
+
+			await runCreate({ config: configPath, mobile: "expo" });
+
+			expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
+				initialConfig: { platforms: null, mobile: "expo" },
+				interactive: false,
+			});
+		});
+	});
+
+	it("never asks the custom auth UI question while its providers are announced", () => {
+		expect(steps.map((step) => step.id)).not.toContain(
+			"authenticationCustomUI",
+		);
+	});
+
+	it.each([true, false])(
+		"refuses authenticationCustomUI %s in a config file",
+		async (value) => {
+			await withTempDir("create-custom-ui", async (directory) => {
+				const configPath = join(directory, "forge.config.json");
+				await writeFile(
+					configPath,
+					JSON.stringify({ authenticationCustomUI: value }),
+				);
+
+				const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
+					throw new Error(`exit:${code ?? 0}`);
+				});
+
+				try {
+					await expect(runCreate({ config: configPath })).rejects.toThrow(
+						"exit:1",
+					);
+
+					expect(promptMocks.logError.mock.calls).toEqual([
+						[
+							'Your config file sets "authenticationCustomUI". It only applies to WorkOS and Clerk, and we don\'t support them yet.',
+						],
+					]);
+
+					expect(orchestratorMocks.orchestrate).not.toHaveBeenCalled();
+				} finally {
+					exit.mockRestore();
+				}
+			});
+		},
+	);
 
 	it("refuses every unknown config key before decoding choices", async () => {
 		await withTempDir("create-unknown-keys", async (directory) => {
@@ -405,7 +472,7 @@ describe("create command", () => {
 				"no-git": true,
 				"no-install": true,
 				preset: "default",
-				runtime: "Bun",
+				runtime: "node",
 			});
 
 			expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
@@ -415,7 +482,7 @@ describe("create command", () => {
 					installDeps: false,
 					name: "From Flag",
 					path: "./from-config",
-					runtime: "Bun",
+					runtime: "Node.js",
 					web: "tanstack-router",
 				},
 				interactive: false,
