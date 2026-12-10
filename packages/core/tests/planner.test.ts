@@ -1219,6 +1219,11 @@ describe("planner", () => {
 			},
 		});
 
+		const derived = derivedTextFile("SUMMARY.md", () => Effect.succeed(""));
+		expect(
+			retargetAdoptedContribution(derived, "web", adopted, "web:adopted-web"),
+		).toBe(derived);
+
 		const otherTarget = ensuredModuleTarget("other");
 		expect(
 			retargetAdoptedContribution(

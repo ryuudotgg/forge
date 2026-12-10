@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	emptyVariables,
@@ -6,6 +7,7 @@ import {
 	standaloneBackendDevPort,
 	webAppInstances,
 } from "../src";
+import { readmeFile } from "../src/workspace/readme";
 import { plannedProject } from "./planner-harness";
 
 const minimal: ForgeConfig = {
@@ -277,6 +279,21 @@ describe("README commands", () => {
 		expect(
 			firstCommands({ slug: "tiny" }, { dependenciesInstalled: true }),
 		).toEqual([{ kind: "dev", command: "pnpm dev" }]);
+	});
+});
+
+describe("README rendering", () => {
+	it("fails with a generator error when a planned package.json is not JSON", async () => {
+		const error = await Effect.runPromise(
+			Effect.flip(
+				readmeFile(minimal, []).render({
+					files: new Map([["package.json", "{"]]),
+					modules: [],
+				}),
+			),
+		);
+
+		expect(error.detail).toBe("Package Json Invalid: package.json");
 	});
 });
 
