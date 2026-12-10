@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "config": {
+    "name": "acme",
+    "slug": "acme",
+    "platforms": [
+      "web"
+    ],
+    "web": "tanstack-router",
+    "backend": "hono",
+    "rpc": "orpc",
+    "orm": "drizzle",
+    "database": "postgresql",
+    "authentication": "better-auth",
+    "authMethods": [
+      "passkey",
+      "email-otp"
+    ],
+    "authPlugins": [
+      "organization"
+    ],
+    "emailProvider": "resend",
+    "style": "tailwind",
+    "linter": "oxc",
+    "addons": [
+      "vitest",
+      "github-ci",
+      "lefthook",
+      "commitlint"
+    ],
+    "path": "./base",
+    "installDeps": false,
+    "gitInit": false,
+    "runtime": "Node.js",
+    "packageManager": "pnpm",
+    "webName": "app"
+  },
+  "installs": [
+    {
+      "definitionId": "root",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "pnpm",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "typescript",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "oxc",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "gitignore",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "commitlint",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "lefthook",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "vitest",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "github-ci",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "email",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "ui",
+      "targets": [
+        {
+          "kind": "module",
+          "moduleId": "icnnv"
+        }
+      ]
+    },
+    {
+      "definitionId": "tailwind",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "orpc",
+      "targets": [
+        {
+          "kind": "module",
+          "moduleId": "lahqj"
+        }
+      ]
+    },
+    {
+      "definitionId": "drizzle",
+      "targets": [
+        {
+          "kind": "project"
+        }
+      ]
+    },
+    {
+      "definitionId": "better-auth",
+      "targets": [
+        {
+          "kind": "module",
+          "moduleId": "lahqj"
+        }
+      ]
+    }
+  ],
+  "modules": {
+    "lahqj": {
+      "definitionIds": [
+        "hono/base"
+      ],
+      "root": "apps/server"
+    },
+    "icnnv": {
+      "definitionIds": [
+        "tanstack-router/base"
+      ],
+      "root": "apps/app"
+    },
+    "mcxoa": {
+      "definitionIds": [
+        "email"
+      ],
+      "root": "packages/email"
+    },
+    "fovum": {
+      "definitionIds": [
+        "ui"
+      ],
+      "root": "packages/ui"
+    },
+    "suhem": {
+      "definitionIds": [
+        "orpc"
+      ],
+      "root": "packages/orpc"
+    },
+    "szqvf": {
+      "definitionIds": [
+        "drizzle"
+      ],
+      "root": "packages/db"
+    },
+    "oxjme": {
+      "definitionIds": [
+        "better-auth"
+      ],
+      "root": "packages/auth"
+    }
+  },
+  "cliVersion": "0.0.0"
+}

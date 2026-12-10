@@ -9,11 +9,10 @@ import {
 	type ArtifactBase,
 	CliVersion,
 	CoreLive,
-	type Lockfile,
 	type LockfileArtifact,
 	type ResolutionPolicy,
 } from "../src/index";
-import { hashContent, readJson, withTempDir, writeText } from "./harness";
+import { hashContent, readLockfile, withTempDir, writeText } from "./harness";
 
 const coreLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
@@ -112,7 +111,7 @@ allowBuilds:
 async function yamlArtifact(content: string): Promise<LockfileArtifact> {
 	const hash = await hashContent(content);
 	return {
-		base: { hash, mergeKind: "yaml", semanticsVersion: 1 },
+		base: { hash, mergeKind: "yaml" },
 		definitionIds: ["pnpm"],
 		hash,
 		kind: "file",
@@ -147,10 +146,7 @@ async function scaffold(directory: string, rendered: string) {
 async function readLockedBase(
 	directory: string,
 ): Promise<ArtifactBase | undefined> {
-	const lockfile = await readJson<Lockfile>(
-		join(directory, ".forge/lock.json"),
-	);
-
+	const lockfile = await readLockfile(directory);
 	return lockfile.artifacts[artifactId]?.base;
 }
 
@@ -168,7 +164,6 @@ describe("pnpm-workspace.yaml key merge", () => {
 			expect(await readLockedBase(directory)).toEqual({
 				hash: await hashContent(incoming),
 				mergeKind: "yaml",
-				semanticsVersion: 1,
 			});
 		});
 	});
@@ -362,7 +357,7 @@ describe("pnpm-workspace.yaml key merge", () => {
 			const hash = await hashContent(base);
 			await Effect.runPromise(
 				apply(directory, base, {
-					base: { hash, mergeKind: "opaque", semanticsVersion: 1 },
+					base: { hash, mergeKind: "opaque" },
 					definitionIds: ["pnpm"],
 					hash,
 					kind: "file",

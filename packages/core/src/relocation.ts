@@ -1,5 +1,10 @@
 import type { DiscoveredModule, ModuleId } from "./config";
-import type { Lockfile, LockfileArtifact, Manifest } from "./state";
+import {
+	artifactIdParts,
+	type Lockfile,
+	type LockfileArtifact,
+	type Manifest,
+} from "./state-format";
 
 export interface DirectoryMove {
 	readonly moduleId: ModuleId;
@@ -37,10 +42,10 @@ export function relocatePath(path: string, changes: RootChanges): string {
 }
 
 export function relocateArtifactId(id: string, changes: RootChanges): string {
-	const path = artifactFilePath(id);
-	return path === undefined
-		? id
-		: `${id.slice(0, -path.length)}${relocatePath(path, changes)}`;
+	const parts = artifactIdParts(id);
+	return parts?.kind === "file"
+		? `${parts.target}:file:${relocatePath(parts.rest, changes)}`
+		: id;
 }
 
 export function artifactModuleId(id: string): string | undefined {
@@ -48,7 +53,10 @@ export function artifactModuleId(id: string): string | undefined {
 }
 
 export function artifactFilePath(id: string): string | undefined {
-	return /^module:[^:]+:file:(.+)$/.exec(id)?.[1];
+	const parts = artifactIdParts(id);
+	return parts?.kind === "file" && parts.target.startsWith("module:")
+		? parts.rest
+		: undefined;
 }
 
 export function relocateLockfile(

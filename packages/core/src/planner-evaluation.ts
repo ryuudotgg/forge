@@ -21,7 +21,7 @@ import {
 } from "./errors";
 import type { filePath } from "./operations";
 import type { RenderBucket, SurfaceRenderContribution } from "./renderer";
-import type { InstallTarget } from "./state";
+import type { InstallTarget } from "./state-format";
 
 export type Definition<ConfigValue> =
 	| TemplateDefinition<ConfigValue>

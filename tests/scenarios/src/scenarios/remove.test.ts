@@ -23,6 +23,7 @@ import {
 	createProject,
 	pathExists,
 	readJson,
+	readLockfile,
 	removeAddon,
 	repoRoot,
 	runForge,
@@ -520,9 +521,7 @@ describe("remove", () => {
 				Object.values(manifest.modules).map((module) => module.root),
 			).not.toContain("apps/admin");
 
-			const lockfile = await readJson<{
-				artifacts: Record<string, { readonly path: string }>;
-			}>(join(workspace.projectRoot, ".forge/lock.json"));
+			const lockfile = await readLockfile(workspace.projectRoot);
 
 			expect(
 				Object.values(lockfile.artifacts).filter((artifact) =>

@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import type { Manifest } from "@ryuugg/core";
+import { type Manifest, ManifestSchema } from "@ryuugg/core";
+import { Schema } from "effect";
 import { writeJson } from "./lifecycle-fixtures";
 
 export async function writeAdoptedProject(directory: string) {
@@ -45,10 +46,12 @@ export async function writeAdoptedProject(directory: string) {
 				root: "packages/db",
 			},
 		},
-		schemaVersion: 1,
 	} satisfies Manifest;
 
-	await writeJson(join(directory, ".forge/manifest.json"), manifest);
+	await writeJson(
+		join(directory, ".forge/manifest.json"),
+		Schema.encodeSync(ManifestSchema)(manifest),
+	);
 }
 
 export async function inDirectory<T>(directory: string, run: () => Promise<T>) {

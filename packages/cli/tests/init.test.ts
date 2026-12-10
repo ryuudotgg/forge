@@ -413,7 +413,6 @@ describe("init command", () => {
 				config: plannedConfig,
 				installs: [],
 				modules: {},
-				schemaVersion: 1,
 			},
 			markerPaths: ["apps/web/forge.json"],
 		});
@@ -426,8 +425,9 @@ describe("init command", () => {
 			"We'll adopt admin (React Router, port 3003, calls the API) as a secondary web app.",
 		);
 
+		const { path: _path, ...recordedConfig } = plannedConfig;
 		expect(report).toContain(
-			`Forge will record this config:\n${JSON.stringify(plannedConfig, null, 2)}`,
+			`Forge will record this config:\n${JSON.stringify({ ...recordedConfig, runtime: "node" }, null, 2)}`,
 		);
 
 		expect(report).not.toContain("[object Object]");

@@ -17,7 +17,14 @@ import {
 	type ResolutionPolicy,
 	State,
 } from "../src/index";
-import { hashContent, readJson, withTempDir, writeText } from "./harness";
+import {
+	hashContent,
+	readJson,
+	readLockfile,
+	withTempDir,
+	writeJson,
+	writeText,
+} from "./harness";
 
 async function declinedPlan(
 	path: string,
@@ -34,7 +41,7 @@ async function declinedPlan(
 		lockfile: {
 			artifacts: {
 				[artifactId]: {
-					base: { hash, mergeKind, semanticsVersion: 1 },
+					base: { hash, mergeKind },
 					definitionIds: ["test"],
 					hash,
 					kind,
@@ -883,7 +890,6 @@ describe("apply", () => {
 								base: {
 									hash: incomingHash,
 									mergeKind: "lines",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["root"],
 								hash: incomingHash,
@@ -906,9 +912,7 @@ describe("apply", () => {
 
 				const adopted = `${current}\n${incoming}`;
 				expect(await readFile(join(directory, path), "utf-8")).toBe(adopted);
-				const lockfile = await readJson<Lockfile>(
-					join(directory, ".forge/lock.json"),
-				);
+				const lockfile = await readLockfile(directory);
 
 				expect(lockfile.artifacts[artifactId]).toMatchObject({
 					hash: await hashContent(adopted),
@@ -944,7 +948,7 @@ describe("apply", () => {
 					lockfile: {
 						artifacts: {
 							[artifactId]: {
-								base: { hash, mergeKind: "lines", semanticsVersion: 1 },
+								base: { hash, mergeKind: "lines" },
 								definitionIds: ["gitignore"],
 								hash,
 								kind: "surface",
@@ -991,7 +995,7 @@ describe("apply", () => {
 				const incomingHash = await hashContent(incoming);
 				const artifactId = `project:${mergeKind === "json" ? "surface" : "file"}:${path}`;
 				const artifact: LockfileArtifact = {
-					base: { hash: incomingHash, mergeKind, semanticsVersion: 1 },
+					base: { hash: incomingHash, mergeKind },
 					definitionIds: ["fixture"],
 					hash: incomingHash,
 					kind: mergeKind === "json" ? "surface" : "file",
@@ -1028,7 +1032,6 @@ describe("apply", () => {
 									hash: currentHash,
 									mergeKind,
 									origin: "adopted",
-									semanticsVersion: 1,
 								},
 							},
 				);
@@ -1042,7 +1045,7 @@ describe("apply", () => {
 
 	it("refuses to adopt an unmanaged module marker under keep-user", async () => {
 		await withTempDir("apply-keep-marker", async (directory) => {
-			const artifactId = "module:web:file:forge.json";
+			const artifactId = "module:web:file:apps/web/forge.json";
 			const path = "apps/web/forge.json";
 			const content = '{"id":"web"}\n';
 			await writeText(join(directory, path), '{"id":"user"}\n');
@@ -1069,7 +1072,11 @@ describe("apply", () => {
 									},
 								},
 							},
-							manifest: { config: {}, installs: [], modules: {} },
+							manifest: {
+								config: {},
+								installs: [],
+								modules: { web: { definitionIds: [], root: "apps/web" } },
+							},
 							removals: [],
 							writes: [
 								{ artifactId, content, path },
@@ -1227,7 +1234,6 @@ describe("apply", () => {
 								base: {
 									hash: baseHash,
 									mergeKind,
-									semanticsVersion: 1,
 								} satisfies LockfileArtifact["base"],
 							}),
 					definitionIds: ["fixture"],
@@ -1236,9 +1242,10 @@ describe("apply", () => {
 					path,
 				};
 
+				const artifactId = `project:${artifact.kind}:${isJson ? entry : path}`;
 				await writeText(join(directory, path), current);
 
-				if (entry !== "unmanaged-write") previous[entry] = artifact;
+				if (entry !== "unmanaged-write") previous[artifactId] = artifact;
 				if (mergeKind !== undefined)
 					await Effect.runPromise(
 						State.writeBase(directory, baseHash, base).pipe(
@@ -1248,7 +1255,7 @@ describe("apply", () => {
 
 				if (entry.endsWith("removal")) removals.push(path);
 				else {
-					next[entry] = {
+					next[artifactId] = {
 						...artifact,
 						hash: incomingHash,
 						...(mergeKind === undefined
@@ -1257,12 +1264,11 @@ describe("apply", () => {
 									base: {
 										hash: incomingHash,
 										mergeKind,
-										semanticsVersion: 1,
 									},
 								}),
 					};
 
-					writes.push({ artifactId: entry, content: incoming, path });
+					writes.push({ artifactId, content: incoming, path });
 					outcomes.push({ current, incoming, path });
 				}
 			}
@@ -1380,7 +1386,6 @@ describe("apply", () => {
 								base: {
 									hash,
 									mergeKind: "json",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["root"],
 								hash,
@@ -1557,7 +1562,7 @@ describe("apply", () => {
 				await Effect.runPromise(
 					State.writeLockfile(directory, {
 						artifacts: {
-							"project:file:app": {
+							"project:file:apps/admin/index.ts": {
 								definitionIds: ["test"],
 								hash: await hashContent(generatedContent),
 								kind: "file",
@@ -1602,7 +1607,7 @@ describe("apply", () => {
 			await Effect.runPromise(
 				State.writeLockfile(directory, {
 					artifacts: {
-						"project:file:app": {
+						"project:file:apps/admin/index.ts": {
 							definitionIds: ["test"],
 							hash: await hashContent(content),
 							kind: "file",
@@ -1825,7 +1830,6 @@ describe("apply", () => {
 					base: {
 						hash: await hashContent(packageBase),
 						mergeKind: "json",
-						semanticsVersion: 1,
 					},
 					definitionIds: ["root"],
 					hash: await hashContent(packageBase),
@@ -1836,7 +1840,6 @@ describe("apply", () => {
 					base: {
 						hash: await hashContent(gitignoreBase),
 						mergeKind: "lines",
-						semanticsVersion: 1,
 					},
 					definitionIds: ["gitignore"],
 					hash: await hashContent(gitignoreBase),
@@ -1847,7 +1850,6 @@ describe("apply", () => {
 					base: {
 						hash: await hashContent(envBase),
 						mergeKind: "env",
-						semanticsVersion: 1,
 					},
 					definitionIds: ["orm"],
 					hash: await hashContent(envBase),
@@ -1893,7 +1895,6 @@ describe("apply", () => {
 								base: {
 									hash: await hashContent(packageIncoming),
 									mergeKind: "json",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["root"],
 								hash: await hashContent(packageIncoming),
@@ -1904,7 +1905,6 @@ describe("apply", () => {
 								base: {
 									hash: await hashContent(gitignoreIncoming),
 									mergeKind: "lines",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["gitignore"],
 								hash: await hashContent(gitignoreIncoming),
@@ -1915,7 +1915,6 @@ describe("apply", () => {
 								base: {
 									hash: await hashContent(envIncoming),
 									mergeKind: "env",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["orm"],
 								hash: await hashContent(envIncoming),
@@ -1959,9 +1958,7 @@ describe("apply", () => {
 			);
 
 			const packageIncomingHash = await hashContent(packageIncoming);
-			const mergedLockfile = await readJson<Lockfile>(
-				join(directory, ".forge/lock.json"),
-			);
+			const mergedLockfile = await readLockfile(directory);
 
 			expect(
 				mergedLockfile.artifacts["project:surface:rootPackageJson"],
@@ -1994,7 +1991,6 @@ describe("apply", () => {
 								base: {
 									hash: thirdPackageHash,
 									mergeKind: "json",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["root"],
 								hash: thirdPackageHash,
@@ -2040,7 +2036,7 @@ describe("apply", () => {
 				lockfile: {
 					artifacts: {
 						"project:surface:rootPackageJson": {
-							base: { hash: baseHash, mergeKind: "json", semanticsVersion: 1 },
+							base: { hash: baseHash, mergeKind: "json" },
 							definitionIds: ["root"],
 							hash: baseHash,
 							kind: "surface",
@@ -2081,7 +2077,6 @@ describe("apply", () => {
 								base: {
 									hash: incomingHash,
 									mergeKind: "json",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["root"],
 								hash: incomingHash,
@@ -2113,7 +2108,7 @@ describe("apply", () => {
 
 			const baseHash = await hashContent(base);
 			const artifact: LockfileArtifact = {
-				base: { hash: baseHash, mergeKind: "json", semanticsVersion: 1 },
+				base: { hash: baseHash, mergeKind: "json" },
 				definitionIds: ["root"],
 				hash: baseHash,
 				kind: "surface",
@@ -2126,7 +2121,6 @@ describe("apply", () => {
 				base: {
 					hash: lineBaseHash,
 					mergeKind: "lines",
-					semanticsVersion: 1,
 				},
 				definitionIds: ["gitignore"],
 				hash: lineBaseHash,
@@ -2186,7 +2180,6 @@ describe("apply", () => {
 									base: {
 										hash: lineIncomingHash,
 										mergeKind: "lines",
-										semanticsVersion: 1,
 									},
 									hash: lineIncomingHash,
 								},
@@ -2195,7 +2188,6 @@ describe("apply", () => {
 									base: {
 										hash: incomingHash,
 										mergeKind: "json",
-										semanticsVersion: 1,
 									},
 									hash: incomingHash,
 								},
@@ -2278,7 +2270,7 @@ describe("apply", () => {
 
 					const baseHash = await hashContent(base);
 					const artifact: LockfileArtifact = {
-						base: { hash: baseHash, mergeKind: "json", semanticsVersion: 1 },
+						base: { hash: baseHash, mergeKind: "json" },
 						definitionIds: ["root"],
 						hash: baseHash,
 						kind: "surface",
@@ -2323,7 +2315,6 @@ describe("apply", () => {
 											base: {
 												hash: incomingHash,
 												mergeKind: "json",
-												semanticsVersion: 1,
 											},
 											hash: incomingHash,
 										},
@@ -2368,7 +2359,7 @@ describe("apply", () => {
 
 			const baseHash = await hashContent(base);
 			const artifact: LockfileArtifact = {
-				base: { hash: baseHash, mergeKind: "json", semanticsVersion: 1 },
+				base: { hash: baseHash, mergeKind: "json" },
 				definitionIds: ["root"],
 				hash: baseHash,
 				kind: "surface",
@@ -2381,7 +2372,6 @@ describe("apply", () => {
 				base: {
 					hash: lineBaseHash,
 					mergeKind: "lines",
-					semanticsVersion: 1,
 				},
 				definitionIds: ["root"],
 				hash: lineBaseHash,
@@ -2434,7 +2424,6 @@ describe("apply", () => {
 									base: {
 										hash: incomingHash,
 										mergeKind: "json",
-										semanticsVersion: 1,
 									},
 									hash: incomingHash,
 								},
@@ -2443,7 +2432,6 @@ describe("apply", () => {
 									base: {
 										hash: lineIncomingHash,
 										mergeKind: "lines",
-										semanticsVersion: 1,
 									},
 									hash: lineIncomingHash,
 								},
@@ -2510,7 +2498,6 @@ describe("apply", () => {
 									base: {
 										hash: baseHash,
 										mergeKind: "json",
-										semanticsVersion: 1,
 									},
 									definitionIds: ["fixture"],
 									hash: baseHash,
@@ -2537,7 +2524,6 @@ describe("apply", () => {
 										base: {
 											hash: incomingHash,
 											mergeKind: "json",
-											semanticsVersion: 1,
 										},
 										definitionIds: ["fixture"],
 										hash: incomingHash,
@@ -2755,7 +2741,7 @@ describe("apply", () => {
 			const base = '{\n\t"scripts": {\n\t\t"dev": "vite"\n\t}\n}\n';
 			const baseHash = await hashContent(base);
 			const artifact: LockfileArtifact = {
-				base: { hash: baseHash, mergeKind: "json", semanticsVersion: 1 },
+				base: { hash: baseHash, mergeKind: "json" },
 				definitionIds: ["root"],
 				hash: baseHash,
 				kind: "surface",
@@ -2796,7 +2782,6 @@ describe("apply", () => {
 							base: {
 								hash: incomingHash,
 								mergeKind: "json",
-								semanticsVersion: 1,
 							},
 							hash: incomingHash,
 						},
@@ -2846,7 +2831,6 @@ describe("apply", () => {
 								base: {
 									hash: baseHash,
 									mergeKind: "lines",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["gitignore"],
 								hash: baseHash,
@@ -2869,7 +2853,6 @@ describe("apply", () => {
 									base: {
 										hash: incomingHash,
 										mergeKind: "lines",
-										semanticsVersion: 1,
 									},
 									definitionIds: ["gitignore"],
 									hash: incomingHash,
@@ -2919,7 +2902,6 @@ describe("apply", () => {
 								base: {
 									hash: baseHash,
 									mergeKind: "lines",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["gitignore"],
 								hash: baseHash,
@@ -2942,7 +2924,6 @@ describe("apply", () => {
 									base: {
 										hash: incomingHash,
 										mergeKind: "lines",
-										semanticsVersion: 1,
 									},
 									definitionIds: ["gitignore"],
 									hash: incomingHash,
@@ -2980,13 +2961,13 @@ describe("apply", () => {
 			await Effect.runPromise(
 				State.writeLockfile(directory, {
 					artifacts: {
-						first: {
+						[`project:file:${firstPath}`]: {
 							definitionIds: ["fixture"],
 							hash: await hashContent("forge one\n"),
 							kind: "file",
 							path: firstPath,
 						},
-						second: {
+						[`project:file:${secondPath}`]: {
 							definitionIds: ["fixture"],
 							hash: await hashContent("forge two\n"),
 							kind: "file",
@@ -3025,7 +3006,7 @@ describe("apply", () => {
 					lockfile: {
 						artifacts: {
 							"project:surface:gitignore": {
-								base: { hash, mergeKind: "lines", semanticsVersion: 1 },
+								base: { hash, mergeKind: "lines" },
 								definitionIds: ["gitignore"],
 								hash,
 								kind: "surface",
@@ -3060,7 +3041,6 @@ describe("apply", () => {
 								base: {
 									hash: incomingHash,
 									mergeKind: "lines",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["gitignore"],
 								hash: incomingHash,
@@ -3148,7 +3128,6 @@ describe("apply", () => {
 									base: {
 										hash: nextHash,
 										mergeKind: "json",
-										semanticsVersion: 1,
 									},
 									definitionIds: ["root"],
 									hash: nextHash,
@@ -3199,7 +3178,7 @@ describe("apply", () => {
 						lockfile: {
 							artifacts: {
 								"project:surface:rootEnv": {
-									base: { hash, mergeKind: "env", semanticsVersion: 1 },
+									base: { hash, mergeKind: "env" },
 									definitionIds: ["malformed"],
 									hash,
 									kind: "surface",
@@ -3245,7 +3224,6 @@ describe("apply", () => {
 							base: {
 								hash: packageHash,
 								mergeKind: "json",
-								semanticsVersion: 1,
 							},
 							definitionIds: ["root"],
 							hash: packageHash,
@@ -3256,7 +3234,6 @@ describe("apply", () => {
 							base: {
 								hash: gitignoreHash,
 								mergeKind: "lines",
-								semanticsVersion: 1,
 							},
 							definitionIds: ["gitignore"],
 							hash: gitignoreHash,
@@ -3299,7 +3276,6 @@ describe("apply", () => {
 							base: {
 								hash: await hashContent(packageIncoming),
 								mergeKind: "json",
-								semanticsVersion: 1,
 							},
 							definitionIds: ["root"],
 							hash: await hashContent(packageIncoming),
@@ -3310,7 +3286,6 @@ describe("apply", () => {
 							base: {
 								hash: await hashContent(gitignoreIncoming),
 								mergeKind: "lines",
-								semanticsVersion: 1,
 							},
 							definitionIds: ["gitignore"],
 							hash: await hashContent(gitignoreIncoming),
@@ -3499,7 +3474,7 @@ describe("apply", () => {
 					lockfile: {
 						artifacts: {
 							[artifactId]: {
-								base: { hash, mergeKind: "lines", semanticsVersion: 1 },
+								base: { hash, mergeKind: "lines" },
 								definitionIds: ["gitignore"],
 								hash,
 								kind: "surface",
@@ -3603,7 +3578,6 @@ describe("apply", () => {
 							base: {
 								hash: baseHash,
 								mergeKind: "json",
-								semanticsVersion: 1,
 							},
 							definitionIds: ["root"],
 							hash: baseHash,
@@ -3649,7 +3623,6 @@ describe("apply", () => {
 								base: {
 									hash: incomingHash,
 									mergeKind: "json",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["root", "vitest"],
 								hash: incomingHash,
@@ -3674,19 +3647,16 @@ describe("apply", () => {
 		});
 	});
 
-	it("adopts identical renders only with compatible stored descriptors", async () => {
+	it("adopts identical renders whatever merge kind the stored base had", async () => {
 		await withTempDir("apply-identical-descriptors", async (scratch) => {
 			const incoming = "# Build\ndist/\n";
 			const incomingHash = await hashContent(incoming);
-			const makePlan = (
-				mergeKind: "json" | "lines",
-				semanticsVersion: number,
-			) =>
+			const makePlan = (mergeKind: "json" | "lines") =>
 				({
 					lockfile: {
 						artifacts: {
 							"project:surface:gitignore": {
-								base: { hash: incomingHash, mergeKind, semanticsVersion },
+								base: { hash: incomingHash, mergeKind },
 								definitionIds: ["gitignore"],
 								hash: incomingHash,
 								kind: "surface",
@@ -3708,7 +3678,7 @@ describe("apply", () => {
 			const fresh = join(scratch, "fresh");
 			await writeText(join(fresh, ".gitignore"), incoming);
 			await Effect.runPromise(
-				Apply.applyPlan(fresh, makePlan("lines", 1)).pipe(
+				Apply.applyPlan(fresh, makePlan("lines")).pipe(
 					Effect.provide(coreLayer),
 				),
 			);
@@ -3729,7 +3699,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				Apply.applyPlan(legacy, makePlan("lines", 1)).pipe(
+				Apply.applyPlan(legacy, makePlan("lines")).pipe(
 					Effect.provide(coreLayer),
 				),
 			);
@@ -3747,7 +3717,6 @@ describe("apply", () => {
 								base: {
 									hash: matchingBaseHash,
 									mergeKind: "lines",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["gitignore"],
 								hash: matchingBaseHash,
@@ -3760,20 +3729,13 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				Apply.applyPlan(matching, makePlan("lines", 1)).pipe(
+				Apply.applyPlan(matching, makePlan("lines")).pipe(
 					Effect.provide(coreLayer),
 				),
 			);
 
-			const mismatchCases: ReadonlyArray<
-				readonly [string, "json" | "lines", number]
-			> = [
-				["kind", "json", 1],
-				["version", "lines", 99],
-			];
-
-			for (const [name, storedKind, storedVersion] of mismatchCases) {
-				const directory = join(scratch, name);
+			{
+				const directory = join(scratch, "kind");
 				const old = "# Build\nold/\n";
 				const oldHash = await hashContent(old);
 				await writeText(join(directory, ".gitignore"), incoming);
@@ -3785,8 +3747,7 @@ describe("apply", () => {
 								"project:surface:gitignore": {
 									base: {
 										hash: oldHash,
-										mergeKind: storedKind,
-										semanticsVersion: storedVersion,
+										mergeKind: "json",
 									},
 									definitionIds: ["gitignore"],
 									hash: oldHash,
@@ -3798,20 +3759,24 @@ describe("apply", () => {
 					}).pipe(Effect.provide(coreLayer)),
 				);
 
-				const error = await Effect.runPromise(
-					Effect.flip(
-						Apply.applyPlan(directory, makePlan("lines", 1)).pipe(
-							Effect.provide(coreLayer),
-						),
+				await Effect.runPromise(
+					Apply.applyPlan(directory, makePlan("lines")).pipe(
+						Effect.provide(coreLayer),
 					),
 				);
 
-				expect(error).toMatchObject({ message: "Managed File Modified" });
+				expect(
+					(await readLockfile(directory)).artifacts[
+						"project:surface:gitignore"
+					],
+				).toEqual(
+					makePlan("lines").lockfile.artifacts["project:surface:gitignore"],
+				);
 			}
 		});
 	});
 
-	it("keeps refusal semantics for edited legacy and mismatched-version surfaces", async () => {
+	it("keeps refusal semantics for edited legacy surfaces", async () => {
 		await withTempDir("apply-legacy-refusal", async (directory) => {
 			const base = '{\n\t"name": "base"\n}\n';
 			const baseHash = await hashContent(base);
@@ -3842,7 +3807,6 @@ describe("apply", () => {
 							base: {
 								hash: incomingHash,
 								mergeKind: "json",
-								semanticsVersion: 1,
 							},
 							definitionIds: ["root"],
 							hash: incomingHash,
@@ -3869,49 +3833,6 @@ describe("apply", () => {
 			);
 
 			expect(legacyError).toMatchObject({ message: "Managed File Modified" });
-
-			await Effect.runPromise(
-				State.writeBase(directory, baseHash, base).pipe(
-					Effect.provide(coreLayer),
-				),
-			);
-
-			await Effect.runPromise(
-				State.writeLockfile(directory, {
-					artifacts: {
-						"project:surface:rootPackageJson": {
-							base: {
-								hash: baseHash,
-								mergeKind: "json",
-								semanticsVersion: 99,
-							},
-							definitionIds: ["root"],
-							hash: baseHash,
-							kind: "surface",
-							path: "package.json",
-						},
-					},
-				}).pipe(Effect.provide(coreLayer)),
-			);
-
-			const versionError = await Effect.runPromise(
-				Effect.flip(
-					Apply.applyPlan(directory, plan).pipe(Effect.provide(coreLayer)),
-				),
-			);
-
-			expect(versionError).toMatchObject({ message: "Managed File Modified" });
-			const keepUserError = await Effect.runPromise(
-				Effect.flip(
-					Apply.applyPlan(directory, plan, {
-						resolutionPolicy: "keep-user",
-					}).pipe(Effect.provide(coreLayer)),
-				),
-			);
-
-			expect(keepUserError).toMatchObject({
-				message: "Managed File Modified",
-			});
 		});
 	});
 
@@ -3978,7 +3899,6 @@ describe("apply", () => {
 								base: {
 									hash: baseHash,
 									mergeKind: "json",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["turbo"],
 								hash: baseHash,
@@ -4000,7 +3920,6 @@ describe("apply", () => {
 								base: {
 									hash: incomingHash,
 									mergeKind: "json",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["turbo"],
 								hash: incomingHash,
@@ -4032,7 +3951,6 @@ describe("apply", () => {
 			await writeText(`${directory}/apps/web/app/layout.tsx`, "user-change\n");
 
 			const previousLockfile: Lockfile = {
-				schemaVersion: 1,
 				artifacts: {
 					"project:file:apps/web/app/layout.tsx": {
 						definitionIds: ["nextjs/base"],
@@ -4075,9 +3993,7 @@ describe("apply", () => {
 				await readFile(`${directory}/apps/web/app/layout.tsx`, "utf-8"),
 			).toBe("user-change\n");
 
-			expect(await readJson(join(directory, ".forge/lock.json"))).toEqual(
-				previousLockfile,
-			);
+			expect(await readLockfile(directory)).toEqual(previousLockfile);
 
 			expect(await pathExists(join(directory, ".forge/manifest.json"))).toBe(
 				false,
@@ -4141,7 +4057,7 @@ describe("apply", () => {
 						expected,
 					);
 
-					const lockfile = await readJson(join(directory, ".forge/lock.json"));
+					const lockfile = await readLockfile(directory);
 					expect(lockfile).toMatchObject({
 						artifacts: { [artifactId]: { hash: await hashContent(expected) } },
 					});
@@ -4155,14 +4071,13 @@ describe("apply", () => {
 							userContent,
 						);
 
-						const rebased = await readJson(join(directory, ".forge/lock.json"));
+						const rebased = await readLockfile(directory);
 						expect(rebased).toMatchObject({
 							artifacts: {
 								[artifactId]: {
 									base: {
 										hash: await hashContent(forgeContent),
 										mergeKind: "opaque",
-										semanticsVersion: 1,
 									},
 								},
 							},
@@ -4266,15 +4181,12 @@ describe("apply", () => {
 					userContent,
 				);
 
-				expect(
-					await readJson<Lockfile>(join(directory, ".forge/lock.json")),
-				).toMatchObject({
+				expect(await readLockfile(directory)).toMatchObject({
 					artifacts: {
 						[artifactId]: {
 							base: {
 								hash: renderHash,
 								mergeKind: "opaque",
-								semanticsVersion: 1,
 							},
 							hash: await hashContent(userContent),
 							kind: "surface",
@@ -4368,7 +4280,7 @@ describe("apply", () => {
 				await Effect.runPromise(
 					State.writeLockfile(directory, {
 						artifacts: {
-							artifact: {
+							[`project:file:${path}`]: {
 								definitionIds: ["fixture"],
 								hash: await hashContent(managed),
 								kind: "file",
@@ -4421,7 +4333,6 @@ describe("apply", () => {
 										base: {
 											hash: baseHash,
 											mergeKind: "json",
-											semanticsVersion: 1,
 										},
 										definitionIds: ["turbo"],
 										hash: baseHash,
@@ -4443,7 +4354,6 @@ describe("apply", () => {
 											base: {
 												hash: incomingHash,
 												mergeKind: "json",
-												semanticsVersion: 1,
 											},
 											definitionIds: ["turbo"],
 											hash: incomingHash,
@@ -4465,9 +4375,7 @@ describe("apply", () => {
 						expected,
 					);
 
-					expect(
-						await readJson(join(directory, ".forge/lock.json")),
-					).toMatchObject({
+					expect(await readLockfile(directory)).toMatchObject({
 						artifacts: { [artifactId]: { hash: await hashContent(expected) } },
 					});
 
@@ -4480,7 +4388,6 @@ describe("apply", () => {
 											base: {
 												hash: incomingHash,
 												mergeKind: "json",
-												semanticsVersion: 1,
 											},
 											definitionIds: ["turbo"],
 											hash: incomingHash,
@@ -4515,7 +4422,7 @@ describe("apply", () => {
 			const incoming = '{\n\t"tasks": { "build": {} }\n}\n';
 			const incomingHash = await hashContent(incoming);
 			const artifact = (hash: string): LockfileArtifact => ({
-				base: { hash, mergeKind: "json", semanticsVersion: 1 },
+				base: { hash, mergeKind: "json" },
 				definitionIds: ["turbo"],
 				hash,
 				kind: "surface",
@@ -4557,7 +4464,6 @@ describe("apply", () => {
 			await writeText(`${directory}/packages/ui/forge.json`, "{\n}\n");
 
 			const previousLockfile: Lockfile = {
-				schemaVersion: 1,
 				artifacts: {
 					"project:file:packages/ui/forge.json": {
 						definitionIds: ["ui"],
@@ -4603,9 +4509,7 @@ describe("apply", () => {
 				await readFile(`${directory}/packages/ui/forge.json`, "utf-8"),
 			).toBe("{\n}\n");
 
-			expect(await readJson(join(directory, ".forge/lock.json"))).toEqual(
-				previousLockfile,
-			);
+			expect(await readLockfile(directory)).toEqual(previousLockfile);
 
 			expect(await pathExists(join(directory, ".forge/manifest.json"))).toBe(
 				false,
@@ -4624,12 +4528,11 @@ describe("apply", () => {
 					yield* State.writeBase(directory, hash, content);
 					yield* State.writeLockfile(directory, {
 						artifacts: {
-							commitlint: {
+							[`project:file:${path}`]: {
 								base: {
 									hash,
 									mergeKind: "opaque",
 									origin: "adopted",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["commitlint"],
 								hash,
@@ -4701,9 +4604,8 @@ describe("apply", () => {
 			const path = "opaque.txt";
 			await writeText(join(directory, path), "user\n");
 			const previous: Lockfile = {
-				schemaVersion: 1,
 				artifacts: {
-					opaque: {
+					[`project:file:${path}`]: {
 						definitionIds: ["fixture"],
 						hash: await hashContent("managed\n"),
 						kind: "file",
@@ -4735,34 +4637,47 @@ describe("apply", () => {
 
 			expect(error).toMatchObject({ message: "Managed File Modified", path });
 			expect(await readFile(join(directory, path), "utf-8")).toBe("user\n");
-			expect(await readJson(join(directory, ".forge/lock.json"))).toEqual(
-				previous,
-			);
+			expect(await readLockfile(directory)).toEqual(previous);
 		});
 	});
 
-	it("refuses removal when the stored descriptor is incompatible", async () => {
+	it("refuses a lock whose stored merge kind cannot fit its artifact", async () => {
 		await withTempDir("apply-incompatible-remove", async (directory) => {
 			const path = "surface.txt";
 			const content = "user\n";
 			await writeText(join(directory, path), content);
-			await Effect.runPromise(
-				State.writeLockfile(directory, {
-					artifacts: {
-						artifact: {
-							base: {
+
+			const written = await Effect.runPromise(
+				Effect.flip(
+					State.writeLockfile(directory, {
+						artifacts: {
+							[`project:file:${path}`]: {
+								base: {
+									hash: await hashContent("managed\n"),
+									mergeKind: "json",
+								},
+								definitionIds: ["fixture"],
 								hash: await hashContent("managed\n"),
-								mergeKind: "json",
-								semanticsVersion: 1,
+								kind: "file",
+								path,
 							},
-							definitionIds: ["fixture"],
-							hash: await hashContent("managed\n"),
-							kind: "file",
-							path,
 						},
-					},
-				}).pipe(Effect.provide(coreLayer)),
+					}).pipe(Effect.provide(coreLayer)),
+				),
 			);
+
+			expect(written).toMatchObject({ reason: "lockfile-invalid" });
+
+			await writeJson(join(directory, ".forge/lock.json"), {
+				artifacts: {
+					[`project:file:${path}`]: {
+						base: { mergeKind: "json" },
+						definitionIds: ["fixture"],
+						hash: await hashContent("managed\n"),
+					},
+				},
+				schemaVersion: 2,
+			});
 
 			const error = await Effect.runPromise(
 				Effect.flip(
@@ -4779,7 +4694,7 @@ describe("apply", () => {
 				),
 			);
 
-			expect(error).toMatchObject({ message: "Managed File Modified", path });
+			expect(error).toMatchObject({ reason: "lockfile-invalid" });
 			expect(await readFile(join(directory, path), "utf-8")).toBe(content);
 		});
 	});
@@ -4854,16 +4769,14 @@ describe("apply", () => {
 				"user\n",
 			);
 
-			expect(await readJson(join(directory, ".forge/lock.json"))).toMatchObject(
-				{
-					artifacts: {
-						"project:file:config.txt": {
-							base: { origin: "adopted" },
-							hash: await hashContent("user\n"),
-						},
+			expect(await readLockfile(directory)).toMatchObject({
+				artifacts: {
+					"project:file:config.txt": {
+						base: { origin: "adopted" },
+						hash: await hashContent("user\n"),
 					},
 				},
-			);
+			});
 		});
 
 		await withTempDir(
@@ -4876,9 +4789,8 @@ describe("apply", () => {
 					}).pipe(Effect.provide(coreLayer)),
 				);
 
-				expect(await readJson(join(directory, ".forge/lock.json"))).toEqual({
+				expect(await readLockfile(directory)).toEqual({
 					...plan.lockfile,
-					schemaVersion: 1,
 				});
 			},
 		);
@@ -4895,9 +4807,8 @@ describe("apply", () => {
 				"forge\n",
 			);
 
-			expect(await readJson(join(directory, ".forge/lock.json"))).toEqual({
+			expect(await readLockfile(directory)).toEqual({
 				...plan.lockfile,
-				schemaVersion: 1,
 			});
 		});
 	});
@@ -4908,7 +4819,7 @@ describe("apply", () => {
 			const baseHash = await hashContent(base);
 			const artifactId = "project:surface:rootPackageJson";
 			const artifact: LockfileArtifact = {
-				base: { hash: baseHash, mergeKind: "json", semanticsVersion: 1 },
+				base: { hash: baseHash, mergeKind: "json" },
 				definitionIds: ["root"],
 				hash: baseHash,
 				kind: "surface",
@@ -4941,7 +4852,6 @@ describe("apply", () => {
 									base: {
 										hash: incomingHash,
 										mergeKind: "json",
-										semanticsVersion: 1,
 									},
 									hash: incomingHash,
 								},
@@ -4980,13 +4890,11 @@ describe("apply", () => {
 				"user\n",
 			);
 
-			expect(await readJson(join(directory, ".forge/lock.json"))).toMatchObject(
-				{
-					artifacts: {
-						"project:file:config.txt": { base: { origin: "adopted" } },
-					},
+			expect(await readLockfile(directory)).toMatchObject({
+				artifacts: {
+					"project:file:config.txt": { base: { origin: "adopted" } },
 				},
-			);
+			});
 		});
 	});
 
@@ -5041,7 +4949,7 @@ describe("apply", () => {
 					yield* State.writeBase(directory, baseHash, base);
 					yield* State.writeLockfile(directory, {
 						artifacts: {
-							"project:file:opaque": {
+							"project:file:opaque.txt": {
 								definitionIds: ["test"],
 								hash: oldOpaqueHash,
 								kind: "file",
@@ -5051,7 +4959,6 @@ describe("apply", () => {
 								base: {
 									hash: baseHash,
 									mergeKind: "json",
-									semanticsVersion: 1,
 								},
 								definitionIds: ["turbo"],
 								hash: baseHash,
@@ -5085,8 +4992,8 @@ describe("apply", () => {
 	it("re-applies an identical plan without touching matching files", async () => {
 		await withTempDir("apply-idempotent", async (directory) => {
 			const plan = {
-				lockfile: { artifacts: {}, schemaVersion: 1 },
-				manifest: { config: {}, installs: [], modules: {}, schemaVersion: 1 },
+				lockfile: { artifacts: {} },
+				manifest: { config: {}, installs: [], modules: {} },
 				removals: [],
 				writes: [{ content: "export {};\n", path: "packages/db/src/index.ts" }],
 			};
@@ -5102,11 +5009,10 @@ describe("apply", () => {
 			expect(await readJson(join(directory, ".forge/manifest.json"))).toEqual({
 				...plan.manifest,
 				cliVersion: "test-cli-version",
+				schemaVersion: 2,
 			});
 
-			expect(await readJson(join(directory, ".forge/lock.json"))).toEqual(
-				plan.lockfile,
-			);
+			expect(await readLockfile(directory)).toEqual(plan.lockfile);
 
 			await Effect.runPromise(
 				Apply.applyPlan(directory, plan).pipe(Effect.provide(coreLayer)),
@@ -5214,7 +5120,7 @@ describe("apply", () => {
 			await Effect.runPromise(
 				State.writeLockfile(directory, {
 					artifacts: {
-						"module:abcde:file:forge.json": {
+						"module:abcde:file:apps/web/forge.json": {
 							definitionIds: ["nextjs/base"],
 							hash: await hashContent('{\n\t"id": "abcde"\n}\n'),
 							kind: "file",
@@ -5227,11 +5133,15 @@ describe("apply", () => {
 			await Effect.runPromise(
 				Apply.applyPlan(directory, {
 					lockfile: { artifacts: {} },
-					manifest: { config: {}, installs: [], modules: {} },
+					manifest: {
+						config: {},
+						installs: [],
+						modules: { abcde: { definitionIds: [], root: "apps/web" } },
+					},
 					removals: [],
 					writes: [
 						{
-							artifactId: "module:abcde:file:forge.json",
+							artifactId: "module:abcde:file:apps/web/forge.json",
 							content: '{\n\t"id": "abcde",\n\t"slots": {}\n}\n',
 							path: "apps/web/forge.json",
 						},
@@ -5287,7 +5197,7 @@ describe("apply", () => {
 				Apply.applyPlan(directory, {
 					lockfile: {
 						artifacts: {
-							"module:abcde:file:forge.json": {
+							"module:abcde:file:apps/web/forge.json": {
 								definitionIds: ["nextjs/base"],
 								hash,
 								kind: "file",
@@ -5295,11 +5205,15 @@ describe("apply", () => {
 							},
 						},
 					},
-					manifest: { config: {}, installs: [], modules: {} },
+					manifest: {
+						config: {},
+						installs: [],
+						modules: { abcde: { definitionIds: [], root: "apps/web" } },
+					},
 					removals: [],
 					writes: [
 						{
-							artifactId: "module:abcde:file:forge.json",
+							artifactId: "module:abcde:file:apps/web/forge.json",
 							content,
 							path,
 						},
@@ -5308,10 +5222,8 @@ describe("apply", () => {
 			);
 
 			expect(await readFile(join(directory, path), "utf-8")).toBe(content);
-			expect(
-				await readJson<Lockfile>(join(directory, ".forge/lock.json")),
-			).toMatchObject({
-				artifacts: { "module:abcde:file:forge.json": { hash } },
+			expect(await readLockfile(directory)).toMatchObject({
+				artifacts: { "module:abcde:file:apps/web/forge.json": { hash } },
 			});
 		});
 	});
@@ -5328,7 +5240,7 @@ describe("apply", () => {
 					Apply.applyPlan(directory, {
 						lockfile: {
 							artifacts: {
-								"module:abcde:file:forge.json": {
+								"module:abcde:file:apps/web/forge.json": {
 									definitionIds: ["nextjs/base"],
 									hash: await hashContent(forgeContent),
 									kind: "file",
@@ -5336,11 +5248,15 @@ describe("apply", () => {
 								},
 							},
 						},
-						manifest: { config: {}, installs: [], modules: {} },
+						manifest: {
+							config: {},
+							installs: [],
+							modules: { abcde: { definitionIds: [], root: "apps/web" } },
+						},
 						removals: [],
 						writes: [
 							{
-								artifactId: "module:abcde:file:forge.json",
+								artifactId: "module:abcde:file:apps/web/forge.json",
 								content: forgeContent,
 								path,
 							},
@@ -6034,17 +5950,16 @@ describe("apply", () => {
 			const packageHash = await hashContent(packageBase);
 			const adoptedHash = await hashContent(adopted);
 			const lockfile: Lockfile = {
-				schemaVersion: 1,
 				artifacts: {
-					"module:admin:file:forge.json": await opaque(
+					"module:admin:file:apps/admin/forge.json": await opaque(
 						"apps/admin/forge.json",
 						"{}\n",
 					),
-					"module:admin:file:app/layout.tsx": await opaque(
+					"module:admin:file:apps/admin/app/layout.tsx": await opaque(
 						"apps/admin/app/layout.tsx",
 						"export const layout = 1;\n",
 					),
-					"module:admin:file:app/page.tsx": await opaque(
+					"module:admin:file:apps/admin/app/page.tsx": await opaque(
 						"apps/admin/app/page.tsx",
 						"export const page = 1;\n",
 					),
@@ -6052,26 +5967,24 @@ describe("apply", () => {
 						base: {
 							hash: packageHash,
 							mergeKind: "json",
-							semanticsVersion: 1,
 						},
 						definitionIds: ["fixture"],
 						hash: packageHash,
 						kind: "surface",
 						path: "apps/admin/package.json",
 					},
-					"module:admin:file:adopted.ts": {
+					"module:admin:file:apps/admin/adopted.ts": {
 						base: {
 							hash: adoptedHash,
 							mergeKind: "opaque",
 							origin: "adopted",
-							semanticsVersion: 1,
 						},
 						definitionIds: ["fixture"],
 						hash: adoptedHash,
 						kind: "file",
 						path: "apps/admin/adopted.ts",
 					},
-					"module:web:file:app/page.tsx": await opaque(
+					"module:web:file:apps/web/app/page.tsx": await opaque(
 						"apps/web/app/page.tsx",
 						"export const web = 1;\n",
 					),
@@ -6098,7 +6011,7 @@ describe("apply", () => {
 		];
 
 		const webPage = (content: string) => ({
-			artifactId: "module:web:file:app/page.tsx",
+			artifactId: "module:web:file:apps/web/app/page.tsx",
 			content,
 			path: "apps/web/app/page.tsx",
 		});
@@ -6109,7 +6022,7 @@ describe("apply", () => {
 		): Promise<ApplyPlan> => ({
 			lockfile: {
 				artifacts: {
-					"module:web:file:app/page.tsx": await opaque(
+					"module:web:file:apps/web/app/page.tsx": await opaque(
 						"apps/web/app/page.tsx",
 						webContent,
 					),
@@ -6154,9 +6067,7 @@ describe("apply", () => {
 					await pathExists(join(directory, "apps/admin/app/layout.tsx")),
 				).toBe(false);
 
-				const lockfile = await readJson<Lockfile>(
-					join(directory, ".forge/lock.json"),
-				);
+				const lockfile = await readLockfile(directory);
 
 				expect(
 					Object.values(lockfile.artifacts).map((artifact) => artifact.path),
@@ -6191,9 +6102,7 @@ describe("apply", () => {
 							content,
 						);
 
-				expect(await readJson(join(directory, ".forge/lock.json"))).toEqual(
-					lockfile,
-				);
+				expect(await readLockfile(directory)).toEqual(lockfile);
 			});
 		});
 
@@ -6282,10 +6191,9 @@ describe("apply", () => {
 					await writeText(join(directory, tools), "edited\n");
 					await Effect.runPromise(
 						State.writeLockfile(directory, {
-							schemaVersion: 1,
 							artifacts: {
-								shared: await opaque(shared, "original\n"),
-								tools: await opaque(tools, "original\n"),
+								[`project:file:${shared}`]: await opaque(shared, "original\n"),
+								[`project:file:${tools}`]: await opaque(tools, "original\n"),
 							},
 						}).pipe(Effect.provide(coreLayer)),
 					);
@@ -6356,8 +6264,9 @@ describe("apply", () => {
 				await writeText(join(directory, path), "edited\n");
 				await Effect.runPromise(
 					State.writeLockfile(directory, {
-						schemaVersion: 1,
-						artifacts: { tools: await opaque(path, "original\n") },
+						artifacts: {
+							[`project:file:${path}`]: await opaque(path, "original\n"),
+						},
 					}).pipe(Effect.provide(coreLayer)),
 				);
 
@@ -6390,9 +6299,11 @@ describe("apply", () => {
 
 				await Effect.runPromise(
 					State.writeLockfile(directory, {
-						schemaVersion: 1,
 						artifacts: {
-							page: await opaque("apps/admin/page.tsx", "original\n"),
+							"project:file:apps/admin/page.tsx": await opaque(
+								"apps/admin/page.tsx",
+								"original\n",
+							),
 						},
 					}).pipe(Effect.provide(coreLayer)),
 				);
@@ -6426,7 +6337,7 @@ describe("apply", () => {
 		): Promise<ApplyPlan> => ({
 			lockfile: {
 				artifacts: {
-					"module:web:file:src/routeTree.gen.ts": {
+					"module:web:file:apps/web/src/routeTree.gen.ts": {
 						...(generatedFlag ? { generated: true } : {}),
 						definitionIds: ["tanstack-router/base"],
 						hash: await hashContent(stub),
@@ -6439,7 +6350,7 @@ describe("apply", () => {
 			removals: [],
 			writes: [
 				{
-					artifactId: "module:web:file:src/routeTree.gen.ts",
+					artifactId: "module:web:file:apps/web/src/routeTree.gen.ts",
 					content: stub,
 					path: routeTree,
 					update: "write-once",
@@ -6466,7 +6377,6 @@ describe("apply", () => {
 
 				await Effect.runPromise(
 					State.writeLockfile(directory, {
-						schemaVersion: 1,
 						artifacts: plan.lockfile.artifacts,
 					}).pipe(Effect.provide(coreLayer)),
 				);
@@ -6481,8 +6391,7 @@ describe("apply", () => {
 					generated,
 				);
 
-				expect(await readJson(join(directory, ".forge/lock.json"))).toEqual({
-					schemaVersion: 1,
+				expect(await readLockfile(directory)).toEqual({
 					artifacts: nextPlan.lockfile.artifacts,
 				});
 			});
@@ -6503,7 +6412,6 @@ describe("apply", () => {
 
 					await Effect.runPromise(
 						State.writeLockfile(directory, {
-							schemaVersion: 1,
 							artifacts: previous.lockfile.artifacts,
 						}).pipe(Effect.provide(coreLayer)),
 					);
@@ -6553,9 +6461,8 @@ describe("apply", () => {
 
 					await Effect.runPromise(
 						State.writeLockfile(directory, {
-							schemaVersion: 1,
 							artifacts: {
-								routeTree: {
+								[`project:file:${routeTree}`]: {
 									definitionIds: ["tanstack-router/base"],
 									generated: true,
 									hash,
@@ -6567,12 +6474,11 @@ describe("apply", () => {
 													hash,
 													mergeKind: "opaque",
 													origin: "adopted",
-													semanticsVersion: 1,
 												},
 											}
 										: {}),
 								},
-								custom: {
+								[`project:file:${userFile}`]: {
 									definitionIds: ["email/base"],
 									hash,
 									kind: "file",
@@ -6610,9 +6516,8 @@ describe("apply", () => {
 				await withTempDir("apply-preserve-existing", async (directory) => {
 					await writeText(join(directory, routeTree), generated);
 					const previous: Lockfile = {
-						schemaVersion: 1,
 						artifacts: {
-							"module:web:file:src/routeTree.gen.ts": {
+							"module:web:file:apps/web/src/routeTree.gen.ts": {
 								definitionIds: ["tanstack-router/base"],
 								hash: await hashContent(stub),
 								kind: "file",
@@ -6637,9 +6542,7 @@ describe("apply", () => {
 						generated,
 					);
 
-					expect(await readJson(join(directory, ".forge/lock.json"))).toEqual(
-						previous,
-					);
+					expect(await readLockfile(directory)).toEqual(previous);
 				});
 			},
 		);
@@ -6652,7 +6555,6 @@ describe("apply", () => {
 						hash: generatedHash,
 						mergeKind: "opaque",
 						origin: "adopted",
-						semanticsVersion: 1,
 					},
 					definitionIds: ["tanstack-router/base"],
 					hash: generatedHash,
@@ -6665,8 +6567,9 @@ describe("apply", () => {
 					Effect.gen(function* () {
 						yield* State.writeBase(directory, generatedHash, generated);
 						yield* State.writeLockfile(directory, {
-							schemaVersion: 1,
-							artifacts: { "module:web:file:src/routeTree.gen.ts": adopted },
+							artifacts: {
+								"module:web:file:apps/web/src/routeTree.gen.ts": adopted,
+							},
 						});
 					}).pipe(Effect.provide(coreLayer)),
 				);
@@ -6677,12 +6580,10 @@ describe("apply", () => {
 					),
 				);
 
-				const lockfile = await readJson<Lockfile>(
-					join(directory, ".forge/lock.json"),
-				);
+				const lockfile = await readLockfile(directory);
 
 				expect(
-					lockfile.artifacts["module:web:file:src/routeTree.gen.ts"],
+					lockfile.artifacts["module:web:file:apps/web/src/routeTree.gen.ts"],
 				).toEqual(adopted);
 
 				const removed = await Effect.runPromise(
@@ -6716,15 +6617,16 @@ describe("apply", () => {
 				await Effect.runPromise(
 					Effect.gen(function* () {
 						yield* State.writeLockfile(directory, {
-							schemaVersion: 1,
-							artifacts: { "module:web:file:src/routeTree.gen.ts": previous },
+							artifacts: {
+								"module:webap:file:apps/web/src/routeTree.gen.ts": previous,
+							},
 						});
 
 						yield* State.writeManifest(directory, {
 							config: {},
 							installs: [],
 							modules: {
-								web: {
+								webap: {
 									definitionIds: ["tanstack-router/base"],
 									root: "apps/web",
 								},
@@ -6739,7 +6641,7 @@ describe("apply", () => {
 						...plan,
 						lockfile: {
 							artifacts: {
-								"module:web:file:src/routeTree.gen.ts": {
+								[`module:webap:file:${movedTree}`]: {
 									...previous,
 									path: movedTree,
 								},
@@ -6749,23 +6651,26 @@ describe("apply", () => {
 							config: {},
 							installs: [],
 							modules: {
-								web: {
+								webap: {
 									definitionIds: ["tanstack-router/base"],
 									root: "apps/site",
 								},
 							},
 						},
-						writes: plan.writes.map((write) => ({ ...write, path: movedTree })),
+						writes: plan.writes.map((write) => ({
+							...write,
+							artifactId: `module:webap:file:${movedTree}`,
+							path: movedTree,
+						})),
 					}).pipe(Effect.provide(coreLayer)),
 				);
 
-				const lockfile = await readJson<Lockfile>(
-					join(directory, ".forge/lock.json"),
-				);
+				const lockfile = await readLockfile(directory);
 
-				expect(
-					lockfile.artifacts["module:web:file:src/routeTree.gen.ts"],
-				).toEqual({ ...previous, path: movedTree });
+				expect(lockfile.artifacts[`module:webap:file:${movedTree}`]).toEqual({
+					...previous,
+					path: movedTree,
+				});
 
 				expect(await readFile(join(directory, movedTree), "utf-8")).toBe(
 					generated,
@@ -6780,9 +6685,8 @@ describe("apply", () => {
 				await writeText(join(directory, router), "edited\n");
 				await Effect.runPromise(
 					State.writeLockfile(directory, {
-						schemaVersion: 1,
 						artifacts: {
-							router: {
+							[`project:file:${router}`]: {
 								definitionIds: ["tanstack-router/base"],
 								hash: await hashContent("original\n"),
 								kind: "file",
@@ -6799,7 +6703,11 @@ describe("apply", () => {
 							...plan,
 							writes: [
 								...plan.writes,
-								{ artifactId: "router", content: "original\n", path: router },
+								{
+									artifactId: `project:file:${router}`,
+									content: "original\n",
+									path: router,
+								},
 							],
 						}).pipe(Effect.provide(coreLayer)),
 					),

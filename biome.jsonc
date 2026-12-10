@@ -9,7 +9,8 @@
 			"!**/.cache",
 			"!**/coverage",
 			"!**/templates",
-			"!tests/scenarios/snapshots"
+			"!tests/scenarios/snapshots",
+			"!packages/core/tests/fixtures"
 		]
 	},
 	"formatter": {

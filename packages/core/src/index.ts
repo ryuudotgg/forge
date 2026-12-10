@@ -260,9 +260,10 @@ export type {
 } from "./renderer";
 export { Renderer } from "./renderer";
 export type { ImportOrder } from "./sort/imports";
+export type { ArtifactIndex } from "./state";
+export { buildArtifactIndex, State } from "./state";
 export type {
 	ArtifactBase,
-	ArtifactIndex,
 	ArtifactMergeKind,
 	FileMergeKind,
 	InstallRecord,
@@ -274,16 +275,14 @@ export type {
 	ModuleRecord,
 	StateBundle,
 	SurfaceMergeKind,
-} from "./state";
+} from "./state-format";
 export {
-	buildArtifactIndex,
 	defaultLockfile,
 	defaultManifest,
+	encodeManifest,
 	LockfileSchema,
 	ManifestSchema,
-	State,
-	SURFACE_MERGE_SEMANTICS_VERSION,
-} from "./state";
+} from "./state-format";
 export type {
 	SubprocessInput,
 	SubprocessOutputMode,

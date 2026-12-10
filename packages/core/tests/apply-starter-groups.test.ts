@@ -11,7 +11,7 @@ import {
 	CoreLive,
 	type Lockfile,
 } from "../src/index";
-import { hashContent, readJson, withTempDir, writeText } from "./harness";
+import { hashContent, readLockfile, withTempDir, writeText } from "./harness";
 
 const coreLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
@@ -87,7 +87,7 @@ const read = (directory: string, path: string) =>
 	readFile(join(directory, path), "utf-8");
 
 async function lockOf(directory: string, path: string) {
-	const lock = await readJson<Lockfile>(join(directory, ".forge/lock.json"));
+	const lock = await readLockfile(directory);
 	return lock.artifacts[`project:file:${path}`];
 }
 

@@ -164,7 +164,7 @@ describe("json", () => {
 			expected: [
 				"schemaVersion: We can't read this project's metadata because it was saved by a different version of Forge.",
 			],
-			input: { modules: {}, schemaVersion: 2 },
+			input: { modules: {}, schemaVersion: 3 },
 			name: "custom schema-version sentence",
 			schema: ManifestSchema,
 		},
@@ -248,38 +248,13 @@ describe("json", () => {
 		},
 		{
 			expected: [
-				'artifacts.a.base.semanticsVersion: Expected number, actual "one"',
-				'artifacts.a.base: Expected undefined, actual {"hash":"b","mergeKind":"json","semanticsVersion":"one"}',
-				'artifacts: Expected undefined, actual {"a":{"kind":"file","definitionIds":[],"hash":"h","path":"p","base":{"hash":"b","mergeKind":"json","semanticsVersion":"one"}}}',
-			],
-			input: {
-				artifacts: {
-					a: {
-						kind: "file",
-						definitionIds: [],
-						hash: "h",
-						path: "p",
-						base: {
-							hash: "b",
-							mergeKind: "json",
-							semanticsVersion: "one",
-						},
-					},
-				},
-				schemaVersion: 1,
-			},
-			name: "schema number fields",
-			schema: LockfileSchema,
-		},
-		{
-			expected: [
 				'artifacts.a.base.mergeKind: Expected "json", actual "toml"',
 				'artifacts.a.base.mergeKind: Expected "lines", actual "toml"',
 				'artifacts.a.base.mergeKind: Expected "env", actual "toml"',
 				'artifacts.a.base.mergeKind: Expected "yaml", actual "toml"',
 				'artifacts.a.base.mergeKind: Expected "opaque", actual "toml"',
-				'artifacts.a.base: Expected undefined, actual {"hash":"b","mergeKind":"toml","semanticsVersion":1}',
-				'artifacts: Expected undefined, actual {"a":{"kind":"file","definitionIds":[],"hash":"h","path":"p","base":{"hash":"b","mergeKind":"toml","semanticsVersion":1}}}',
+				'artifacts.a.base: Expected undefined, actual {"hash":"b","mergeKind":"toml"}',
+				'artifacts: Expected undefined, actual {"a":{"kind":"file","definitionIds":[],"hash":"h","path":"p","base":{"hash":"b","mergeKind":"toml"}}}',
 			],
 			input: {
 				artifacts: {
@@ -288,7 +263,7 @@ describe("json", () => {
 						definitionIds: [],
 						hash: "h",
 						path: "p",
-						base: { hash: "b", mergeKind: "toml", semanticsVersion: 1 },
+						base: { hash: "b", mergeKind: "toml" },
 					},
 				},
 				schemaVersion: 1,

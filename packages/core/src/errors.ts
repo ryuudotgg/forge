@@ -493,10 +493,16 @@ function registriesUnsupportedMessage(registries: ReadonlyArray<string>) {
 	return `This project uses the third party ${noun} ${names}. ${THIRD_PARTY_REGISTRIES_MESSAGE}`;
 }
 
+function newerCliMessage(error: StateError) {
+	return `This project was last changed by Forge ${error.projectCliVersion ?? ""}, but you're running Forge ${error.runningCliVersion ?? ""}. Run Forge ${error.projectCliVersion ?? ""} or newer, for example with "npx @ryuugg/forge@latest", then try again.`;
+}
+
 const stateMessages = {
-	"schema-version-unknown": () => UNKNOWN_STATE_VERSION_MESSAGE,
-	"cli-version-older": (error: StateError) =>
-		`This project was last changed by Forge ${error.projectCliVersion ?? ""}, but you're running Forge ${error.runningCliVersion ?? ""}. Run Forge ${error.projectCliVersion ?? ""} or newer, for example with "npx @ryuugg/forge@latest", then try again.`,
+	"schema-version-unknown": (error: StateError) =>
+		error.projectCliVersion === undefined
+			? UNKNOWN_STATE_VERSION_MESSAGE
+			: newerCliMessage(error),
+	"cli-version-older": newerCliMessage,
 	"registries-unsupported": (error: StateError) =>
 		registriesUnsupportedMessage(error.registries ?? []),
 	"manifest-parse-failed": (error: StateError) =>
@@ -709,6 +715,7 @@ const ApplyErrorReason = Schema.Literals([
 	"unmanaged-file-exists",
 	"preflight-failed",
 	"managed-base-forbidden",
+	"artifact-id-mismatch",
 	"managed-base-content-missing",
 	"managed-base-hash-mismatch",
 	"staging-directory-failed",
@@ -785,6 +792,7 @@ const applyRequiredFields = {
 	"unmanaged-file-exists": [],
 	"preflight-failed": ["detail"],
 	"managed-base-forbidden": [],
+	"artifact-id-mismatch": [],
 	"managed-base-content-missing": [],
 	"managed-base-hash-mismatch": [],
 	"staging-directory-failed": [],
@@ -841,6 +849,8 @@ const applyMessages = {
 	"unmanaged-file-exists": () => "Unmanaged File Exists",
 	"preflight-failed": (error: ApplyError) => error.detail ?? "",
 	"managed-base-forbidden": () => "Managed Base Forbidden",
+	"artifact-id-mismatch": (error: ApplyError) =>
+		`Artifact Id Mismatch: ${error.path}`,
 	"managed-base-content-missing": () => "Managed Base Content Missing",
 	"managed-base-hash-mismatch": () => "Managed Base Hash Mismatch",
 	"staging-directory-failed": () => "Staging Directory Failed",

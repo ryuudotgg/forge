@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import type { Lockfile } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
 import {
 	addAddon,
 	createProject,
 	pathExists,
 	readJson,
+	readLockfile,
+	readManifest,
 	runForge,
 	tryRunForge,
 	withScenarioWorkspace,
@@ -14,7 +17,7 @@ import {
 
 interface ManifestSnapshot {
 	readonly config: Record<string, unknown>;
-	readonly installs: Array<ManifestInstall>;
+	readonly installs: ReadonlyArray<ManifestInstall>;
 	readonly modules: Record<string, { readonly root?: string }>;
 }
 
@@ -24,7 +27,7 @@ type ManifestInstallTarget =
 
 interface ManifestInstall {
 	readonly definitionId: string;
-	readonly targets: Array<ManifestInstallTarget>;
+	readonly targets: ReadonlyArray<ManifestInstallTarget>;
 }
 
 type NormalizedInstallTarget =
@@ -48,22 +51,6 @@ interface UiPackageJson {
 interface AppPackageJson {
 	readonly dependencies?: Record<string, string>;
 	readonly scripts?: Record<string, string>;
-}
-
-interface LockfileSnapshot {
-	readonly artifacts: Record<
-		string,
-		{
-			readonly base?: {
-				readonly hash: string;
-				readonly mergeKind: string;
-				readonly origin?: string;
-				readonly semanticsVersion: number;
-			};
-			readonly hash: string;
-			readonly path: string;
-		}
-	>;
 }
 
 async function listProjectFiles(root: string, prefix = ""): Promise<string[]> {
@@ -144,34 +131,22 @@ async function expectMatchingProjects(
 	}
 
 	const [actualManifest, expectedManifest] = await Promise.all([
-		readJson<ManifestSnapshot>(join(actualRoot, ".forge/manifest.json")),
-		readJson<ManifestSnapshot>(join(expectedRoot, ".forge/manifest.json")),
+		readManifest(actualRoot),
+		readManifest(expectedRoot),
 	]);
 
 	expect(sortInstalls(normalizeInstalls(actualManifest))).toEqual(
 		sortInstalls(normalizeInstalls(expectedManifest)),
 	);
 
-	const actualConfig = { ...actualManifest.config };
-	const expectedConfig = { ...expectedManifest.config };
-
-	delete actualConfig.path;
-	delete expectedConfig.path;
-
-	expect(actualConfig).toEqual(expectedConfig);
+	expect(actualManifest.config).toEqual(expectedManifest.config);
 
 	const [actualLockfile, expectedLockfile] = await Promise.all([
-		readJson<{ artifacts: Record<string, { path: string }> }>(
-			join(actualRoot, ".forge/lock.json"),
-		),
-		readJson<{ artifacts: Record<string, { path: string }> }>(
-			join(expectedRoot, ".forge/lock.json"),
-		),
+		readLockfile(actualRoot),
+		readLockfile(expectedRoot),
 	]);
 
-	const artifactPaths = (lockfile: {
-		artifacts: Record<string, { path: string }>;
-	}) =>
+	const artifactPaths = (lockfile: Lockfile) =>
 		Object.values(lockfile.artifacts)
 			.map((artifact) => artifact.path)
 			.sort();
@@ -227,9 +202,7 @@ describe("add", () => {
 
 			expect(await readFile(biomePath, "utf-8")).toBe(userBiome);
 			expect(await readFile(tsconfigPath, "utf-8")).toBe(userTsconfig);
-			const lockfile = await readJson<LockfileSnapshot>(
-				join(workspace.projectRoot, ".forge/lock.json"),
-			);
+			const lockfile = await readLockfile(workspace.projectRoot);
 
 			const artifact = Object.values(lockfile.artifacts).find(
 				(entry) => entry.path === "biome.json",
@@ -329,9 +302,7 @@ describe("add", () => {
 				web: "nextjs",
 			});
 
-			const lockfile = await readJson<LockfileSnapshot>(
-				join(workspace.projectRoot, ".forge/lock.json"),
-			);
+			const lockfile = await readLockfile(workspace.projectRoot);
 
 			const envArtifact = Object.values(lockfile.artifacts).find(
 				(artifact) => artifact.path === ".env",

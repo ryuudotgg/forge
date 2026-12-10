@@ -254,7 +254,7 @@ describe("update manifest config checks", () => {
 
 				await writeFile(
 					manifestPath,
-					`${JSON.stringify({ ...manifest, config: { ...manifest.config, ...testCase.config } }, null, "\t")}\n`,
+					`${JSON.stringify(Schema.encodeSync(ManifestSchema)({ ...manifest, config: { ...manifest.config, ...testCase.config } }), null, "\t")}\n`,
 				);
 
 				const before = await snapshotProject(directory);

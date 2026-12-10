@@ -5,6 +5,7 @@ import {
 	createProject,
 	pathExists,
 	readJson,
+	readLockfile,
 	runCommand,
 	tryRunForge,
 	updateProject,
@@ -115,6 +116,7 @@ describe("update", () => {
 					workspace.projectRoot,
 					"apps/web/app/layout.tsx",
 				);
+
 				const original = await readFile(layoutPath, "utf-8");
 				await appendFile(layoutPath, "// my layout tweak\n", "utf-8");
 				const userContent = await readFile(layoutPath, "utf-8");
@@ -128,15 +130,7 @@ describe("update", () => {
 				expect(keepUser.exitCode).toBe(0);
 				expect(await readFile(layoutPath, "utf-8")).toBe(userContent);
 
-				const lockfile = await readJson<{
-					artifacts: Record<
-						string,
-						{
-							base?: { hash: string; mergeKind: string };
-							path: string;
-						}
-					>;
-				}>(join(workspace.projectRoot, ".forge/lock.json"));
+				const lockfile = await readLockfile(workspace.projectRoot);
 
 				const layoutArtifact = Object.values(lockfile.artifacts).find(
 					(artifact) => artifact.path === "apps/web/app/layout.tsx",

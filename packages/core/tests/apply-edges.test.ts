@@ -15,7 +15,13 @@ import {
 	type ResolutionPolicy,
 	State,
 } from "../src/index";
-import { hashContent, readJson, withTempDir, writeText } from "./harness";
+import {
+	hashContent,
+	readLockfile,
+	withTempDir,
+	writeJson,
+	writeText,
+} from "./harness";
 
 const nodeLayer = NodeServices.layer;
 const coreLayer = Layer.mergeAll(
@@ -71,7 +77,7 @@ function surfaceArtifact(
 	mergeKind: "env" | "json" | "lines",
 ): LockfileArtifact {
 	return {
-		base: { hash, mergeKind, semanticsVersion: 1 },
+		base: { hash, mergeKind },
 		definitionIds: ["fixture"],
 		hash,
 		kind: "surface",
@@ -166,7 +172,7 @@ describe("apply edge coverage", () => {
 				await Effect.runPromise(
 					State.writeLockfile(directory, {
 						artifacts: {
-							old: {
+							"project:file:old.txt": {
 								definitionIds: ["fixture"],
 								hash: await hashContent(oldContent),
 								kind: "file",
@@ -462,10 +468,16 @@ describe("apply edge coverage", () => {
 				const incomingHash = await hashContent(incoming);
 				await Effect.runPromise(
 					Apply.applyPlan(directory, {
-						...emptyPlan([{ artifactId: "surface", content: base, path }]),
+						...emptyPlan([
+							{ artifactId: "project:surface:fixture", content: base, path },
+						]),
 						lockfile: {
 							artifacts: {
-								surface: surfaceArtifact(path, baseHash, mergeKind),
+								"project:surface:fixture": surfaceArtifact(
+									path,
+									baseHash,
+									mergeKind,
+								),
 							},
 						},
 					}).pipe(Effect.provide(coreLayer)),
@@ -483,11 +495,19 @@ describe("apply edge coverage", () => {
 						? { ...emptyPlan(), removals: [path] }
 						: {
 								...emptyPlan([
-									{ artifactId: "surface", content: incoming, path },
+									{
+										artifactId: "project:surface:fixture",
+										content: incoming,
+										path,
+									},
 								]),
 								lockfile: {
 									artifacts: {
-										surface: surfaceArtifact(path, incomingHash, mergeKind),
+										"project:surface:fixture": surfaceArtifact(
+											path,
+											incomingHash,
+											mergeKind,
+										),
 									},
 								},
 							};
@@ -554,7 +574,7 @@ describe("apply edge coverage", () => {
 					State.readLockfile(directory).pipe(Effect.provide(coreLayer)),
 				);
 
-				const artifact = lockfile?.artifacts.surface;
+				const artifact = lockfile?.artifacts["project:surface:fixture"];
 				expect(artifact?.hash).toBe(await hashContent(fileContent));
 				expect(artifact?.base?.hash).toBe(incomingHash);
 
@@ -577,9 +597,17 @@ describe("apply edge coverage", () => {
 				const base = '{"managed":"base"}\n';
 				const baseHash = await hashContent(base);
 				const plan: ApplyPlan = {
-					...emptyPlan([{ artifactId: "surface", content: base, path }]),
+					...emptyPlan([
+						{ artifactId: "project:surface:fixture", content: base, path },
+					]),
 					lockfile: {
-						artifacts: { surface: surfaceArtifact(path, baseHash, "json") },
+						artifacts: {
+							"project:surface:fixture": surfaceArtifact(
+								path,
+								baseHash,
+								"json",
+							),
+						},
 					},
 				};
 
@@ -599,7 +627,7 @@ describe("apply edge coverage", () => {
 								...plan,
 								writes: [
 									{
-										artifactId: "surface",
+										artifactId: "project:surface:fixture",
 										content: base,
 										path,
 										update: "write-once",
@@ -629,17 +657,29 @@ describe("apply edge coverage", () => {
 			await writeText(join(directory, path), current);
 			await Effect.runPromise(
 				State.writeLockfile(directory, {
-					artifacts: { surface: surfaceArtifact(path, "invalid", "json") },
+					artifacts: {
+						"project:surface:fixture": surfaceArtifact(path, "invalid", "json"),
+					},
 				}).pipe(Effect.provide(coreLayer)),
 			);
 
 			const error = await Effect.runPromise(
 				Effect.flip(
 					Apply.applyPlan(directory, {
-						...emptyPlan([{ artifactId: "surface", content: incoming, path }]),
+						...emptyPlan([
+							{
+								artifactId: "project:surface:fixture",
+								content: incoming,
+								path,
+							},
+						]),
 						lockfile: {
 							artifacts: {
-								surface: surfaceArtifact(path, incomingHash, "json"),
+								"project:surface:fixture": surfaceArtifact(
+									path,
+									incomingHash,
+									"json",
+								),
 							},
 						},
 					}).pipe(Effect.provide(coreLayer)),
@@ -662,9 +702,17 @@ describe("apply edge coverage", () => {
 				const base = "node_modules\n";
 				const baseHash = await hashContent(base);
 				const plan: ApplyPlan = {
-					...emptyPlan([{ artifactId: "surface", content: base, path }]),
+					...emptyPlan([
+						{ artifactId: "project:surface:fixture", content: base, path },
+					]),
 					lockfile: {
-						artifacts: { surface: surfaceArtifact(path, baseHash, "lines") },
+						artifacts: {
+							"project:surface:fixture": surfaceArtifact(
+								path,
+								baseHash,
+								"lines",
+							),
+						},
 					},
 				};
 
@@ -700,9 +748,17 @@ describe("apply edge coverage", () => {
 				const current = "node_modules\nuser-cache\n";
 				const baseHash = await hashContent(base);
 				const plan: ApplyPlan = {
-					...emptyPlan([{ artifactId: "surface", content: base, path }]),
+					...emptyPlan([
+						{ artifactId: "project:surface:fixture", content: base, path },
+					]),
 					lockfile: {
-						artifacts: { surface: surfaceArtifact(path, baseHash, "lines") },
+						artifacts: {
+							"project:surface:fixture": surfaceArtifact(
+								path,
+								baseHash,
+								"lines",
+							),
+						},
 					},
 				};
 
@@ -739,9 +795,17 @@ describe("apply edge coverage", () => {
 				const removedPath = "stale.txt";
 				const baseHash = await hashContent(base);
 				const plan: ApplyPlan = {
-					...emptyPlan([{ artifactId: "surface", content: base, path }]),
+					...emptyPlan([
+						{ artifactId: "project:surface:fixture", content: base, path },
+					]),
 					lockfile: {
-						artifacts: { surface: surfaceArtifact(path, baseHash, "lines") },
+						artifacts: {
+							"project:surface:fixture": surfaceArtifact(
+								path,
+								baseHash,
+								"lines",
+							),
+						},
 					},
 				};
 
@@ -793,12 +857,11 @@ describe("apply edge coverage", () => {
 				await Effect.runPromise(
 					State.writeLockfile(directory, {
 						artifacts: {
-							surface: {
+							"project:surface:fixture": {
 								...previousArtifact,
 								base: {
 									hash: baseHash,
 									mergeKind,
-									semanticsVersion: 1,
 									origin: "adopted",
 								},
 							},
@@ -819,11 +882,19 @@ describe("apply edge coverage", () => {
 						directory,
 						{
 							...emptyPlan([
-								{ artifactId: "surface", content: incoming, path },
+								{
+									artifactId: "project:surface:fixture",
+									content: incoming,
+									path,
+								},
 							]),
 							lockfile: {
 								artifacts: {
-									surface: surfaceArtifact(path, incomingHash, mergeKind),
+									"project:surface:fixture": surfaceArtifact(
+										path,
+										incomingHash,
+										mergeKind,
+									),
 								},
 							},
 						},
@@ -851,7 +922,7 @@ describe("apply edge coverage", () => {
 				Effect.flip(
 					Apply.applyPlan(directory, {
 						...emptyPlan(),
-						lockfile: { artifacts: { surface: artifact } },
+						lockfile: { artifacts: { "project:surface:fixture": artifact } },
 					}).pipe(Effect.provide(coreLayer)),
 				),
 			);
@@ -866,12 +937,12 @@ describe("apply edge coverage", () => {
 					Apply.applyPlan(directory, {
 						...emptyPlan([
 							{
-								artifactId: "surface",
+								artifactId: "project:surface:fixture",
 								content: `${content}changed\n`,
 								path: ".gitignore",
 							},
 						]),
-						lockfile: { artifacts: { surface: artifact } },
+						lockfile: { artifacts: { "project:surface:fixture": artifact } },
 					}).pipe(Effect.provide(coreLayer)),
 				),
 			);
@@ -908,9 +979,17 @@ describe("apply edge coverage", () => {
 					yield* State.writeBase(directory, envHash, envBase);
 					yield* State.writeLockfile(directory, {
 						artifacts: {
-							empty: surfaceArtifact(emptyPath, jsonHash, "json"),
-							env: surfaceArtifact(envPath, envHash, "env"),
-							residue: surfaceArtifact(residuePath, jsonHash, "json"),
+							"project:surface:empty": surfaceArtifact(
+								emptyPath,
+								jsonHash,
+								"json",
+							),
+							"project:surface:env": surfaceArtifact(envPath, envHash, "env"),
+							"project:surface:residue": surfaceArtifact(
+								residuePath,
+								jsonHash,
+								"json",
+							),
 						},
 					});
 				}).pipe(Effect.provide(coreLayer)),
@@ -950,7 +1029,9 @@ describe("apply edge coverage", () => {
 					Effect.gen(function* () {
 						yield* State.writeBase(directory, hash, base);
 						yield* State.writeLockfile(directory, {
-							artifacts: { surface: surfaceArtifact(path, hash, "json") },
+							artifacts: {
+								"project:surface:fixture": surfaceArtifact(path, hash, "json"),
+							},
 						});
 					}).pipe(Effect.provide(coreLayer)),
 				);
@@ -992,7 +1073,13 @@ describe("apply edge coverage", () => {
 				Effect.gen(function* () {
 					yield* State.writeBase(directory, baseHash, base);
 					yield* State.writeLockfile(directory, {
-						artifacts: { surface: surfaceArtifact(path, baseHash, "json") },
+						artifacts: {
+							"project:surface:fixture": surfaceArtifact(
+								path,
+								baseHash,
+								"json",
+							),
+						},
 					});
 				}).pipe(Effect.provide(coreLayer)),
 			);
@@ -1002,12 +1089,22 @@ describe("apply edge coverage", () => {
 					Apply.applyPlan(directory, {
 						lockfile: {
 							artifacts: {
-								surface: surfaceArtifact(path, incomingHash, "json"),
+								"project:surface:fixture": surfaceArtifact(
+									path,
+									incomingHash,
+									"json",
+								),
 							},
 						},
 						manifest: { config: {}, installs: [], modules: {} },
 						removals: [],
-						writes: [{ artifactId: "surface", content: incoming, path }],
+						writes: [
+							{
+								artifactId: "project:surface:fixture",
+								content: incoming,
+								path,
+							},
+						],
 					}).pipe(Effect.provide(coreLayer)),
 				),
 			);
@@ -1045,7 +1142,13 @@ describe("apply edge coverage", () => {
 				Effect.gen(function* () {
 					yield* State.writeBase(directory, baseHash, base);
 					yield* State.writeLockfile(directory, {
-						artifacts: { surface: surfaceArtifact(path, baseHash, "json") },
+						artifacts: {
+							"project:surface:fixture": surfaceArtifact(
+								path,
+								baseHash,
+								"json",
+							),
+						},
 					});
 				}).pipe(Effect.provide(coreLayer)),
 			);
@@ -1055,12 +1158,22 @@ describe("apply edge coverage", () => {
 					Apply.applyPlan(directory, {
 						lockfile: {
 							artifacts: {
-								surface: surfaceArtifact(path, incomingHash, "json"),
+								"project:surface:fixture": surfaceArtifact(
+									path,
+									incomingHash,
+									"json",
+								),
 							},
 						},
 						manifest: { config: {}, installs: [], modules: {} },
 						removals: ["loose.txt"],
-						writes: [{ artifactId: "surface", content: incoming, path }],
+						writes: [
+							{
+								artifactId: "project:surface:fixture",
+								content: incoming,
+								path,
+							},
+						],
 					}).pipe(Effect.provide(coreLayer)),
 				),
 			);
@@ -1136,7 +1249,13 @@ describe("apply edge coverage", () => {
 				Effect.gen(function* () {
 					yield* State.writeBase(directory, baseHash, base);
 					yield* State.writeLockfile(directory, {
-						artifacts: { surface: surfaceArtifact(path, baseHash, "json") },
+						artifacts: {
+							"project:surface:fixture": surfaceArtifact(
+								path,
+								baseHash,
+								"json",
+							),
+						},
 					});
 				}).pipe(Effect.provide(coreLayer)),
 			);
@@ -1146,12 +1265,22 @@ describe("apply edge coverage", () => {
 					Apply.applyPlan(directory, {
 						lockfile: {
 							artifacts: {
-								surface: surfaceArtifact(path, incomingHash, "json"),
+								"project:surface:fixture": surfaceArtifact(
+									path,
+									incomingHash,
+									"json",
+								),
 							},
 						},
 						manifest: { config: {}, installs: [], modules: {} },
 						removals: [],
-						writes: [{ artifactId: "surface", content: incoming, path }],
+						writes: [
+							{
+								artifactId: "project:surface:fixture",
+								content: incoming,
+								path,
+							},
+						],
 					}).pipe(Effect.provide(coreLayer)),
 				),
 			);
@@ -1248,6 +1377,79 @@ describe("apply edge coverage", () => {
 		);
 	});
 
+	it.each<"json" | "lines">(["json", "lines"])(
+		"refuses to overwrite an untouched %s surface edited before publication",
+		async (storedKind) => {
+			await withTempDir("apply-untouched-drift", async (directory) => {
+				const path = ".gitignore";
+				const id = "project:surface:gitignore";
+				const old = "# Build\nold/\n";
+				const incoming = "# Build\ndist/\n";
+
+				const oldHash = await hashContent(old);
+				const incomingHash = await hashContent(incoming);
+
+				await writeText(join(directory, path), old);
+				await writeText(join(directory, ".forge/bases", oldHash), old);
+				await writeJson(join(directory, ".forge/lock.json"), {
+					artifacts: {
+						[id]: {
+							base: { mergeKind: storedKind },
+							definitionIds: ["gitignore"],
+							hash: oldHash,
+							path,
+						},
+					},
+					schemaVersion: 2,
+				});
+
+				let injected = false;
+				const racingLayer = applyLayerWithFileSystem((fileSystem) => ({
+					...fileSystem,
+					writeFileString: (target, content, options) =>
+						fileSystem.writeFileString(target, content, options).pipe(
+							Effect.tap(() => {
+								if (injected || !target.endsWith("/state/lock.json"))
+									return Effect.void;
+
+								injected = true;
+								return fileSystem.writeFileString(
+									join(directory, path),
+									"mid-run\n",
+								);
+							}),
+						),
+				}));
+
+				const error = await Effect.runPromise(
+					Effect.flip(
+						Apply.applyPlan(directory, {
+							lockfile: {
+								artifacts: {
+									[id]: {
+										base: { hash: incomingHash, mergeKind: "lines" },
+										definitionIds: ["gitignore"],
+										hash: incomingHash,
+										kind: "surface",
+										path,
+									},
+								},
+							},
+							manifest: { config: {}, installs: [], modules: {} },
+							removals: [],
+							writes: [{ artifactId: id, content: incoming, path }],
+						}).pipe(Effect.provide(racingLayer)),
+					),
+				);
+
+				expect(error).toMatchObject({ reason: "managed-file-modified", path });
+				expect(await readFile(join(directory, path), "utf-8")).toBe(
+					"mid-run\n",
+				);
+			});
+		},
+	);
+
 	it("aborts adoption when the unmanaged content changes before publication", async () => {
 		await withTempDir("apply-adoption-drift", async (directory) => {
 			const path = "user.txt";
@@ -1278,7 +1480,7 @@ describe("apply edge coverage", () => {
 						{
 							lockfile: {
 								artifacts: {
-									user: {
+									[`project:file:${path}`]: {
 										definitionIds: ["fixture"],
 										hash: await hashContent(incoming),
 										kind: "file",
@@ -1288,7 +1490,9 @@ describe("apply edge coverage", () => {
 							},
 							manifest: { config: {}, installs: [], modules: {} },
 							removals: [],
-							writes: [{ artifactId: "user", content: incoming, path }],
+							writes: [
+								{ artifactId: `project:file:${path}`, content: incoming, path },
+							],
 						},
 						{ resolutionPolicy: "keep-user" },
 					).pipe(Effect.provide(racingLayer)),
@@ -1320,7 +1524,7 @@ describe("apply edge coverage", () => {
 	it("aborts policy-resolved writes when a preflight input drifts", async () => {
 		await withTempDir("apply-policy-drift", async (directory) => {
 			const path = "surface.json";
-			const artifactId = "surface";
+			const artifactId = "project:surface:fixture";
 			const base = '{"value":"base"}\n';
 			const baseHash = await hashContent(base);
 
@@ -1418,7 +1622,7 @@ describe("apply edge coverage", () => {
 	it("aborts clean policy merges when a preflight input drifts", async () => {
 		await withTempDir("apply-clean-policy-drift", async (directory) => {
 			const path = "surface.json";
-			const artifactId = "surface";
+			const artifactId = "project:surface:fixture";
 			const base = '{"forge":"base","user":"base"}\n';
 			const baseHash = await hashContent(base);
 
@@ -1611,7 +1815,7 @@ describe("apply edge coverage", () => {
 			await Effect.runPromise(
 				State.writeLockfile(directory, {
 					artifacts: {
-						old: {
+						[`project:file:${relativePath}`]: {
 							definitionIds: ["fixture"],
 							hash: await hashContent(content),
 							kind: "file",
@@ -1653,7 +1857,7 @@ describe("apply edge coverage", () => {
 			await Effect.runPromise(
 				State.writeLockfile(directory, {
 					artifacts: {
-						old: {
+						[`project:file:${path}`]: {
 							definitionIds: ["fixture"],
 							hash: await hashContent(content),
 							kind: "file",
@@ -1689,7 +1893,7 @@ describe("apply edge coverage", () => {
 			await Effect.runPromise(
 				State.writeLockfile(directory, {
 					artifacts: {
-						old: {
+						[`project:file:${relativePath}`]: {
 							definitionIds: ["fixture"],
 							hash: await hashContent(content),
 							kind: "file",
@@ -1732,7 +1936,9 @@ describe("apply edge coverage", () => {
 				Effect.gen(function* () {
 					yield* State.writeBase(directory, hash, base);
 					yield* State.writeLockfile(directory, {
-						artifacts: { surface: surfaceArtifact(path, hash, "json") },
+						artifacts: {
+							"project:surface:fixture": surfaceArtifact(path, hash, "json"),
+						},
 					});
 				}).pipe(Effect.provide(coreLayer)),
 			);
@@ -1741,10 +1947,12 @@ describe("apply edge coverage", () => {
 		const update = async (directory: string, incoming: string) =>
 			Effect.runPromise(
 				Apply.applyPlan(directory, {
-					...emptyPlan([{ artifactId: "surface", content: incoming, path }]),
+					...emptyPlan([
+						{ artifactId: "project:surface:fixture", content: incoming, path },
+					]),
 					lockfile: {
 						artifacts: {
-							surface: surfaceArtifact(
+							"project:surface:fixture": surfaceArtifact(
 								path,
 								await hashContent(incoming),
 								"json",
@@ -1763,17 +1971,17 @@ describe("apply edge coverage", () => {
 
 				const file = join(directory, path);
 				const inode = (await stat(file)).ino;
-				const before = await readJson(join(directory, ".forge/lock.json"));
+				const before = await readLockfile(directory);
 				await update(directory, incoming);
 
 				expect(await readFile(file, "utf-8")).toBe(current);
 				expect((await stat(file)).ino).toBe(inode);
 
-				const after = await readJson(join(directory, ".forge/lock.json"));
+				const after = await readLockfile(directory);
 				const incomingHash = await hashContent(incoming);
 				expect(after).toMatchObject({
 					artifacts: {
-						surface: {
+						"project:surface:fixture": {
 							base: { hash: incomingHash },
 							hash: await hashContent(base),
 						},

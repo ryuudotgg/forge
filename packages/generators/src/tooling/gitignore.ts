@@ -55,6 +55,12 @@ const gitignore = defineAddon<ForgeConfig, "gitignore">({
 				[".DS_Store", "Thumbs.db", "*.pem"],
 				{ section: "Misc" },
 			),
+			surfaceLines(
+				projectTarget(),
+				"gitignore",
+				[".forge/state.json", ".forge/.staging-*", ".forge/declined/"],
+				{ section: "Forge" },
+			),
 		];
 	},
 });

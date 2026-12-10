@@ -166,6 +166,9 @@ function walkIssue(
 			return issue.issues.flatMap((child) => walkIssue(child, path));
 
 		case "AnyOf": {
+			const message = issue.ast.annotations?.message;
+			if (typeof message === "string") return [{ message, path }];
+
 			if (issue.issues.length > 0) {
 				const formatted = issue.issues.flatMap((child) =>
 					walkIssue(child, path),
@@ -298,6 +301,41 @@ function schemaIssueLines(issues: ReadonlyArray<FormattedSchemaIssue>) {
 	);
 }
 
+export function decodeJsonValue<S extends Schema.Constraint, ValidationError>(
+	parsed: unknown,
+	schema: S,
+	onValidationError: (
+		issues: ReadonlyArray<string>,
+		cause: unknown,
+		structuredIssues: ReadonlyArray<FormattedSchemaIssue>,
+	) => ValidationError,
+): EffectType<S["Type"], ValidationError, S["DecodingServices"]> {
+	return Schema.decodeUnknownEffect(schema)(parsed, { errors: "all" }).pipe(
+		Effect.mapError((error) => {
+			const structuredIssues = formatSchemaError(error, parsed);
+			return onValidationError(
+				schemaIssueLines(structuredIssues),
+				error,
+				structuredIssues,
+			);
+		}),
+	);
+}
+
+export function parseJsonString<ParseError>(
+	raw: string,
+	onParseError: (message: string, cause: unknown) => ParseError,
+): EffectType<unknown, ParseError> {
+	return Effect.try({
+		try: (): unknown => JSON.parse(raw),
+		catch: (cause) =>
+			onParseError(
+				cause instanceof Error ? cause.message : String(cause),
+				cause,
+			),
+	});
+}
+
 export function decodeJsonString<
 	S extends Schema.Constraint,
 	ParseError,
@@ -314,25 +352,9 @@ export function decodeJsonString<
 		) => ValidationError;
 	},
 ): EffectType<S["Type"], ParseError | ValidationError, S["DecodingServices"]> {
-	return Effect.try({
-		try: (): unknown => JSON.parse(raw),
-		catch: (cause) =>
-			options.onParseError(
-				cause instanceof Error ? cause.message : String(cause),
-				cause,
-			),
-	}).pipe(
+	return parseJsonString(raw, options.onParseError).pipe(
 		Effect.flatMap((parsed) =>
-			Schema.decodeUnknownEffect(schema)(parsed, { errors: "all" }).pipe(
-				Effect.mapError((error) => {
-					const structuredIssues = formatSchemaError(error, parsed);
-					return options.onValidationError(
-						schemaIssueLines(structuredIssues),
-						error,
-						structuredIssues,
-					);
-				}),
-			),
+			decodeJsonValue(parsed, schema, options.onValidationError),
 		),
 	);
 }

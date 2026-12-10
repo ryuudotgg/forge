@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "react"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "no-unused-vars": [
+      "warn",
+      { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }
+    ],
+    "typescript/consistent-type-imports": "warn",
+    "unicorn/prefer-node-protocol": "warn"
+  },
+  "ignorePatterns": [
+    "node_modules",
+    ".next",
+    ".turbo",
+    ".vercel",
+    ".expo",
+    ".cache",
+    ".forge",
+    "coverage",
+    "dist",
+    "build",
+    "out",
+    ".env",
+    ".env.*",
+    "routeTree.gen.ts"
+  ]
+}

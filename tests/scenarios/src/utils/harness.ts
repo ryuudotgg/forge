@@ -13,6 +13,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import { LockfileSchema, ManifestSchema } from "@ryuugg/core";
 import { Schema } from "effect";
 import { expect, inject } from "vitest";
 import { caseKeyOf } from "./install-snapshot";
@@ -120,6 +121,18 @@ export async function writeJson(path: string, value: unknown) {
 
 export async function readJson<T>(path: string): Promise<T> {
 	return JSON.parse(await readFile(path, "utf-8")) as T;
+}
+
+export async function readManifest(projectRoot: string) {
+	return Schema.decodeUnknownSync(ManifestSchema)(
+		await readJson<unknown>(join(projectRoot, ".forge/manifest.json")),
+	);
+}
+
+export async function readLockfile(projectRoot: string) {
+	return Schema.decodeUnknownSync(LockfileSchema)(
+		await readJson<unknown>(join(projectRoot, ".forge/lock.json")),
+	);
 }
 
 export async function pathExists(path: string) {

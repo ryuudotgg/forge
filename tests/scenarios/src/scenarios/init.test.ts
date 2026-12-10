@@ -12,6 +12,7 @@ import {
 	createProject,
 	pathExists,
 	readJson,
+	readLockfile,
 	runForge,
 	tryRunForge,
 	withScenarioWorkspace,
@@ -285,9 +286,7 @@ describe("init", () => {
 				workspaceRoot: workspace.workspaceRoot,
 			});
 
-			const updatedLockfile = await readJson<{
-				artifacts: Record<string, { path: string }>;
-			}>(join(workspace.projectRoot, ".forge/lock.json"));
+			const updatedLockfile = await readLockfile(workspace.projectRoot);
 
 			expect(
 				Object.values(updatedLockfile.artifacts).some(

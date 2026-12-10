@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { LockfileSchema } from "@ryuugg/core";
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	addAddon,
 	createProject,
 	readJson,
+	readLockfile,
 	removeAddon,
 	updateProject,
 	withScenarioWorkspace,
@@ -30,13 +33,6 @@ const reference = {
 	addons: ["vitest", "github-ci", "lefthook", "commitlint"],
 };
 
-interface Lockfile {
-	readonly artifacts: Record<
-		string,
-		{ path: string; hash: string; base?: { hash: string } }
-	>;
-}
-
 function catalogNames(yaml: string): ReadonlyArray<string> {
 	const names: string[] = [];
 
@@ -55,18 +51,23 @@ async function readWorkspace(projectRoot: string) {
 
 async function adoptForgeRender(projectRoot: string, content: string) {
 	const hash = createHash("sha256").update(content).digest("hex");
-	const lockPath = join(projectRoot, ".forge", "lock.json");
-	const lockfile = await readJson<Lockfile>(lockPath);
-	const artifact = lockfile.artifacts["project:file:pnpm-workspace.yaml"];
+	const artifactId = "project:file:pnpm-workspace.yaml";
+	const lockfile = await readLockfile(projectRoot);
+	const artifact = lockfile.artifacts[artifactId];
 	if (artifact?.base === undefined)
 		throw new Error("Missing Workspace Artifact: pnpm-workspace.yaml");
 
-	artifact.hash = hash;
-	artifact.base.hash = hash;
-
 	await writeFile(join(projectRoot, "pnpm-workspace.yaml"), content);
 	await writeFile(join(projectRoot, ".forge", "bases", hash), content);
-	await writeJson(lockPath, lockfile);
+	await writeJson(
+		join(projectRoot, ".forge", "lock.json"),
+		Schema.encodeSync(LockfileSchema)({
+			artifacts: {
+				...lockfile.artifacts,
+				[artifactId]: { ...artifact, base: { ...artifact.base, hash }, hash },
+			},
+		}),
+	);
 }
 
 describe("catalog", () => {
