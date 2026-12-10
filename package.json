@@ -18,7 +18,7 @@
 		"typecheck": "turbo run typecheck"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "catalog:lint",
+		"@biomejs/biome": "catalog:scaffold",
 		"@clack/prompts": "catalog:node",
 		"@commitlint/cli": "catalog:lint",
 		"@commitlint/config-conventional": "catalog:lint",
