@@ -250,8 +250,18 @@ function segmentSource(segment: string): string {
 
 	let source = "";
 	let braces = 0;
-	for (const character of segment)
-		if (character === "*") source += "[^/]*";
+	for (let index = 0; index < segment.length; index++) {
+		const character = segment.charAt(index);
+		const closing = character === "[" ? segment.indexOf("]", index + 2) : -1;
+		if (closing !== -1) {
+			const members = segment
+				.slice(index + 1, closing)
+				.replace(/^!/, "^")
+				.replace(/\\/g, "\\\\");
+
+			source += `[${members}]`;
+			index = closing;
+		} else if (character === "*") source += "[^/]*";
 		else if (character === "?") source += "[^/]";
 		else if (character === "{") {
 			braces++;
@@ -261,8 +271,13 @@ function segmentSource(segment: string): string {
 			source += ")";
 		} else if (character === "," && braces > 0) source += "|";
 		else source += character.replace(/[.+^$()|[\]\\{}]/g, "\\$&");
+	}
 
 	return source;
+}
+
+function supportedPattern(pattern: string): boolean {
+	return !/[@!+*?]\(/.test(pattern.replace(/^!/, ""));
 }
 
 function segmentPattern(segment: string): RegExp {
@@ -326,7 +341,8 @@ function packageJsonPaths(
 			yield* readContained(join(projectRoot, "package.json")),
 		);
 
-		if (!layout.understood) complete = false;
+		if (!layout.understood || !layout.patterns.every(supportedPattern))
+			complete = false;
 
 		const patterns = layout.patterns;
 		const probe = (path: string) =>
@@ -387,7 +403,7 @@ function packageJsonPaths(
 				}
 
 				const matcher = segmentPattern(segment);
-				const children = /[*?{]/.test(segment)
+				const children = /[*?{[]/.test(segment)
 					? (yield* childDirectories(directory)).filter((child) =>
 							matcher.test(child),
 						)

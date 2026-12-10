@@ -406,6 +406,56 @@ describe("readUserReferences", () => {
 		expect(references.complete).toBe(false);
 	});
 
+	it("matches bracket classes in workspace globs", async () => {
+		await writeProjectFile(
+			"pnpm-workspace.yaml",
+			'packages:\n  - "services/api-[12]"\n  - "tools/[!x]*"\n',
+		);
+
+		await writeProjectFile(
+			"services/api-1/package.json",
+			manifest({ one: "1" }),
+		);
+		await writeProjectFile(
+			"services/api-3/package.json",
+			manifest({ three: "1" }),
+		);
+		await writeProjectFile("tools/kit/package.json", manifest({ kit: "1" }));
+		await writeProjectFile("tools/xray/package.json", manifest({ xray: "1" }));
+
+		const references = await run((fs) =>
+			readUserReferences(
+				fs,
+				readBase,
+				projectRoot,
+				{ schemaVersion: 1, artifacts: {} },
+				[],
+			),
+		);
+
+		expect([...references.names].sort()).toEqual(["kit", "one"]);
+		expect(references.complete).toBe(true);
+	});
+
+	it("reports an incomplete scan for an extglob it cannot expand", async () => {
+		await writeProjectFile(
+			"pnpm-workspace.yaml",
+			'packages:\n  - "services/@(api|web)"\n',
+		);
+
+		const references = await run((fs) =>
+			readUserReferences(
+				fs,
+				readBase,
+				projectRoot,
+				{ schemaVersion: 1, artifacts: {} },
+				[],
+			),
+		);
+
+		expect(references.complete).toBe(false);
+	});
+
 	it("treats a pattern with an unmatched brace as a literal name", async () => {
 		await writeProjectFile(
 			"pnpm-workspace.yaml",
