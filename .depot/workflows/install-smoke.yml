@@ -1,0 +1,190 @@
+name: Install Smoke
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: "pinned installs from tests/scenarios/snapshots, floating resolves against the live registry"
+        required: true
+        type: string
+
+env:
+  FORCE_COLOR: 3
+  DO_NOT_TRACK: true
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+
+jobs:
+  smoke:
+    name: Install Smoke (${{ matrix.shard }}/2)
+    runs-on: depot-ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      mysql:
+        image: mysql:26.10@sha256:7b16ec7caa94ca7e92f4c5ec287de69d2e8738db056ceb629022951a6f6d910b
+        env:
+          MYSQL_ROOT_PASSWORD: mysql
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pmysql"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+
+    env:
+      FORGE_SMOKE: "1"
+      FORGE_SMOKE_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      FORGE_SMOKE_MYSQL_URL: mysql://root:mysql@127.0.0.1:3306
+      TURBO_FORCE: ${{ inputs.mode == 'floating' || github.event_name == 'workflow_dispatch' }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./tooling/github/setup
+
+      - name: Build CLI
+        run: pnpm build --filter=@ryuugg/forge
+
+      - name: Smoke Test
+        id: smoke
+        continue-on-error: ${{ inputs.mode == 'floating' }}
+        run: pnpm --filter @ryuugg/scenarios exec vitest run src/scenarios/install- ${{ github.event_name != 'merge_group' && 'src/scenarios/multi-pm.smoke.test.ts' || '' }} --shard=${{ matrix.shard }}/2 --maxWorkers=3 --reporter=default --reporter=github-actions --reporter=json --outputFile.json=.cache/install-smoke.json
+        env:
+          FORGE_SMOKE_SNAPSHOT: ${{ inputs.mode }}
+          FORGE_SMOKE_TIMINGS: .cache/install-smoke-timings.jsonl
+
+      - name: Pinned Rerun of Floating Failures
+        if: ${{ inputs.mode == 'floating' && !cancelled() }}
+        continue-on-error: true
+        run: pnpm --filter @ryuugg/scenarios exec node scripts/smoke-rerun.mts .cache/install-smoke.json .cache/install-smoke-pinned.json
+
+      - name: Smoke Timing Report
+        if: ${{ !cancelled() }}
+        run: node tests/scenarios/scripts/smoke-report.mts tests/scenarios/.cache/install-smoke.json tests/scenarios/.cache/install-smoke-timings.jsonl tests/scenarios/.cache/install-snapshot/installs.jsonl
+
+      - name: Tarball Smoke
+        id: tarball
+        if: ${{ matrix.shard == 1 }}
+        continue-on-error: ${{ inputs.mode == 'floating' }}
+        run: pnpm --filter @ryuugg/scenarios exec vitest run src/scenarios/tarball.smoke.test.ts --reporter=default --reporter=json --outputFile.json=.cache/tarball-smoke.json
+
+      - name: Record Step Outcomes
+        if: ${{ !cancelled() }}
+        run: printf 'install-smoke.json %s\ntarball-smoke.json %s\n' "${{ steps.smoke.outcome }}" "${{ steps.tarball.outcome }}" > tests/scenarios/.cache/step-outcomes.txt
+
+      - name: Upload Smoke Report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: install-smoke-${{ inputs.mode }}-${{ matrix.shard }}
+          include-hidden-files: true
+          path: |
+            tests/scenarios/.cache/*.json
+            tests/scenarios/.cache/*.jsonl
+            tests/scenarios/.cache/step-outcomes.txt
+            tests/scenarios/.cache/install-snapshot/
+            tests/scenarios/.cache/install-snapshot-pinned/
+
+  email-upgrade:
+    name: Email Starter Upgrade
+    runs-on: depot-ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    env:
+      FORGE_SMOKE: "1"
+      FORGE_SMOKE_BASELINE_CLI: ${{ github.workspace }}/baseline/packages/cli/dist/index.mjs
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./tooling/github/setup
+
+      - name: Build Current CLI
+        run: pnpm build --filter=@ryuugg/forge
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: baseline
+          persist-credentials: false
+          ref: cd5d3788329c6c8b885c1c4f8ff05ef78ad12081
+
+      - name: Build Baseline CLI in Isolation
+        working-directory: baseline
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build --filter=./packages/cli
+
+      - name: Verify Email Starter Upgrade
+        id: smoke
+        continue-on-error: ${{ inputs.mode == 'floating' }}
+        run: pnpm --filter @ryuugg/scenarios exec vitest run src/scenarios/install-email.smoke.test.ts -t "upgrades baseline email starters to the current design" --reporter=default --reporter=json --outputFile.json=.cache/email-upgrade.json
+        env:
+          FORGE_SMOKE_SNAPSHOT: ${{ inputs.mode }}
+
+      - name: Verify Email Starter Upgrade Ran
+        if: ${{ inputs.mode == 'pinned' }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+
+          const report = JSON.parse(readFileSync("tests/scenarios/.cache/email-upgrade.json", "utf8"));
+
+          if (!(report.numPassedTests >= 1 && report.numFailedTests === 0)) {
+            throw new Error("Email Starter Upgrade Did Not Run");
+          }
+          NODE
+
+      - name: Pinned Rerun of Floating Failures
+        if: ${{ inputs.mode == 'floating' && !cancelled() }}
+        continue-on-error: true
+        run: pnpm --filter @ryuugg/scenarios exec node scripts/smoke-rerun.mts .cache/email-upgrade.json .cache/email-upgrade-pinned.json
+
+      - name: Smoke Lockfile Report
+        if: ${{ !cancelled() }}
+        run: node tests/scenarios/scripts/smoke-report.mts tests/scenarios/.cache/email-upgrade.json "" tests/scenarios/.cache/install-snapshot/installs.jsonl
+
+      - name: Record Step Outcomes
+        if: ${{ !cancelled() }}
+        run: printf 'email-upgrade.json %s\n' "${{ steps.smoke.outcome }}" > tests/scenarios/.cache/step-outcomes.txt
+
+      - name: Upload Smoke Report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: install-smoke-${{ inputs.mode }}-email
+          include-hidden-files: true
+          path: |
+            tests/scenarios/.cache/*.json
+            tests/scenarios/.cache/*.jsonl
+            tests/scenarios/.cache/step-outcomes.txt
+            tests/scenarios/.cache/install-snapshot/
+            tests/scenarios/.cache/install-snapshot-pinned/

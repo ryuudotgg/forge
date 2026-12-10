@@ -1,0 +1,49 @@
+name: Smoke Drift
+
+on:
+  workflow_dispatch:
+
+  schedule:
+    - cron: "0 4 * * *"
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  install:
+    name: Install
+    uses: ./.depot/workflows/install-smoke.yml
+    with:
+      mode: floating
+    secrets: inherit
+
+  drift:
+    name: Report Drift
+    needs: [install]
+    if: ${{ always() && needs.install.result != 'cancelled' }}
+    runs-on: depot-ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./tooling/github/setup
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: install-smoke-floating-*
+          path: .cache/install-smoke
+
+      - name: Report Drift
+        run: node tests/scenarios/scripts/smoke-drift.mts .cache/install-smoke
+        env:
+          DRIFT_EXPECTED_ARTIFACTS: install-smoke-floating-1,install-smoke-floating-2,install-smoke-floating-email
+          DRIFT_WRITE_ISSUE: ${{ github.ref == 'refs/heads/main' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

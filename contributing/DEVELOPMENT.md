@@ -123,6 +123,36 @@ file names. It prints each differing file and exits nonzero on differences
 or CLI failures. Comparing zero configs also fails the gate. Generated
 projects remain in the scratch directory.
 
+### Install smoke snapshots
+
+The install smoke in `.depot/workflows/smoke.yml` scaffolds real projects and
+installs them. On pull requests, `main` and the merge queue every install is
+pinned: it runs the package manager's frozen lockfile install against a
+lockfile committed under `tests/scenarios/snapshots`, one file per case and
+install. Rerunning an unchanged commit installs the same tree, so the gate
+fails only for what the commit changed. The timing report lists each case's
+lockfile hash.
+
+When a change moves what a case installs (a bump in
+`packages/generators/src/versions.ts`, a new template dependency), the frozen
+install fails and the run resolves that case again from its old lockfile, so
+only the changed packages move. The case carries on against the moved
+lockfile, and the Install Snapshot job commits every moved file to the pull
+request's branch. That run's gate fails on purpose, and the run on the new
+commit gates. Pull requests from forks cannot be pushed to: the job summary
+lists the moved files, and the `install-smoke-pinned-*` artifacts hold them.
+
+To take newer transitive versions for a case, delete every one of its files
+under `tests/scenarios/snapshots` in your pull request: a later install
+reuses the lockfile an earlier one left in place. Its run resolves it fresh
+from the registry and commits the result.
+
+The Smoke Drift workflow runs the same cases nightly against the live
+registry. It never gates. A case that fails there but passes on the snapshot
+opens or updates the `Install smoke drift` issue, naming the packages whose
+versions moved, and the first fully green night closes it. The Tarball smoke
+step installs a freshly packed CLI, so it always resolves live.
+
 ### Coverage & the Temper Report
 
 `pnpm test:coverage` runs the package tests and prints per-package coverage

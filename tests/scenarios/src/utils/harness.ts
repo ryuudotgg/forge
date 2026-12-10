@@ -11,10 +11,11 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { Schema } from "effect";
 import { expect, inject } from "vitest";
+import { caseKeyOf } from "./install-snapshot";
 
 const turboCacheSummaryPattern = /^\s*Cached:\s+(\d+ cached, \d+ total)/m;
 
@@ -54,8 +55,27 @@ function reportTurboCache(
 	console.log(`turbo ${script}: ${summary} (${project})`);
 }
 
+function installSnapshotEnvironment(): NodeJS.ProcessEnv {
+	const snapshot = inject("installSnapshot");
+	if (!snapshot) return {};
+
+	const { currentTestName, testPath } = expect.getState();
+	if (!currentTestName || !testPath)
+		throw new Error("Install Outside Smoke Case: no current test");
+
+	return {
+		FORGE_SMOKE_CASE: caseKeyOf(testPath, currentTestName),
+		FORGE_SMOKE_SNAPSHOT: snapshot.mode,
+		FORGE_SMOKE_SNAPSHOT_OUT: snapshot.out,
+		FORGE_SMOKE_SNAPSHOT_ROOT: snapshot.root,
+		FORGE_SMOKE_SNAPSHOT_STATE: snapshot.state,
+		PATH: `${snapshot.bin}${delimiter}${process.env.PATH ?? ""}`,
+	};
+}
+
 export function forgeEnvironment(workspaceRoot: string): NodeJS.ProcessEnv {
 	return {
+		...installSnapshotEnvironment(),
 		COREPACK_HOME:
 			process.env.COREPACK_HOME ??
 			join(homedir(), ".cache", "node", "corepack"),
@@ -88,6 +108,7 @@ export async function withScenarioWorkspace<T>(
 			recursive: true,
 			retryDelay: 200,
 		});
+
 		await recordCommandTiming("teardown", [], startedAt);
 	}
 }
@@ -387,7 +408,6 @@ const TurboConfigSchema = Schema.StructWithRest(
 );
 
 const decodeTurboConfig = Schema.decodeUnknownSync(TurboConfigSchema);
-
 // Turbo hashes the random forge.json ids but never the root .env that dotenv feeds builds.
 async function replayableTurboEnvironment(
 	workspace: ScenarioProject,

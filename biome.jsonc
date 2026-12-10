@@ -8,7 +8,8 @@
 			"!**/.next",
 			"!**/.cache",
 			"!**/coverage",
-			"!**/templates"
+			"!**/templates",
+			"!tests/scenarios/snapshots"
 		]
 	},
 	"formatter": {
