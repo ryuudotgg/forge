@@ -1289,7 +1289,6 @@ describe("remove command", () => {
 			{ slug: "acme", web: "nextjs" },
 			[],
 			undefined,
-			undefined,
 		);
 	});
 
