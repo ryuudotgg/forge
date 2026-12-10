@@ -12,7 +12,12 @@ import {
 	render,
 	toRanges,
 } from "./tempering.ts";
-import { PACKAGES } from "./thresholds.ts";
+
+const PACKAGES = {
+	"@ryuugg/core": "packages/core",
+	"@ryuugg/forge": "packages/cli",
+	"@ryuugg/generators": "packages/generators",
+};
 
 class GitHubRequestError extends Error {
 	readonly status: number;
@@ -131,8 +136,8 @@ async function upsertComment(
 
 const root = git(["rev-parse", "--show-toplevel"]).trim();
 
-const sourceDirs = Object.values(PACKAGES).map((pkg) =>
-	join(pkg.directory, "src"),
+const sourceDirs = Object.values(PACKAGES).map((directory) =>
+	join(directory, "src"),
 );
 
 const ciBase = process.env.GITHUB_BASE_REF;
@@ -161,8 +166,8 @@ const brittleRefs: string[] = [];
 
 let tempered = 0;
 let brittle = 0;
-for (const [name, pkg] of Object.entries(PACKAGES)) {
-	const coverageDir = join(root, pkg.directory, "coverage");
+for (const [name, directory] of Object.entries(PACKAGES)) {
+	const coverageDir = join(root, directory, "coverage");
 	const summaryPath = join(coverageDir, "coverage-summary.json");
 	const summary = readCoverageFile(summaryPath);
 
@@ -170,19 +175,18 @@ for (const [name, pkg] of Object.entries(PACKAGES)) {
 		branches: metricPct(summary, "branches", summaryPath),
 		lines: metricPct(summary, "lines", summaryPath),
 		name,
-		temper: pkg.temper,
 	});
 
 	const final = readCoverageFile(join(coverageDir, "coverage-final.json"));
 	if (!isRecord(final)) continue;
 
 	for (const [filePath, fileCoverage] of Object.entries(final)) {
-		const marker = `/${pkg.directory}/`;
+		const marker = `/${directory}/`;
 		const index = filePath.lastIndexOf(marker);
 		const relPath =
 			index === -1
 				? relative(root, filePath)
-				: join(pkg.directory, filePath.slice(index + marker.length));
+				: join(directory, filePath.slice(index + marker.length));
 
 		const addedLines = added.get(relPath);
 		if (!addedLines) continue;
