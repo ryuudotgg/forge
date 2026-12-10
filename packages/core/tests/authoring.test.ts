@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
 	type AddonDefinition,
 	type AppConfig,
-	authoringApiVersion,
 	type Compatibility,
 	defineAdapter,
 	defineAddon,
@@ -123,10 +122,6 @@ const packageModule: PackageConfig = {
 };
 
 describe("authoring", () => {
-	it("derives the authoring API version from the core package major", () => {
-		expect(authoringApiVersion).toBe(1);
-	});
-
 	it("resolves a filled app slot path", async () => {
 		const web = ensuredModuleTarget("web");
 		const resolved = await Effect.runPromise(

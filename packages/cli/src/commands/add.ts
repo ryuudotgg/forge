@@ -1,34 +1,24 @@
 import { resolve } from "node:path";
-import {
-	confirm,
-	intro,
-	isCancel,
-	log,
-	select,
-	spinner,
-	text,
-} from "@clack/prompts";
+import { intro, isCancel, log, select, text } from "@clack/prompts";
 import {
 	type AddonDefinition,
 	addonDeclaresFramework,
-	type DiscoveredModule,
 	type InstallRecord,
 	isAddonCompatibleWithModule,
-	type PackageManager,
-	packageManagerAddDevCommand,
+	THIRD_PARTY_REGISTRIES_MESSAGE,
 } from "@ryuugg/core";
 import {
 	type AddonCatalogEntry,
+	AddonNotFoundError,
 	addWebAppConfig,
 	authChoice,
 	configWithInstall,
 	type ForgeConfig,
 	installChange,
 	type LoadedDefinitionRegistry,
-	loadAddonDefinition,
+	loadDefinitionRegistry,
 	matchQuery,
 	orms,
-	RegistryLoadError,
 	webAppNamesIssue,
 	webFrameworks,
 } from "@ryuugg/generators";
@@ -41,19 +31,14 @@ import {
 } from "../steps/platforms/web-apps";
 import { cancel } from "../utils/cancel";
 import { completionLine } from "../utils/completion";
-import { listAnd } from "../utils/list";
 import { addedClientEnvMessage } from "../utils/web-apps";
 import { runAuthChoiceChange } from "./auth-choice";
 import { isInteractiveLifecycleSession } from "./interactive-resolution";
 import {
 	applyInstalledPlan,
 	configuredPackageManager,
-	hasProjectDevDependency,
 	loadManagedProject,
-	loadProjectRegistry,
-	runPackageManagerOperation,
 } from "./lifecycle";
-import { resolveRegistryRelease } from "./registry-release";
 import { resolutionArguments } from "./resolution";
 import { runSwitch } from "./switch";
 
@@ -157,337 +142,10 @@ function addonFromRegistry(loaded: LoadedDefinitionRegistry, id: string) {
 	return loaded.registry.addons.find((entry) => entry.id === id);
 }
 
-function catalogAddon(loaded: LoadedDefinitionRegistry, id: string) {
-	const entry = loaded.catalog.find((candidate) => candidate.id === id);
-	return entry?.kind === "addon" ? entry : undefined;
-}
-
-function scopedPackageId(id: string) {
-	return /^@[^/@\s]+\/[^/@\s]+$/.test(id);
-}
-
-function barePackageIdFromVersionedId(id: string) {
-	const separator = id.lastIndexOf("@");
-	if (separator <= id.indexOf("/")) return undefined;
-
-	const barePackageId = id.slice(0, separator);
-	return scopedPackageId(barePackageId) && id.slice(separator + 1).length > 0
-		? barePackageId
-		: undefined;
-}
-
-function titleFromId(id: string) {
-	return (
-		id
-			.split("/")
-			.at(-1)
-			?.split("-")
-			.map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
-			.join(" ") ?? id
-	);
-}
-
-function packageAddonIds(loaded: LoadedDefinitionRegistry, registryId: string) {
-	return (
-		loaded.descriptors
-			.find((descriptor) => descriptor.id === registryId)
-			?.units.flatMap((unit) => (unit.kind === "addon" ? [unit.id] : [])) ?? []
-	);
-}
-
-type RegisteredAddonSuggestion =
-	| { readonly kind: "none" }
-	| { readonly addonId: string; readonly kind: "single" }
-	| {
-			readonly choices: ReadonlyArray<{
-				readonly hint?: string;
-				readonly id: string;
-				readonly name: string;
-			}>;
-			readonly kind: "multiple";
-	  };
-
-function suggestRegisteredAddon(
-	loaded: LoadedDefinitionRegistry,
-	registryId: string,
-): RegisteredAddonSuggestion {
-	const addonIds = packageAddonIds(loaded, registryId);
-	const [addonId, ...remainingAddonIds] = addonIds;
-	if (addonId === undefined) return { kind: "none" };
-	if (remainingAddonIds.length === 0) return { addonId, kind: "single" };
-
-	return {
-		choices: addonIds.flatMap((id) => {
-			const addon = addonFromRegistry(loaded, id);
-			if (addon === undefined) return [];
-
-			const metadata = catalogAddon(loaded, id);
-			return [
-				{
-					...(metadata === undefined ? {} : { hint: metadata.summary }),
-					id,
-					name: metadata?.name ?? addon.name,
-				},
-			];
-		}),
-		kind: "multiple",
-	};
-}
-
-function announceAdapterSupport(
-	loaded: LoadedDefinitionRegistry,
-	registryId: string,
-) {
-	const descriptor = loaded.descriptors.find(
-		(entry) => entry.id === registryId,
-	);
-
-	if (descriptor === undefined) return 0;
-
-	const supportByAddon = new Map<
-		string,
-		{ readonly frameworks: Set<string>; readonly name: string }
-	>();
-
-	for (const unit of descriptor.units) {
-		if (unit.kind !== "adapter") continue;
-
-		const addonName =
-			loaded.registry.addons.find((entry) => entry.id === unit.addon)?.name ??
-			titleFromId(unit.addon);
-
-		const frameworkName =
-			loaded.registry.frameworks.find((entry) => entry.id === unit.framework)
-				?.name ?? titleFromId(unit.framework);
-
-		const support = supportByAddon.get(unit.addon) ?? {
-			frameworks: new Set<string>(),
-			name: addonName,
-		};
-
-		support.frameworks.add(frameworkName);
-		supportByAddon.set(unit.addon, support);
-	}
-
-	for (const support of supportByAddon.values())
-		log.success(
-			`${support.name} now supports ${listAnd.format(support.frameworks)}.`,
-		);
-
-	return supportByAddon.size;
-}
-
-function retargetAdapterInstalls(
-	installs: ReadonlyArray<InstallRecord>,
-	config: ForgeConfig,
-	before: LoadedDefinitionRegistry,
-	after: LoadedDefinitionRegistry,
-	registryId: string,
-	modules: ReadonlyArray<DiscoveredModule>,
-): ReadonlyArray<InstallRecord> {
-	const adapterAddonIds = new Set(
-		after.descriptors
-			.find((entry) => entry.id === registryId)
-			?.units.flatMap((unit) =>
-				unit.kind === "adapter" ? [unit.addon] : [],
-			) ?? [],
-	);
-
-	return installs.map((install) => {
-		if (!adapterAddonIds.has(install.definitionId)) return install;
-
-		const addon = addonFromRegistry(after, install.definitionId);
-		if (addon === undefined) return install;
-
-		const compatibleBefore = modules.filter(
-			(module) =>
-				(addon.target?.(config, module) ?? true) &&
-				isAddonCompatibleWithModule(
-					addon,
-					module,
-					before.registry.frameworks,
-					before.registry.adapters,
-				),
-		);
-
-		const compatibleAfter = modules.filter(
-			(module) =>
-				(addon.target?.(config, module) ?? true) &&
-				isAddonCompatibleWithModule(
-					addon,
-					module,
-					after.registry.frameworks,
-					after.registry.adapters,
-				),
-		);
-
-		if (compatibleAfter.length === 0) return install;
-
-		const compatibleAfterIds = new Set(
-			compatibleAfter.map((module) => module.id),
-		);
-
-		const compatibleBeforeIds = new Set(
-			compatibleBefore.map((module) => module.id),
-		);
-
-		const currentModuleIds = install.targets.flatMap((target) =>
-			target.kind === "module" ? [target.moduleId] : [],
-		);
-
-		const retainedIds = currentModuleIds.filter((id) =>
-			compatibleAfterIds.has(id),
-		);
-
-		if (addon.targetMode === "single") {
-			const targetId = retainedIds[0] ?? compatibleAfter[0]?.id;
-			return targetId === undefined
-				? install
-				: {
-						definitionId: install.definitionId,
-						targets: [
-							{
-								kind: "module",
-								moduleId: targetId,
-							},
-						],
-					};
-		}
-
-		const targetIds = install.targets.some(
-			(target) => target.kind === "project",
-		)
-			? compatibleAfter.map((module) => module.id)
-			: [
-					...retainedIds,
-					...compatibleAfter
-						.filter((module) => !compatibleBeforeIds.has(module.id))
-						.map((module) => module.id),
-				];
-
-		const uniqueTargetIds = [...new Set(targetIds)];
-		return {
-			definitionId: install.definitionId,
-			targets: uniqueTargetIds.map(
-				(moduleId): InstallRecord["targets"][number] => ({
-					kind: "module",
-					moduleId,
-				}),
-			),
-		};
-	});
-}
-
-async function selectRegistryAddon(
-	loaded: LoadedDefinitionRegistry,
-	registryId: string,
-) {
-	const suggestion = suggestRegisteredAddon(loaded, registryId);
-	if (suggestion.kind === "none") return undefined;
-	if (suggestion.kind === "single") return suggestion.addonId;
-
-	const selected = await select({
-		message: "Which addon do you want to add?",
-		options: suggestion.choices.map((entry) => ({
-			...(entry.hint === undefined ? {} : { hint: entry.hint }),
-			label: entry.name,
-			value: entry.id,
-		})),
-	});
-
-	if (isCancel(selected)) cancel();
-
-	return String(selected);
-}
-
-async function confirmRegistryInstall(
-	projectRoot: string,
-	packageManager: PackageManager,
-	registryId: string,
-) {
-	if (!isInteractiveLifecycleSession()) {
-		log.error(
-			`We won't install ${registryId} without asking first. Run this again with --yes to install it anyway.`,
-		);
-
-		process.exit(1);
-	}
-
-	const release = await resolveRegistryRelease(
-		projectRoot,
-		packageManager,
-		registryId,
-	);
-
-	const message =
-		release === undefined
-			? `We couldn't look up ${registryId}, so we can't show its version or publisher. Do you want to install it anyway?`
-			: release.publisher === undefined
-				? `${registryId} ${release.version} is a third-party package. Do you want to install it?`
-				: `${registryId} ${release.version} is a third-party package published by ${release.publisher}. Do you want to install it?`;
-
-	const accepted = await confirm({
-		message,
-		active: "Yes",
-		inactive: "No",
-	});
-
-	if (isCancel(accepted)) cancel(`We didn't install ${registryId}.`);
-	if (!accepted) cancel(`We didn't install ${registryId}.`, 0);
-
-	return release === undefined
-		? registryId
-		: `${registryId}@${release.version}`;
-}
-
-function shellCommand(operation: {
-	readonly args: ReadonlyArray<string>;
-	readonly command: string;
-}) {
-	return [operation.command, ...operation.args].join(" ");
-}
-
-async function installRegistryPackage(
-	projectRoot: string,
-	config: ForgeConfig,
-	registryId: string,
-	options: { readonly noInstall: boolean; readonly yes: boolean },
-) {
-	if (await hasProjectDevDependency(projectRoot, registryId)) return true;
-
-	const packageManager = configuredPackageManager(config);
-	if (options.noInstall) {
-		const manualCommand = shellCommand(
-			packageManagerAddDevCommand(packageManager, registryId),
-		);
-
-		log.error(
-			`We can't add ${registryId} without installing it. Run "${manualCommand}" inside the project, then try again.`,
-		);
-
-		process.exit(1);
-	}
-
-	const packageSpec = options.yes
-		? registryId
-		: await confirmRegistryInstall(projectRoot, packageManager, registryId);
-
-	const operation = packageManagerAddDevCommand(packageManager, packageSpec);
-	const progress = spinner();
-	progress.start(`We're installing ${registryId}...`);
-
-	const installed = await runPackageManagerOperation(projectRoot, operation);
-	if (!installed) {
-		progress.stop(`We couldn't install ${registryId}.`);
-		log.warn(
-			`The install didn't finish, so run "${shellCommand(operation)}" yourself inside the project, then try again.`,
-		);
-
-		process.exit(1);
-	}
-
-	progress.stop(`We've installed ${registryId}!`);
-	return true;
+function requiredAddon(loaded: LoadedDefinitionRegistry, id: string) {
+	const addon = addonFromRegistry(loaded, id);
+	if (addon === undefined) throw new AddonNotFoundError({ addonId: id });
+	return addon;
 }
 
 function buildProjectInstallRecord(
@@ -594,15 +252,9 @@ async function addWebApp(
 		process.exit(1);
 	}
 
-	const loadedRegistry = await loadProjectRegistry(
-		project.projectRoot,
-		project.manifest.registries ?? [],
+	const addonIds = loadDefinitionRegistry().registry.addons.map(
+		(addon) => addon.id,
 	);
-
-	const addonIds = [
-		...loadedRegistry.registry.addons.map((addon) => addon.id),
-		...loadedRegistry.descriptors.map((descriptor) => descriptor.id),
-	];
 
 	const existingApps = config.webApps ?? [];
 	const draftApp = (name: string) => ({
@@ -673,7 +325,6 @@ async function addWebApp(
 		nextConfig,
 		project.manifest.installs,
 		undefined,
-		project.manifest.registries,
 		resolutionArguments(values)[0] ?? {},
 		{
 			additions: [{ framework, root }],
@@ -690,6 +341,11 @@ export async function runAdd(
 	addonId: string | undefined,
 	values: Record<string, string | boolean | string[] | undefined>,
 ) {
+	if (addonId?.startsWith("@")) {
+		log.error(THIRD_PARTY_REGISTRIES_MESSAGE);
+		process.exit(1);
+	}
+
 	const resolution = resolutionArguments(values);
 	const project = await loadManagedProject(".", "add");
 	const webFramework = webFrameworks.ids.find((id) => id === addonId);
@@ -698,17 +354,11 @@ export async function runAdd(
 		return;
 	}
 
-	let registryIds = project.manifest.registries;
-	let loadedRegistry = await loadProjectRegistry(
-		project.projectRoot,
-		registryIds ?? [],
-	);
-
+	const loadedRegistry = loadDefinitionRegistry();
 	const choice = addonId === undefined ? undefined : authChoice(addonId);
 	const knownIds = new Set([
 		...loadedRegistry.registry.addons.map((addon) => addon.id),
 		...loadedRegistry.catalog.map((entry) => entry.id),
-		...loadedRegistry.descriptors.map((entry) => entry.id),
 	]);
 
 	if (
@@ -721,99 +371,8 @@ export async function runAdd(
 		return;
 	}
 
-	let resolvedAddonId = addonId ?? (await promptForAddonId(loadedRegistry));
-
-	const barePackageId = barePackageIdFromVersionedId(resolvedAddonId);
-	if (barePackageId !== undefined) {
-		log.error(
-			`We can't add "${resolvedAddonId}" with a version. Pass the bare package name "${barePackageId}" instead.`,
-		);
-
-		process.exit(1);
-	}
-
+	const resolvedAddonId = addonId ?? (await promptForAddonId(loadedRegistry));
 	intro(`We're adding "${resolvedAddonId}"...`);
-
-	let baseInstalls = project.manifest.installs;
-	let registeredRegistry: { readonly id: string } | undefined;
-
-	const existingDescriptor = loadedRegistry.descriptors.find(
-		(entry) => entry.id === resolvedAddonId,
-	);
-
-	if (existingDescriptor !== undefined) {
-		const selectedAddonId = await selectRegistryAddon(
-			loadedRegistry,
-			resolvedAddonId,
-		);
-
-		if (selectedAddonId === undefined) {
-			log.warn(`${resolvedAddonId} is already part of this project.`);
-			return;
-		}
-
-		resolvedAddonId = selectedAddonId;
-	}
-
-	if (
-		catalogAddon(loadedRegistry, resolvedAddonId) === undefined &&
-		addonFromRegistry(loadedRegistry, resolvedAddonId) === undefined &&
-		scopedPackageId(resolvedAddonId)
-	) {
-		const registryId = resolvedAddonId;
-		await installRegistryPackage(
-			project.projectRoot,
-			project.config satisfies ForgeConfig,
-			registryId,
-			{
-				noInstall: values["no-install"] === true,
-				yes: values.yes === true,
-			},
-		);
-
-		const previousRegistry = loadedRegistry;
-
-		registryIds = [...(registryIds ?? []), registryId];
-		loadedRegistry = await loadProjectRegistry(
-			project.projectRoot,
-			registryIds,
-		);
-
-		registeredRegistry = { id: registryId };
-		baseInstalls = retargetAdapterInstalls(
-			project.manifest.installs,
-			project.config satisfies ForgeConfig,
-			previousRegistry,
-			loadedRegistry,
-			registryId,
-			project.modules,
-		);
-
-		const selectedAddonId = await selectRegistryAddon(
-			loadedRegistry,
-			registryId,
-		);
-
-		if (selectedAddonId === undefined) {
-			await applyInstalledPlan(
-				project.projectRoot,
-				project.config,
-				baseInstalls,
-				undefined,
-				registryIds,
-				...resolution,
-			);
-
-			if (announceAdapterSupport(loadedRegistry, registryId) === 0)
-				log.warn(
-					`${registryId} doesn't provide anything this project can use yet.`,
-				);
-
-			return;
-		}
-
-		resolvedAddonId = selectedAddonId;
-	}
 
 	const requestedCatalogEntry = loadedRegistry.catalog.find(
 		(entry) => entry.id === resolvedAddonId,
@@ -846,18 +405,10 @@ export async function runAdd(
 		process.exit(1);
 	}
 
-	let addon: AddonDefinition<ForgeConfig>;
-	try {
-		addon =
-			addonFromRegistry(loadedRegistry, resolvedAddonId) ??
-			loadAddonDefinition(resolvedAddonId).addon;
-	} catch (error) {
-		if (error instanceof RegistryLoadError) {
-			log.error(`We couldn't find the "${resolvedAddonId}" addon.`);
-			process.exit(1);
-		}
-
-		throw error;
+	const addon = addonFromRegistry(loadedRegistry, resolvedAddonId);
+	if (addon === undefined) {
+		log.error(`We couldn't find the "${resolvedAddonId}" addon.`);
+		process.exit(1);
 	}
 
 	if (addon.category === "packageManager") {
@@ -877,37 +428,30 @@ export async function runAdd(
 	);
 
 	if (change._tag === "Blocked") {
-		const conflict =
-			addonFromRegistry(loadedRegistry, change.holderId) ??
-			loadAddonDefinition(change.holderId).addon;
-
+		const conflict = requiredAddon(loadedRegistry, change.holderId);
 		log.error(`This project already uses ${conflict.name}.`);
 		process.exit(1);
 	}
 
 	const record = selectInstallRecord(project, addon, loadedRegistry);
-	if (
-		registeredRegistry === undefined &&
-		coversInstall(project.manifest.installs, record)
-	) {
+	if (coversInstall(project.manifest.installs, record)) {
 		log.info(`${addon.name} is already installed.`);
 		return;
 	}
 
 	if (change._tag === "Switch") {
-		const holder =
-			addonFromRegistry(loadedRegistry, change.holderId) ??
-			loadAddonDefinition(change.holderId).addon;
+		const holder = requiredAddon(loadedRegistry, change.holderId);
 
 		await runSwitch(project, {
 			addon,
 			holder,
 			installs: mergeInstallRecord(
-				baseInstalls.filter((entry) => entry.definitionId !== holder.id),
+				project.manifest.installs.filter(
+					(entry) => entry.definitionId !== holder.id,
+				),
 				record,
 				addon.targetMode,
 			),
-			registryIds,
 			noInstall: values["no-install"] === true,
 			resolution,
 		});
@@ -917,7 +461,7 @@ export async function runAdd(
 
 	const nextConfig = configWithInstall(project.config, addon.id);
 	const nextInstalls = mergeInstallRecord(
-		baseInstalls,
+		project.manifest.installs,
 		record,
 		addon.targetMode,
 	);
@@ -927,12 +471,8 @@ export async function runAdd(
 		nextConfig,
 		nextInstalls,
 		undefined,
-		registryIds,
 		...resolution,
 	);
-
-	if (registeredRegistry !== undefined)
-		announceAdapterSupport(loadedRegistry, registeredRegistry.id);
 
 	log.success(
 		completionLine(

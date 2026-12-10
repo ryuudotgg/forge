@@ -122,12 +122,6 @@ export const options = {
 		description: "Print stable version 1 JSON; fields are added only.",
 	},
 
-	"first-party": {
-		type: "boolean",
-		description:
-			"Skip project registries and show only the first-party catalog.",
-	},
-
 	config: {
 		type: "string",
 		short: "c",
@@ -334,7 +328,7 @@ export const sections: CLISection[] = [
 	},
 	{
 		title: "forge list/info options",
-		keys: ["kind", "json", "first-party"],
+		keys: ["kind", "json"],
 	},
 	{
 		title: "forge init options",
@@ -344,7 +338,7 @@ export const sections: CLISection[] = [
 		title: "forge add/remove/update options",
 		keys: ["keep-user", "accept-forge", "yes"],
 		descriptions: {
-			yes: "Install a new registry package without asking first.",
+			yes: "Don't ask which web app you mean, and stop when Forge needs a name.",
 		},
 	},
 	{

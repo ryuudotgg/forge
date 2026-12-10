@@ -387,6 +387,7 @@ export class ModuleIdGenerationError extends Schema.TaggedError<ModuleIdGenerati
 const StateErrorReason = Schema.Literals([
 	"schema-version-unknown",
 	"cli-version-older",
+	"registries-unsupported",
 	"manifest-parse-failed",
 	"manifest-invalid",
 	"lockfile-parse-failed",
@@ -419,6 +420,7 @@ const StateErrorFields = Schema.Struct({
 	projectCliVersion: Schema.optional(Schema.String),
 	runningCliVersion: Schema.optional(Schema.String),
 	issues: Schema.optional(Schema.Array(Schema.String)),
+	registries: Schema.optional(Schema.Array(Schema.String)),
 	cause: optionalCause,
 });
 
@@ -427,6 +429,7 @@ type StateErrorPayload = typeof StateErrorFields.Type;
 const stateRequiredFields = {
 	"schema-version-unknown": [],
 	"cli-version-older": ["projectCliVersion", "runningCliVersion"],
+	"registries-unsupported": ["registries"],
 	"manifest-parse-failed": ["detail"],
 	"manifest-invalid": ["issues"],
 	"lockfile-parse-failed": ["detail"],
@@ -477,10 +480,25 @@ export class StateError extends Schema.TaggedError<StateError>()(
 export const UNKNOWN_STATE_VERSION_MESSAGE =
 	"We can't read this project's metadata because it was saved by a different version of Forge.";
 
+export const THIRD_PARTY_REGISTRIES_MESSAGE =
+	"We don't support third party registries yet.";
+
+function registriesUnsupportedMessage(registries: ReadonlyArray<string>) {
+	const noun = registries.length === 1 ? "registry" : "registries";
+	const names = new Intl.ListFormat("en", {
+		style: "long",
+		type: "conjunction",
+	}).format(registries);
+
+	return `This project uses the third party ${noun} ${names}. ${THIRD_PARTY_REGISTRIES_MESSAGE}`;
+}
+
 const stateMessages = {
 	"schema-version-unknown": () => UNKNOWN_STATE_VERSION_MESSAGE,
 	"cli-version-older": (error: StateError) =>
 		`This project was last changed by Forge ${error.projectCliVersion ?? ""}, but you're running Forge ${error.runningCliVersion ?? ""}. Run Forge ${error.projectCliVersion ?? ""} or newer, for example with "npx @ryuugg/forge@latest", then try again.`,
+	"registries-unsupported": (error: StateError) =>
+		registriesUnsupportedMessage(error.registries ?? []),
 	"manifest-parse-failed": (error: StateError) =>
 		`Manifest Parse Failed: ${error.detail ?? ""}`,
 	"manifest-invalid": (error: StateError) =>

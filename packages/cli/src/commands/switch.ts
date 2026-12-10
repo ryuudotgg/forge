@@ -23,7 +23,6 @@ interface SwitchRequest {
 	readonly addon: AddonDefinition<ForgeConfig>;
 	readonly holder: AddonDefinition<ForgeConfig>;
 	readonly installs: ReadonlyArray<InstallRecord>;
-	readonly registryIds: ReadonlyArray<string> | undefined;
 	readonly noInstall: boolean;
 	readonly resolution: ResolutionArguments;
 }
@@ -81,7 +80,7 @@ export async function runSwitch(
 	project: ManagedProject,
 	request: SwitchRequest,
 ) {
-	const { addon, holder, installs, registryIds } = request;
+	const { addon, holder, installs } = request;
 	const switching = addon.switching;
 	if (switching === undefined)
 		throw new Error(`Addon Switching Missing: ${addon.id}`);
@@ -139,7 +138,6 @@ export async function runSwitch(
 		config,
 		installs,
 		undefined,
-		registryIds,
 		{ ...request.resolution[0], departing },
 	);
 
@@ -209,14 +207,10 @@ export async function runSwitch(
 
 	progress.stop("Reformatted this project's tracked files.");
 
-	await applyInstalledPlan(
-		project.projectRoot,
-		config,
-		installs,
-		undefined,
-		registryIds,
-		{ resolutionPolicy: "keep-user", departing },
-	);
+	await applyInstalledPlan(project.projectRoot, config, installs, undefined, {
+		resolutionPolicy: "keep-user",
+		departing,
+	});
 
 	log.success(
 		`We switched this project from ${holder.name} to ${addon.name}. Review the changes and commit them.`,

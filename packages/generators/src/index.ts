@@ -145,26 +145,18 @@ export { default as drizzle } from "./orm/drizzle";
 export { default as prisma } from "./orm/prisma";
 export { pmRunIn } from "./pm";
 export {
+	AddonNotFoundError,
 	builtins,
-	decodeRegistryPackageManifest,
 	findRemovalBlockers,
-	importRegistryPackage,
 	loadAddonDefinition,
 	loadDefinitionRegistry,
-	RegistryLoadError,
-	RegistryPackageManifestSchema,
 } from "./registry";
 export {
 	standaloneBackendFrameworks,
 	standaloneBackendIds,
 	standaloneBackendInPlay,
 } from "./registry/backends";
-export type {
-	LoadDefinitionRegistryOptions,
-	RegistryPackageImport,
-	RegistryPackageImporter,
-	RemovalBlockers,
-} from "./registry/loader";
+export type { RemovalBlockers } from "./registry/loader";
 export {
 	mobileAppFrameworkIds,
 	mobileAppFrameworkInPlay,
@@ -174,9 +166,6 @@ export { matchQuery } from "./registry/search";
 export type {
 	LoadedAddonDefinition,
 	LoadedDefinitionRegistry,
-	RegistryDescriptor,
-	RegistryPackageManifest,
-	RegistryUnit,
 } from "./registry/types";
 export { type RpcDescriptor, rpcDescriptor, rpcDescriptors } from "./rpc";
 export { default as shared } from "./shared";

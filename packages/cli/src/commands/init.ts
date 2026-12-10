@@ -503,8 +503,6 @@ export function buildAdoptionPlan(
 			installs,
 			loadedRegistry.registry,
 			commandVersions,
-			loadedRegistry.descriptors,
-			undefined,
 			seed,
 		);
 
@@ -766,7 +764,6 @@ async function executePlannedAdoption(
 			plan.manifest.config,
 			plan.manifest.installs,
 			plan.commandVersions,
-			plan.manifest.registries,
 			...resolutionArguments(values),
 		);
 

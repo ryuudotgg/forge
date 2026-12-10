@@ -1045,37 +1045,125 @@ describe("project state", () => {
 		});
 	});
 
-	it("round-trips registry opt-in and descriptors", async () => {
+	it("refuses a manifest that lists third party registries", async () => {
 		await withTempDir("state-registries", async (directory) => {
-			const manifest: Manifest = {
+			await writeJson(join(directory, ".forge/manifest.json"), {
 				config: {},
 				installs: [],
 				modules: {},
-				registries: ["@acme/forge-sentry"],
-				registryDescriptors: [
-					{
-						apiVersion: 1,
-						id: "@acme/forge-sentry",
-						integrity: "sha512-fixture",
-						source: "npm",
-						units: [{ id: "@acme/sentry", kind: "addon" }],
-						version: "2.3.4",
-					},
-				],
+				registries: ["@acme/forge-registry", "unscoped"],
 				schemaVersion: 1,
-			};
+			});
 
-			await Effect.runPromise(
-				State.writeManifest(directory, manifest).pipe(
+			const error = await Effect.runPromise(
+				State.readManifest(directory).pipe(
+					Effect.flip,
 					Effect.provide(projectLayer),
 				),
 			);
 
-			expect(
-				await Effect.runPromise(
-					State.readManifest(directory).pipe(Effect.provide(projectLayer)),
+			expect(error).toMatchObject({
+				filePath: join(directory, ".forge/manifest.json"),
+				reason: "registries-unsupported",
+				registries: ["@acme/forge-registry", "unscoped"],
+				message:
+					"This project uses the third party registries @acme/forge-registry and unscoped. We don't support third party registries yet.",
+			});
+		});
+	});
+
+	it("names a single third party registry in the singular", async () => {
+		await withTempDir("state-registry", async (directory) => {
+			await writeJson(join(directory, ".forge/manifest.json"), {
+				modules: {},
+				registries: ["@acme/forge-registry"],
+				schemaVersion: 1,
+			});
+
+			const error = await Effect.runPromise(
+				State.readManifestOrDefault(directory).pipe(
+					Effect.flip,
+					Effect.provide(projectLayer),
 				),
-			).toEqual({ ...manifest, cliVersion: "test-cli-version" });
+			);
+
+			expect(error.message).toBe(
+				"This project uses the third party registry @acme/forge-registry. We don't support third party registries yet.",
+			);
+		});
+	});
+
+	it("reads an empty registries list as a plain manifest", async () => {
+		await withTempDir("state-empty-registries", async (directory) => {
+			await writeJson(join(directory, ".forge/manifest.json"), {
+				modules: {},
+				registries: [],
+				schemaVersion: 1,
+			});
+
+			const manifest = await Effect.runPromise(
+				State.readManifest(directory).pipe(Effect.provide(projectLayer)),
+			);
+
+			expect(manifest).toEqual({
+				config: {},
+				installs: [],
+				modules: {},
+				schemaVersion: 1,
+			});
+		});
+	});
+
+	it("asks for a newer Forge before refusing registries", async () => {
+		await withTempDir("state-registries-newer", async (directory) => {
+			await writeJson(join(directory, ".forge/manifest.json"), {
+				cliVersion: "999.0.0",
+				modules: {},
+				registries: ["@acme/forge-registry"],
+				schemaVersion: 1,
+			});
+
+			const releasedLayer = CoreLive.pipe(
+				Layer.provide(Layer.succeed(CliVersion, { version: "1.0.0" })),
+				Layer.provideMerge(NodeServices.layer),
+			);
+
+			const error = await Effect.runPromise(
+				State.readManifest(directory).pipe(
+					Effect.flip,
+					Effect.provide(releasedLayer),
+				),
+			);
+
+			expect(error).toMatchObject({
+				reason: "cli-version-older",
+				projectCliVersion: "999.0.0",
+			});
+		});
+	});
+
+	it("refuses third party registries inside a state bundle", async () => {
+		await withTempDir("state-bundle-registries", async (directory) => {
+			await writeJson(join(directory, ".forge/state.json"), {
+				manifest: {
+					modules: {},
+					registries: ["@acme/forge-registry"],
+					schemaVersion: 1,
+				},
+				lockfile: { artifacts: {}, schemaVersion: 1 },
+			});
+
+			const error = await Effect.runPromise(
+				State.readStateBundle(directory).pipe(
+					Effect.flip,
+					Effect.provide(projectLayer),
+				),
+			);
+
+			expect(error).toMatchObject({
+				filePath: join(directory, ".forge/state.json"),
+				reason: "registries-unsupported",
+			});
 		});
 	});
 
@@ -1084,8 +1172,6 @@ describe("project state", () => {
 			config: {},
 			installs: [],
 			modules: { abcde: { definitionIds: [] } },
-			registries: ["@acme/forge-sentry"],
-			registryDescriptors: [],
 			schemaVersion: 1,
 		});
 
@@ -1098,30 +1184,10 @@ describe("project state", () => {
 			config: {},
 			installs: [],
 			modules: { abcde: { definitionIds: [] } },
-			registries: ["@acme/forge-sentry"],
-			registryDescriptors: [],
 			schemaVersion: 1,
 		});
 
 		expect(lockfile).toEqual({ artifacts: {}, schemaVersion: 1 });
-	});
-
-	it("rejects invalid registry package names", async () => {
-		await withTempDir("state-invalid-registry", async (directory) => {
-			await writeJson(join(directory, ".forge/manifest.json"), {
-				modules: {},
-				registries: ["unscoped"],
-				schemaVersion: 1,
-			});
-
-			const error = await Effect.runPromise(
-				Effect.flip(
-					State.readManifest(directory).pipe(Effect.provide(projectLayer)),
-				),
-			);
-
-			expect(error.message).toMatch(/^Invalid Manifest\n/);
-		});
 	});
 
 	it("rejects a manifest with invalid field values", async () => {

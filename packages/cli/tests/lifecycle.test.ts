@@ -15,18 +15,19 @@ import * as generators from "@ryuugg/generators";
 import { Effect, Layer, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { version as cliVersion } from "../package.json" with { type: "json" };
+import { runAdd } from "../src/commands/add";
 import {
 	applyInstalledPlan,
 	applyLifecyclePlan,
 	configuredPackageManager,
 	generatedRemovalPaths,
-	hasProjectDevDependency,
-	loadDiscoveryRegistry,
+	guardDiscovery,
 	loadManagedProject,
-	loadProjectRegistry,
-	runPackageManagerOperation,
 } from "../src/commands/lifecycle";
+import { runRemove } from "../src/commands/remove";
+import { runUpdate, UpdateCommand } from "../src/commands/update";
 import { configIssue, malformedConfigIssue } from "../src/config/schema";
+import { inDirectory } from "./discovery-fixtures";
 import {
 	failingAddonRegistry,
 	planningFailures,
@@ -189,7 +190,6 @@ describe("lifecycle", () => {
 					directory,
 					project.config,
 					project.manifest.installs,
-					project.manifest.registries,
 					project.modules,
 					project.manifest.modules,
 					roots,
@@ -319,117 +319,132 @@ describe("lifecycle", () => {
 		});
 	});
 
-	it("detects project devDependencies without treating dependencies as devDependencies", async () => {
-		await withTempDir("lifecycle-dev-dependency", async (directory) => {
-			await writeJson(join(directory, "package.json"), {
-				dependencies: { "@acme/runtime": "1.0.0" },
-				devDependencies: { "@acme/forge-sentry": "1.2.3" },
-			});
-
-			await expect(
-				hasProjectDevDependency(directory, "@acme/forge-sentry"),
-			).resolves.toBe(true);
-
-			await expect(
-				hasProjectDevDependency(directory, "@acme/runtime"),
-			).resolves.toBe(false);
-		});
-	});
-
 	it("falls back to pnpm for legacy package-manager metadata", () => {
 		expect(configuredPackageManager({ packageManager: "volt" })).toBe("pnpm");
 	});
 
-	it("runs package-manager operations in the project root", async () => {
-		await withTempDir("lifecycle-pm-operation", async (directory) => {
-			await expect(
-				runPackageManagerOperation(directory, {
-					args: [],
-					command: "/usr/bin/true",
-				}),
-			).resolves.toBe(true);
-
-			await expect(
-				runPackageManagerOperation(directory, {
-					args: [],
-					command: "/usr/bin/false",
-				}),
-			).resolves.toBe(false);
-		});
-	});
-
-	it("soft-fails when the package-manager command cannot be spawned", async () => {
-		await withTempDir("lifecycle-pm-missing", async (directory) => {
-			await expect(
-				runPackageManagerOperation(directory, {
-					args: [],
-					command: "forge-test-nonexistent-package-manager-xyz",
-				}),
-			).resolves.toBe(false);
-		});
-	});
-
-	it("loads a project's merged registry through the shared lifecycle path", async () => {
-		const loaded = await loadProjectRegistry("/fixture-project", []);
-		expect(loaded.descriptors).toEqual([]);
-		expect(loaded.registry.addons.map((entry) => entry.id)).toContain(
-			"tailwind",
-		);
-	});
-
-	it("uses first-party discovery silently outside a Forge project", async () => {
+	it("guards discovery silently outside a Forge project", async () => {
 		await withTempDir("discovery-outside-project", async (directory) => {
-			const loaded = await loadDiscoveryRegistry(directory);
-
-			expect(loaded.descriptors).toEqual([]);
-			expect(
-				loaded.catalog.every((entry) => entry.source === "first-party"),
-			).toBe(true);
-
+			await expect(guardDiscovery(directory)).resolves.toBeUndefined();
 			expect(promptMocks.logWarn).not.toHaveBeenCalled();
 		});
 	});
 
-	it("degrades registry discovery to first-party data", async () => {
-		await withTempDir("discovery-registry-failure", async (directory) => {
+	it("warns on stderr when discovery finds third party registries", async () => {
+		await withTempDir("discovery-registries", async (directory) => {
 			await writeJson(join(directory, ".forge/manifest.json"), {
 				config: {},
 				installs: [],
 				modules: {},
-				registries: ["@fixture/missing-registry"],
+				registries: ["@acme/forge-registry", "@acme/other-registry"],
 				schemaVersion: 1,
 			});
 
-			const loaded = await loadDiscoveryRegistry(directory);
-
-			expect(loaded.descriptors).toEqual([]);
-			expect(
-				loaded.catalog.every((entry) => entry.source === "first-party"),
-			).toBe(true);
-
-			expect(promptMocks.logWarn).toHaveBeenCalledWith(
-				"We couldn't load this project's registries (Registry Not Installed: @fixture/missing-registry), so we're showing the first-party catalog.",
+			await expect(guardDiscovery(directory)).resolves.toBeUndefined();
+			expect(promptMocks.logWarn).toHaveBeenCalledExactlyOnceWith(
+				"This project uses the third party registries @acme/forge-registry and @acme/other-registry. We don't support third party registries yet.",
 				{ output: process.stderr },
 			);
 		});
 	});
 
-	it("degrades unreadable Forge metadata to first-party data", async () => {
+	it("warns on stderr when discovery can't read Forge metadata", async () => {
 		await withTempDir("discovery-manifest-failure", async (directory) => {
 			await writeJson(join(directory, ".forge/manifest.json"), {
 				schemaVersion: 1,
 				modules: null,
 			});
 
-			const loaded = await loadDiscoveryRegistry(directory);
-
-			expect(loaded.descriptors).toEqual([]);
-			expect(promptMocks.logWarn).toHaveBeenCalledWith(
-				expect.stringContaining(
-					"We couldn't read this project's Forge metadata",
+			await expect(guardDiscovery(directory)).resolves.toBeUndefined();
+			expect(promptMocks.logWarn).toHaveBeenCalledExactlyOnceWith(
+				expect.stringMatching(
+					/^We couldn't read this project's Forge metadata \(Invalid Manifest\n.*\), so we're showing the first-party catalog\.$/s,
 				),
 				{ output: process.stderr },
 			);
+
+			expect(promptMocks.logError).not.toHaveBeenCalled();
+		});
+	});
+
+	it("warns on stderr when registries come from a newer Forge", async () => {
+		await withTempDir("discovery-newer-registries", async (directory) => {
+			await writeJson(join(directory, ".forge/manifest.json"), {
+				cliVersion: "999.0.0",
+				modules: {},
+				registries: ["@acme/forge-registry"],
+				schemaVersion: 1,
+			});
+
+			await expect(guardDiscovery(directory)).resolves.toBeUndefined();
+			expect(promptMocks.logWarn).toHaveBeenCalledExactlyOnceWith(
+				`This project was last changed by Forge 999.0.0, but you're running Forge ${cliVersion}. Run Forge 999.0.0 or newer, for example with "npx @ryuugg/forge@latest", then try again.`,
+				{ output: process.stderr },
+			);
+		});
+	});
+
+	it("refuses add, remove and update in a project that lists third party registries", async () => {
+		await withTempDir("lifecycle-registries", async (directory) => {
+			await scaffoldWebModule(directory);
+			await writeJson(join(directory, "package.json"), {
+				name: "acme",
+				private: true,
+			});
+
+			await writeJson(join(directory, ".forge/manifest.json"), {
+				config: { slug: "acme", web: "nextjs" },
+				installs: [
+					{ definitionId: "tailwind", targets: [{ kind: "project" }] },
+				],
+				modules: {},
+				registries: ["@acme/forge-registry", "@acme/forge-analytics"],
+				schemaVersion: 1,
+			});
+
+			await writeJson(join(directory, ".forge/lock.json"), {
+				artifacts: {},
+				schemaVersion: 1,
+			});
+
+			const watched = [
+				".forge/manifest.json",
+				".forge/lock.json",
+				"package.json",
+			];
+
+			const snapshot = () =>
+				Promise.all(
+					watched.map((path) => readFile(join(directory, path), "utf-8")),
+				);
+
+			const before = await snapshot();
+			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
+				throw new Error(`exit:${code ?? 0}`);
+			});
+
+			try {
+				await inDirectory(directory, async () => {
+					await expect(runAdd("vitest", {})).rejects.toThrow("exit:1");
+					await expect(runRemove("tailwind", {})).rejects.toThrow("exit:1");
+					await expect(runUpdate({}, UpdateCommand.Default)).rejects.toThrow(
+						"exit:1",
+					);
+				});
+			} finally {
+				exit.mockRestore();
+			}
+
+			const refusal =
+				"This project uses the third party registries @acme/forge-registry and @acme/forge-analytics. We don't support third party registries yet.";
+
+			expect(promptMocks.logError.mock.calls).toEqual([
+				[refusal],
+				[refusal],
+				[refusal],
+			]);
+
+			expect(await snapshot()).toEqual(before);
 		});
 	});
 
@@ -458,9 +473,7 @@ describe("lifecycle", () => {
 						"exit:1",
 					);
 
-					await expect(loadDiscoveryRegistry(directory)).rejects.toThrow(
-						"exit:1",
-					);
+					await expect(guardDiscovery(directory)).rejects.toThrow("exit:1");
 
 					expect(promptMocks.logError).toHaveBeenCalledTimes(2);
 					expect(promptMocks.logError).toHaveBeenCalledWith(
@@ -508,7 +521,7 @@ describe("lifecycle", () => {
 					await readFile(join(directory, ".forge/manifest.json"), "utf-8"),
 				).toBe(manifestBefore);
 
-				await expect(loadDiscoveryRegistry(directory)).resolves.toBeDefined();
+				await expect(guardDiscovery(directory)).resolves.toBeUndefined();
 				expect(promptMocks.logError).toHaveBeenCalledTimes(1);
 			} finally {
 				exit.mockRestore();
@@ -537,9 +550,7 @@ describe("lifecycle", () => {
 					"exit:1",
 				);
 
-				await expect(loadDiscoveryRegistry(directory)).rejects.toThrow(
-					"exit:1",
-				);
+				await expect(guardDiscovery(directory)).rejects.toThrow("exit:1");
 
 				expect(promptMocks.logError).toHaveBeenCalledTimes(2);
 				expect(promptMocks.logError).toHaveBeenNthCalledWith(
@@ -889,35 +900,7 @@ describe("lifecycle", () => {
 		}
 	});
 
-	it("formats registry loading failures without a stack trace", async () => {
-		const exit = vi
-			.spyOn(process, "exit")
-			.mockImplementation((code?: string | number | null): never => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
-
-		try {
-			await withTempDir("lifecycle-registry-failure", async (directory) => {
-				await expect(
-					applyInstalledPlan(directory, { slug: "acme" }, [], commandVersions, [
-						"@fixture/missing-registry",
-					]),
-				).rejects.toThrow("exit:1");
-			});
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"Registry Not Installed: @fixture/missing-registry",
-			);
-
-			expect(promptMocks.logError.mock.calls.flat().join("\n")).not.toContain(
-				"RegistryLoadError",
-			);
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("rethrows non-registry loading failures", async () => {
+	it("rethrows catalog loading defects", async () => {
 		const defect = new Error("unexpected loader defect");
 		vi.spyOn(generators, "loadDefinitionRegistry").mockImplementationOnce(
 			(): never => {

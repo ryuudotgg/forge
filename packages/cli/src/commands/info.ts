@@ -2,38 +2,16 @@ import { log } from "@clack/prompts";
 import {
 	type AddonCatalogEntry,
 	type CatalogEntry,
-	type LoadedDefinitionRegistry,
 	loadDefinitionRegistry,
 	matchQuery,
 } from "@ryuugg/generators";
 import color from "picocolors";
 import { listAnd, listOr } from "../utils/list";
-import { loadDiscoveryRegistry } from "./lifecycle";
+import { guardDiscovery } from "./lifecycle";
 import { buildJsonEntry } from "./list";
 
 function formatValues(values: ReadonlyArray<string>) {
 	return listAnd.format(values);
-}
-
-function publisherVersion(
-	entry: CatalogEntry,
-	descriptors: LoadedDefinitionRegistry["descriptors"],
-) {
-	if (entry.source === "first-party") return undefined;
-
-	const descriptor = descriptors.find(({ id }) => id === entry.source);
-	if (descriptor === undefined)
-		throw new Error(`Catalog Publisher Missing: ${entry.source}`);
-
-	return descriptor.version;
-}
-
-function publisherValue(
-	entry: CatalogEntry,
-	descriptors: LoadedDefinitionRegistry["descriptors"],
-) {
-	if (entry.source === "first-party") return "Ryuu (first party)";
-	return `${entry.source} ${publisherVersion(entry, descriptors)}`;
 }
 
 interface InfoRow {
@@ -60,14 +38,7 @@ function addonRows(entry: AddonCatalogEntry) {
 	if ((entry.frameworks?.length ?? 0) > 0)
 		rows.push({
 			label: "Frameworks:",
-			value: formatValues(
-				(entry.frameworks ?? []).map((framework) => {
-					const source = entry.frameworkSources[framework] ?? entry.source;
-					return source === entry.source
-						? framework
-						: `${framework} ${color.dim(`(via ${source})`)}`;
-				}),
-			),
+			value: formatValues(entry.frameworks ?? []),
 		});
 
 	if ((entry.requiredSlots?.length ?? 0) > 0)
@@ -89,21 +60,12 @@ function formatRows(rows: ReadonlyArray<InfoRow>) {
 		.join("\n");
 }
 
-export function buildInfoOutput(
-	entry: CatalogEntry,
-	descriptors: LoadedDefinitionRegistry["descriptors"],
-) {
+export function buildInfoOutput(entry: CatalogEntry) {
 	const header = `${color.bold(entry.name)} ${color.dim(entry.id)}`;
-	const publisher = {
-		label: "Publisher:",
-		value: publisherValue(entry, descriptors),
-	};
-
 	if (!entry.available)
 		return `${[
 			header,
 			formatRows([
-				publisher,
 				{
 					label: "Availability:",
 					value: `${entry.name} isn't available yet.`,
@@ -126,8 +88,6 @@ export function buildInfoOutput(
 
 	if (entry.keywords.length > 0)
 		rows.push({ label: "Keywords:", value: formatValues(entry.keywords) });
-
-	rows.unshift(publisher);
 
 	return `${[...sections, formatRows(rows)].join("\n\n")}\n`;
 }
@@ -164,45 +124,28 @@ export function buildInfoNotFoundMessage(
 	return `We couldn't find "${id}" in the catalog.${suffix}`;
 }
 
-export function buildInfoEnvelope(
-	entry: CatalogEntry,
-	descriptors: LoadedDefinitionRegistry["descriptors"],
-) {
-	const version = publisherVersion(entry, descriptors);
+export function buildInfoEnvelope(entry: CatalogEntry) {
 	return {
 		forgeListVersion: 1,
-		entry: {
-			...buildJsonEntry(entry),
-			...(version === undefined ? {} : { publisherVersion: version }),
-		},
+		entry: buildJsonEntry(entry),
 	};
 }
 
 export async function runInfo(
 	id: string,
 	values: Record<string, string | boolean | string[] | undefined>,
-	loadRegistry: () => Promise<LoadedDefinitionRegistry> = () =>
-		loadDiscoveryRegistry("."),
 ) {
-	const loadedRegistry = await (values["first-party"] === true
-		? loadDefinitionRegistry()
-		: loadRegistry());
+	await guardDiscovery(".");
+	const { catalog } = loadDefinitionRegistry();
 
-	const entry = loadedRegistry.catalog.find((candidate) => candidate.id === id);
+	const entry = catalog.find((candidate) => candidate.id === id);
 	if (!entry || entry.hidden)
-		throw new Error(buildInfoNotFoundMessage(id, loadedRegistry.catalog));
+		throw new Error(buildInfoNotFoundMessage(id, catalog));
 
 	if (values.json === true) {
-		console.log(
-			JSON.stringify(
-				buildInfoEnvelope(entry, loadedRegistry.descriptors),
-				null,
-				"\t",
-			),
-		);
-
+		console.log(JSON.stringify(buildInfoEnvelope(entry), null, "\t"));
 		return;
 	}
 
-	log.message(buildInfoOutput(entry, loadedRegistry.descriptors));
+	log.message(buildInfoOutput(entry));
 }

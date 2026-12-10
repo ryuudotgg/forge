@@ -12,7 +12,6 @@ import { runCliEffectValue } from "../runtime";
 import {
 	applyInstalledPlan,
 	loadManagedProject,
-	loadProjectRegistry,
 	type ManagedProject,
 } from "./lifecycle";
 import { resolutionArguments } from "./resolution";
@@ -49,7 +48,6 @@ export interface UpdateCommandService {
 	readonly applyInstalledPlan: typeof applyInstalledPlan;
 	readonly intro: typeof intro;
 	readonly loadManagedProject: typeof loadManagedProject;
-	readonly loadProjectRegistry: typeof loadProjectRegistry;
 	readonly logInfo: typeof log.info;
 	readonly logWarn: typeof log.warn;
 	readonly logError: typeof log.error;
@@ -72,7 +70,6 @@ export class UpdateCommand extends Context.Service<
 			applyInstalledPlan,
 			intro,
 			loadManagedProject,
-			loadProjectRegistry,
 			logInfo: log.info,
 			logWarn: log.warn,
 			logError: log.error,
@@ -156,13 +153,6 @@ export function runUpdateEffect(
 						}),
 					);
 
-		const loadedRegistry = yield* Effect.promise(() =>
-			command.loadProjectRegistry(
-				project.projectRoot,
-				project.manifest.registries ?? [],
-			),
-		);
-
 		if (renames.length === 0)
 			yield* Effect.promise(() =>
 				command.applyInstalledPlan(
@@ -170,7 +160,6 @@ export function runUpdateEffect(
 					project.config,
 					project.manifest.installs,
 					undefined,
-					project.manifest.registries,
 					...resolution,
 				),
 			);
@@ -181,7 +170,6 @@ export function runUpdateEffect(
 					project.config,
 					project.manifest.installs,
 					undefined,
-					project.manifest.registries,
 					resolution[0] ?? {},
 					{
 						modules: project.modules,
@@ -234,17 +222,6 @@ export function runUpdateEffect(
 				command.logWarn(
 					`We skipped the ${app.name} web app because its folder is missing. Run forge remove ${app.name} to drop it from your config.`,
 				);
-
-		for (const descriptor of loadedRegistry.descriptors) {
-			const previous = project.manifest.registryDescriptors?.find(
-				(entry) => entry.id === descriptor.id,
-			);
-
-			if (previous !== undefined && previous.version !== descriptor.version)
-				command.logInfo(
-					`${descriptor.id} ${previous.version} -> ${descriptor.version}.`,
-				);
-		}
 	});
 }
 

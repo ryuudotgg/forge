@@ -188,16 +188,23 @@ describe("json", () => {
 		},
 		{
 			expected: [
-				'registries.0: Expected a string matching the pattern ^@[^/\\s]+\\/[^/\\s]+$, actual "notscoped"',
-				'registries: Expected undefined, actual ["notscoped"]',
+				'ids.0: Expected a string matching the pattern ^@[^/\\s]+\\/[^/\\s]+$, actual "notscoped"',
+				'ids: Expected undefined, actual ["notscoped"]',
 			],
-			input: {
-				modules: {},
-				registries: ["notscoped"],
-				schemaVersion: 1,
-			},
-			name: "checked registry patterns",
-			schema: ManifestSchema,
+			input: { ids: ["notscoped"] },
+			name: "checked string patterns",
+			schema: Schema.Struct({
+				ids: Schema.optional(
+					Schema.Array(
+						Schema.String.check(
+							Schema.isPattern(/^@[^/\s]+\/[^/\s]+$/, {
+								expected:
+									"a string matching the pattern ^@[^/\\s]+\\/[^/\\s]+$",
+							}),
+						),
+					),
+				),
+			}),
 		},
 		{
 			expected: ["Expected Struct (Encoded side), actual []"],

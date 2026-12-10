@@ -13,7 +13,6 @@ import {
 	type InstalledPlanningSeed,
 	type InstallRecord,
 	isPackageManager,
-	LONG_RUNNING_TIMEOUT_MS,
 	type Manifest,
 	type PackageManager,
 	Planner,
@@ -23,16 +22,13 @@ import {
 	type StarterRelease,
 	State,
 	StateError,
-	Subprocess,
 } from "@ryuugg/core";
 import {
 	backends,
 	type ForgeConfig,
-	importRegistryPackage,
 	loadDefinitionRegistry,
 	probeWorkspaceCommandVersions,
 	projectRuntimes,
-	RegistryLoadError,
 } from "@ryuugg/generators";
 import { Effect, Exit, FileSystem, Result, Schema } from "effect";
 import {
@@ -53,14 +49,6 @@ import {
 	promptForConflictResolutions,
 } from "./interactive-resolution";
 import { pendingWebAppRenameIssue } from "./web-app-renames";
-
-const ProjectPackageJsonSchema = Schema.fromJsonString(
-	Schema.Struct({
-		devDependencies: Schema.optional(
-			Schema.Record(Schema.String, Schema.Unknown),
-		),
-	}),
-);
 
 const DependencySectionsSchema = Schema.fromJsonString(
 	Schema.Struct({
@@ -154,6 +142,7 @@ function reportLifecycleFailure(
 		failure instanceof StateError &&
 		(failure.reason === "schema-version-unknown" ||
 			failure.reason === "cli-version-older" ||
+			failure.reason === "registries-unsupported" ||
 			failure.reason === "lockfile-missing")
 	) {
 		log.error(failure.message);
@@ -336,120 +325,31 @@ function refusePendingWebAppRenames(project: ManagedProject): void {
 	process.exit(1);
 }
 
-export async function hasProjectDevDependency(
-	projectRoot: string,
-	packageId: string,
-) {
-	return runLifecycleEffect(
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const raw = yield* fs.readFileString(`${projectRoot}/package.json`);
-			const packageJson = yield* Schema.decodeEffect(ProjectPackageJsonSchema)(
-				raw,
-			);
-
-			return (
-				packageJson.devDependencies !== undefined &&
-				Object.hasOwn(packageJson.devDependencies, packageId)
-			);
-		}),
-		"We couldn't read this project's package.json.",
-	);
-}
-
-export async function runPackageManagerOperation(
-	projectRoot: string,
-	operation: {
-		readonly args: ReadonlyArray<string>;
-		readonly command: string;
-	},
-) {
-	const exit = await runCliEffect(
-		Subprocess.run({
-			command: operation.command,
-			args: operation.args,
-			cwd: projectRoot,
-			timeoutMs: LONG_RUNNING_TIMEOUT_MS,
-			outputMode: "pipe",
-		}),
-	);
-
-	return Exit.isSuccess(exit);
-}
-
-async function loadProjectRegistryData(
-	projectRoot: string,
-	registryIds: ReadonlyArray<string>,
-) {
-	return registryIds.length === 0
-		? loadDefinitionRegistry()
-		: await loadDefinitionRegistry({
-				importRegistry: importRegistryPackage,
-				projectRoot,
-				registries: registryIds,
-			});
-}
-
-export async function loadProjectRegistry(
-	projectRoot: string,
-	registryIds: ReadonlyArray<string>,
-) {
-	try {
-		return await loadProjectRegistryData(projectRoot, registryIds);
-	} catch (error) {
-		if (error instanceof RegistryLoadError) {
-			log.error(error.message);
-			process.exit(1);
-		}
-
-		throw error;
-	}
-}
-
-function discoveryWarning(action: string, error: unknown) {
-	const detail = error instanceof Error ? error.message : String(error);
-	return `We couldn't ${action} (${detail}), so we're showing the first-party catalog.`;
-}
-
-export async function loadDiscoveryRegistry(projectRoot: string) {
+export async function guardDiscovery(projectRoot: string) {
 	const absoluteProjectRoot = resolve(projectRoot);
-	const manifestResult = await runCliEffectValue(
+	const state = await runCliEffectValue(
 		refuseUnknownLockfile(absoluteProjectRoot).pipe(
 			Effect.andThen(State.readManifest(absoluteProjectRoot)),
-			Effect.catchTag("StateError", (error) =>
-				error.reason === "manifest-missing" ? Effect.void : Effect.fail(error),
-			),
 			Effect.result,
 		),
 	);
 
-	if (Result.isFailure(manifestResult)) {
-		if (manifestResult.failure.reason === "schema-version-unknown")
-			return reportLifecycleFailure(manifestResult.failure, "");
+	if (Result.isSuccess(state)) return;
 
-		log.warn(
-			discoveryWarning(
-				"read this project's Forge metadata",
-				manifestResult.failure,
-			),
-			{ output: process.stderr },
-		);
-
-		return loadDefinitionRegistry();
+	const { failure } = state;
+	if (failure.reason === "manifest-missing") return;
+	if (failure.reason === "schema-version-unknown") {
+		log.error(failure.message);
+		process.exit(1);
 	}
 
-	const registryIds = manifestResult.success?.registries ?? [];
-	if (registryIds.length === 0) return loadDefinitionRegistry();
-
-	try {
-		return await loadProjectRegistryData(absoluteProjectRoot, registryIds);
-	} catch (error) {
-		log.warn(discoveryWarning("load this project's registries", error), {
-			output: process.stderr,
-		});
-
-		return loadDefinitionRegistry();
-	}
+	log.warn(
+		failure.reason === "registries-unsupported" ||
+			failure.reason === "cli-version-older"
+			? failure.message
+			: `We couldn't read this project's Forge metadata (${failure.message}), so we're showing the first-party catalog.`,
+		{ output: process.stderr },
+	);
 }
 
 async function planInstalledProject(
@@ -457,13 +357,9 @@ async function planInstalledProject(
 	config: Manifest["config"],
 	installs: ReadonlyArray<InstallRecord>,
 	providedCommandVersions?: Readonly<Record<string, string>>,
-	registryIds?: ReadonlyArray<string>,
 	seed?: InstalledPlanningSeed,
 ) {
-	const loadedRegistry = await loadProjectRegistry(
-		projectRoot,
-		registryIds ?? [],
-	);
+	const { registry } = loadDefinitionRegistry();
 
 	return runLifecycleEffect(
 		Effect.gen(function* () {
@@ -479,10 +375,8 @@ async function planInstalledProject(
 				projectRoot,
 				config,
 				installs,
-				loadedRegistry.registry,
+				registry,
 				commandVersions,
-				loadedRegistry.descriptors,
-				registryIds,
 				seed,
 			);
 		}),
@@ -494,7 +388,6 @@ export async function generatedRemovalPaths(
 	projectRoot: string,
 	config: Manifest["config"],
 	installs: ReadonlyArray<InstallRecord>,
-	registryIds: Manifest["registries"],
 	modules: ReadonlyArray<DiscoveredModule>,
 	records: Manifest["modules"],
 	roots: ReadonlyArray<string>,
@@ -504,7 +397,6 @@ export async function generatedRemovalPaths(
 		config,
 		installs,
 		undefined,
-		registryIds,
 		{ modules, records },
 	);
 
@@ -525,7 +417,6 @@ export async function applyInstalledPlan(
 	config: Manifest["config"],
 	installs: ReadonlyArray<InstallRecord>,
 	providedCommandVersions?: Readonly<Record<string, string>>,
-	registryIds?: ReadonlyArray<string>,
 	options: ApplyOptions = {},
 	seed?: InstalledPlanningSeed,
 ) {
@@ -546,7 +437,6 @@ export async function applyInstalledPlan(
 		config,
 		installs,
 		providedCommandVersions,
-		registryIds,
 		seed,
 	);
 

@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Cause, Effect, Exit, Layer, Option, Result, Schema } from "effect";
@@ -36,7 +36,6 @@ import {
 	type ProjectPlan,
 	projectTarget,
 	Refusal,
-	type RegistryDescriptor,
 	type RenderBucket,
 	Renderer,
 	State,
@@ -107,19 +106,9 @@ function planInstalledEffect(
 	config: TestConfig,
 	installs: ReadonlyArray<InstallRecord>,
 	registry: DefinitionRegistry<TestConfig>,
-	registryDescriptors?: ReadonlyArray<RegistryDescriptor>,
-	registries?: ReadonlyArray<string>,
 ) {
 	return Effect.flatMap(Planner, (planner) =>
-		planner.planInstalled(
-			directory,
-			config,
-			installs,
-			registry,
-			{},
-			registryDescriptors,
-			registries,
-		),
+		planner.planInstalled(directory, config, installs, registry, {}),
 	).pipe(Effect.provide(coreLayer));
 }
 
@@ -140,8 +129,6 @@ function planInstalledWithSeedEffect(
 			installs,
 			registry,
 			{},
-			undefined,
-			undefined,
 			{ modules, records: manifest.modules, ...seed },
 		);
 	}).pipe(Effect.provide(coreLayer));
@@ -1297,97 +1284,26 @@ describe("planner", () => {
 		]);
 	});
 
-	it("omits empty registry metadata from an installed replan", async () => {
-		await withTempDir("planner-registryless-replan", async (directory) => {
-			await Effect.runPromise(
-				State.writeLockfile(directory, { artifacts: {} }).pipe(
-					Effect.andThen(
-						State.writeManifest(directory, {
-							config: {},
-							installs: [],
-							modules: {},
-						}),
-					),
-					Effect.provide(coreLayer),
-				),
+	it("refuses to plan over a manifest that lists third party registries", async () => {
+		await withTempDir("planner-registries", async (directory) => {
+			await mkdir(join(directory, ".forge"), { recursive: true });
+			await writeFile(
+				join(directory, ".forge/manifest.json"),
+				JSON.stringify({
+					modules: {},
+					registries: ["@acme/forge-registry"],
+					schemaVersion: 1,
+				}),
 			);
 
-			const plan = await Effect.runPromise(
-				planInstalledEffect(directory, {}, [], testRegistry(), []),
+			const error = await Effect.runPromise(
+				Effect.flip(planInstalledEffect(directory, {}, [], testRegistry())),
 			);
 
-			expect(plan.manifest).toEqual({
-				config: {},
-				installs: [],
-				modules: {},
-				schemaVersion: 1,
+			expect(error).toMatchObject({
+				_tag: "StateError",
+				reason: "registries-unsupported",
 			});
-		});
-	});
-
-	it("persists refreshed registry descriptors on installed plans", async () => {
-		await withTempDir("planner-registry-descriptors", async (directory) => {
-			const descriptors: ReadonlyArray<RegistryDescriptor> = [
-				{
-					apiVersion: 1,
-					id: "@acme/forge-sentry",
-					source: "npm",
-					units: [{ id: "@acme/sentry", kind: "addon" }],
-					version: "2.0.0",
-				},
-			];
-
-			await Effect.runPromise(
-				State.writeLockfile(directory, { artifacts: {} }).pipe(
-					Effect.andThen(
-						State.writeManifest(directory, {
-							config: {},
-							installs: [],
-							modules: {},
-							registries: ["@acme/forge-sentry"],
-						}),
-					),
-					Effect.provide(coreLayer),
-				),
-			);
-
-			const plan = await Effect.runPromise(
-				planInstalledEffect(directory, {}, [], testRegistry(), descriptors),
-			);
-
-			expect(plan.manifest.registries).toEqual(["@acme/forge-sentry"]);
-			expect(plan.manifest.registryDescriptors).toEqual(descriptors);
-		});
-	});
-
-	it("persists an explicit registry selection on installed plans", async () => {
-		await withTempDir("planner-registry-selection", async (directory) => {
-			await Effect.runPromise(
-				State.writeLockfile(directory, { artifacts: {} }).pipe(
-					Effect.andThen(
-						State.writeManifest(directory, {
-							config: {},
-							installs: [],
-							modules: {},
-							registries: ["@acme/old-registry"],
-						}),
-					),
-					Effect.provide(coreLayer),
-				),
-			);
-
-			const plan = await Effect.runPromise(
-				planInstalledEffect(
-					directory,
-					{},
-					[],
-					testRegistry(),
-					[],
-					["@acme/new-registry"],
-				),
-			);
-
-			expect(plan.manifest.registries).toEqual(["@acme/new-registry"]);
 		});
 	});
 

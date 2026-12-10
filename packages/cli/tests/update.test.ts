@@ -6,7 +6,6 @@ import { Effect, Layer } from "effect";
 import type {
 	applyInstalledPlan as ApplyInstalledPlan,
 	loadManagedProject as LoadManagedProject,
-	loadProjectRegistry as LoadProjectRegistry,
 } from "../src/commands/lifecycle";
 import { applyInstalledPlan } from "../src/commands/lifecycle";
 import {
@@ -25,26 +24,12 @@ import {
 
 type ApplyInstalledPlanFunction = typeof ApplyInstalledPlan;
 type LoadManagedProjectFunction = typeof LoadManagedProject;
-type LoadProjectRegistryFunction = typeof LoadProjectRegistry;
-
 interface UpdateFixtureOptions {
 	readonly project?: Awaited<ReturnType<LoadManagedProjectFunction>>;
-	readonly registry?: Awaited<ReturnType<LoadProjectRegistryFunction>>;
 }
 
 function updateFixture(options: UpdateFixtureOptions) {
 	const project = options.project ?? managedProject();
-	const registry = options.registry ?? {
-		catalog: [],
-		descriptors: [],
-		registry: {
-			adapters: [],
-			addons: [],
-			frameworks: [],
-			templates: [],
-			recipes: [],
-		},
-	};
 
 	const applyInstalledPlan = vi.fn<ApplyInstalledPlanFunction>(async () => ({
 		released: [],
@@ -57,10 +42,6 @@ function updateFixture(options: UpdateFixtureOptions) {
 	const intro = vi.fn();
 	const loadManagedProject = vi.fn<LoadManagedProjectFunction>(
 		async () => project,
-	);
-
-	const loadProjectRegistry = vi.fn<LoadProjectRegistryFunction>(
-		async () => registry,
 	);
 
 	const logInfo = vi.fn();
@@ -90,7 +71,6 @@ function updateFixture(options: UpdateFixtureOptions) {
 		applyInstalledPlan,
 		intro,
 		loadManagedProject,
-		loadProjectRegistry,
 		logInfo,
 		logWarn,
 		logError,
@@ -105,7 +85,6 @@ function updateFixture(options: UpdateFixtureOptions) {
 		intro,
 		layer: Layer.succeed(UpdateCommand, UpdateCommand.of(service)),
 		loadManagedProject,
-		loadProjectRegistry,
 		logInfo,
 		logWarn,
 		logError,
@@ -286,7 +265,6 @@ it.each<{ readonly config: ForgeConfig; readonly message: string }>([
 		try {
 			await expect(runUpdate({}, fixture.layer)).rejects.toThrow("exit:1");
 			expect(fixture.logError.mock.calls).toEqual([[message]]);
-			expect(fixture.loadProjectRegistry).not.toHaveBeenCalled();
 			expect(fixture.applyInstalledPlan).not.toHaveBeenCalled();
 		} finally {
 			exit.mockRestore();
@@ -321,7 +299,6 @@ it.effect(
 				project.config,
 				project.manifest.installs,
 				undefined,
-				undefined,
 				{},
 				{
 					modules: project.modules,
@@ -342,7 +319,7 @@ it.effect(
 	},
 );
 
-it("refuses rename safety failures before registry loading, reference scanning or apply", async () => {
+it("refuses rename safety failures before reference scanning or apply", async () => {
 	const existing = managedProject({
 		config: { slug: "acme", web: "nextjs", webName: "vault" },
 	});
@@ -368,7 +345,6 @@ it("refuses rename safety failures before registry loading, reference scanning o
 	try {
 		await expect(runUpdate({}, fixture.layer)).rejects.toThrow("exit:1");
 		expect(fixture.logError).toHaveBeenCalledOnce();
-		expect(fixture.loadProjectRegistry).not.toHaveBeenCalled();
 		expect(fixture.scanReferences).not.toHaveBeenCalled();
 		expect(fixture.applyInstalledPlan).not.toHaveBeenCalled();
 	} finally {
@@ -385,7 +361,6 @@ it.each(planningFailures)(
 			.mockReturnValue(loaded);
 
 		const fixture = updateFixture({
-			registry: loaded,
 			project: managedProject({
 				config: { slug: "acme" },
 				modules: [],
@@ -420,7 +395,7 @@ it.each(planningFailures)(
 	},
 );
 
-it("refuses invalid config before registry loading or applying", async () => {
+it("refuses invalid config before applying", async () => {
 	const fixture = updateFixture({
 		project: managedProject({ config: { authMethods: ["email-password"] } }),
 	});
@@ -439,7 +414,6 @@ it("refuses invalid config before registry loading or applying", async () => {
 		]);
 
 		expect(exit).toHaveBeenCalledWith(1);
-		expect(fixture.loadProjectRegistry).not.toHaveBeenCalled();
 		expect(fixture.applyInstalledPlan).not.toHaveBeenCalled();
 	} finally {
 		exit.mockRestore();
@@ -465,7 +439,6 @@ it.effect("re-applies the plan with the manifest installs", () => {
 					targets: [{ kind: "project" }],
 				},
 			],
-			undefined,
 			undefined,
 		);
 
@@ -546,24 +519,6 @@ it.effect("prints the intro before applying the plan", () => {
 	}).pipe(Effect.provide(fixture.layer));
 });
 
-it.effect("forwards opted-in registries", () => {
-	const fixture = updateFixture({
-		project: managedProject({ registries: ["@acme/forge-sentry"] }),
-	});
-
-	return Effect.gen(function* () {
-		yield* runUpdateEffect({});
-
-		expect(fixture.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[],
-			undefined,
-			["@acme/forge-sentry"],
-		);
-	}).pipe(Effect.provide(fixture.layer));
-});
-
 it.effect("forwards the selected conflict resolution policy", () => {
 	const fixture = updateFixture({});
 	return Effect.gen(function* () {
@@ -574,56 +529,7 @@ it.effect("forwards the selected conflict resolution policy", () => {
 			{ slug: "acme", web: "nextjs" },
 			[],
 			undefined,
-			undefined,
 			{ resolutionPolicy: "keep-user" },
-		);
-	}).pipe(Effect.provide(fixture.layer));
-});
-
-it.effect("reports registry package version changes", () => {
-	const fixture = updateFixture({
-		project: managedProject({
-			registries: ["@acme/forge-sentry"],
-			registryDescriptors: [
-				{
-					apiVersion: 1,
-					id: "@acme/forge-sentry",
-					source: "npm",
-					units: [{ id: "@acme/sentry", kind: "addon" }],
-					version: "1.4.2",
-				},
-			],
-		}),
-		registry: {
-			catalog: [],
-			descriptors: [
-				{
-					apiVersion: 1,
-					id: "@acme/forge-sentry",
-					source: "npm",
-					units: [{ id: "@acme/sentry", kind: "addon" }],
-					version: "1.5.0",
-				},
-			],
-			registry: {
-				adapters: [],
-				addons: [],
-				frameworks: [],
-				templates: [],
-				recipes: [],
-			},
-		},
-	});
-
-	return Effect.gen(function* () {
-		yield* runUpdateEffect({});
-
-		expect(fixture.loadProjectRegistry).toHaveBeenCalledWith(".", [
-			"@acme/forge-sentry",
-		]);
-
-		expect(fixture.logInfo).toHaveBeenCalledWith(
-			"@acme/forge-sentry 1.4.2 -> 1.5.0.",
 		);
 	}).pipe(Effect.provide(fixture.layer));
 });

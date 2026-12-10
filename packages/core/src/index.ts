@@ -85,7 +85,6 @@ export type {
 } from "./authoring";
 export {
 	addonDeclaresFramework,
-	authoringApiVersion,
 	defineAdapter,
 	defineAddon,
 	defineFramework,
@@ -163,13 +162,10 @@ export {
 	dependencyFormatFor,
 	Environment,
 	isPackageManager,
-	packageManagerAddDevCommand,
 	packageManagerCommand,
 	packageManagerExecCommand,
 	packageManagerInstallCommand,
-	packageManagerRemoveCommand,
 	packageManagers,
-	packageManagerViewCommand,
 	runtimeCommand,
 	runtimes,
 } from "./environment";
@@ -192,6 +188,7 @@ export {
 	StateError,
 	StateErrors,
 	SubprocessError,
+	THIRD_PARTY_REGISTRIES_MESSAGE,
 } from "./errors";
 export type { FormatJsonOptions } from "./format/json";
 export { formatJson } from "./format/json";
@@ -268,8 +265,6 @@ export type {
 	LockfileArtifactKind,
 	Manifest,
 	ModuleRecord,
-	RegistryDescriptor,
-	RegistryUnit,
 	StateBundle,
 	SurfaceMergeKind,
 } from "./state";
@@ -279,7 +274,6 @@ export {
 	defaultManifest,
 	LockfileSchema,
 	ManifestSchema,
-	RegistryDescriptorSchema,
 	State,
 	SURFACE_MERGE_SEMANTICS_VERSION,
 } from "./state";

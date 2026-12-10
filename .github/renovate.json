@@ -29,12 +29,6 @@
 		{
 			"customType": "regex",
 			"datasourceTemplate": "npm",
-			"managerFilePatterns": ["/^contributing/PUBLISHING\\.md$/"],
-			"matchStrings": ["\"(?<depName>effect)\": \"(?<currentValue>[^\"]+)\""]
-		},
-		{
-			"customType": "regex",
-			"datasourceTemplate": "npm",
 			"managerFilePatterns": ["/^packages/generators/src/versions\\.ts$/"],
 			"matchStrings": [
 				"name: \"(?<depName>[^\"]+)\",\\s+version: \"(?<currentValue>[^\"]+)\""
