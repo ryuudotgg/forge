@@ -4,15 +4,7 @@ import { Schema } from "effect";
 import { cancel } from "../../utils/cancel";
 import { defineStep, SKIP, type Skip } from "../types";
 
-const catalogOptions = [...catalogChoices.ids, "none"] as const;
-
-type ValidCatalogs = Exclude<(typeof catalogOptions)[number], "none">;
-
-const filteredOptions = catalogOptions.filter(
-	(c): c is ValidCatalogs => c !== "none",
-);
-
-export const catalogsSchema = Schema.Literals(filteredOptions);
+export const catalogsSchema = Schema.Literals(catalogChoices.ids);
 
 type Catalogs = typeof catalogsSchema.Type;
 
@@ -41,10 +33,10 @@ export default defineStep<Catalogs>({
 				{
 					label: catalogChoices.label("scoped"),
 					value: "scoped" as const,
-					hint: "grouped catalogs (catalog:dev, catalog:lint, ...)",
+					hint: "one catalog per group (catalog:framework, catalog:tooling, ...)",
 				},
 				{
-					label: "None",
+					label: catalogChoices.label("none"),
 					value: "none" as const,
 					hint: "no catalogs, inline version strings",
 				},
@@ -52,7 +44,6 @@ export default defineStep<Catalogs>({
 		});
 
 		if (isCancel(catalogs)) cancel();
-		if (catalogs === "none") return SKIP;
 
 		return catalogs;
 	},

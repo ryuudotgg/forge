@@ -53,7 +53,7 @@ describe("printHelp", () => {
 				"        --path <value>                 Where you want the project to be created.",
 				"        --runtime <value>              Node.js · Bun (soon) · Deno (soon)",
 				"        --package-manager <value>      pnpm · npm · Yarn · Bun",
-				"        --catalogs <value>             Flat · Scoped",
+				"        --catalogs <value>             Flat · Scoped · None",
 				"        --linter <value>               Biome · Oxc · ESLint + Prettier (soon)",
 				"        --web <value>                  Repeat per app: framework, name=framework, or name=framework+client.",
 				"                                       Next.js · React Router · TanStack Router · TanStack Start",

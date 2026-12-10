@@ -12,24 +12,38 @@ export interface Dependency {
 	readonly catalog?: string;
 }
 
+export const catalogModes = ["flat", "scoped", "none"] as const;
+
+export type CatalogMode = (typeof catalogModes)[number];
+
+export function isCatalogMode(value: unknown): value is CatalogMode {
+	return catalogModes.some((mode) => mode === value);
+}
+
 export interface DependencyFormat {
-	readonly useCatalog: boolean;
+	readonly catalogs: CatalogMode;
 	readonly useWorkspaceProtocol: boolean;
 }
 
 export const defaultDependencyFormat: DependencyFormat = {
-	useCatalog: true,
+	catalogs: "flat",
 	useWorkspaceProtocol: true,
 };
+
+export function catalogNameFor(
+	dependency: Dependency,
+	mode: CatalogMode,
+): string | undefined {
+	if (mode === "none" || dependency.catalog === undefined) return undefined;
+	return mode === "flat" ? "" : dependency.catalog;
+}
 
 export function dependencyValue(
 	dependency: Dependency,
 	format: DependencyFormat,
 ): string {
-	if (format.useCatalog && dependency.catalog !== undefined)
-		return dependency.catalog === ""
-			? "catalog:"
-			: `catalog:${dependency.catalog}`;
+	const catalog = catalogNameFor(dependency, format.catalogs);
+	if (catalog !== undefined) return `catalog:${catalog}`;
 
 	if (
 		!format.useWorkspaceProtocol &&

@@ -1,4 +1,9 @@
-import type { AddonDefinition, PackageManager, Runtime } from "@ryuugg/core";
+import type {
+	AddonDefinition,
+	CatalogMode,
+	PackageManager,
+	Runtime,
+} from "@ryuugg/core";
 import type { WebAppConfig } from "./web-apps";
 
 export function defineChoices<const T extends Record<string, string>>(
@@ -200,7 +205,8 @@ export type Linter = keyof typeof linters.definitions;
 export const catalogs = defineChoices({
 	flat: "Flat",
 	scoped: "Scoped",
-} as const);
+	none: "None",
+} as const satisfies Record<CatalogMode, string>);
 
 export type Catalogs = keyof typeof catalogs.definitions;
 

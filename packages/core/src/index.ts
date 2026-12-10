@@ -30,6 +30,7 @@ export type {
 	AddonSwitching,
 	AppCompatibility,
 	CapabilityId,
+	CatalogFileContribution,
 	Compatibility,
 	Contribution,
 	DefinitionRegistry,
@@ -82,9 +83,11 @@ export type {
 	ToggleInlineMarker,
 	ToggleLineMarker,
 	VariantAssetDefinition,
+	WorkspaceJsonContribution,
 } from "./authoring";
 export {
 	addonDeclaresFramework,
+	catalogFile,
 	defineAdapter,
 	defineAddon,
 	defineFramework,
@@ -126,7 +129,9 @@ export {
 	validateAddonAgainstSelection,
 	validateTemplateRecipes,
 	variantAsset,
+	workspaceJson,
 } from "./authoring";
+export type { WorkspaceCatalogEntry, WorkspaceDependencies } from "./catalog";
 export { CliVersion, compareCliVersions } from "./cli-version";
 export { CommandProbe, readPersistedCommandVersions } from "./command";
 export type {
@@ -228,6 +233,7 @@ export {
 } from "./merge/lines";
 export { threeWayMergeYaml } from "./merge/yaml";
 export type {
+	CatalogMode,
 	Dependency,
 	DependencyFormat,
 	FilePath,

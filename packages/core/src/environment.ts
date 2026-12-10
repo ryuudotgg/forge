@@ -1,7 +1,11 @@
 import { join } from "node:path";
 import { Context, Effect, FileSystem, Layer, Option } from "effect";
 import { CommandProbe } from "./command";
-import { type DependencyFormat, defaultDependencyFormat } from "./operations";
+import {
+	type DependencyFormat,
+	defaultDependencyFormat,
+	isCatalogMode,
+} from "./operations";
 
 export const runtimes = {
 	node: { displayName: "Node.js", minimumMajor: 22 },
@@ -74,12 +78,17 @@ export function isPackageManager(value: unknown): value is PackageManager {
 	return Object.values(packageManagers).some((pm) => pm.displayName === value);
 }
 
-export function dependencyFormatFor(packageManager: unknown): DependencyFormat {
-	if (!isPackageManager(packageManager)) return defaultDependencyFormat;
+export function dependencyFormatFor(config: {
+	readonly packageManager?: unknown;
+	readonly catalogs?: unknown;
+}): DependencyFormat {
+	const catalogs = isCatalogMode(config.catalogs) ? config.catalogs : "flat";
+	if (!isPackageManager(config.packageManager))
+		return { ...defaultDependencyFormat, catalogs };
 
-	const id = pmCommandMap[packageManager];
+	const id = pmCommandMap[config.packageManager];
 	return {
-		useCatalog: id === "pnpm",
+		catalogs: id === "pnpm" ? catalogs : "none",
 		useWorkspaceProtocol: id !== "npm",
 	};
 }

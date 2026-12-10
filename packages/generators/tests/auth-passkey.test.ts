@@ -119,7 +119,7 @@ describe("passkey selection", () => {
 			{
 				name: "@better-auth/passkey",
 				version: versions.betterAuthPasskey.version,
-				catalog: "",
+				catalog: "framework",
 			},
 		]);
 	});
@@ -166,7 +166,9 @@ describe("passkey selection", () => {
 						"better-auth":
 							catalogs === "npm"
 								? catalogRef("betterAuth", config).version
-								: "catalog:",
+								: catalogs === "scoped"
+									? "catalog:framework"
+									: "catalog:",
 					},
 				});
 			}
@@ -343,7 +345,7 @@ describe("passkey generation", () => {
 			expect(options).toContain("satisfies PasskeyOptions");
 			expect(options).toContain("return passkey(options)");
 			expect(writeContent(plan, "packages/auth/package.json")).toContain(
-				'"@better-auth/passkey": "catalog:"',
+				'"@better-auth/passkey": "catalog:framework"',
 			);
 
 			expect(writeContent(plan, "pnpm-workspace.yaml")).toContain(

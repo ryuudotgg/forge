@@ -357,6 +357,11 @@ describe("create command", () => {
 			message: "pnpm Catalogs need pnpm.",
 		},
 		{
+			config: { catalogs: "none", packageManager: "Bun" },
+			flags: { catalogs: "none", "package-manager": "Bun" },
+			message: "pnpm Catalogs need pnpm.",
+		},
+		{
 			config: { desktop: "electron" },
 			flags: { desktop: "electron" },
 			message: "We don't support Desktop yet.",
@@ -488,6 +493,25 @@ describe("create command", () => {
 					orm,
 					databaseProvider,
 				});
+
+			expect(promptMocks.logError).not.toHaveBeenCalled();
+		});
+	});
+
+	it("accepts none as a catalog mode from a config file and a flag", async () => {
+		await withTempDir("create-catalogs-none", async (directory) => {
+			const configPath = join(directory, "forge.config.json");
+			await writeFile(
+				configPath,
+				JSON.stringify({ catalogs: "none", packageManager: "pnpm" }),
+			);
+
+			await runCreate({ config: configPath });
+			await runCreate({ catalogs: "None", "package-manager": "pnpm" });
+
+			expect(orchestratorMocks.orchestrate).toHaveBeenCalledTimes(2);
+			for (const [, invocation] of orchestratorMocks.orchestrate.mock.calls)
+				expect(invocation.initialConfig).toMatchObject({ catalogs: "none" });
 
 			expect(promptMocks.logError).not.toHaveBeenCalled();
 		});

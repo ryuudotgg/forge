@@ -1,6 +1,7 @@
 import type { PackageManager } from "@ryuugg/core";
 import { describe, expect, it, vi } from "vitest";
-import { catalogEntries, catalogRef, versions } from "../src/versions";
+import { catalogRef, versions } from "../src/versions";
+import { readPnpmCatalog } from "../src/workspace/pnpm-workspace-file";
 import { plannedProject } from "./planner-harness";
 
 const sdkModules = vi.hoisted(() => ({
@@ -34,30 +35,49 @@ vi.mock(import("expo/bundledNativeModules.json"), async (importOriginal) => {
 });
 
 describe("SDK catalog updates", () => {
-	it("uses every updated Expo version in the mobile catalog", () => {
-		const entries = catalogEntries({ mobile: "expo" }).flatMap(
-			(group) => group.entries,
+	it("uses every updated Expo version in the mobile catalog", async () => {
+		const plan = await plannedProject({
+			mobile: "expo",
+			platforms: ["mobile"],
+		});
+
+		const yaml = plan.writes.find(
+			(write) => write.path === "pnpm-workspace.yaml",
+		)?.content;
+
+		const mobile = plan.writes.find(
+			(write) => write.path === "apps/mobile/package.json",
+		)?.content;
+
+		if (yaml === undefined || mobile === undefined)
+			throw new Error("Missing Expo Workspace: apps/mobile");
+
+		const catalog = new Map(
+			readPnpmCatalog(yaml).map((entry) => [entry.name, entry.version]),
 		);
 
-		const catalog = Object.fromEntries(
-			entries.map(({ name, version }) => [name, version]),
+		const manifest: { dependencies: Record<string, string> } =
+			JSON.parse(mobile);
+
+		const declared = Object.keys(manifest.dependencies);
+		const updated = Object.entries({ expo: "58.0.0", ...sdkModules }).filter(
+			([name]) => declared.includes(name),
 		);
 
-		expect(catalog).toMatchObject({ expo: "58.0.0", ...sdkModules });
-
-		for (const { name, version } of entries)
-			expect(version, name).toMatch(/\S/);
+		expect(updated.map(([name]) => name)).toContain("expo");
+		for (const [name, version] of updated)
+			expect(catalog.get(name), name).toBe(version);
 	});
 
 	it("preserves independently updated React versions for web-only projects", () => {
-		const catalog = Object.fromEntries(
-			catalogEntries({ web: "nextjs" }).flatMap((group) =>
-				group.entries.map(({ name, version }) => [name, version]),
-			),
+		expect(catalogRef("react", { web: "nextjs" }).version).toBe(
+			versions.react.version,
 		);
 
-		expect(catalog.react).toBe(versions.react.version);
-		expect(catalog["react-dom"]).toBe(versions.reactDom.version);
+		expect(catalogRef("reactDom", { web: "nextjs" }).version).toBe(
+			versions.reactDom.version,
+		);
+
 		expect(catalogRef("react").version).toBe(versions.react.version);
 		expect(catalogRef("reactDom").version).toBe(versions.reactDom.version);
 	});

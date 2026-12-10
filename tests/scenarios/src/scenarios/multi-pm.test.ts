@@ -130,14 +130,7 @@ const prismaCells: ReadonlyArray<PrismaCell> = [
 		pm: "Bun",
 		postinstall:
 			"node -e \"try{require.resolve('prisma/package.json',{paths:['packages/db']});process.exit(1)}catch{}\" || bun --filter @acme/db generate",
-		trustedDependencies: [
-			"@prisma/engines",
-			"esbuild",
-			"lefthook",
-			"msw",
-			"prisma",
-			"sharp",
-		],
+		trustedDependencies: ["@prisma/engines", "lefthook", "prisma"],
 	},
 ];
 
@@ -321,12 +314,7 @@ describe("multi-pm", () => {
 			);
 
 			expect(root.workspaces).toEqual(["apps/*", "packages/*", "tooling/*"]);
-			expect(root.trustedDependencies).toEqual([
-				"esbuild",
-				"lefthook",
-				"msw",
-				"sharp",
-			]);
+			expect(root.trustedDependencies).toEqual(["esbuild", "lefthook"]);
 
 			expect(
 				await pathExists(join(workspace.projectRoot, "pnpm-workspace.yaml")),

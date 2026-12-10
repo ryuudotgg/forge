@@ -1,0 +1,131 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "tooling/*"
+
+catalog:
+  # Framework
+  "@better-auth/expo": ^1.7.0
+  "@better-auth/passkey": 1.7.14
+  "@fastify/cors": 11.3.1
+  "@hono/node-server": 2.1.5
+  "@hono/trpc-server": 0.4.2
+  "@orpc/client": 1.16.1
+  "@orpc/server": 1.16.1
+  "@orpc/tanstack-query": 1.16.1
+  "@polar-sh/better-auth": ^2.0.1
+  "@polar-sh/sdk": ^1.0.2
+  "@react-router/node": 8.5.1
+  "@tanstack/react-router": 1.170.46
+  "@tanstack/react-start": 1.169.4
+  "@trpc/client": ^11.28.6
+  "@trpc/react-query": ^11.28.6
+  "@trpc/server": ^11.28.6
+  better-auth: 1.7.14
+  cors: 2.8.6
+  expo: 58.0.21
+  expo-constants: ~58.0.14
+  expo-linking: ~58.0.15
+  expo-router: ~58.0.28
+  expo-secure-store: ~58.0.2
+  express: 5.3.0
+  fastify: 5.12.7
+  hono: 4.13.14
+  isbot: 5.2.2
+  next: 16.4.3
+  next-themes: ^0.4.6
+  react: ^19.2.5
+  react-dom: ^19.2.5
+  react-native: 0.88.1
+  react-native-reanimated: 4.7.1
+  react-native-safe-area-context: ~5.10.1
+  react-native-screens: ~4.30.0
+  react-native-worklets: 0.13.0
+  react-router: 8.5.1
+  server-only: ^0.0.1
+  srvx: 1.0.8
+
+  # UI
+  "@base-ui/react": ^1.5.0
+  "@tanstack/react-query": ^5.90.5
+  input-otp: ^1.4.2
+  shadcn: ^4.2.0
+  sonner: ^2.0.7
+  tw-animate-css: ^1.4.0
+
+  # Styling
+  "@tailwindcss/postcss": ^4.2.2
+  "@tailwindcss/vite": ^4.1.18
+  nativewind: 5.0.0-rc.0
+  react-native-css: 3.1.0-rc.0
+  tailwindcss: ^4.2.2
+
+  # Validation & Env
+  "@t3-oss/env-core": ^0.13.11
+  "@t3-oss/env-nextjs": ^0.13.11
+  zod: ^4.3.6
+
+  # Database
+  "@libsql/client": ^0.18.0
+  "@neondatabase/serverless": ^1.0.2
+  "@planetscale/database": ^2.0.0
+  "@prisma/adapter-better-sqlite3": ^7.8.0
+  "@prisma/adapter-libsql": ^7.8.0
+  "@prisma/adapter-mariadb": ^7.8.0
+  "@prisma/adapter-neon": ^7.8.0
+  "@prisma/adapter-pg": ^7.8.0
+  "@prisma/adapter-planetscale": ^7.8.0
+  "@prisma/client": ^7.8.0
+  drizzle-kit: 1.0.0-rc.5-ab785fc
+  drizzle-orm: 1.0.0-rc.5-ab785fc
+  drizzle-zod: ^1.0.0-beta.12
+  mysql2: ^3.22.5
+  pg: ^8.21.0
+  postgres: ^4.0.0
+  prisma: ^7.8.0
+
+  # Utilities
+  "@react-email/ui": 6.11.6
+  class-variance-authority: ^0.7.1
+  cn: ^0.5.0
+  dotenv-cli: ^11.0.0
+  nanoid: ^6.0.0
+  nodemailer: ^10.0.13
+  postmark: ^5.1.0
+  react-email: 6.11.6
+  resend: ^6.32.0
+  superjson: ^2.2.5
+
+  # Tooling
+  "@commitlint/cli": ^21.0.2
+  "@commitlint/config-conventional": ^21.0.2
+  "@commitlint/types": ^21.0.1
+  "@react-router/dev": 8.5.1
+  "@tanstack/router-cli": 1.167.46
+  "@tanstack/router-plugin": 1.168.48
+  "@vitejs/plugin-react": 6.1.2
+  lefthook: ^2.1.9
+  oxfmt: 0.75.0
+  oxlint: 1.90.0
+  sherif: ^1.11.1
+  tsdown: ^0.23.0
+  tsx: ^4.23.12
+  turbo: ^2.9.18
+  typescript: 7.0.2
+  vite: 8.3.5
+  vitest: ^5.0.0
+
+  # Types
+  "@types/better-sqlite3": ^9.0.0
+  "@types/cors": ^2.8.19
+  "@types/express": ^5.0.6
+  "@types/node": ^26.0.0
+  "@types/pg": ^8.20.0
+  "@types/react": ^19.2.14
+  "@types/react-dom": ^19.2.3
+
+allowBuilds:
+  esbuild: true
+  lefthook: true
+  msw: true
+  sharp: true

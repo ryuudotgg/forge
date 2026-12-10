@@ -1,27 +1,39 @@
 import expoNativeModules from "expo/bundledNativeModules.json";
 import expoPackage from "expo/package.json";
 import { authUsesPasskey } from "./auth/methods";
-import type { ForgeConfig, Linter, RpcProvider } from "./config";
+import type { ForgeConfig } from "./config";
 
-export type CatalogGroup =
-	| "Framework"
-	| "UI"
-	| "Styling"
-	| "Validation & Env"
-	| "Database"
-	| "Utilities"
-	| "Tooling"
-	| "Types";
+export const catalogGroups = [
+	"Framework",
+	"UI",
+	"Styling",
+	"Validation & Env",
+	"Database",
+	"Utilities",
+	"Tooling",
+	"Types",
+] as const;
+
+export type CatalogGroup = (typeof catalogGroups)[number];
 
 export interface CatalogEntry {
-	readonly rpc?: RpcProvider;
-	readonly linter?: Linter;
 	readonly name: string;
 	readonly version: string;
 	readonly group: CatalogGroup;
-	readonly authMethod?: "passkey";
 	readonly hostDependency?: true;
+	readonly builds?: ReadonlyArray<string>;
 }
+
+export const catalogNames = {
+	Framework: "framework",
+	UI: "ui",
+	Styling: "styling",
+	"Validation & Env": "validation",
+	Database: "database",
+	Utilities: "utilities",
+	Tooling: "tooling",
+	Types: "types",
+} as const satisfies Record<CatalogGroup, string>;
 
 const nodeMajor = Number(process.versions.node.split(".")[0]);
 
@@ -30,15 +42,13 @@ export const versions = {
 		name: "@biomejs/biome",
 		version: "2.6.4",
 		group: "Tooling",
-		linter: "biome",
 	},
 	oxlint: {
 		name: "oxlint",
 		version: "1.90.0",
 		group: "Tooling",
-		linter: "oxc",
 	},
-	oxfmt: { name: "oxfmt", version: "0.75.0", group: "Tooling", linter: "oxc" },
+	oxfmt: { name: "oxfmt", version: "0.75.0", group: "Tooling" },
 	commitlintCli: {
 		name: "@commitlint/cli",
 		version: "^21.0.2",
@@ -54,13 +64,28 @@ export const versions = {
 		version: "^21.0.1",
 		group: "Tooling",
 	},
-	lefthook: { name: "lefthook", version: "^2.1.9", group: "Tooling" },
+	lefthook: {
+		name: "lefthook",
+		version: "^2.1.9",
+		group: "Tooling",
+		builds: ["lefthook"],
+	},
 	sherif: { name: "sherif", version: "^1.11.1", group: "Tooling" },
 	turbo: { name: "turbo", version: "^2.9.18", group: "Tooling" },
 	typescript: { name: "typescript", version: "7.0.2", group: "Tooling" },
-	vitest: { name: "vitest", version: "^5.0.0", group: "Tooling" },
+	vitest: {
+		name: "vitest",
+		version: "^5.0.0",
+		group: "Tooling",
+		builds: ["esbuild"],
+	},
 	tsdown: { name: "tsdown", version: "^0.23.0", group: "Tooling" },
-	tsx: { name: "tsx", version: "^4.23.12", group: "Tooling" },
+	tsx: {
+		name: "tsx",
+		version: "^4.23.12",
+		group: "Tooling",
+		builds: ["esbuild"],
+	},
 
 	betterAuthExpo: {
 		name: "@better-auth/expo",
@@ -168,7 +193,12 @@ export const versions = {
 		group: "Tooling",
 	},
 
-	vite: { name: "vite", version: "8.3.5", group: "Tooling" },
+	vite: {
+		name: "vite",
+		version: "8.3.5",
+		group: "Tooling",
+		builds: ["esbuild"],
+	},
 	viteReact: {
 		name: "@vitejs/plugin-react",
 		version: "6.1.2",
@@ -215,19 +245,16 @@ export const versions = {
 	orpcClient: {
 		name: "@orpc/client",
 		version: "1.16.1",
-		rpc: "orpc",
 		group: "Framework",
 	},
 	orpcServer: {
 		name: "@orpc/server",
 		version: "1.16.1",
-		rpc: "orpc",
 		group: "Framework",
 	},
 	orpcTanstackQuery: {
 		name: "@orpc/tanstack-query",
 		version: "1.16.1",
-		rpc: "orpc",
 		group: "Framework",
 	},
 	trpcServer: { name: "@trpc/server", version: "^11.28.6", group: "Framework" },
@@ -254,6 +281,7 @@ export const versions = {
 		name: "drizzle-kit",
 		version: "1.0.0-rc.5-ab785fc",
 		group: "Database",
+		builds: ["esbuild"],
 	},
 	drizzleZod: {
 		name: "drizzle-zod",
@@ -285,6 +313,7 @@ export const versions = {
 		name: "prisma",
 		version: "^7.8.0",
 		group: "Database",
+		builds: ["@prisma/engines", "prisma"],
 	},
 	prismaClient: {
 		name: "@prisma/client",
@@ -322,6 +351,7 @@ export const versions = {
 		version: "^7.8.0",
 		group: "Database",
 		hostDependency: true,
+		builds: ["better-sqlite3"],
 	},
 	pg: {
 		name: "pg",
@@ -356,11 +386,17 @@ export const versions = {
 	resend: { name: "resend", version: "^6.32.0", group: "Utilities" },
 	postmark: { name: "postmark", version: "^5.1.0", group: "Utilities" },
 	nodemailer: { name: "nodemailer", version: "^10.0.13", group: "Utilities" },
-	reactEmail: { name: "react-email", version: "6.11.6", group: "Utilities" },
+	reactEmail: {
+		name: "react-email",
+		version: "6.11.6",
+		group: "Utilities",
+		builds: ["esbuild"],
+	},
 	reactEmailUi: {
 		name: "@react-email/ui",
 		version: "6.11.6",
 		group: "Utilities",
+		builds: ["esbuild"],
 	},
 	classVarianceAuthority: {
 		name: "class-variance-authority",
@@ -388,7 +424,6 @@ export const versions = {
 		name: "@better-auth/passkey",
 		version: "1.7.14",
 		group: "Framework",
-		authMethod: "passkey",
 	},
 	polarSdk: {
 		name: "@polar-sh/sdk",
@@ -446,46 +481,28 @@ function versionsFor(config: ForgeConfig) {
 }
 
 export function catalogRef(key: VersionKey, config: ForgeConfig = {}) {
-	const entry = versionsFor(config)[key];
+	const entry: CatalogEntry = versionsFor(config)[key];
 	return {
 		name: entry.name,
 		version: entry.version,
-		catalog: "",
+		catalog: catalogNames[entry.group],
 	};
 }
 
-const groupOrder: ReadonlyArray<CatalogGroup> = [
-	"Framework",
-	"UI",
-	"Styling",
-	"Validation & Env",
-	"Database",
-	"Utilities",
-	"Tooling",
-	"Types",
-];
+const entriesByName = new Map<string, CatalogEntry>(
+	Object.values(versions).map((entry: CatalogEntry) => [entry.name, entry]),
+);
 
-export function catalogEntries(config: ForgeConfig): ReadonlyArray<{
-	readonly group: CatalogGroup;
-	readonly entries: ReadonlyArray<CatalogEntry>;
-}> {
-	const grouped = new Map<CatalogGroup, CatalogEntry[]>();
-	for (const entry of Object.values(versionsFor(config))) {
-		if ("rpc" in entry && entry.rpc !== config.rpc) continue;
-		if ("linter" in entry && entry.linter !== config.linter) continue;
-		if ("authMethod" in entry && !authUsesPasskey(config)) continue;
+export function catalogGroupOf(name: string): CatalogGroup | undefined {
+	return entriesByName.get(name)?.group;
+}
 
-		const list = grouped.get(entry.group) ?? [];
-		list.push(entry);
-		grouped.set(entry.group, list);
-	}
+export function approvedBuilds(
+	referenced: ReadonlySet<string>,
+): ReadonlyArray<string> {
+	const approved = new Set(
+		[...referenced].flatMap((name) => entriesByName.get(name)?.builds ?? []),
+	);
 
-	return groupOrder
-		.filter((group) => grouped.has(group))
-		.map((group) => ({
-			group,
-			entries: (grouped.get(group) ?? [])
-				.slice()
-				.sort((a, b) => a.name.localeCompare(b.name)),
-		}));
+	return [...approved].sort((left, right) => left.localeCompare(right));
 }

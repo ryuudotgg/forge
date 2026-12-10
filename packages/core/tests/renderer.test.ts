@@ -172,7 +172,10 @@ describe("renderer", () => {
 			},
 		] satisfies ReadonlyArray<SurfaceRenderContribution>;
 
-		const rendered = await render(inputs, []);
+		const rendered = await render(inputs, [], {
+			catalogs: "scoped",
+			useWorkspaceProtocol: true,
+		});
 
 		expect(rendered).toHaveLength(1);
 		expect(rendered[0]?.bucket).toEqual({ kind: "project" });
@@ -280,7 +283,7 @@ describe("renderer", () => {
 		] satisfies ReadonlyArray<SurfaceRenderContribution>;
 
 		const rendered = await render(inputs, [], {
-			useCatalog: false,
+			catalogs: "none",
 			useWorkspaceProtocol: false,
 		});
 

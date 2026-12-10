@@ -6,10 +6,19 @@ type Item<Value> =
 	| { readonly kind: "text"; readonly line: string }
 	| { readonly kind: "keyed"; readonly key: string; readonly value: Value };
 
-interface Entry {
+interface Scalar {
+	readonly kind: "scalar";
 	readonly line: string;
 	readonly value: string;
 }
+
+interface Block {
+	readonly kind: "block";
+	readonly head: string;
+	readonly body: Body;
+}
+
+type Entry = Scalar | Block;
 
 type Body =
 	| {
@@ -18,16 +27,12 @@ type Body =
 	  }
 	| { readonly kind: "opaque"; readonly lines: string[] };
 
-interface Block {
-	readonly head: string;
-	readonly body: Body;
-}
-
 interface MergeContext {
 	readonly resolution?: MergeConflictResolution;
 	readonly resolveConflict?: MergeConflictResolver;
 	readonly syntheticBase: boolean;
 	readonly conflicts: LineMergeConflict[];
+	readonly indentations: ReadonlyMap<number, string>;
 }
 
 function isBlank(line: string): boolean {
@@ -68,13 +73,15 @@ function normalizeValue(value: string): string {
 	return unquote(splitComment(value).scalar);
 }
 
-function withUserComment(merged: Entry, current: Entry | undefined): Entry {
+function withUserComment(merged: Scalar, current: Scalar | undefined): Scalar {
 	const userComment =
 		current === undefined ? "" : splitComment(current.value).comment;
+
 	if (userComment === "" || splitComment(merged.value).comment !== "")
 		return merged;
 
 	return {
+		kind: "scalar",
 		line: `${merged.line.trimEnd()}${userComment}`,
 		value: `${merged.value.trimEnd()}${userComment}`,
 	};
@@ -91,8 +98,16 @@ function mappingPair(line: string): { key: string; value: string } | undefined {
 	return { key: unquote(match[1].trim()), value: match[2] ?? "" };
 }
 
+function leadingSpaces(line: string): string {
+	return /^ */.exec(line)?.[0] ?? "";
+}
+
+function entryLine(entry: Entry): string {
+	return entry.kind === "block" ? entry.head : entry.line;
+}
+
 function parseBody(head: string, lines: string[]): Body {
-	const inlineValue = mappingPair(head)?.value.trim() ?? "";
+	const inlineValue = mappingPair(head.trimStart())?.value.trim() ?? "";
 	if (inlineValue !== "" && !inlineValue.startsWith("#"))
 		return { kind: "opaque", lines };
 
@@ -101,14 +116,60 @@ function parseBody(head: string, lines: string[]): Body {
 
 	let kind: "empty" | "mapping" | "sequence" = "empty";
 	let indentation: string | undefined;
+	let pending: string[] = [];
+	let open:
+		| { key: string; line: string; value: string; lines: string[] }
+		| undefined;
+
+	const flush = () => {
+		if (open !== undefined) {
+			const inside = pending.findLastIndex(
+				(line) =>
+					!isBlank(line) &&
+					leadingSpaces(line).length > (indentation ?? "").length,
+			);
+
+			open.lines.push(...pending.slice(0, inside + 1));
+			pending = pending.slice(inside + 1);
+		}
+
+		if (open !== undefined)
+			items.push({
+				kind: "keyed",
+				key: open.key,
+				value:
+					open.lines.length === 0
+						? { kind: "scalar", line: open.line, value: open.value }
+						: {
+								kind: "block",
+								head: open.line,
+								body: parseBody(open.line, open.lines),
+							},
+			});
+
+		open = undefined;
+		for (const line of pending) items.push({ kind: "text", line });
+
+		pending = [];
+	};
+
 	for (const line of lines) {
 		if (isText(line)) {
-			items.push({ kind: "text", line });
+			pending.push(line);
 			continue;
 		}
 
-		const leading = /^ */.exec(line)?.[0] ?? "";
+		const leading = leadingSpaces(line);
 		indentation ??= leading;
+		if (leading.length > indentation.length) {
+			if (open === undefined) return { kind: "opaque", lines };
+
+			open.lines.push(...pending, line);
+			pending = [];
+			continue;
+		}
+
+		flush();
 
 		const entry = line.slice(leading.length);
 		if (leading !== indentation || /^(?:-\s+)?"[^"]*\\/.test(entry))
@@ -133,8 +194,21 @@ function parseBody(head: string, lines: string[]): Body {
 
 		kind = entryKind;
 		keys.add(key);
-		items.push({ kind: "keyed", key, value: { line, value } });
+
+		const opensBlock =
+			mapping !== undefined &&
+			(value.trim() === "" || value.trimStart().startsWith("#"));
+
+		if (opensBlock) open = { key, line, value, lines: [] };
+		else
+			items.push({
+				kind: "keyed",
+				key,
+				value: { kind: "scalar", line, value },
+			});
 	}
+
+	flush();
 
 	return { kind, items };
 }
@@ -153,6 +227,7 @@ function parseDocument(content: string): Item<Block>[] | undefined {
 				kind: "keyed",
 				key: active.key,
 				value: {
+					kind: "block",
 					head: active.head,
 					body: parseBody(active.head, active.lines),
 				},
@@ -179,15 +254,33 @@ function parseDocument(content: string): Item<Block>[] | undefined {
 		const pair = mappingPair(line);
 		if (pair === undefined || keys.has(pair.key)) return undefined;
 
+		const inside = pending.findLastIndex(
+			(item) =>
+				item.kind === "text" && !isBlank(item.line) && /^\s/.test(item.line),
+		);
+
+		if (active !== undefined)
+			for (const item of pending.slice(0, inside + 1))
+				if (item.kind === "text") active.lines.push(item.line);
+
 		finishBlock();
-		items.push(...pending);
+		items.push(...(active === undefined ? pending : pending.slice(inside + 1)));
 		pending = [];
 		keys.add(pair.key);
 		active = { key: pair.key, head: line, lines: [] };
 	}
 
+	const inside = pending.findLastIndex(
+		(item) =>
+			item.kind === "text" && !isBlank(item.line) && /^\s/.test(item.line),
+	);
+
+	if (active !== undefined)
+		for (const item of pending.slice(0, inside + 1))
+			if (item.kind === "text") active.lines.push(item.line);
+
 	finishBlock();
-	items.push(...pending);
+	items.push(...(active === undefined ? pending : pending.slice(inside + 1)));
 
 	return items;
 }
@@ -390,17 +483,158 @@ function blockLines(block: Block): string[] {
 		block.head,
 		...(block.body.kind === "opaque"
 			? block.body.lines
-			: block.body.items.map((item) =>
-					item.kind === "text" ? item.line : item.value.line,
+			: block.body.items.flatMap((item) =>
+					item.kind === "text"
+						? [item.line]
+						: item.value.kind === "block"
+							? blockLines(item.value)
+							: [item.value.line],
 				)),
 	];
 }
 
+function shiftLine(line: string, from: string, to: string): string {
+	return !line.startsWith(from) || (isBlank(line) && line.length <= from.length)
+		? line
+		: `${to}${line.slice(from.length)}`;
+}
+
+function shiftBlock(block: Block, from: string, to: string): Block {
+	const shift = (line: string) => shiftLine(line, from, to);
+	const { body } = block;
+	return {
+		kind: "block",
+		head: shift(block.head),
+		body:
+			body.kind === "opaque"
+				? { kind: "opaque", lines: body.lines.map(shift) }
+				: {
+						kind: body.kind,
+						items: body.items.map((item) =>
+							item.kind === "text"
+								? { kind: "text", line: shift(item.line) }
+								: { ...item, value: shiftEntry(item.value, from, to) },
+						),
+					},
+	};
+}
+
+function shiftEntry(entry: Entry, from: string, to: string): Entry {
+	return entry.kind === "block"
+		? shiftBlock(entry, from, to)
+		: { ...entry, line: shiftLine(entry.line, from, to) };
+}
+
+function indentEntry(entry: Entry, indentation: string): Entry {
+	return shiftEntry(entry, leadingSpaces(entryLine(entry)), indentation);
+}
+
+function entryText(entry: Entry): string[] {
+	const indentation = leadingSpaces(entryLine(entry));
+	const lines = entry.kind === "block" ? blockLines(entry) : [entry.line];
+	return lines.map((line) => shiftLine(line, indentation, ""));
+}
+
+function compareEntry(entry: Entry): string {
+	if (entry.kind === "scalar")
+		return ["scalar", normalizeValue(entry.value)].join("\n");
+
+	return [
+		entry.body.kind,
+		normalizeValue(mappingPair(entry.head.trimStart())?.value ?? ""),
+		...entryText(entry).slice(1),
+	].join("\n");
+}
+
+function displayEntry(entry: Entry): string {
+	return entryText(entry).join("\n");
+}
+
+function blockOf(entry: Entry | undefined): Block | undefined {
+	return entry?.kind === "block" ? entry : undefined;
+}
+
+function scalarOf(entry: Entry | undefined): Scalar | undefined {
+	return entry?.kind === "scalar" ? entry : undefined;
+}
+
+function mergeEntry(
+	path: ReadonlyArray<string>,
+	label: string,
+	base: Entry | undefined,
+	current: Entry | undefined,
+	incoming: Entry | undefined,
+	indentation: string,
+	context: MergeContext,
+): Entry | undefined {
+	const sides = [base, current, incoming];
+	if (sides.every((entry) => entry === undefined || entry.kind === "block"))
+		return mergeBlock(
+			path,
+			blockOf(base),
+			blockOf(current),
+			blockOf(incoming),
+			indentation,
+			context,
+		);
+
+	if (sides.some((entry) => entry?.kind === "block")) {
+		const merged = mergeScalar(
+			formatJsonPath(path),
+			base,
+			current,
+			incoming,
+			compareEntry,
+			displayEntry,
+			context,
+		);
+
+		return merged === undefined || merged === current
+			? merged
+			: indentEntry(merged, indentation);
+	}
+
+	const currentScalar = scalarOf(current);
+	const merged = mergeScalar(
+		label,
+		scalarOf(base),
+		currentScalar,
+		scalarOf(incoming),
+		(entry) => normalizeValue(entry.value),
+		(entry) => entry.value,
+		context,
+	);
+
+	if (merged === undefined || merged === currentScalar) return merged;
+
+	return indentEntry(withUserComment(merged, currentScalar), indentation);
+}
+
+function entryIndentation(
+	path: ReadonlyArray<string>,
+	current: Block | undefined,
+	headIndentation: string,
+	context: MergeContext,
+): string {
+	const own =
+		current === undefined || current.body.kind === "opaque"
+			? undefined
+			: current.body.items.find((item) => item.kind === "keyed");
+
+	if (own?.kind === "keyed") return leadingSpaces(entryLine(own.value));
+
+	const inherited = context.indentations.get(path.length - 1);
+	return inherited !== undefined && inherited.length > headIndentation.length
+		? inherited
+		: `${headIndentation}  `;
+}
+
 function mergeBlock(
-	key: string,
+	path: ReadonlyArray<string>,
 	base: Block | undefined,
 	current: Block | undefined,
 	incoming: Block | undefined,
+	headIndentation: string,
 	context: MergeContext,
 ): Block | undefined {
 	const blocks = [base, current, incoming].filter(
@@ -411,21 +645,22 @@ function mergeBlock(
 		blocks.map((block) => block.body.kind).filter((kind) => kind !== "empty"),
 	);
 
-	if (kinds.has("opaque") || kinds.size > 1)
-		return mergeScalar(
-			key,
+	const label = path.length === 1 ? path.join("") : formatJsonPath(path);
+	if (kinds.has("opaque") || kinds.size > 1) {
+		const merged = mergeScalar(
+			label,
 			base,
 			current,
 			incoming,
-			(block) =>
-				[
-					block.body.kind,
-					normalizeValue(mappingPair(block.head)?.value ?? ""),
-					...blockLines(block).slice(1),
-				].join("\n"),
-			(block) => blockLines(block).join("\n"),
+			compareEntry,
+			displayEntry,
 			context,
 		);
+
+		return merged === undefined || merged === current
+			? merged
+			: shiftBlock(merged, leadingSpaces(merged.head), headIndentation);
+	}
 
 	const template = current ?? incoming;
 	if (template === undefined) return undefined;
@@ -440,54 +675,56 @@ function mergeBlock(
 	const entries = (block: Block | undefined) =>
 		block === undefined || block.body.kind === "opaque" ? [] : block.body.items;
 
-	const currentEntry = entries(current).find((item) => item.kind === "keyed");
-	const indentation =
-		currentEntry?.kind === "keyed"
-			? (/^\s*/.exec(currentEntry.value.line)?.[0] ?? "  ")
-			: "  ";
-
+	const indentation = entryIndentation(path, current, headIndentation, context);
 	const items = mergeKeyedSequence(
 		entries(base),
 		entries(current),
 		entries(incoming),
-		(entryKey, baseEntry, currentValue, incomingEntry) => {
-			const label =
+		(entryKey, baseEntry, currentEntry, incomingEntry) =>
+			mergeEntry(
+				[...path, entryKey],
 				kind === "sequence"
-					? `${formatJsonPath([key])}[${JSON.stringify(entryKey)}]`
-					: formatJsonPath([key, entryKey]);
-
-			const merged = mergeScalar(
-				label,
+					? `${formatJsonPath(path)}[${JSON.stringify(entryKey)}]`
+					: formatJsonPath([...path, entryKey]),
 				baseEntry,
-				currentValue,
+				currentEntry,
 				incomingEntry,
-				(entry) => normalizeValue(entry.value),
-				(entry) => entry.value,
+				indentation,
 				context,
-			);
-
-			if (merged === undefined || merged === currentValue) return merged;
-
-			const annotated = withUserComment(merged, currentValue);
-
-			return {
-				...annotated,
-				line: `${indentation}${annotated.line.trimStart()}`,
-			};
-		},
+			),
 		(line) => `${indentation}${line.trimStart()}`,
 	);
 
+	const hasKeyed = (candidates: ReadonlyArray<Item<Entry>>) =>
+		candidates.some((item) => item.kind === "keyed");
+
+	const hasText = items.some(
+		(item) => item.kind === "text" && !isBlank(item.line),
+	);
+
+	const headComment = (block: Block | undefined) =>
+		block === undefined
+			? ""
+			: splitComment(mappingPair(block.head.trimStart())?.value ?? "").comment;
+
+	const userHeadComment =
+		headComment(current) !== "" && headComment(current) !== headComment(base);
+
+	if (path.length > 1 && !hasKeyed(items) && !hasText && !userHeadComment)
+		return undefined;
+
+	if (path.length > 1 && !hasKeyed(items) && current !== undefined)
+		return {
+			kind: "block",
+			head: `${headIndentation}${current.head.trimStart()}`,
+			body: { kind, items },
+		};
+
 	if (items.length === 0 && (current === undefined || incoming === undefined)) {
-		if (
-			blocks.some((block) =>
-				entries(block).some((item) => item.kind === "keyed"),
-			)
-		)
-			return undefined;
+		if (blocks.some((block) => hasKeyed(entries(block)))) return undefined;
 
 		return mergeScalar(
-			key,
+			label,
 			base,
 			current,
 			incoming,
@@ -497,7 +734,35 @@ function mergeBlock(
 		);
 	}
 
-	return { head: template.head, body: { kind, items } };
+	return {
+		kind: "block",
+		head: `${headIndentation}${template.head.trimStart()}`,
+		body: { kind, items },
+	};
+}
+
+function depthIndentations(
+	items: ReadonlyArray<Item<Block>>,
+): Map<number, string> {
+	const found = new Map<number, string>();
+	const visit = (block: Block, depth: number) => {
+		if (block.body.kind === "opaque") return;
+
+		const headIndentation = leadingSpaces(block.head);
+		for (const item of block.body.items) {
+			if (item.kind === "text") continue;
+
+			const leading = leadingSpaces(entryLine(item.value));
+			if (!found.has(depth) && leading.length > headIndentation.length)
+				found.set(depth, leading);
+
+			if (item.value.kind === "block") visit(item.value, depth + 1);
+		}
+	};
+
+	for (const item of items) if (item.kind === "keyed") visit(item.value, 0);
+
+	return found;
 }
 
 export function threeWayMergeYaml(
@@ -523,6 +788,7 @@ export function threeWayMergeYaml(
 		resolveConflict,
 		syntheticBase,
 		conflicts: [],
+		indentations: depthIndentations(currentItems),
 	};
 
 	const items = mergeKeyedSequence(
@@ -530,7 +796,7 @@ export function threeWayMergeYaml(
 		currentItems,
 		incomingItems,
 		(key, baseBlock, currentBlock, incomingBlock) =>
-			mergeBlock(key, baseBlock, currentBlock, incomingBlock, context),
+			mergeBlock([key], baseBlock, currentBlock, incomingBlock, "", context),
 	);
 
 	const lines = items.flatMap((item) =>

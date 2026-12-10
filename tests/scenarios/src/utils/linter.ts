@@ -47,7 +47,7 @@ async function expectLinterSurfaces(
 
 	for (const name of surfaces.devDependencies) {
 		expect(rootPackage.devDependencies?.[name], name).toMatch(/^catalog:/);
-		expect(workspaceYaml).toMatch(new RegExp(`\\n  "?${name}"?: \\S+`));
+		expect(workspaceYaml).toMatch(new RegExp(`\\n +"?${name}"?: \\S+`));
 	}
 
 	for (const name of surfaces.absentDevDependencies) {

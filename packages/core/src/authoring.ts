@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import type { WorkspaceCatalogEntry, WorkspaceDependencies } from "./catalog";
 import type { CommandProbe } from "./command";
 import type { AppConfig, ModuleId, PackageConfig, Slots } from "./config";
 import { GeneratorError, RegistryError } from "./errors";
@@ -292,6 +293,21 @@ export interface PlannedStarterGroup {
 	readonly companion: boolean;
 }
 
+export interface CatalogFileContribution {
+	readonly _tag: "CatalogFileContribution";
+	readonly path: string;
+	readonly read: (content: string) => ReadonlyArray<WorkspaceCatalogEntry>;
+	readonly render: (workspace: WorkspaceDependencies) => string;
+}
+
+export interface WorkspaceJsonContribution {
+	readonly _tag: "WorkspaceJsonContribution";
+	readonly surface: ProjectSurfaceName;
+	readonly derive: (
+		workspace: WorkspaceDependencies,
+	) => Record<string, unknown>;
+}
+
 export type Contribution<Capability extends CapabilityId = CapabilityId> =
 	| EnsureModuleContribution
 	| ManagedTextSurfaceContribution
@@ -301,7 +317,9 @@ export type Contribution<Capability extends CapabilityId = CapabilityId> =
 	| ManagedScriptsSurfaceContribution
 	| ModuleCapabilitiesContribution<Capability>
 	| LeafTextFileContribution
-	| DerivedTextFileContribution;
+	| DerivedTextFileContribution
+	| CatalogFileContribution
+	| WorkspaceJsonContribution;
 
 export function ensureAppModule(
 	moduleKey: string,
@@ -413,6 +431,25 @@ export function surfaceScripts(
 		surface,
 		scripts: items,
 	};
+}
+
+export function catalogFile(
+	path: string,
+	codec: Pick<CatalogFileContribution, "read" | "render">,
+): CatalogFileContribution {
+	return {
+		_tag: "CatalogFileContribution",
+		path,
+		read: codec.read,
+		render: codec.render,
+	};
+}
+
+export function workspaceJson(
+	surface: ProjectSurfaceName,
+	derive: WorkspaceJsonContribution["derive"],
+): WorkspaceJsonContribution {
+	return { _tag: "WorkspaceJsonContribution", surface, derive };
 }
 
 export function moduleCapabilities<Capability extends CapabilityId>(
