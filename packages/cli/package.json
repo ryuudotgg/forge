@@ -49,7 +49,6 @@
 		"@effect/vitest": "catalog:effect",
 		"@ryuugg/core": "workspace:*",
 		"@ryuugg/generators": "workspace:*",
-		"@ryuugg/temper": "workspace:*",
 		"@ryuugg/tsconfig": "workspace:*",
 		"@types/node": "catalog:dev",
 		"@vitest/coverage-v8": "catalog:dev",

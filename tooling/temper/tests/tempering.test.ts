@@ -7,13 +7,11 @@ import {
 	metricPct,
 	parseAddedLines,
 	render,
-	tier,
 	toRanges,
 } from "../src/tempering.ts";
 
-const TEMPER = { branches: 40, lines: 50 };
 function report(lines: number, branches: number) {
-	return { branches, lines, name: "@ryuugg/core", temper: TEMPER };
+	return { branches, lines, name: "@ryuugg/core" };
 }
 
 describe("parseAddedLines", () => {
@@ -316,39 +314,6 @@ describe("metricPct", () => {
 	});
 });
 
-describe("tier", () => {
-	it("burns bright at or above both thresholds", () => {
-		expect(tier(report(50, 40))).toBe("🔥");
-	});
-
-	it("cools to orange within ninety percent of both thresholds", () => {
-		expect(tier(report(45, 36))).toBe("🟠");
-		expect(tier(report(48, 38))).toBe("🟠");
-	});
-
-	it("stays below hot when only lines reach their threshold", () => {
-		expect(tier(report(50, 36))).toBe("🟠");
-	});
-
-	it("stays below hot when only branches reach their threshold", () => {
-		expect(tier(report(45, 40))).toBe("🟠");
-	});
-
-	it("freezes below the window on either metric", () => {
-		expect(tier(report(44.9, 36))).toBe("🧊");
-		expect(tier(report(45, 35.9))).toBe("🧊");
-	});
-
-	it("freezes when one metric is hot and the other is below the window", () => {
-		expect(tier(report(50, 30))).toBe("🧊");
-		expect(tier(report(40, 40))).toBe("🧊");
-	});
-
-	it("freezes below the window on both metrics", () => {
-		expect(tier(report(44, 35))).toBe("🧊");
-	});
-});
-
 describe("isTemperComment", () => {
 	it("matches a body that starts with the marker", () => {
 		expect(
@@ -424,7 +389,7 @@ describe("render", () => {
 				"",
 				"| Package | Temper | Branches |",
 				"| --- | --- | --- |",
-				"| `@ryuugg/core` | 🔥 80.0% | 70.0% |",
+				"| `@ryuugg/core` | 80.0% | 70.0% |",
 				"",
 				"**Fresh Steel:** nothing to temper (this diff changes no measured lines).",
 			].join("\n"),
@@ -432,14 +397,9 @@ describe("render", () => {
 	});
 
 	it("renders rows in report order with a fresh steel summary", () => {
-		const cold = {
-			branches: 30,
-			lines: 44,
-			name: "@ryuugg/db",
-			temper: TEMPER,
-		};
+		const second = { branches: 30, lines: 44, name: "@ryuugg/db" };
 
-		expect(render([report(80, 70), cold], 2, 1, ["a.ts:4"])).toBe(
+		expect(render([report(80, 70), second], 2, 1, ["a.ts:4"])).toBe(
 			[
 				"<!-- temper-report -->",
 				"",
@@ -447,8 +407,8 @@ describe("render", () => {
 				"",
 				"| Package | Temper | Branches |",
 				"| --- | --- | --- |",
-				"| `@ryuugg/core` | 🔥 80.0% | 70.0% |",
-				"| `@ryuugg/db` | 🧊 44.0% | 30.0% |",
+				"| `@ryuugg/core` | 80.0% | 70.0% |",
+				"| `@ryuugg/db` | 44.0% | 30.0% |",
 				"",
 				"**Fresh Steel:** 66.7% tempered with 1 brittle line in `a.ts:4`.",
 			].join("\n"),

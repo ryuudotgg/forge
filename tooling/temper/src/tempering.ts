@@ -1,5 +1,3 @@
-import type { Temper } from "./thresholds.ts";
-
 export const MARKER = "<!-- temper-report -->";
 
 const MAX_BRITTLE_REFS = 8;
@@ -12,7 +10,6 @@ export interface PackageReport {
 	readonly branches: number;
 	readonly lines: number;
 	readonly name: string;
-	readonly temper: Temper;
 }
 
 export interface LineRange {
@@ -135,15 +132,6 @@ function plural(count: number, word: string): string {
 	return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-export function tier(report: PackageReport): string {
-	const { branches, lines, temper } = report;
-	if (lines >= temper.lines && branches >= temper.branches) return "🔥";
-	if (lines >= temper.lines * 0.9 && branches >= temper.branches * 0.9)
-		return "🟠";
-
-	return "🧊";
-}
-
 export function freshSteel(
 	tempered: number,
 	brittle: number,
@@ -185,7 +173,7 @@ export function render(
 		"| --- | --- | --- |",
 		...reports.map(
 			(report) =>
-				`| \`${report.name}\` | ${tier(report)} ${formatPct(report.lines)} | ${formatPct(report.branches)} |`,
+				`| \`${report.name}\` | ${formatPct(report.lines)} | ${formatPct(report.branches)} |`,
 		),
 		"",
 		freshSteel(tempered, brittle, brittleRefs),

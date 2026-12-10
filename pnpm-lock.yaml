@@ -335,9 +335,6 @@ importers:
       '@ryuugg/generators':
         specifier: workspace:*
         version: link:../generators
-      '@ryuugg/temper':
-        specifier: workspace:*
-        version: link:../../tooling/temper
       '@ryuugg/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -378,9 +375,6 @@ importers:
       '@effect/vitest':
         specifier: catalog:effect
         version: 4.1.0(effect@4.1.0)(vitest@5.0.5)
-      '@ryuugg/temper':
-        specifier: workspace:*
-        version: link:../../tooling/temper
       '@ryuugg/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -433,9 +427,6 @@ importers:
       '@ryuugg/stanza':
         specifier: catalog:lint
         version: 0.3.3
-      '@ryuugg/temper':
-        specifier: workspace:*
-        version: link:../../tooling/temper
       '@ryuugg/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript

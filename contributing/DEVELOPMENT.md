@@ -59,7 +59,7 @@ pnpm dev
 - `pnpm tegami version --dry-run` - Preview the Next Release
 - `pnpm test` - Run Tests
 - `pnpm test:unit` - Run Package Unit Tests
-- `pnpm test:coverage` - Run Tests With Coverage + Thresholds
+- `pnpm test:coverage` - Run Tests With a Coverage Report
 - `pnpm typecheck` - Run Type Checks
 
 ## Code Style
@@ -88,7 +88,7 @@ We use [Vitest](https://vitest.dev) for testing. To run tests:
 
 ```bash
 pnpm test           # Run Tests
-pnpm test:coverage  # Run Tests With Coverage + Thresholds
+pnpm test:coverage  # Run Tests With a Coverage Report
 ```
 
 When writing tests:
@@ -125,17 +125,15 @@ projects remain in the scratch directory.
 
 ### Coverage & the Temper Report
 
-`pnpm test:coverage` measures per-package coverage (vitest's v8 provider)
-and enforces line/branch thresholds. The thresholds live in
-`tooling/temper/thresholds.ts`, and an undercut fails the run. Scenario
-tests are e2e (they exercise the built CLI in child processes), so they are
-intentionally not measured.
+`pnpm test:coverage` runs the package tests and prints per-package coverage
+(vitest's v8 provider). It is a report only. There are no thresholds, and no
+coverage number fails the run. Scenario tests are e2e (they exercise the
+built CLI in child processes), so they are intentionally not measured.
 
 On pull requests, CI posts a single **⚒️ Temper Report** comment with each
 package's temper and the _fresh steel_ number: how much of the PR's changed
-lines are covered. The comment updates in place on new pushes, and it still
-appears when thresholds fail (the job stays red; the comment is narration,
-not the gate).
+lines are covered. The comment updates in place on new pushes. It is
+narration, and no check reads it.
 
 To reproduce locally, run `pnpm test:coverage` and then
 `node tooling/temper/report.ts`; it prints the same report to stdout,

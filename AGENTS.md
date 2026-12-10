@@ -15,8 +15,7 @@ addon definitions.
   shipped to generated projects (`src/versions.ts`).
 - `tests/scenarios`: e2e scenarios that build the CLI and run real package
   managers. Excluded from coverage.
-- `tooling/temper`: in-house coverage report tool (thresholds in
-  `thresholds.ts`).
+- `tooling/temper`: in-house coverage report tool.
 
 ## Commands (run from the repo root)
 
@@ -25,7 +24,8 @@ addon definitions.
 - `pnpm test:unit`: fast package-only inner loop.
 - `pnpm test`: full suite. Scope with `--filter`, e.g.
   `pnpm test --filter=@ryuugg/core`.
-- `pnpm test:coverage`: coverage with enforced thresholds.
+- `pnpm test:coverage`: package tests with a coverage report. No coverage
+  number fails it.
 - `pnpm build`: tsdown builds via turbo.
 
 Always finish with the full `pnpm test`, not just the package you touched.
