@@ -23,8 +23,11 @@ export function resumesCommand(
 	command: ReadonlyArray<string>,
 	options: { readonly resolutionPolicy?: ResolutionPolicy } = {},
 ) {
-	const policy = options.resolutionPolicy ?? "refuse";
-	const identity = policy === "refuse" ? command : [...command, `--${policy}`];
+	const policy = options.resolutionPolicy;
+	const identity =
+		policy === "keep-user" || policy === "accept-forge"
+			? [...command, `--${policy}`]
+			: command;
 
 	const recorded = project.journal?.command;
 	return (

@@ -1434,7 +1434,8 @@ const makeApply = Effect.gen(function* () {
 		);
 
 		const command =
-			options.command === undefined || requestedPolicy === "refuse"
+			options.command === undefined ||
+			(requestedPolicy !== "keep-user" && requestedPolicy !== "accept-forge")
 				? options.command
 				: [...options.command, `--${requestedPolicy}`];
 
