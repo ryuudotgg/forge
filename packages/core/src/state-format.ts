@@ -89,9 +89,13 @@ export type SurfaceMergeKind = typeof SurfaceMergeKindSchema.Type;
 const FileMergeKindSchema = Schema.Literal("yaml");
 export type FileMergeKind = typeof FileMergeKindSchema.Type;
 
+const TextMergeKindSchema = Schema.Literal("text");
+export type TextMergeKind = typeof TextMergeKindSchema.Type;
+
 const ArtifactMergeKindSchema = Schema.Union([
 	SurfaceMergeKindSchema,
 	FileMergeKindSchema,
+	TextMergeKindSchema,
 	Schema.Literal("opaque"),
 ]);
 
@@ -128,6 +132,8 @@ export type LockfileArtifact = typeof LockfileArtifactSchema.Type;
 
 export function artifactDescriptorValid(artifact: LockfileArtifact): boolean {
 	if (artifact.base === undefined) return true;
+	if (artifact.base.mergeKind === "text")
+		return artifact.base.origin === undefined;
 
 	return artifact.kind === "surface"
 		? artifact.base.mergeKind !== "yaml"
@@ -519,6 +525,9 @@ const PublicationSchema = Schema.Struct({
 		retained: Schema.Array(Schema.String),
 		dropped: Schema.Array(
 			Schema.Struct({ path: Schema.String, lines: Schema.String }),
+		),
+		mergedByLine: Schema.Array(Schema.String).pipe(
+			Schema.withDecodingDefault(Effect.succeed([])),
 		),
 		declined: Schema.Array(
 			Schema.Struct({

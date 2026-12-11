@@ -46,6 +46,7 @@ import {
 } from "./errors";
 import { formatJson } from "./format/json";
 import { hashContentHex } from "./hash";
+import { textMergeEligible } from "./merge/text";
 import { filePath } from "./operations";
 import {
 	contributionFailure,
@@ -1548,15 +1549,18 @@ const makePlanner = Effect.gen(function* () {
 					? "project"
 					: `module:${file.bucket.moduleId}`;
 
+			const mergeKind =
+				file.mergeKind ??
+				(textMergeEligible({
+					generated: file.generated,
+					path,
+					update: file.update,
+				})
+					? "text"
+					: undefined);
+
 			artifacts[`${targetKey}:file:${path}`] = {
-				...(file.mergeKind === undefined
-					? {}
-					: {
-							base: {
-								hash,
-								mergeKind: file.mergeKind,
-							},
-						}),
+				...(mergeKind === undefined ? {} : { base: { hash, mergeKind } }),
 				...(file.generated === true ? { generated: true } : {}),
 				definitionIds: [...file.generators],
 				hash,

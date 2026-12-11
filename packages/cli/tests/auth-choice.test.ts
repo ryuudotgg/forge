@@ -73,6 +73,7 @@ beforeEach(() => {
 	lifecycleMocks.applyInstalledPlan.mockResolvedValue({
 		dependenciesChanged: false,
 		dropped: [],
+		mergedByLine: [],
 		retained: [],
 	});
 });
@@ -266,6 +267,7 @@ describe("auth choice lifecycle", () => {
 		lifecycleMocks.applyInstalledPlan.mockResolvedValue({
 			dependenciesChanged: true,
 			dropped: [],
+			mergedByLine: [],
 			retained: ["packages/email/src/templates/verification-code.tsx"],
 		});
 
