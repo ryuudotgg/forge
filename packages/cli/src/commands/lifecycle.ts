@@ -204,7 +204,11 @@ function changeCount(preview: ApplyPreview) {
 }
 
 function pendingCount(preview: ApplyPreview) {
-	return changeCount(preview) + preview.result.declined.length;
+	return (
+		changeCount(preview) +
+		preview.result.declined.length +
+		preview.result.released.length
+	);
 }
 
 export function previewLines(
@@ -239,7 +243,7 @@ export function previewLines(
 			? "Nothing was written."
 			: changes > 0
 				? `Run ${label} to apply ${changes === 1 ? "it" : "them"}.`
-				: `Run ${label} to save Forge's ${pending === 1 ? "change as a diff" : "changes as diffs"}.`,
+				: `Run ${label} to record ${pending === 1 ? "this" : "these"}.`,
 	];
 }
 
