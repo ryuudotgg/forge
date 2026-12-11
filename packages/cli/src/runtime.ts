@@ -13,7 +13,8 @@ import {
 	Schema,
 } from "effect";
 import { version } from "../package.json" with { type: "json" };
-import type { RunMode } from "./cli";
+import { exitWithError, recordEnding } from "./outcome";
+import { endRun, type RunContext, runContext, startRun } from "./run";
 
 export const cliLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version })),
@@ -32,7 +33,6 @@ export function endCommand(status: CommandEnd["status"]): never {
 }
 
 let activeRuntime: CliRuntime | undefined;
-let activeMode: RunMode = "apply";
 let processRuntime: CliRuntime | undefined;
 let runningFiber: Fiber.Fiber<unknown, unknown> | undefined;
 let stopSignal: NodeJS.Signals | undefined;
@@ -40,7 +40,9 @@ let stopSignal: NodeJS.Signals | undefined;
 const stopSignals: ReadonlyArray<NodeJS.Signals> = ["SIGINT", "SIGTERM"];
 
 function exitForSignal(signal: NodeJS.Signals): never {
-	log.warn("Forge stopped before it finished.");
+	const sentence = "Forge stopped before it finished.";
+	log.warn(sentence);
+	recordEnding({ status: "error", message: sentence });
 	process.exit(128 + constants.signals[signal]);
 }
 
@@ -61,27 +63,23 @@ function sharedProcessRuntime(): CliRuntime {
 	return processRuntime;
 }
 
-export function runMode(): RunMode {
-	return activeMode;
-}
-
 export async function withCliRuntime<A>(
 	run: () => Promise<A>,
 	runtime: CliRuntime = makeCliRuntime(),
-	mode: RunMode = "apply",
+	context: RunContext = runContext(),
 ): Promise<A> {
 	if (activeRuntime !== undefined)
 		throw new Error("CLI Runtime Already Active: nested command execution.");
 
 	activeRuntime = runtime;
-	activeMode = mode;
+	startRun(context);
 	for (const signal of stopSignals) process.on(signal, stop);
 	try {
 		return await run();
 	} finally {
 		for (const signal of stopSignals) process.off(signal, stop);
 		activeRuntime = undefined;
-		activeMode = "apply";
+		endRun();
 		await runtime.dispose();
 	}
 }
@@ -115,10 +113,10 @@ export function failureFromCause<E>(cause: Cause.Cause<E>): E {
 	const defect = Cause.squash(cause);
 	if (defect instanceof CommandEnd) throw defect;
 
-	log.error(
-		"We couldn't complete this command because an unexpected error occurred.",
-	);
+	const sentence =
+		"We couldn't complete this command because an unexpected error occurred.";
 
+	log.error(sentence);
 	console.error(defect);
-	process.exit(1);
+	return exitWithError(sentence);
 }

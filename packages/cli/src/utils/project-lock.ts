@@ -8,6 +8,7 @@ import {
 	State,
 } from "@ryuugg/core";
 import { Exit } from "effect";
+import { fail } from "../outcome";
 import { failureFromCause, runCliEffect, runCliEffectValue } from "../runtime";
 import { interruptedMessage } from "./interrupted";
 
@@ -16,10 +17,7 @@ export async function holdProjectLock(
 	command: ReadonlyArray<string>,
 ): Promise<() => void> {
 	const exit = await runCliEffect(ProjectLock.acquire(projectRoot, command));
-	if (Exit.isFailure(exit)) {
-		log.error(failureFromCause(exit.cause).message);
-		process.exit(1);
-	}
+	if (Exit.isFailure(exit)) fail(failureFromCause(exit.cause).message);
 
 	const acquisition = exit.value;
 	if (acquisition._tag === "Unmanaged") return () => {};
@@ -55,7 +53,5 @@ function heldBy(path: string) {
 export async function refuseUnfinishedJournal(projectRoot: string) {
 	const journal = await runCliEffectValue(State.readStateBundle(projectRoot));
 	if (journal === undefined) return;
-
-	log.error(interruptedMessage(projectRoot, journal));
-	process.exit(1);
+	fail(interruptedMessage(projectRoot, journal));
 }

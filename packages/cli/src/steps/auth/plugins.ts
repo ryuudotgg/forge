@@ -1,4 +1,4 @@
-import { isCancel, log, multiselect } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import {
 	type AuthPlugin,
 	authPluginRequirementMessage,
@@ -8,7 +8,7 @@ import {
 	unmetAuthPluginRequirements,
 } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { multiselect } from "../../prompt";
 import { choiceOptions, unsupportedMessage } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
 
@@ -48,7 +48,6 @@ const authPluginsStep = defineStep<typeof authPluginsSchema.Type>({
 				initialValues,
 			});
 
-			if (isCancel(selection)) cancel();
 			if (selection.length === 0) return SKIP;
 
 			const decoded = Schema.decodeUnknownResult(authPluginsSchema)(selection);

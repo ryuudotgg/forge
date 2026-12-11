@@ -35,6 +35,10 @@ function stubCli() {
 			getSubcommand: () => stub,
 			log: vi.fn(),
 			printHelp: vi.fn(),
+			claimStdout: () => () => {},
+			isTerminal: () => false,
+			onExit: vi.fn(),
+			writeResult: vi.fn(),
 			setExitCode,
 		},
 	};

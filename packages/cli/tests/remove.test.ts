@@ -50,6 +50,23 @@ vi.mock("../src/commands/lifecycle", () => ({
 	loadManagedProject: lifecycleMocks.loadManagedProject,
 }));
 
+async function onTerminal<A>(run: () => Promise<A>): Promise<A> {
+	const stdin = process.stdin.isTTY;
+	const stdout = process.stdout.isTTY;
+	const ci = process.env.CI;
+	process.stdin.isTTY = true;
+	process.stdout.isTTY = true;
+	delete process.env.CI;
+	try {
+		return await run();
+	} finally {
+		process.stdin.isTTY = stdin;
+		process.stdout.isTTY = stdout;
+		if (ci === undefined) delete process.env.CI;
+		else process.env.CI = ci;
+	}
+}
+
 describe("remove command", () => {
 	it.each(planningFailures)(
 		"prints planning failure: $message",
@@ -739,6 +756,9 @@ describe("remove command", () => {
 			declined: [],
 			dropped: [],
 			mergedByLine: [],
+			written: [],
+			removed: [],
+			moved: [],
 			retained: ["apps/admin/app/page.tsx"],
 			sentence: "We kept your edited file at apps/admin/app/page.tsx.",
 		},
@@ -746,6 +766,9 @@ describe("remove command", () => {
 			declined: [],
 			dropped: [],
 			mergedByLine: [],
+			written: [],
+			removed: [],
+			moved: [],
 			retained: ["apps/admin/app/page.tsx", "apps/admin/package.json"],
 			sentence:
 				"We kept your edited files at apps/admin/app/page.tsx and apps/admin/package.json.",
@@ -848,6 +871,9 @@ describe("remove command", () => {
 				declined: [],
 				dropped: [],
 				mergedByLine: [],
+				written: [],
+				removed: [],
+				moved: [],
 				retained: [],
 			});
 
@@ -888,6 +914,9 @@ describe("remove command", () => {
 			declined: [],
 			dropped: [],
 			mergedByLine: [],
+			written: [],
+			removed: [],
+			moved: [],
 			retained: [],
 		});
 
@@ -915,6 +944,9 @@ describe("remove command", () => {
 			declined: [],
 			dropped: [],
 			mergedByLine: [],
+			written: [],
+			removed: [],
+			moved: [],
 			retained: ["apps/admin/app/page.tsx"],
 		});
 
@@ -946,6 +978,9 @@ describe("remove command", () => {
 			declined: [],
 			dropped: [],
 			mergedByLine: [],
+			written: [],
+			removed: [],
+			moved: [],
 			retained: [],
 		});
 
@@ -1217,6 +1252,9 @@ describe("remove command", () => {
 			declined: [],
 			dropped: [],
 			mergedByLine: [],
+			written: [],
+			removed: [],
+			moved: [],
 			retained: [],
 		});
 	});
@@ -1235,7 +1273,7 @@ describe("remove command", () => {
 
 		promptMocks.select.mockResolvedValue("tailwind");
 
-		await runRemove(undefined, {});
+		await onTerminal(() => runRemove(undefined, {}));
 
 		expect(lifecycleMocks.loadManagedProject).toHaveBeenCalledWith(
 			".",
@@ -1321,6 +1359,9 @@ describe("remove command", () => {
 			declined: [],
 			dropped: [],
 			mergedByLine: [],
+			written: [],
+			removed: [],
+			moved: [],
 			retained: ["packages/ui/src/components/button.tsx"],
 		});
 
@@ -1377,7 +1418,7 @@ describe("remove command", () => {
 
 		promptMocks.multiselect.mockResolvedValue(["abcde"]);
 
-		await runRemove("tailwind", {});
+		await onTerminal(() => runRemove("tailwind", {}));
 
 		expect(promptMocks.multiselect).toHaveBeenCalledWith({
 			message: 'Where should we remove "Tailwind CSS" from?',
@@ -1410,7 +1451,7 @@ describe("remove command", () => {
 			}),
 		);
 
-		await runRemove("drizzle", {});
+		await onTerminal(() => runRemove("drizzle", {}));
 
 		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
 			".",

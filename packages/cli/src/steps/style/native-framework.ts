@@ -1,7 +1,7 @@
-import { isCancel, log, select } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import { mobileFrameworks, nativeStyleFrameworks } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import {
 	availableChoice,
 	choiceOptions,
@@ -59,7 +59,6 @@ const nativeStyleFrameworkStep = defineStep<
 				],
 			});
 
-			if (isCancel(nativeStyleFramework)) cancel();
 			if (nativeStyleFramework === "none") return SKIP;
 			if (nativeStyleFrameworks.available(nativeStyleFramework))
 				return nativeStyleFramework;

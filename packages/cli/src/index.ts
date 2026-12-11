@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { realpathSync } from "node:fs";
+import { realpathSync, writeSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
 	checkRuntime,
@@ -12,6 +12,7 @@ import {
 	flagIssue,
 	isCommandName,
 	isUnknownCommand,
+	looseInvocation,
 	parseCliArgs,
 	runModeOf,
 } from "./cli";
@@ -21,33 +22,119 @@ import {
 	type SubcommandDef,
 } from "./commands/registry";
 import { resolutionArguments } from "./commands/resolution";
+import { type ResultCommand, resultEnvelope } from "./outcome";
+import { InputMissing } from "./prompt";
+import {
+	type Ending,
+	promptPolicyOf,
+	type RunContext,
+	runContext,
+	terminalAttached,
+} from "./run";
 import { CommandEnd, withCliRuntime } from "./runtime";
 import { printHelp } from "./utils/help";
 import { holdProjectLock, refuseUnfinishedJournal } from "./utils/project-lock";
 
 interface CliDependencies {
 	readonly checkRuntime: () => EnvironmentCheck;
+	readonly claimStdout: () => () => void;
 	readonly defaultCommand: readonly [string, SubcommandDef];
 	readonly error: (message: unknown) => void;
 	readonly exit: (code?: number) => void;
 	readonly getSubcommand: (name: string) => SubcommandDef | undefined;
+	readonly isTerminal: () => boolean;
 	readonly log: (message?: unknown) => void;
+	readonly onExit: (listener: (code: number) => void) => void;
 	readonly printHelp: () => void;
 	readonly setExitCode: (code: number) => void;
+	readonly writeResult: (line: string) => void;
+}
+
+function claimStdout() {
+	const write = process.stdout.write;
+	process.stdout.write = process.stderr.write.bind(process.stderr);
+	return () => {
+		process.stdout.write = write;
+	};
 }
 
 const dependencies: CliDependencies = {
 	checkRuntime,
+	claimStdout,
 	defaultCommand,
 	error: console.error,
 	exit: process.exit,
 	getSubcommand,
+	isTerminal: terminalAttached,
 	log: console.log,
+	onExit: (listener) => {
+		process.once("exit", listener);
+	},
 	printHelp,
 	setExitCode: (code) => {
 		process.exitCode = code;
 	},
+	writeResult: (line) => {
+		writeAll(1, `${line}\n`);
+	},
 };
+
+function errorCode(error: unknown) {
+	return error instanceof Error && "code" in error ? error.code : undefined;
+}
+
+function writeAll(fd: number, text: string) {
+	const bytes = Buffer.from(text);
+	const pause = new Int32Array(new SharedArrayBuffer(4));
+
+	let offset = 0;
+	while (offset < bytes.length)
+		try {
+			offset += writeSync(fd, bytes, offset);
+		} catch (error) {
+			const code = errorCode(error);
+			if (code === "EPIPE") return;
+			if (code !== "EAGAIN") throw error;
+
+			Atomics.wait(pause, 0, 0, 10);
+		}
+}
+
+const resultCommands: ReadonlyArray<ResultCommand> = [
+	"create",
+	"add",
+	"remove",
+	"update",
+];
+
+function resultCommandOf(name: string | undefined) {
+	return resultCommands.find((command) => command === name);
+}
+
+function errorEnding(error: unknown): Ending {
+	if (error instanceof InputMissing)
+		return {
+			status: "error",
+			message: `There's no terminal to answer "${error.question}".`,
+		};
+
+	return {
+		status: "error",
+		message: error instanceof Error ? error.message : String(error),
+	};
+}
+
+function reportResults(
+	cli: CliDependencies,
+	command: ResultCommand,
+	context: RunContext,
+) {
+	const release = cli.claimStdout();
+	cli.onExit((code) => {
+		release();
+		cli.writeResult(JSON.stringify(resultEnvelope(command, context, code)));
+	});
+}
 
 export function isEntryPoint(
 	entrypoint: string,
@@ -78,13 +165,23 @@ export async function runCli(
 		parsed = parseCliArgs(args);
 	} catch {
 		const missingValue = findOptionMissingValue(args);
-
-		cli.error(
+		const message =
 			missingValue === undefined
 				? "We don't recognize that option. Run forge --help to see the available flags."
-				: `${missingValue} needs a value. Run forge --help to see the available flags.`,
-		);
+				: `${missingValue} needs a value. Run forge --help to see the available flags.`;
 
+		const loose = looseInvocation(args);
+		const resultCommand = loose.json
+			? resultCommandOf(loose.command ?? cli.defaultCommand[0])
+			: undefined;
+
+		if (resultCommand !== undefined) {
+			const context = runContext();
+			context.report.ending = { status: "error", message };
+			reportResults(cli, resultCommand, context);
+		}
+
+		cli.error(message);
 		cli.setExitCode(1);
 
 		return;
@@ -103,6 +200,7 @@ export async function runCli(
 		return;
 	}
 
+	let context = runContext();
 	const subcommand = positionals[0];
 	const cmd = subcommand ? cli.getSubcommand(subcommand) : undefined;
 	try {
@@ -116,30 +214,48 @@ export async function runCli(
 		}
 
 		const name = cmd === undefined ? cli.defaultCommand[0] : subcommand;
+		const command = cmd ?? cli.defaultCommand[1];
+		const mode = runModeOf(values);
+		context = runContext(
+			mode,
+			promptPolicyOf(name ?? "", values, cli.isTerminal()),
+			values.json === true,
+		);
+
+		const resultCommand =
+			command.result === true && values.json === true
+				? resultCommandOf(name)
+				: undefined;
+
+		if (resultCommand !== undefined) reportResults(cli, resultCommand, context);
+
 		const issue =
 			name !== undefined && isCommandName(name)
 				? flagIssue(name, values)
 				: undefined;
 
 		if (issue !== undefined) {
+			context.report.ending = { status: "error", message: issue };
 			cli.error(issue);
 			cli.setExitCode(1);
 			return;
 		}
 
-		const command = cmd ?? cli.defaultCommand[1];
 		const commandArgs = cmd ? positionals.slice(1) : positionals;
+		const machineOutput =
+			resultCommand !== undefined ||
+			(command.machineOutput === true && values.json === true);
 
-		const machineOutput = command.machineOutput && values.json === true;
 		if (!machineOutput) cli.log();
 
 		if (command.arg && command.argRequired && commandArgs.length === 0) {
-			cli.error(`Usage: forge ${subcommand} ${command.arg}`);
+			const usage = `Usage: forge ${subcommand} ${command.arg}`;
+			context.report.ending = { status: "error", message: usage };
+			cli.error(usage);
 			cli.exit(1);
 			return;
 		}
 
-		const mode = runModeOf(values);
 		const locksProject = command.locksProject === true && mode === "apply";
 		await withCliRuntime(
 			async () => {
@@ -173,9 +289,10 @@ export async function runCli(
 				}
 			},
 			undefined,
-			mode,
+			context,
 		);
 
+		if (context.report.softFailure !== undefined) cli.setExitCode(1);
 		if (!machineOutput) cli.log();
 	} catch (error) {
 		if (error instanceof CommandEnd) {
@@ -183,7 +300,9 @@ export async function runCli(
 			return;
 		}
 
-		cli.error(error instanceof Error ? error.message : error);
+		const ending = errorEnding(error);
+		context.report.ending ??= ending;
+		cli.error(ending.message);
 		cli.setExitCode(1);
 	}
 }

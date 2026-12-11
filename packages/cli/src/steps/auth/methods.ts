@@ -1,11 +1,11 @@
-import { isCancel, log, multiselect } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import {
 	authMethods,
 	authPasskeyIssue,
 	resolveAuthMethods,
 } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { multiselect } from "../../prompt";
 import { choiceOptions, unsupportedMessage } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
 
@@ -51,8 +51,6 @@ const authMethodsStep = defineStep<typeof authMethodsSchema.Type>({
 				options: availableMethods,
 				initialValues,
 			});
-
-			if (isCancel(selection)) cancel();
 
 			const result = Schema.decodeUnknownResult(authMethodsSchema)(selection);
 			if (Result.isSuccess(result)) {

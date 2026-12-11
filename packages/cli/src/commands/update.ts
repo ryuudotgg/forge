@@ -8,8 +8,9 @@ import {
 	ormIssue,
 	webAppConfigShapeIssue,
 } from "../config/schema";
+import { exitWithError, suggestNext } from "../outcome";
 import { runCliEffectValue } from "../runtime";
-import { installLine } from "../utils/completion";
+import { completionNext, installLine } from "../utils/completion";
 import {
 	applyInstalledPlan,
 	configuredPackageManager,
@@ -94,7 +95,7 @@ export function runUpdateEffect(
 		const shapeIssue = webAppConfigShapeIssue(project.config);
 		if (shapeIssue !== undefined) {
 			command.logError(shapeIssue);
-			process.exit(1);
+			exitWithError(shapeIssue);
 		}
 
 		const paired = pairWebAppRenames(
@@ -105,7 +106,7 @@ export function runUpdateEffect(
 
 		if ("message" in paired) {
 			command.logError(paired.message);
-			process.exit(1);
+			exitWithError(paired.message);
 		}
 
 		const renames = paired;
@@ -117,7 +118,7 @@ export function runUpdateEffect(
 
 		if (issue !== undefined) {
 			command.logError(issue);
-			process.exit(1);
+			exitWithError(issue);
 		}
 
 		if (renames.length > 0) {
@@ -132,7 +133,7 @@ export function runUpdateEffect(
 
 			if (refusal !== undefined) {
 				command.logError(refusal);
-				process.exit(1);
+				exitWithError(refusal);
 			}
 		}
 
@@ -210,9 +211,11 @@ export function runUpdateEffect(
 					`We skipped the ${app.name} web app because its folder is missing. Run forge remove ${app.name} to drop it from your config.`,
 				);
 
-		if (applied.dependenciesChanged)
-			command.logInfo(installLine(configuredPackageManager(project.config)));
-		else if (renames.length > 0) {
+		if (applied.dependenciesChanged) {
+			const packageManager = configuredPackageManager(project.config);
+			command.logInfo(installLine(packageManager));
+			suggestNext(completionNext(applied, packageManager));
+		} else if (renames.length > 0) {
 			const hint = yield* Effect.promise(() =>
 				command.installHint(project.projectRoot, project.config),
 			);

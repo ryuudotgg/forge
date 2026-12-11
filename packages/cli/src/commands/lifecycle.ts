@@ -44,12 +44,19 @@ import {
 	withFrameworkPlatforms,
 } from "../config/schema";
 import {
+	conflictsOf,
+	fail,
+	recordChanges,
+	recordEnding,
+	refusalsOf,
+} from "../outcome";
+import { runMode } from "../run";
+import {
 	type CliServices,
 	endCommand,
 	failureFromCause,
 	runCliEffect,
 	runCliEffectValue,
-	runMode,
 } from "../runtime";
 import {
 	dependencyFingerprint,
@@ -126,10 +133,7 @@ function reportLifecycleFailure(
 	failureMessage: string,
 ): never {
 	const refusal = refusalMessage(failure);
-	if (refusal !== undefined) {
-		log.error(refusal);
-		process.exit(1);
-	}
+	if (refusal !== undefined) fail(refusal);
 
 	if (
 		failure instanceof StateError &&
@@ -138,22 +142,25 @@ function reportLifecycleFailure(
 			failure.reason === "registries-unsupported" ||
 			failure.reason === "lockfile-missing" ||
 			failure.reason === "command-interrupted")
-	) {
-		log.error(failure.message);
-		process.exit(1);
-	}
+	)
+		fail(failure.message);
 
 	const detail =
 		failure instanceof ApplyError ? formatApplyError(failure) : failure.message;
 
-	log.error(
-		`${failureMessage} ${detail.endsWith(".") ? detail.slice(0, -1) : detail}.`,
-	);
+	const sentence = `${failureMessage} ${detail.endsWith(".") ? detail.slice(0, -1) : detail}.`;
+	if (!(failure instanceof ApplyError && isResolvableApplyError(failure)))
+		fail(sentence);
 
-	if (failure instanceof ApplyError && isResolvableApplyError(failure))
-		endCommand(2);
+	log.error(sentence);
+	recordEnding({
+		status: "refused",
+		message: sentence,
+		conflicts: conflictsOf(failure),
+		refusals: refusalsOf(failure),
+	});
 
-	process.exit(1);
+	endCommand(2);
 }
 
 function shellPath(path: string): string {
@@ -176,6 +183,8 @@ function releasedLine(release: StarterRelease): string {
 }
 
 export function reportApplied(result: ApplyResult): ApplyResult {
+	recordChanges(result);
+
 	for (const release of result.released) log.info(releasedLine(release));
 
 	if (result.mergedByLine.length > 0)
@@ -264,8 +273,18 @@ function endWithPreview(
 	preview: ApplyPreview,
 	mode: Exclude<RunMode, "apply">,
 ): never {
-	log.info(previewLines(command, preview, mode).join("\n"));
-	return endCommand(previewExitStatus(preview, mode));
+	const lines = previewLines(command, preview, mode);
+	log.info(lines.join("\n"));
+
+	const status = previewExitStatus(preview, mode);
+	recordEnding({
+		status: "preview",
+		message: lines[0] ?? "",
+		changes: preview,
+		next: pendingCount(preview) > 0 ? commandLabel(command) : null,
+	});
+
+	return endCommand(status);
 }
 
 export async function applyLifecyclePlan(
@@ -330,10 +349,8 @@ export async function loadManagedProject(
 		"We couldn't read this project's Forge metadata.",
 	);
 
-	if (journal !== undefined && journal.command?.[0] !== command) {
-		log.error(interruptedMessage(absoluteProjectRoot, journal));
-		process.exit(1);
-	}
+	if (journal !== undefined && journal.command?.[0] !== command)
+		fail(interruptedMessage(absoluteProjectRoot, journal));
 
 	const manifest = await runLifecycleEffect(
 		State.readLockfile(absoluteProjectRoot).pipe(
@@ -348,26 +365,18 @@ export async function loadManagedProject(
 		"We couldn't read this project's Forge metadata.",
 	);
 
-	if (manifest === undefined) {
-		log.error(lifecycleUnavailableMessage());
-		process.exit(1);
-	}
+	if (manifest === undefined) fail(lifecycleUnavailableMessage());
 
 	const shapeIssue = webAppConfigShapeIssue(manifest.config);
-	if (shapeIssue !== undefined) {
-		log.error(shapeIssue);
-		process.exit(1);
-	}
+	if (shapeIssue !== undefined) fail(shapeIssue);
 
 	const modules = await runLifecycleEffect(
 		ConfigStore.discover(absoluteProjectRoot),
 		"We couldn't read this project's modules.",
 	);
 
-	if (Object.keys(manifest.config).length === 0) {
-		log.error(lifecycleUnavailableMessage());
-		process.exit(1);
-	}
+	if (Object.keys(manifest.config).length === 0)
+		fail(lifecycleUnavailableMessage());
 
 	const backend = backends.normalize(manifest.config.backend);
 	const config = withFrameworkPlatforms(
@@ -412,8 +421,7 @@ function refusePendingWebAppRenames(
 
 	if (issue === undefined) return;
 
-	log.error(issue);
-	process.exit(1);
+	fail(issue);
 }
 
 export async function guardDiscovery(projectRoot: string) {
@@ -429,10 +437,7 @@ export async function guardDiscovery(projectRoot: string) {
 
 	const { failure } = state;
 	if (failure.reason === "manifest-missing") return;
-	if (failure.reason === "schema-version-unknown") {
-		log.error(failure.message);
-		process.exit(1);
-	}
+	if (failure.reason === "schema-version-unknown") fail(failure.message);
 
 	log.warn(
 		failure.reason === "registries-unsupported" ||

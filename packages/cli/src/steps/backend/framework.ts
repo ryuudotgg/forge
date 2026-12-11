@@ -1,7 +1,7 @@
-import { isCancel, log, select } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import { backends, builtins, resolveApiHost } from "@ryuugg/generators";
 import { Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import {
 	availableChoice,
 	choiceOptions,
@@ -57,7 +57,6 @@ export default defineStep<typeof backendSchema.Type>({
 				],
 			});
 
-			if (isCancel(backend)) cancel();
 			if (backend === "none") return SKIP;
 			if (backends.available(backend)) return backend;
 

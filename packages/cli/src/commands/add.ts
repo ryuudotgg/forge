@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { intro, isCancel, log, select, text } from "@clack/prompts";
+import { intro, log } from "@clack/prompts";
 import {
 	type AddonDefinition,
 	addonDeclaresFramework,
@@ -25,14 +25,15 @@ import {
 	webFrameworks,
 } from "@ryuugg/generators";
 import { Effect, FileSystem, Result, Schema } from "effect";
+import { fail, remark, succeed } from "../outcome";
+import { select, text } from "../prompt";
 import { runCliEffectValue } from "../runtime";
 import {
 	webAppNameIssue,
 	webAppsIssueMessage,
 	webAppsSchema,
 } from "../steps/platforms/web-apps";
-import { cancel } from "../utils/cancel";
-import { completionLine } from "../utils/completion";
+import { completionLine, completionNext } from "../utils/completion";
 import { resumesCommand } from "../utils/interrupted";
 import { addedClientEnvMessage } from "../utils/web-apps";
 import { runAuthChoiceChange } from "./auth-choice";
@@ -101,30 +102,25 @@ function visibleAddons(loaded: LoadedDefinitionRegistry) {
 }
 
 async function promptForAddonId(loaded: LoadedDefinitionRegistry) {
+	if (!isInteractiveLifecycleSession())
+		fail("Pass the addon you want to add, like forge add tailwind.");
+
 	const addons = visibleAddons(loaded);
 	const query = await text({
 		message: "Search for an addon (leave blank to browse).",
 		placeholder: "tailwind, auth, trpc...",
 	});
 
-	if (isCancel(query)) cancel();
-
 	const filtered = addons.filter(
 		(entry) => entry.available && matchQuery(entry, String(query ?? "")),
 	);
 
-	if (filtered.length === 0) {
-		log.error("We couldn't find an addon matching that search.");
-		process.exit(1);
-	}
+	if (filtered.length === 0)
+		fail("We couldn't find an addon matching that search.");
 
 	if (filtered.length === 1) {
 		const matchedAddon = filtered[0];
-		if (!matchedAddon) {
-			log.error("We couldn't find an addon matching that search.");
-			process.exit(1);
-		}
-
+		if (!matchedAddon) fail("We couldn't find an addon matching that search.");
 		return matchedAddon.id;
 	}
 
@@ -137,7 +133,6 @@ async function promptForAddonId(loaded: LoadedDefinitionRegistry) {
 		})),
 	});
 
-	if (isCancel(selectedAddon)) cancel();
 	return String(selectedAddon);
 }
 
@@ -212,20 +207,16 @@ function selectInstallRecord(
 						.map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
 						.join(" ");
 
-				log.error(`${addon.name} does not support ${frameworkName} yet.`);
-				process.exit(1);
+				fail(`${addon.name} does not support ${frameworkName} yet.`);
 			}
 
-			log.error(`We couldn't find a compatible target for "${addon.name}".`);
-			process.exit(1);
+			fail(`We couldn't find a compatible target for "${addon.name}".`);
 		}
 
 		if (targets.length === 1 || addon.targetMode === "single") {
 			const target = targets[0];
-			if (!target) {
-				log.error(`We couldn't find a compatible target for "${addon.name}".`);
-				process.exit(1);
-			}
+			if (!target)
+				fail(`We couldn't find a compatible target for "${addon.name}".`);
 
 			record = {
 				definitionId: addon.id,
@@ -250,10 +241,8 @@ async function addWebApp(
 	values: Record<string, string | boolean | string[] | undefined>,
 ) {
 	const config: ForgeConfig = project.config;
-	if (config.web === undefined) {
-		log.error("You need a primary web app before adding another web app.");
-		process.exit(1);
-	}
+	if (config.web === undefined)
+		fail("You need a primary web app before adding another web app.");
 
 	const addonIds = loadDefinitionRegistry().registry.addons.map(
 		(addon) => addon.id,
@@ -277,10 +266,8 @@ async function addWebApp(
 
 	let name = typeof values.name === "string" ? values.name : undefined;
 	if (name === undefined) {
-		if (values.yes === true || !isInteractiveLifecycleSession()) {
-			log.error("Pass --name to name the web app you want to add.");
-			process.exit(1);
-		}
+		if (values.yes === true || !isInteractiveLifecycleSession())
+			fail("Pass --name to name the web app you want to add.");
 
 		const result = await text({
 			message: "What is the name of this web app?",
@@ -293,21 +280,14 @@ async function addWebApp(
 			},
 		});
 
-		if (isCancel(result)) cancel();
 		name = result;
 	}
 
 	const decoded = decodeApps(name);
-	if (Result.isFailure(decoded)) {
-		log.error(webAppsIssueMessage(decoded.failure));
-		process.exit(1);
-	}
+	if (Result.isFailure(decoded)) fail(webAppsIssueMessage(decoded.failure));
 
 	const nameIssue = webAppNameIssue(name, addonIds);
-	if (nameIssue !== undefined) {
-		log.error(nameIssue);
-		process.exit(1);
-	}
+	if (nameIssue !== undefined) fail(nameIssue);
 
 	const root = `apps/${name}`;
 	const exists = await runCliEffectValue(
@@ -328,10 +308,8 @@ async function addWebApp(
 	if (
 		!resumesCommand(project, command, resolutionArguments(values)[0]) &&
 		(exists || project.modules.some((module) => module.root === root))
-	) {
-		log.error(`We can't add "${name}" because ${root} already exists.`);
-		process.exit(1);
-	}
+	)
+		fail(`We can't add "${name}" because ${root} already exists.`);
 
 	const nextConfig = addWebAppConfig(config, draftApp(name));
 	await applyInstalledPlan(
@@ -353,7 +331,7 @@ async function addWebApp(
 		},
 	);
 
-	log.success(`We added the ${name} web app.`);
+	succeed(`We added the ${name} web app.`);
 	if (values.client === true) log.info(addedClientEnvMessage(nextConfig, name));
 }
 
@@ -361,10 +339,7 @@ export async function runAdd(
 	addonId: string | undefined,
 	values: Record<string, string | boolean | string[] | undefined>,
 ) {
-	if (addonId?.startsWith("@")) {
-		log.error(THIRD_PARTY_REGISTRIES_MESSAGE);
-		process.exit(1);
-	}
+	if (addonId?.startsWith("@")) fail(THIRD_PARTY_REGISTRIES_MESSAGE);
 
 	const resolution = resolutionArguments(values);
 	const project = await loadManagedProject(".", "add");
@@ -401,53 +376,37 @@ export async function runAdd(
 	if (
 		requestedCatalogEntry?.kind === "addon" &&
 		!requestedCatalogEntry.available
-	) {
-		log.error(`"${requestedCatalogEntry.name}" isn't available yet.`);
-		process.exit(1);
-	}
+	)
+		fail(`"${requestedCatalogEntry.name}" isn't available yet.`);
 
 	if (
 		requestedCatalogEntry?.kind === "framework" &&
 		(requestedCatalogEntry.category === "backend" ||
 			requestedCatalogEntry.category === "mobile")
-	) {
-		log.error(
+	)
+		fail(
 			requestedCatalogEntry.category === "backend"
 				? "We can't add a backend framework to an existing project yet."
 				: "We can't add a mobile framework to an existing project yet.",
 		);
 
-		process.exit(1);
-	}
-
-	if (resolvedAddonId === "email") {
-		log.error("We can't add email to an existing project yet.");
-		process.exit(1);
-	}
+	if (resolvedAddonId === "email")
+		fail("We can't add email to an existing project yet.");
 
 	const addon = addonFromRegistry(loadedRegistry, resolvedAddonId);
-	if (addon === undefined) {
-		log.error(`We couldn't find the "${resolvedAddonId}" addon.`);
-		process.exit(1);
-	}
+	if (addon === undefined)
+		fail(`We couldn't find the "${resolvedAddonId}" addon.`);
 
-	if (addon.category === "packageManager") {
-		log.error("We can't switch package managers yet.");
-		process.exit(1);
-	}
+	if (addon.category === "packageManager")
+		fail("We can't switch package managers yet.");
 
-	if (addon.id === "better-auth" && !orms.normalize(project.config.orm)) {
-		log.error("You need to add an ORM before you can use Better Auth.");
-		process.exit(1);
-	}
+	if (addon.id === "better-auth" && !orms.normalize(project.config.orm))
+		fail("You need to add an ORM before you can use Better Auth.");
 
-	if (addon.id === "ui" && !hasUiPackage(project.config)) {
-		log.error(
+	if (addon.id === "ui" && !hasUiPackage(project.config))
+		fail(
 			"You need a web app with Tailwind CSS before you can use the UI package.",
 		);
-
-		process.exit(1);
-	}
 
 	const change = installChange(
 		addon.id,
@@ -457,13 +416,12 @@ export async function runAdd(
 
 	if (change._tag === "Blocked") {
 		const conflict = requiredAddon(loadedRegistry, change.holderId);
-		log.error(`This project already uses ${conflict.name}.`);
-		process.exit(1);
+		fail(`This project already uses ${conflict.name}.`);
 	}
 
 	const record = selectInstallRecord(project, addon, loadedRegistry);
 	if (coversInstall(project.manifest.installs, record)) {
-		log.info(`${addon.name} is already installed.`);
+		remark(`${addon.name} is already installed.`);
 		return;
 	}
 
@@ -503,11 +461,9 @@ export async function runAdd(
 		{ ...resolution[0], command: ["add", resolvedAddonId] },
 	);
 
-	log.success(
-		completionLine(
-			`We added ${addon.name}.`,
-			applied,
-			configuredPackageManager(nextConfig),
-		),
+	const packageManager = configuredPackageManager(nextConfig);
+	succeed(
+		completionLine(`We added ${addon.name}.`, applied, packageManager),
+		completionNext(applied, packageManager),
 	);
 }

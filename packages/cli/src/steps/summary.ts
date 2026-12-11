@@ -7,6 +7,7 @@ import {
 	loadDefinitionRegistry,
 } from "@ryuugg/generators";
 import { Cause, Effect, Exit, Option } from "effect";
+import { asks } from "../run";
 import { runCliEffect } from "../runtime";
 import { listAnd } from "../utils/list";
 import { webAppLabels } from "../utils/web-apps";
@@ -31,7 +32,7 @@ const summaryStep = defineStep({
 	shouldRun: () => true,
 
 	async execute(config, interactive) {
-		if (!interactive) return SKIP;
+		if (!interactive || !asks()) return SKIP;
 
 		const forgeConfig: ForgeConfig = config;
 		const loadedRegistry = await loadDefinitionRegistry();

@@ -30,9 +30,14 @@ export interface Step {
 	schemaShape?: Record<string, Schema.Codec<unknown, unknown, never, never>>;
 	schemaDefault?: () => unknown;
 	announced?: string | undefined;
+	flags?: ReadonlyArray<string>;
 	dependencies?: string[];
 	shouldRun: (config: PartialConfig) => boolean;
 	validate?: (value: unknown, config: PartialConfig) => void | Promise<void>;
+	decide?: (
+		config: PartialConfig,
+		interactive: boolean,
+	) => Promise<PartialConfig>;
 	execute: (config: PartialConfig, interactive: boolean) => Promise<unknown>;
 }
 
@@ -44,9 +49,14 @@ export function defineStep<TOutput>(step: {
 	schemaShape?: Record<string, Schema.Codec<unknown, unknown, never, never>>;
 	schemaDefault?: () => TOutput;
 	announced?: string | undefined;
+	flags?: ReadonlyArray<string>;
 	dependencies?: string[];
 	shouldRun: (config: PartialConfig) => boolean;
 	validate?: (value: unknown, config: PartialConfig) => void | Promise<void>;
+	decide?: (
+		config: PartialConfig,
+		interactive: boolean,
+	) => Promise<PartialConfig>;
 	execute: (
 		config: PartialConfig,
 		interactive: boolean,

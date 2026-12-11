@@ -1,4 +1,4 @@
-import { log, spinner } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import {
 	type AddonDefinition,
 	type InstallRecord,
@@ -15,13 +15,11 @@ import {
 	type ResolvedForgeConfig,
 } from "@ryuugg/generators";
 import { Exit } from "effect";
-import {
-	endCommand,
-	failureFromCause,
-	runCliEffect,
-	runMode,
-} from "../runtime";
+import { exitWithError, fail, remark, succeed } from "../outcome";
+import { runMode } from "../run";
+import { failureFromCause, runCliEffect } from "../runtime";
 import { interruptedRunExplains, resumesCommand } from "../utils/interrupted";
+import { progress } from "../utils/progress";
 import {
 	applyInstalledPlan,
 	configuredPackageManager,
@@ -92,13 +90,10 @@ export async function runSwitch(
 	request: SwitchRequest,
 ) {
 	const { addon, holder, installs } = request;
-	if (runMode() !== "apply") {
-		log.error(
+	if (runMode() !== "apply")
+		fail(
 			`Switching from ${holder.name} to ${addon.name} also installs dependencies and reformats your files, so Forge can't preview it. Nothing was written.`,
 		);
-
-		endCommand(1);
-	}
 
 	const switching = addon.switching;
 	if (switching === undefined)
@@ -116,13 +111,8 @@ export async function runSwitch(
 			: workingTreeStatus(project.projectRoot),
 	);
 
-	if (Exit.isFailure(status)) {
-		log.error(
-			"We couldn't check this project's Git status. Nothing was changed.",
-		);
-
-		process.exit(1);
-	}
+	if (Exit.isFailure(status))
+		fail("We couldn't check this project's Git status. Nothing was changed.");
 
 	if (
 		status.value._tag !== "Clean" &&
@@ -131,24 +121,18 @@ export async function runSwitch(
 			resuming &&
 			(await interruptedRunExplains(project, status.value.paths ?? []))
 		)
-	) {
-		log.error(
+	)
+		fail(
 			status.value._tag === "Dirty"
 				? `We can't switch from ${holder.name} to ${addon.name} while you have uncommitted changes. Commit or stash them first.`
 				: `We can't switch from ${holder.name} to ${addon.name} until Git tracks this project. Commit your project first.`,
 		);
 
-		process.exit(1);
-	}
-
 	const committed = await runCliEffect(trackedFiles(project.projectRoot));
-	if (Exit.isFailure(committed)) {
-		log.error(
+	if (Exit.isFailure(committed))
+		fail(
 			"We couldn't read the files Git tracks in this project. Nothing was changed.",
 		);
-
-		process.exit(1);
-	}
 
 	const departing = {
 		definitionIds: [holder.id],
@@ -194,40 +178,35 @@ export async function runSwitch(
 	}
 
 	if (request.noInstall) {
-		log.warn(
+		remark(
 			`We switched the addon configuration from ${holder.name} to ${addon.name}, but haven't installed its dependencies or reformatted your files yet. ${remaining}`,
+			"warn",
 		);
 
 		return;
 	}
 
-	const progress = spinner();
-	progress.start("We're installing your dependencies...");
+	const steps = progress();
+	steps.start("We're installing your dependencies...");
 	const installFailure = await operationFailure(project.projectRoot, install);
 	if (installFailure !== undefined) {
-		progress.stop("We couldn't install your dependencies.");
-		log.error(
-			`The configuration was switched, but the install failed. ${remaining}`,
-		);
-
+		steps.stop("We couldn't install your dependencies.");
+		const sentence = `The configuration was switched, but the install failed. ${remaining}`;
+		log.error(sentence);
 		log.message(installFailure);
-		process.exit(1);
+		exitWithError(sentence);
 	}
 
-	progress.stop("We've installed your dependencies!");
+	steps.stop("We've installed your dependencies!");
 
-	progress.start(
-		`Reformatting this project's tracked files with ${addon.name}.`,
-	);
+	steps.start(`Reformatting this project's tracked files with ${addon.name}.`);
 
 	const files = await runCliEffect(trackedFiles(project.projectRoot));
 	if (Exit.isFailure(files)) {
-		progress.stop("We couldn't read this project's tracked files.");
-		log.error(
+		steps.stop("We couldn't read this project's tracked files.");
+		fail(
 			`The configuration was switched and dependencies installed, but reformatting couldn't start. ${remaining}`,
 		);
-
-		process.exit(1);
 	}
 
 	for (const chunk of pathChunks(files.value)) {
@@ -237,17 +216,15 @@ export async function runSwitch(
 		);
 
 		if (reformatFailure !== undefined) {
-			progress.stop("Reformatting didn't finish.");
-			log.error(
-				`The configuration was switched and dependencies installed, but reformatting failed. ${remaining}`,
-			);
-
+			steps.stop("Reformatting didn't finish.");
+			const sentence = `The configuration was switched and dependencies installed, but reformatting failed. ${remaining}`;
+			log.error(sentence);
 			log.message(reformatFailure);
-			process.exit(1);
+			exitWithError(sentence);
 		}
 	}
 
-	progress.stop("Reformatted this project's tracked files.");
+	steps.stop("Reformatted this project's tracked files.");
 
 	await applyInstalledPlan(project.projectRoot, config, installs, undefined, {
 		command: ["update"],
@@ -255,7 +232,7 @@ export async function runSwitch(
 		departing,
 	});
 
-	log.success(
+	succeed(
 		`We switched this project from ${holder.name} to ${addon.name}. Review the changes and commit them.`,
 	);
 }

@@ -1,4 +1,4 @@
-import { isCancel, log, select } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import {
 	type ApplyConflict,
 	type ApplyError,
@@ -9,7 +9,8 @@ import {
 	describeConflictValue,
 } from "@ryuugg/core";
 import color from "picocolors";
-import { cancel } from "../utils/cancel";
+import { select } from "../prompt";
+import { asks, terminalAttached } from "../run";
 import { listAnd } from "../utils/list";
 
 interface ConflictDecision {
@@ -88,16 +89,11 @@ async function selectResolution(
 		options,
 	});
 
-	if (isCancel(resolution)) cancel();
 	return resolution;
 }
 
 export function isInteractiveLifecycleSession(): boolean {
-	return (
-		process.stdin.isTTY === true &&
-		process.stdout.isTTY === true &&
-		!process.env.CI
-	);
+	return asks() && terminalAttached();
 }
 
 export function canResolveInteractively(

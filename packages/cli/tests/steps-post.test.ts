@@ -7,7 +7,7 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import gitInitStep from "../src/steps/post/git-init";
 import installDepsStep from "../src/steps/post/install-deps";
-import { SKIP } from "../src/steps/types";
+import { type PartialConfig, SKIP, type Step } from "../src/steps/types";
 
 const promptMocks = vi.hoisted(() => ({
 	confirm: vi.fn(),
@@ -146,6 +146,11 @@ async function withGitEnv<T>(run: () => Promise<T>) {
 	}
 }
 
+async function inWizard(step: Step, config: PartialConfig) {
+	const decided = { ...config, ...(await step.decide?.(config, true)) };
+	return step.execute(decided, true);
+}
+
 function lastCommitSubject(directory: string): string {
 	return execFileSync("git", ["log", "-1", "--format=%s"], {
 		cwd: directory,
@@ -218,7 +223,7 @@ describe("git init step", () => {
 			promptMocks.text.mockResolvedValue("feat: custom");
 
 			await withGitEnv(async () => {
-				await gitInitStep.execute({ path: directory }, true);
+				await inWizard(gitInitStep, { path: directory });
 			});
 
 			expect(promptMocks.confirm).toHaveBeenCalledWith({
@@ -238,7 +243,7 @@ describe("git init step", () => {
 			promptMocks.text.mockResolvedValue("");
 
 			await withGitEnv(async () => {
-				await gitInitStep.execute({ path: directory }, true);
+				await inWizard(gitInitStep, { path: directory });
 			});
 
 			expect(lastCommitSubject(directory)).toBe(
@@ -251,9 +256,9 @@ describe("git init step", () => {
 		await withTempDir("git-init", async (directory) => {
 			promptMocks.confirm.mockResolvedValue(false);
 
-			await expect(
-				gitInitStep.execute({ path: directory }, true),
-			).resolves.toBe(SKIP);
+			await expect(inWizard(gitInitStep, { path: directory })).resolves.toBe(
+				SKIP,
+			);
 
 			expect(promptMocks.text).not.toHaveBeenCalled();
 			expect(existsSync(join(directory, ".git"))).toBe(false);
@@ -266,9 +271,9 @@ describe("git init step", () => {
 			promptMocks.confirm.mockResolvedValue(sentinel);
 			promptMocks.isCancel.mockReturnValueOnce(true);
 
-			await expect(
-				gitInitStep.execute({ path: directory }, true),
-			).rejects.toThrow("Cancelled");
+			await expect(inWizard(gitInitStep, { path: directory })).rejects.toThrow(
+				"Cancelled",
+			);
 
 			expect(cancelMocks.cancel).toHaveBeenCalledTimes(1);
 			expect(promptMocks.text).not.toHaveBeenCalled();
@@ -282,9 +287,9 @@ describe("git init step", () => {
 			promptMocks.text.mockResolvedValue(sentinel);
 			promptMocks.isCancel.mockReturnValueOnce(false).mockReturnValueOnce(true);
 
-			await expect(
-				gitInitStep.execute({ path: directory }, true),
-			).rejects.toThrow("Cancelled");
+			await expect(inWizard(gitInitStep, { path: directory })).rejects.toThrow(
+				"Cancelled",
+			);
 
 			expect(cancelMocks.cancel).toHaveBeenCalledTimes(1);
 			expect(existsSync(join(directory, ".git"))).toBe(false);
@@ -375,7 +380,7 @@ describe("install deps step", () => {
 		promptMocks.confirm.mockResolvedValue(false);
 
 		await expect(
-			installDepsStep.execute({ path: "./project" }, true),
+			inWizard(installDepsStep, { path: "./project" }),
 		).resolves.toBe(SKIP);
 
 		expect(promptMocks.confirm).toHaveBeenCalledWith({
@@ -394,7 +399,7 @@ describe("install deps step", () => {
 		promptMocks.isCancel.mockReturnValueOnce(true);
 
 		await expect(
-			installDepsStep.execute({ path: "./project" }, true),
+			inWizard(installDepsStep, { path: "./project" }),
 		).rejects.toThrow("Cancelled");
 
 		expect(cancelMocks.cancel).toHaveBeenCalledTimes(1);
@@ -430,10 +435,7 @@ describe("install deps step", () => {
 		promptMocks.confirm.mockResolvedValue(true);
 
 		await expect(
-			installDepsStep.execute(
-				{ packageManager: "pnpm", path: "./project" },
-				true,
-			),
+			inWizard(installDepsStep, { packageManager: "pnpm", path: "./project" }),
 		).resolves.toEqual({ dependenciesInstalled: true });
 	});
 
@@ -461,10 +463,7 @@ describe("install deps step", () => {
 		subprocessMocks.installOutcome.mockReturnValue("non-zero");
 
 		await expect(
-			installDepsStep.execute(
-				{ packageManager: "pnpm", path: "./project" },
-				true,
-			),
+			inWizard(installDepsStep, { packageManager: "pnpm", path: "./project" }),
 		).resolves.toBe(SKIP);
 
 		expect(promptMocks.spinnerStop).toHaveBeenCalledWith(

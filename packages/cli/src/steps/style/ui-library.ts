@@ -1,7 +1,6 @@
-import { isCancel, select } from "@clack/prompts";
 import { hasUiPackage, uiLibraries } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import { listAnd } from "../../utils/list";
 import { webAppLabels } from "../../utils/web-apps";
 import { defineStep, SKIP } from "../types";
@@ -38,8 +37,6 @@ const uiLibraryStep = defineStep<typeof uiLibrarySchema.Type>({
 				value: option,
 			})),
 		});
-
-		if (isCancel(uiLibrary)) cancel();
 
 		return uiLibrary;
 	},

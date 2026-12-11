@@ -1,4 +1,3 @@
-import { isCancel, select } from "@clack/prompts";
 import {
 	builtins,
 	resolveApiHost,
@@ -7,7 +6,7 @@ import {
 	rpcProviders,
 } from "@ryuugg/generators";
 import { Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import { availableChoice, type Choices } from "../../utils/choices";
 import { listAnd } from "../../utils/list";
 import { webAppLabels } from "../../utils/web-apps";
@@ -74,7 +73,6 @@ export default defineStep<typeof rpcSchema.Type>({
 			options: rpcOptions(rpcProviders),
 		});
 
-		if (isCancel(rpc)) cancel();
 		if (rpc === "none") return SKIP;
 
 		return rpc;

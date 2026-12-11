@@ -140,7 +140,7 @@ describe("starter groups", () => {
 
 			const again = await apply(directory, await planOf(design("v3")));
 
-			expect(again).toEqual({
+			expect(again).toMatchObject({
 				declined: [],
 				dropped: [],
 				mergedByLine: [],

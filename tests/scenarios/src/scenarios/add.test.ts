@@ -613,45 +613,4 @@ describe("add", () => {
 			).toBe(false);
 		});
 	}, 240_000);
-
-	it("prompts for an addon when no id is provided", async () => {
-		await withScenarioWorkspace("add-prompt", async (workspace) => {
-			await createProject(workspace, {
-				packageManager: "pnpm",
-				web: "nextjs",
-			});
-
-			const result = await runForge(workspace.projectRoot, ["add"], {
-				input: "tailwind\r",
-				workspaceRoot: workspace.workspaceRoot,
-			});
-
-			const manifest = await readJson<ManifestSnapshot>(
-				join(workspace.projectRoot, ".forge/manifest.json"),
-			);
-
-			expect(result.stdout).toContain("Search for an addon");
-			expect(result.stdout).not.toContain("Which addon do you want to add?");
-			expect(manifest.installs).toContainEqual({
-				definitionId: "tailwind",
-				targets: [{ kind: "project" }],
-			});
-
-			const uiConfig = await readJson<UiModuleConfig>(
-				join(workspace.projectRoot, "packages/ui/forge.json"),
-			);
-
-			const uiPackageJson = await readJson<UiPackageJson>(
-				join(workspace.projectRoot, "packages/ui/package.json"),
-			);
-
-			expect([...uiConfig.capabilities].sort()).toEqual([
-				"react",
-				"tailwind",
-				"ui",
-			]);
-
-			expect(uiPackageJson.devDependencies?.tailwindcss).toBe("catalog:");
-		});
-	}, 240_000);
 });

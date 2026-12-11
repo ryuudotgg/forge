@@ -12,6 +12,9 @@ const noFileChanges: ApplyPreview = {
 		dropped: [],
 		declined: [],
 		mergedByLine: [],
+		written: [],
+		removed: [],
+		moved: [],
 	},
 };
 

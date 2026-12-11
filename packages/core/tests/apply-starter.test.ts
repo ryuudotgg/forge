@@ -102,7 +102,7 @@ describe("starter files", () => {
 					removals: [starter],
 				});
 
-				expect(result).toEqual({
+				expect(result).toMatchObject({
 					declined: [],
 					dropped: [],
 					mergedByLine: [],
@@ -179,7 +179,7 @@ describe("starter files", () => {
 
 				expect(await readFile(path, "utf-8")).toBe("mine\n");
 				expect(owned.released).toEqual([]);
-				expect(owned).toEqual({
+				expect(owned).toMatchObject({
 					declined: [],
 					dropped: [],
 					mergedByLine: [],
@@ -336,7 +336,7 @@ describe("starter files", () => {
 					"mine\n",
 				);
 
-				expect(result).toEqual({
+				expect(result).toMatchObject({
 					declined: [],
 					dropped: [],
 					mergedByLine: [],

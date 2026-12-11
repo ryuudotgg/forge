@@ -101,7 +101,13 @@ export interface ApplyPlan {
 	readonly writes: ReadonlyArray<PlannedWrite>;
 }
 
-export interface ApplyResult {
+export interface ApplyChanges {
+	readonly written: ReadonlyArray<string>;
+	readonly removed: ReadonlyArray<string>;
+	readonly moved: ReadonlyArray<PlannedMove>;
+}
+
+export interface ApplyResult extends ApplyChanges {
 	readonly released: ReadonlyArray<StarterRelease>;
 	readonly retained: ReadonlyArray<string>;
 	readonly declined: ReadonlyArray<DeclinedChange>;
@@ -114,10 +120,7 @@ export interface PlannedMove {
 	readonly to: string;
 }
 
-export interface ApplyPreview {
-	readonly written: ReadonlyArray<string>;
-	readonly removed: ReadonlyArray<string>;
-	readonly moved: ReadonlyArray<PlannedMove>;
+export interface ApplyPreview extends ApplyChanges {
 	readonly result: ApplyResult;
 }
 
@@ -661,11 +664,23 @@ function renderMergedJson(
 	);
 }
 
+function publishedChanges(publication: Publication): ApplyChanges {
+	return {
+		written: publication.writes.map((write) => write.path).sort(),
+		removed: publication.removals.map((removal) => removal.path).sort(),
+		moved: publication.moves.map(({ from, to }) => ({ from, to })),
+	};
+}
+
 function reportResult(
 	report: Publication["report"],
 	reportsSaved: boolean,
+	changes: ApplyChanges,
 ): ApplyResult {
 	return {
+		written: changes.written,
+		removed: changes.removed,
+		moved: changes.moved,
 		released: report.released,
 		retained: report.retained,
 		dropped: report.dropped,
@@ -1350,7 +1365,11 @@ const makeApply = Effect.gen(function* () {
 		);
 
 		yield* State.clearStaging(projectRoot);
-		return reportResult(publication.report, reportsSaved);
+		return reportResult(
+			publication.report,
+			reportsSaved,
+			publishedChanges(publication),
+		);
 	});
 
 	const recoverInterruptedRun = Effect.fn("Apply.recoverInterruptedRun")(
@@ -2862,7 +2881,7 @@ const makeApply = Effect.gen(function* () {
 			),
 		};
 
-		const preview: ApplyPreview = {
+		const applied: ApplyChanges = {
 			written: writesToApply
 				.map((write) => relocatePath(write.path, pendingChanges))
 				.sort(),
@@ -2870,7 +2889,11 @@ const makeApply = Effect.gen(function* () {
 				.map((path) => relocatePath(path, pendingChanges))
 				.sort(),
 			moved: pending.map(({ from, to }) => ({ from, to })),
-			result: reportResult(report, false),
+		};
+
+		const preview: ApplyPreview = {
+			...applied,
+			result: reportResult(report, false, applied),
 		};
 
 		const commitPrepared = Effect.gen(function* () {
@@ -3099,7 +3122,7 @@ const makeApply = Effect.gen(function* () {
 			);
 
 			const reportsSaved = yield* commit;
-			return reportResult(report, reportsSaved);
+			return reportResult(report, reportsSaved, applied);
 		});
 
 		return { preview, commitPrepared };

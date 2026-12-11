@@ -1,4 +1,4 @@
-import { isCancel, log, select } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import {
 	apiHostError,
 	authenticationProviders,
@@ -6,7 +6,7 @@ import {
 	resolveApiHost,
 } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import {
 	availableChoice,
 	choiceOptions,
@@ -66,7 +66,6 @@ const authenticationStep = defineStep<typeof authenticationSchema.Type>({
 				],
 			});
 
-			if (isCancel(authentication)) cancel();
 			if (authentication === "none") return SKIP;
 
 			if (authenticationProviders.available(authentication))

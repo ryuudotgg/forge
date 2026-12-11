@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { intro, isCancel, log, multiselect, select } from "@clack/prompts";
+import { intro, log } from "@clack/prompts";
 import type { InstallRecord } from "@ryuugg/core";
 import {
 	type AddonCatalogEntry,
@@ -19,8 +19,9 @@ import {
 	resolveAuthMethods,
 	webFrameworks,
 } from "@ryuugg/generators";
-import { cancel } from "../utils/cancel";
-import { completionLine } from "../utils/completion";
+import { fail, succeed } from "../outcome";
+import { multiselect, select } from "../prompt";
+import { completionLine, completionNext } from "../utils/completion";
 import { listAnd } from "../utils/list";
 import { reportRetainedFiles } from "../utils/retained";
 import { removedClientEnvMessage } from "../utils/web-apps";
@@ -97,30 +98,24 @@ function assertNoRemovalBlockers(
 			? `Run ${commands} first.`
 			: `Run forge add email-password, then ${commands}.`;
 
-		log.error(
+		fail(
 			emailMethods.length === 1
 				? `We can't remove email until you remove this sign-in method: ${methods}. ${next}`
 				: `We can't remove email until you remove these sign-in methods: ${methods}. ${next}`,
 		);
-
-		process.exit(1);
 	}
 
-	if (blockers.frameworks.length > 0) {
-		log.error(
+	if (blockers.frameworks.length > 0)
+		fail(
 			`We can't remove ${label} because your ${listAnd.format(blockers.frameworks)} app needs it.`,
 		);
-
-		process.exit(1);
-	}
 
 	if (blockers.dependents.length > 0) {
 		const names = listAnd.format(
 			blockers.dependents.map((dependent) => dependent.name),
 		);
 
-		log.error(`We can't remove ${label} until you remove ${names}.`);
-		process.exit(1);
+		fail(`We can't remove ${label} until you remove ${names}.`);
 	}
 }
 
@@ -137,9 +132,19 @@ async function promptForInstalledAddonId(
 			installedIds.has(entry.id),
 	);
 
-	if (installedAddons.length === 0) {
-		log.error("We couldn't find any installed addons to remove.");
-		process.exit(1);
+	const [first] = installedAddons;
+	if (first === undefined)
+		fail("We couldn't find any installed addons to remove.");
+
+	if (!isInteractiveLifecycleSession()) {
+		const example =
+			installedAddons.find(
+				(entry) =>
+					loaded.registry.addons.find((addon) => addon.id === entry.id)
+						?.category !== "packageManager",
+			) ?? first;
+
+		fail(`Pass the addon you want to remove, like forge remove ${example.id}.`);
 	}
 
 	const selectedAddon = await select({
@@ -151,7 +156,6 @@ async function promptForInstalledAddonId(
 		})),
 	});
 
-	if (isCancel(selectedAddon)) cancel();
 	return String(selectedAddon);
 }
 
@@ -212,10 +216,8 @@ async function removeWebApp(
 			!apps.some((app) => app.name === requestedId)) ||
 		requestedId === `apps/${primaryName}` ||
 		(primary !== undefined && requestedId === primary.id)
-	) {
-		log.error("We can't remove the primary web app.");
-		process.exit(1);
-	}
+	)
+		fail("We can't remove the primary web app.");
 
 	let selectedApp = apps.find((app) => {
 		const modules = secondaryAppModules(project, app);
@@ -232,20 +234,15 @@ async function removeWebApp(
 	) {
 		const matchingApps = apps.filter((app) => app.framework === requestedId);
 
-		if (project.config.web === requestedId) {
-			log.error(
+		if (project.config.web === requestedId)
+			fail(
 				"We can't remove the primary web app. Pass a secondary app name instead.",
 			);
 
-			process.exit(1);
-		}
-
 		if (matchingApps.length === 1) selectedApp = matchingApps[0];
 		else if (matchingApps.length > 1) {
-			if (values.yes === true || !isInteractiveLifecycleSession()) {
-				log.error("Pass the name of the secondary web app you want to remove.");
-				process.exit(1);
-			}
+			if (values.yes === true || !isInteractiveLifecycleSession())
+				fail("Pass the name of the secondary web app you want to remove.");
 
 			const result = await select({
 				message: "Which web app do you want to remove?",
@@ -255,7 +252,6 @@ async function removeWebApp(
 				})),
 			});
 
-			if (isCancel(result)) cancel();
 			selectedApp = matchingApps.find((app) => app.name === result);
 		}
 	}
@@ -263,22 +259,15 @@ async function removeWebApp(
 	if (selectedApp === undefined) return false;
 
 	const removal = resolveAppRemoval(project, selectedApp);
-	if (removal === undefined) {
-		log.error(
-			`We can't identify one managed web app named "${selectedApp.name}".`,
-		);
-
-		process.exit(1);
-	}
+	if (removal === undefined)
+		fail(`We can't identify one managed web app named "${selectedApp.name}".`);
 
 	if (
 		removal.modules.some(
 			(module) => module.type === "app" && module.role === "primary",
 		)
-	) {
-		log.error("We can't remove the primary web app.");
-		process.exit(1);
-	}
+	)
+		fail("We can't remove the primary web app.");
 
 	const nextConfig = removeWebAppConfig(config, selectedApp.name);
 	const options = {
@@ -385,7 +374,7 @@ function reportWebAppRemoval(
 	retained: ReadonlyArray<string>,
 	removedRoots: ReadonlyArray<string>,
 ) {
-	log.success(`We removed the ${app.name} web app.`);
+	succeed(`We removed the ${app.name} web app.`);
 
 	if (app.client === true)
 		log.info(removedClientEnvMessage(previousConfig, nextConfig, app.name));
@@ -455,7 +444,6 @@ async function chooseWebAppOverAddon(
 		],
 	});
 
-	if (isCancel(choice)) cancel();
 	return choice === "app";
 }
 
@@ -517,24 +505,17 @@ export async function runRemove(
 		(entry) => entry.definitionId === resolvedAddonId,
 	);
 
-	if (!install) {
-		log.error(`We couldn't find "${resolvedAddonId}" in this project.`);
-		process.exit(1);
-	}
+	if (!install) fail(`We couldn't find "${resolvedAddonId}" in this project.`);
 
 	const addon = loadedRegistry.registry.addons.find(
 		(entry) => entry.id === resolvedAddonId,
 	);
 
-	if (addon === undefined) {
-		log.error(`We couldn't find "${resolvedAddonId}" in this project.`);
-		process.exit(1);
-	}
+	if (addon === undefined)
+		fail(`We couldn't find "${resolvedAddonId}" in this project.`);
 
-	if (addon.category === "packageManager") {
-		log.error("We can't remove your package manager setup.");
-		process.exit(1);
-	}
+	if (addon.category === "packageManager")
+		fail("We can't remove your package manager setup.");
 
 	let nextInstalls = project.manifest.installs;
 	if (
@@ -550,6 +531,12 @@ export async function runRemove(
 			.map((target) => target.moduleId);
 
 		let selectedModuleIds = moduleTargets;
+
+		if (moduleTargets.length > 1 && !isInteractiveLifecycleSession())
+			fail(
+				`${addon.name} is in ${listAnd.format(moduleTargets.map((moduleId) => moduleLabel(moduleId, project.modules)))}, and there's no terminal to ask which to remove it from, so run forge remove ${resolvedAddonId} in a terminal.`,
+			);
+
 		if (moduleTargets.length > 1) {
 			const result = await multiselect({
 				message: `Where should we remove "${addon.name}" from?`,
@@ -560,7 +547,6 @@ export async function runRemove(
 				required: true,
 			});
 
-			if (isCancel(result)) cancel();
 			selectedModuleIds = result.map(String);
 		}
 
@@ -625,8 +611,10 @@ export async function runRemove(
 		{ ...resolution[0], command: ["remove", resolvedAddonId] },
 	);
 
-	log.success(
-		completionLine(removed, applied, configuredPackageManager(nextConfig)),
+	const packageManager = configuredPackageManager(nextConfig);
+	succeed(
+		completionLine(removed, applied, packageManager),
+		completionNext(applied, packageManager),
 	);
 
 	reportRetainedFiles(applied.retained);

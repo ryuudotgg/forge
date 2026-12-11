@@ -1,6 +1,5 @@
-import { isCancel, text } from "@clack/prompts";
 import { webAppNamesIssue } from "@ryuugg/generators";
-import { cancel } from "../../utils/cancel";
+import { text } from "../../prompt";
 import { defineStep, SKIP } from "../types";
 import {
 	firstPartyAddonIds,
@@ -32,7 +31,6 @@ export default defineStep<typeof webAppNameSchema.Type>({
 			},
 		});
 
-		if (isCancel(name)) cancel();
 		return name;
 	},
 });
