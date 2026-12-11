@@ -1,15 +1,33 @@
-import type { DiscoveredModule } from "@ryuugg/core";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { InstallRecord, Manifest } from "@ryuugg/core";
 import type { AuthMethod, ForgeConfig } from "@ryuugg/generators";
 import * as generators from "@ryuugg/generators";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { runRemove } from "../src/commands/remove";
 import {
-	adminModule,
-	appModule,
-	failingAddonRegistry,
-	managedProject,
-	planningFailures,
-} from "./lifecycle-fixtures";
+	afterAll,
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+import { runRemove } from "../src/commands/remove";
+import { endRun } from "../src/run";
+import { CommandEnd } from "../src/runtime";
+import { failingAddonRegistry, planningFailures } from "./lifecycle-fixtures";
+import {
+	deleteApp,
+	editLockfile,
+	editManifest,
+	forgeState,
+	generatedProjects,
+	knownAt,
+	moduleIdAt,
+	moveApp,
+	readManifest,
+	targetsOf,
+} from "./project-fixtures";
 
 const promptMocks = vi.hoisted(() => ({
 	intro: vi.fn(),
@@ -20,13 +38,6 @@ const promptMocks = vi.hoisted(() => ({
 	multiselect: vi.fn(),
 	select: vi.fn(),
 	text: vi.fn(),
-}));
-
-const lifecycleMocks = vi.hoisted(() => ({
-	applyInstalledPlan: vi.fn(),
-	configuredPackageManager: vi.fn(),
-	generatedRemovalPaths: vi.fn(async (): Promise<string[]> => []),
-	loadManagedProject: vi.fn(),
 }));
 
 vi.mock("@clack/prompts", () => ({
@@ -40,153 +51,196 @@ vi.mock("@clack/prompts", () => ({
 	},
 	multiselect: promptMocks.multiselect,
 	select: promptMocks.select,
+	spinner: () => ({ start: vi.fn(), stop: vi.fn() }),
 	text: promptMocks.text,
 }));
 
-vi.mock("../src/commands/lifecycle", () => ({
-	applyInstalledPlan: lifecycleMocks.applyInstalledPlan,
-	configuredPackageManager: lifecycleMocks.configuredPackageManager,
-	generatedRemovalPaths: lifecycleMocks.generatedRemovalPaths,
-	loadManagedProject: lifecycleMocks.loadManagedProject,
-}));
+vi.mock("@ryuugg/generators", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@ryuugg/generators")>();
+	const { multiTargetAddon, singleTargetAddon } = await import(
+		"./lifecycle-fixtures"
+	);
+
+	return {
+		...original,
+		loadDefinitionRegistry: () => {
+			const loaded = original.loadDefinitionRegistry();
+			return {
+				...loaded,
+				registry: {
+					...loaded.registry,
+					addons: [
+						...loaded.registry.addons,
+						singleTargetAddon,
+						multiTargetAddon,
+					],
+				},
+			};
+		},
+	};
+});
+
+const projects = generatedProjects("remove");
+afterAll(projects.cleanup);
+
+const nextjs = {
+	slug: "acme",
+	packageManager: "pnpm",
+	web: "nextjs",
+} satisfies ForgeConfig;
+
+const withAdmin = {
+	...nextjs,
+	webApps: [{ name: "admin", framework: "nextjs" }],
+} satisfies ForgeConfig;
+
+const tailwind = { ...nextjs, style: "tailwind" } satisfies ForgeConfig;
 
 async function onTerminal<A>(run: () => Promise<A>): Promise<A> {
 	const stdin = process.stdin.isTTY;
 	const stdout = process.stdout.isTTY;
 	const ci = process.env.CI;
+
 	process.stdin.isTTY = true;
 	process.stdout.isTTY = true;
 	delete process.env.CI;
+
 	try {
 		return await run();
 	} finally {
 		process.stdin.isTTY = stdin;
 		process.stdout.isTTY = stdout;
-		if (ci === undefined) delete process.env.CI;
-		else process.env.CI = ci;
+		if (ci !== undefined) process.env.CI = ci;
 	}
 }
 
+async function refusesUnchanged(
+	projectRoot: string,
+	run: () => Promise<unknown>,
+	message: string,
+) {
+	const before = await forgeState(projectRoot);
+	await expect(run()).rejects.toThrow("exit:1");
+	expect(promptMocks.logError).toHaveBeenCalledWith(message);
+	expect(await forgeState(projectRoot)).toEqual(before);
+}
+
+async function installAlso(projectRoot: string, record: InstallRecord) {
+	await editManifest(projectRoot, (manifest) => ({
+		...manifest,
+		installs: [...manifest.installs, record],
+	}));
+}
+
+async function editRecords(
+	projectRoot: string,
+	edit: (records: Manifest["modules"]) => Manifest["modules"],
+) {
+	await editManifest(projectRoot, (manifest) => ({
+		...manifest,
+		modules: edit(manifest.modules),
+	}));
+}
+
+function withoutRecord(id: string) {
+	return (records: Manifest["modules"]) =>
+		Object.fromEntries(
+			Object.entries(records).filter(([recordId]) => recordId !== id),
+		);
+}
+
+async function exists(projectRoot: string, path: string) {
+	return readFile(join(projectRoot, path)).then(
+		() => true,
+		() => false,
+	);
+}
+
+async function edit(projectRoot: string, path: string) {
+	const file = join(projectRoot, path);
+	const content = await readFile(file, "utf-8");
+	await writeFile(
+		file,
+		path.endsWith(".json")
+			? content.replace(/^\{/, '{\n\t"custom": true,')
+			: `${content}\n// mine\n`,
+	);
+}
+
 describe("remove command", () => {
+	beforeEach(() => {
+		endRun();
+		vi.spyOn(process, "exit").mockImplementation((code) => {
+			throw new Error(`exit:${code ?? 0}`);
+		});
+
+		for (const mock of Object.values(promptMocks)) mock.mockReset();
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
 	it.each(planningFailures)(
 		"prints planning failure: $message",
 		async ({ failure, message }) => {
-			const loaded = failingAddonRegistry(failure);
-			const registry = vi
-				.spyOn(generators, "loadDefinitionRegistry")
-				.mockReturnValue(loaded);
+			await projects.inProject(
+				{ ...nextjs, addons: ["vitest"] },
+				async (root) => {
+					await installAlso(root, {
+						definitionId: "test-refusal",
+						targets: [{ kind: "project" }],
+					});
 
-			const lifecycle = await vi.importActual<
-				typeof import("../src/commands/lifecycle")
-			>("../src/commands/lifecycle");
+					vi.spyOn(generators, "loadDefinitionRegistry").mockReturnValue(
+						failingAddonRegistry(failure),
+					);
 
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
-
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({
-					config: { slug: "acme", addons: ["vitest"] },
-					modules: [],
-					installs: [
-						{ definitionId: "test-refusal", targets: [{ kind: "project" }] },
-						{ definitionId: "vitest", targets: [{ kind: "project" }] },
-					],
-				}),
+					await refusesUnchanged(root, () => runRemove("vitest", {}), message);
+				},
 			);
 
-			lifecycleMocks.applyInstalledPlan.mockImplementation(
-				(...args: Parameters<typeof lifecycle.applyInstalledPlan>) =>
-					lifecycle.applyInstalledPlan(
-						args[0],
-						args[1],
-						args[2],
-						{ node: "22.11.0", pnpm: "10.12.1" },
-						args[4],
-					),
-			);
-
-			try {
-				await expect(runRemove("vitest", {})).rejects.toThrow("exit:1");
-				expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(message);
-				expect(exit).toHaveBeenCalledWith(1);
-			} finally {
-				registry.mockRestore();
-				exit.mockRestore();
-			}
+			expect(promptMocks.logError).toHaveBeenCalledOnce();
+			expect(promptMocks.logSuccess).not.toHaveBeenCalled();
 		},
 	);
 
 	it("reports a removed secondary name clearly on rerun", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ config: { web: "nextjs", webApps: [] } }),
-		);
-
-		try {
-			await expect(runRemove("site", { yes: true })).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+		await projects.inProject(nextjs, (root) =>
+			refusesUnchanged(
+				root,
+				() => runRemove("site", { yes: true }),
 				'We couldn\'t find "site" in this project.',
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
+			),
+		);
 	});
 
-	it.each(["admin", "apps/admin", adminModule.id, "react-router"])(
+	it.each(["admin", "apps/admin", "the module id", "react-router"])(
 		"removes a secondary app by %s and strips only its install targets",
-		async (requestedId) => {
-			const project = managedProject({
-				config: {
-					web: "nextjs",
-					webApps: [{ name: "admin", framework: "react-router" }],
-				},
-				modules: [
-					appModule,
-					{ ...adminModule, type: "app", framework: "react-router" },
-				],
-				installs: [
-					{
-						definitionId: "tailwind",
-						targets: [
-							{ kind: "module", moduleId: appModule.id },
-							{ kind: "module", moduleId: adminModule.id },
-						],
-					},
-					{ definitionId: "biome", targets: [{ kind: "project" }] },
-					{
+		async (requested) => {
+			await projects.inProject(
+				{ ...nextjs, webApps: [{ name: "admin", framework: "react-router" }] },
+				async (root) => {
+					const web = await moduleIdAt(root, "apps/web");
+					const admin = await moduleIdAt(root, "apps/admin");
+					await installAlso(root, {
 						definitionId: "mock-multi",
-						targets: [{ kind: "module", moduleId: adminModule.id }],
-					},
-				],
-			});
+						targets: [
+							{ kind: "module", moduleId: web },
+							{ kind: "module", moduleId: admin },
+						],
+					});
 
-			lifecycleMocks.loadManagedProject.mockResolvedValue(project);
+					const requestedId = requested === "the module id" ? admin : requested;
+					await runRemove(requestedId, { yes: true });
 
-			await runRemove(requestedId, { yes: true, "keep-user": true });
+					expect((await readManifest(root)).config.webApps).toEqual([]);
+					expect(await targetsOf(root, "mock-multi")).toEqual([
+						{ kind: "module", moduleId: web },
+					]);
 
-			expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-				project.projectRoot,
-				{ web: "nextjs", webApps: [] },
-				[
-					{
-						definitionId: "tailwind",
-						targets: [{ kind: "module", moduleId: appModule.id }],
-					},
-					{ definitionId: "biome", targets: [{ kind: "project" }] },
-				],
-				undefined,
-				{ command: ["remove", "admin"], resolutionPolicy: "keep-user" },
-				{
-					modules: [appModule],
-					records: project.manifest.modules,
-					removedRoots: ["apps/admin"],
+					expect(await exists(root, "apps/admin/forge.json")).toBe(false);
+					expect(await exists(root, "apps/web/forge.json")).toBe(true);
 				},
 			);
 		},
@@ -199,199 +253,100 @@ describe("remove command", () => {
 		{ root: "sites/dashboard", recordedRoot: "apps/admin" },
 	])(
 		"removes an adopted secondary at $root with recorded root $recordedRoot",
-		async ({ root, recordedRoot }) => {
-			const adoptedModule = {
-				...adminModule,
-				packageName: "@company/control-panel",
-				root,
-			};
+		async ({ root: appRoot, recordedRoot }) => {
+			await projects.inProject(withAdmin, async (root) => {
+				const admin = await moduleIdAt(root, "apps/admin");
+				await knownAt(
+					root,
+					admin,
+					"apps/admin",
+					recordedRoot ?? appRoot,
+					recordedRoot !== undefined,
+				);
 
-			const baseProject = managedProject({
-				config: {
-					web: "nextjs",
-					webApps: [{ name: "admin", framework: "nextjs" }],
-				},
-				modules: [appModule, adoptedModule],
+				await moveApp(root, "apps/admin", appRoot, "@company/control-panel");
+
+				await runRemove("admin", { yes: true });
+
+				expect((await readManifest(root)).config.webApps).toEqual([]);
+				expect(await exists(root, `${appRoot}/forge.json`)).toBe(false);
+				expect(await exists(root, "apps/web/forge.json")).toBe(true);
 			});
-
-			const project = {
-				...baseProject,
-				manifest: {
-					...baseProject.manifest,
-					modules:
-						recordedRoot === undefined
-							? {}
-							: {
-									[adoptedModule.id]: {
-										root: recordedRoot,
-										definitionIds: [],
-									},
-								},
-				},
-			};
-
-			lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-			await runRemove("admin", { yes: true });
-
-			expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-				project.projectRoot,
-				{ web: "nextjs", webApps: [] },
-				[],
-				undefined,
-				{ command: ["remove", "admin"] },
-				{
-					modules: [appModule],
-					records: project.manifest.modules,
-					...(recordedRoot === undefined || recordedRoot === root
-						? {}
-						: { removalRootRelocations: { [recordedRoot]: root } }),
-					removedRoots: [root],
-				},
-			);
 		},
 	);
 
-	it.each([
-		{ root: "sites/dashboard", recordedRoot: "apps/admin" },
-		{ root: "sites/admin", recordedRoot: "sites/admin" },
-	])(
-		"removes generated paths at $root using recorded root $recordedRoot",
-		async ({ root, recordedRoot }) => {
-			const adoptedModule = {
-				...adminModule,
-				packageName: "@company/control-panel",
-				root,
-			};
+	it("removes a regenerated route tree from an older lockfile at the root the app moved to", async () => {
+		await projects.inProject(
+			{
+				...nextjs,
+				web: "tanstack-router",
+				webApps: [{ name: "admin", framework: "tanstack-router" }],
+			},
+			async (root) => {
+				const webTree = await readFile(
+					join(root, "apps/web/src/routeTree.gen.ts"),
+					"utf-8",
+				);
 
-			const baseProject = managedProject({
-				config: {
-					web: "nextjs",
-					webApps: [{ name: "admin", framework: "nextjs" }],
-				},
-				modules: [appModule, adoptedModule],
-			});
+				await editLockfile(root, (id, artifact) => {
+					if (!artifact.path.startsWith("apps/admin/")) return [id, artifact];
+					const { generated: _generated, ...older } = artifact;
+					return [id, older];
+				});
 
-			const project = {
-				...baseProject,
-				manifest: {
-					...baseProject.manifest,
-					modules: {
-						[adoptedModule.id]: { root: recordedRoot, definitionIds: [] },
-					},
-				},
-			};
+				await moveApp(root, "apps/admin", "sites/dashboard");
+				await writeFile(
+					join(root, "sites/dashboard/src/routeTree.gen.ts"),
+					"export const routeTree = regenerated;\n",
+				);
 
-			lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-			lifecycleMocks.generatedRemovalPaths.mockResolvedValueOnce([
-				`${root}/src/routeTree.gen.ts`,
-				"apps/web/src/routeTree.gen.ts",
-			]);
+				await runRemove("admin", { yes: true });
 
-			await runRemove("admin", { yes: true });
+				expect(await exists(root, "sites/dashboard/src/routeTree.gen.ts")).toBe(
+					false,
+				);
 
-			expect(lifecycleMocks.generatedRemovalPaths).toHaveBeenLastCalledWith(
-				project.projectRoot,
-				project.config,
-				project.manifest.installs,
-				project.modules,
-				project.manifest.modules,
-				[root],
-			);
+				expect(
+					await readFile(join(root, "apps/web/src/routeTree.gen.ts"), "utf-8"),
+				).toBe(webTree);
+			},
+		);
 
-			expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-				project.projectRoot,
-				{ web: "nextjs", webApps: [] },
-				[],
-				undefined,
-				{ command: ["remove", "admin"] },
-				{
-					generatedRemovals: [
-						`${recordedRoot}/src/routeTree.gen.ts`,
-						"apps/web/src/routeTree.gen.ts",
-					],
-					modules: [appModule],
-					records: project.manifest.modules,
-					...(recordedRoot === root
-						? {}
-						: { removalRootRelocations: { [recordedRoot]: root } }),
-					removedRoots: [root],
-				},
-			);
-		},
-	);
+		expect(promptMocks.logInfo).not.toHaveBeenCalledWith(
+			expect.stringContaining("We kept your edited"),
+		);
+	});
 
 	it.each([
-		{
-			root: "apps/admin",
-			packageName: "@company/control",
-			recordedRoot: undefined,
-		},
-		{
-			root: "sites/control",
-			packageName: "@acme/admin",
-			recordedRoot: undefined,
-		},
-		{
-			root: "sites/control",
-			packageName: "@company/control",
-			recordedRoot: "apps/admin",
-		},
+		{ root: "apps/admin", packageName: "@company/control", recorded: false },
+		{ root: "sites/control", packageName: "@acme/admin", recorded: false },
+		{ root: "sites/control", packageName: "@company/control", recorded: true },
 	])(
 		"prefers explicit secondary identity at $root over a shared basename",
-		async ({ root, packageName, recordedRoot }) => {
-			const selectedModule = { ...adminModule, root, packageName };
-			const unrelatedModule = {
-				...adminModule,
-				id: "other",
-				root: "tools/admin",
-				packageName: "@company/other",
-			};
-
-			const baseProject = managedProject({
-				config: {
-					slug: "acme",
-					web: "nextjs",
-					webApps: [{ name: "admin", framework: "nextjs" }],
-				},
-				modules: [appModule, selectedModule, unrelatedModule],
-			});
-
-			const project = {
-				...baseProject,
-				manifest: {
-					...baseProject.manifest,
-					modules:
-						recordedRoot === undefined
-							? {}
-							: {
-									[selectedModule.id]: {
-										root: recordedRoot,
-										definitionIds: [],
-									},
-								},
-				},
-			};
-
-			lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-			await runRemove("admin", { yes: true });
-
-			expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-				project.projectRoot,
-				{ slug: "acme", web: "nextjs", webApps: [] },
-				[],
-				undefined,
-				{ command: ["remove", "admin"] },
+		async ({ root: appRoot, packageName, recorded }) => {
+			await projects.inProject(
 				{
-					modules: [appModule, unrelatedModule],
-					records: project.manifest.modules,
-					...(recordedRoot === undefined
-						? {}
-						: {
-								removalRootRelocations: { [recordedRoot]: root },
-							}),
-					removedRoots: [root],
+					...nextjs,
+					webApps: [
+						{ name: "admin", framework: "nextjs" },
+						{ name: "other", framework: "nextjs" },
+					],
+				},
+				async (root) => {
+					const admin = await moduleIdAt(root, "apps/admin");
+					const other = await moduleIdAt(root, "apps/other");
+					await knownAt(root, other, "apps/other", "tools/admin", true);
+					await moveApp(root, "apps/other", "tools/admin", "@company/other");
+
+					if (!recorded)
+						await knownAt(root, admin, "apps/admin", appRoot, false);
+
+					await moveApp(root, "apps/admin", appRoot, packageName);
+
+					await runRemove("admin", { yes: true });
+
+					expect(await exists(root, `${appRoot}/forge.json`)).toBe(false);
+					expect(await exists(root, "tools/admin/forge.json")).toBe(true);
 				},
 			);
 		},
@@ -400,244 +355,139 @@ describe("remove command", () => {
 	it.each(["legacy-console", "@company/legacy-console"])(
 		"finds an adopted secondary named after its package %s",
 		async (packageName) => {
-			const selectedModule = {
-				...adminModule,
-				root: "sites/admin",
-				packageName,
-			};
-
-			const project = managedProject({
-				config: {
-					slug: "acme",
-					web: "nextjs",
+			await projects.inProject(
+				{
+					...nextjs,
 					webApps: [{ name: "legacy-console", framework: "nextjs" }],
 				},
-				modules: [appModule, selectedModule],
-			});
+				async (root) => {
+					const app = await moduleIdAt(root, "apps/legacy-console");
+					await knownAt(root, app, "apps/legacy-console", "sites/admin", false);
+					await moveApp(
+						root,
+						"apps/legacy-console",
+						"sites/admin",
+						packageName,
+					);
 
-			lifecycleMocks.loadManagedProject.mockResolvedValue(project);
+					await runRemove("legacy-console", { yes: true });
 
-			await runRemove("legacy-console", { yes: true });
-
-			expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-				project.projectRoot,
-				{ slug: "acme", web: "nextjs", webApps: [] },
-				[],
-				undefined,
-				{ command: ["remove", "legacy-console"] },
-				{
-					modules: [appModule],
-					records: project.manifest.modules,
-					removedRoots: ["sites/admin"],
+					expect((await readManifest(root)).config.webApps).toEqual([]);
+					expect(await exists(root, "sites/admin/forge.json")).toBe(false);
+					expect(await exists(root, "apps/web/forge.json")).toBe(true);
 				},
 			);
 		},
 	);
 
 	it("refuses when the canonical root and the generated package name point at different apps", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		const project = managedProject({
-			config: {
-				slug: "acme",
-				web: "nextjs",
+		await projects.inProject(
+			{
+				...nextjs,
 				webApps: [
 					{ name: "admin", framework: "nextjs" },
 					{ name: "dashboard", framework: "nextjs" },
 				],
 			},
-			modules: [
-				appModule,
-				{ ...adminModule, packageName: "@acme/console" },
-				{
-					...adminModule,
-					id: "dashboard",
-					root: "apps/dashboard",
-					packageName: "@acme/admin",
-				},
-			],
-		});
+			async (root) => {
+				await moveApp(root, "apps/admin", "apps/admin", "@acme/console");
+				await moveApp(root, "apps/dashboard", "apps/dashboard", "@acme/admin");
 
-		lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-		try {
-			await expect(runRemove("admin", { yes: true })).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				'We can\'t identify one managed web app named "admin".',
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
+				await refusesUnchanged(
+					root,
+					() => runRemove("admin", { yes: true }),
+					'We can\'t identify one managed web app named "admin".',
+				);
+			},
+		);
 	});
 
 	it("removes a secondary whose directory is gone through its manifest record", async () => {
-		const baseProject = managedProject({
-			config: {
-				web: "nextjs",
-				webApps: [{ name: "admin", framework: "nextjs" }],
-			},
-			modules: [appModule],
-			installs: [
-				{
-					definitionId: "tailwind",
-					targets: [
-						{ kind: "module", moduleId: appModule.id },
-						{ kind: "module", moduleId: adminModule.id },
-					],
-				},
-			],
+		await projects.inProject(withAdmin, async (root) => {
+			const web = await moduleIdAt(root, "apps/web");
+			const admin = await moduleIdAt(root, "apps/admin");
+			await installAlso(root, {
+				definitionId: "mock-multi",
+				targets: [
+					{ kind: "module", moduleId: web },
+					{ kind: "module", moduleId: admin },
+				],
+			});
+
+			await installAlso(root, {
+				definitionId: "mock-single",
+				targets: [{ kind: "module", moduleId: admin }],
+			});
+
+			await deleteApp(root, "apps/admin");
+
+			await runRemove("admin", { yes: true });
+
+			const manifest = await readManifest(root);
+			expect(manifest.config.webApps).toEqual([]);
+			expect(manifest.modules[admin]).toBeUndefined();
+			expect(await targetsOf(root, "mock-single")).toBeUndefined();
+			expect(await targetsOf(root, "mock-multi")).toEqual([
+				{ kind: "module", moduleId: web },
+			]);
 		});
-
-		const project = {
-			...baseProject,
-			manifest: {
-				...baseProject.manifest,
-				modules: {
-					...baseProject.manifest.modules,
-					[adminModule.id]: {
-						definitionIds: ["nextjs/base"],
-						root: "apps/admin",
-					},
-				},
-			},
-		};
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-		await runRemove("admin", { yes: true });
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			project.projectRoot,
-			{ web: "nextjs", webApps: [] },
-			[
-				{
-					definitionId: "tailwind",
-					targets: [{ kind: "module", moduleId: appModule.id }],
-				},
-			],
-			undefined,
-			{ command: ["remove", "admin"] },
-			{
-				modules: [appModule],
-				records: project.manifest.modules,
-				removedRoots: ["apps/admin"],
-			},
-		);
 	});
 
 	it("drops a configured secondary with no record and no module from the config", async () => {
-		const project = managedProject({
-			config: {
-				web: "nextjs",
-				webApps: [{ name: "admin", framework: "nextjs" }],
-			},
-			modules: [appModule],
+		await projects.inProject(withAdmin, async (root) => {
+			const admin = await moduleIdAt(root, "apps/admin");
+			await deleteApp(root, "apps/admin");
+			await editRecords(root, withoutRecord(admin));
+			const before = await readManifest(root);
+
+			await runRemove("admin", { yes: true, "accept-forge": true });
+
+			const after = await readManifest(root);
+			expect(after.config.webApps).toEqual([]);
+			expect(after.installs).toEqual(before.installs);
 		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-		await runRemove("admin", { yes: true, "accept-forge": true });
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			project.projectRoot,
-			{ web: "nextjs", webApps: [] },
-			project.manifest.installs,
-			undefined,
-			{ command: ["remove", "admin"], resolutionPolicy: "accept-forge" },
-			{
-				modules: project.modules,
-				records: project.manifest.modules,
-				removedRoots: [],
-			},
-		);
 	});
 
 	it("refuses a missing secondary whose records are ambiguous", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
+		await projects.inProject(withAdmin, async (root) => {
+			const admin = await moduleIdAt(root, "apps/admin");
+			await deleteApp(root, "apps/admin");
+			await editRecords(root, (records) => ({
+				...withoutRecord(admin)(records),
+				sitea: { definitionIds: ["nextjs/base"], root: "sites/admin" },
+				toola: { definitionIds: ["nextjs/base"], root: "tools/admin" },
+			}));
 
-		const baseProject = managedProject({
-			config: {
-				web: "nextjs",
-				webApps: [{ name: "admin", framework: "nextjs" }],
-			},
-			modules: [appModule],
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue({
-			...baseProject,
-			manifest: {
-				...baseProject.manifest,
-				modules: {
-					one: { definitionIds: [], root: "sites/admin" },
-					two: { definitionIds: [], root: "tools/admin" },
-				},
-			},
-		});
-
-		try {
-			await expect(runRemove("admin", { yes: true })).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+			await refusesUnchanged(
+				root,
+				() => runRemove("admin", { yes: true }),
 				'We can\'t identify one managed web app named "admin".',
 			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
+		});
 	});
 
 	describe("a web app named after an installed addon", () => {
-		const biomeApp = {
-			...adminModule,
-			packageName: "@acme/biome",
-			root: "apps/biome",
-		};
-
-		const collidingProject = () =>
-			managedProject({
-				config: {
-					linter: "biome",
-					web: "nextjs",
-					webApps: [{ name: "biome", framework: "nextjs" }],
-				},
-				modules: [appModule, biomeApp],
-				installs: [{ definitionId: "biome", targets: [{ kind: "project" }] }],
-			});
-
-		async function interactively(run: () => Promise<void>) {
-			const stdin = process.stdin.isTTY;
-			const stdout = process.stdout.isTTY;
-			const ci = process.env.CI;
-
-			process.stdin.isTTY = true;
-			process.stdout.isTTY = true;
-			delete process.env.CI;
-
-			try {
-				await run();
-			} finally {
-				process.stdin.isTTY = stdin;
-				process.stdout.isTTY = stdout;
-
-				if (ci === undefined) delete process.env.CI;
-				else process.env.CI = ci;
-			}
-		}
+		const biome = {
+			...nextjs,
+			linter: "biome",
+			webApps: [{ name: "biome", framework: "nextjs" }],
+		} satisfies ForgeConfig;
 
 		it("asks which one and removes the addon when the user picks it", async () => {
-			const project = collidingProject();
-			lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-			promptMocks.select.mockResolvedValue("addon");
+			await projects.inProject(biome, async (root) => {
+				promptMocks.select.mockResolvedValue("addon");
 
-			await interactively(() => runRemove("biome", {}));
+				await onTerminal(() => runRemove("biome", {}));
+
+				const manifest = await readManifest(root);
+				expect(manifest.config.linter).toBeUndefined();
+				expect(manifest.config.webApps).toEqual([
+					{ name: "biome", framework: "nextjs", port: 3002 },
+				]);
+
+				expect(await targetsOf(root, "biome")).toBeUndefined();
+				expect(await exists(root, "apps/biome/forge.json")).toBe(true);
+			});
 
 			expect(promptMocks.select).toHaveBeenCalledWith({
 				message: "Do you want to remove the biome web app or the Biome addon?",
@@ -647,171 +497,79 @@ describe("remove command", () => {
 					{ label: "The Biome addon", value: "addon" },
 				],
 			});
-
-			expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledTimes(1);
-			expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-				project.projectRoot,
-				{
-					web: "nextjs",
-					webApps: [{ name: "biome", framework: "nextjs" }],
-				},
-				[],
-				undefined,
-				{ command: ["remove", "biome"] },
-			);
 		});
 
 		it("removes the app when the user picks it", async () => {
-			const project = collidingProject();
-			lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-			promptMocks.select.mockResolvedValue("app");
+			await projects.inProject(biome, async (root) => {
+				promptMocks.select.mockResolvedValue("app");
 
-			await interactively(() => runRemove("biome", {}));
+				await onTerminal(() => runRemove("biome", {}));
 
-			expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-				project.projectRoot,
-				{ linter: "biome", web: "nextjs", webApps: [] },
-				project.manifest.installs,
-				undefined,
-				{ command: ["remove", "biome"] },
-				{
-					modules: [appModule],
-					records: project.manifest.modules,
-					removedRoots: ["apps/biome"],
-				},
-			);
+				const manifest = await readManifest(root);
+				expect(manifest.config.linter).toBe("biome");
+				expect(manifest.config.webApps).toEqual([]);
+				expect(await exists(root, "apps/biome/forge.json")).toBe(false);
+			});
 
 			expect(promptMocks.logInfo).not.toHaveBeenCalled();
 		});
 
 		it("removes the app without asking under --yes and names the addon", async () => {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(collidingProject());
+			await projects.inProject(biome, async (root) => {
+				await onTerminal(() => runRemove("biome", { yes: true }));
 
-			await interactively(() => runRemove("biome", { yes: true }));
+				const manifest = await readManifest(root);
+				expect(manifest.config.linter).toBe("biome");
+				expect(manifest.config.webApps).toEqual([]);
+			});
 
 			expect(promptMocks.select).not.toHaveBeenCalled();
+			expect(promptMocks.intro).not.toHaveBeenCalled();
 			expect(promptMocks.logInfo).toHaveBeenCalledWith(
 				"The Biome addon is still installed. Run forge remove without a name to choose it.",
 			);
 		});
 
 		it("does not ask when no installed addon shares the name", async () => {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({
-					config: {
-						web: "nextjs",
-						webApps: [{ name: "biome", framework: "nextjs" }],
-					},
-					modules: [appModule, biomeApp],
-				}),
+			await projects.inProject(
+				{ ...nextjs, webApps: [{ name: "biome", framework: "nextjs" }] },
+				async (root) => {
+					await onTerminal(() => runRemove("biome", {}));
+					expect((await readManifest(root)).config.webApps).toEqual([]);
+				},
 			);
-
-			await interactively(() => runRemove("biome", {}));
 
 			expect(promptMocks.select).not.toHaveBeenCalled();
 			expect(promptMocks.logInfo).not.toHaveBeenCalled();
-			expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledTimes(1);
 		});
-	});
-
-	it("removes a secondary named after an installed addon before the addon", async () => {
-		const biomeApp = {
-			...adminModule,
-			packageName: "@acme/biome",
-			root: "apps/biome",
-		};
-
-		const project = managedProject({
-			config: {
-				linter: "biome",
-				web: "nextjs",
-				webApps: [{ name: "biome", framework: "nextjs" }],
-			},
-			modules: [appModule, biomeApp],
-			installs: [{ definitionId: "biome", targets: [{ kind: "project" }] }],
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-		await runRemove("biome", { yes: true });
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			project.projectRoot,
-			{ linter: "biome", web: "nextjs", webApps: [] },
-			project.manifest.installs,
-			undefined,
-			{ command: ["remove", "biome"] },
-			{
-				modules: [appModule],
-				records: project.manifest.modules,
-				removedRoots: ["apps/biome"],
-			},
-		);
-
-		expect(promptMocks.intro).not.toHaveBeenCalled();
 	});
 
 	it.each([
 		{
-			declined: [],
-			dropped: [],
-			mergedByLine: [],
-			written: [],
-			removed: [],
-			moved: [],
-			retained: ["apps/admin/app/page.tsx"],
+			edited: ["apps/admin/app/page.tsx"],
 			sentence: "We kept your edited file at apps/admin/app/page.tsx.",
 		},
 		{
-			declined: [],
-			dropped: [],
-			mergedByLine: [],
-			written: [],
-			removed: [],
-			moved: [],
-			retained: ["apps/admin/app/page.tsx", "apps/admin/package.json"],
+			edited: ["apps/admin/app/page.tsx", "apps/admin/package.json"],
 			sentence:
 				"We kept your edited files at apps/admin/app/page.tsx and apps/admin/package.json.",
 		},
 	])(
 		"names the edited files it kept: $sentence",
-		async ({ retained, sentence }) => {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({
-					config: {
-						web: "nextjs",
-						webApps: [{ name: "admin", framework: "nextjs" }],
-					},
-					modules: [appModule, adminModule],
-				}),
-			);
-
-			lifecycleMocks.applyInstalledPlan.mockResolvedValue({ retained });
-
-			await runRemove("admin", { yes: true });
+		async ({ edited, sentence }) => {
+			await projects.inProject(withAdmin, async (root) => {
+				for (const path of edited) await edit(root, path);
+				await runRemove("admin", { yes: true });
+				for (const path of edited) expect(await exists(root, path)).toBe(true);
+			});
 
 			expect(promptMocks.logInfo).toHaveBeenCalledWith(sentence);
 		},
 	);
 
-	const docsModule: DiscoveredModule = {
-		...adminModule,
-		id: "docs1",
-		packageName: "@acme/docs",
-		root: "apps/docs",
-	};
-
-	const siteModule: DiscoveredModule = {
-		...adminModule,
-		id: "site1",
-		packageName: "@acme/site",
-		root: "apps/site",
-	};
-
 	it.each([
 		{
 			label: "a client with another client left",
-			removed: "docs",
 			clients: ["admin", "docs"],
 			webApps: [
 				{ name: "admin", framework: "nextjs", client: true, port: 3002 },
@@ -823,7 +581,6 @@ describe("remove command", () => {
 		},
 		{
 			label: "the last client",
-			removed: "docs",
 			clients: ["docs"],
 			webApps: [
 				{ name: "admin", framework: "nextjs", port: 3002 },
@@ -835,7 +592,6 @@ describe("remove command", () => {
 		},
 		{
 			label: "an app that is not a client",
-			removed: "docs",
 			clients: ["admin", "site"],
 			webApps: [
 				{ name: "admin", framework: "nextjs", client: true, port: 3002 },
@@ -845,48 +601,39 @@ describe("remove command", () => {
 		},
 	] satisfies ReadonlyArray<{
 		label: string;
-		removed: string;
 		clients: ReadonlyArray<string>;
 		webApps: ForgeConfig["webApps"];
 		info: ReadonlyArray<string>;
 	}>)(
 		"keeps survivor ports and reports removing $label",
-		async ({ removed, clients, webApps, info }) => {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({
-					config: {
-						web: "nextjs",
-						webApps: ["admin", "docs", "site"].map((name) => ({
-							name,
-							framework: "nextjs",
-							...(clients.includes(name) ? { client: true } : {}),
-						})),
-					},
-					modules: [appModule, adminModule, docsModule, siteModule],
-				}),
+		async ({ clients, webApps, info }) => {
+			const portless: NonNullable<ForgeConfig["webApps"]> = [
+				"admin",
+				"docs",
+				"site",
+			].map((name) => ({
+				name,
+				framework: "nextjs",
+				...(clients.includes(name) ? { client: true } : {}),
+			}));
+
+			await projects.inProject(
+				{ ...nextjs, webApps: portless },
+				async (root) => {
+					await editManifest(root, (manifest) => ({
+						...manifest,
+						config: { ...manifest.config, webApps: portless },
+					}));
+
+					await runRemove("docs", { yes: true });
+
+					expect((await readManifest(root)).config.webApps).toEqual(webApps);
+				},
 			);
 
-			lifecycleMocks.applyInstalledPlan.mockResolvedValue({
-				dependenciesChanged: false,
-				declined: [],
-				dropped: [],
-				mergedByLine: [],
-				written: [],
-				removed: [],
-				moved: [],
-				retained: [],
-			});
-
-			await runRemove(removed, { yes: true });
-
-			expect(lifecycleMocks.applyInstalledPlan.mock.calls[0]?.[1]).toEqual({
-				web: "nextjs",
-				webApps,
-			});
-
-			expect(promptMocks.logSuccess.mock.calls).toEqual([
-				["We removed the docs web app."],
-			]);
+			expect(promptMocks.logSuccess).toHaveBeenCalledExactlyOnceWith(
+				expect.stringMatching(/^We removed the docs web app\./),
+			);
 
 			expect(promptMocks.logInfo.mock.calls).toEqual(
 				info.map((sentence) => [sentence]),
@@ -895,32 +642,15 @@ describe("remove command", () => {
 	);
 
 	it("names the recorded origin of a removed client", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: {
-					web: "nextjs",
-					webApps: [
-						{ name: "admin", framework: "nextjs", client: true, port: 3002 },
-						{ name: "docs", framework: "nextjs", client: true, port: 3007 },
-						{ name: "site", framework: "nextjs", client: true, port: 3004 },
-					],
-				},
-				modules: [appModule, adminModule, docsModule, siteModule],
-			}),
-		);
+		const webApps = [
+			{ name: "admin", framework: "nextjs", client: true, port: 3002 },
+			{ name: "docs", framework: "nextjs", client: true, port: 3007 },
+			{ name: "site", framework: "nextjs", client: true, port: 3004 },
+		] satisfies ForgeConfig["webApps"];
 
-		lifecycleMocks.applyInstalledPlan.mockResolvedValue({
-			dependenciesChanged: false,
-			declined: [],
-			dropped: [],
-			mergedByLine: [],
-			written: [],
-			removed: [],
-			moved: [],
-			retained: [],
+		await projects.inProject({ ...nextjs, webApps }, async () => {
+			await runRemove("docs", { yes: true });
 		});
-
-		await runRemove("docs", { yes: true });
 
 		expect(promptMocks.logInfo.mock.calls).toEqual([
 			[
@@ -930,27 +660,16 @@ describe("remove command", () => {
 	});
 
 	it("reports the removal, then the env line, then the kept files", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: {
-					web: "nextjs",
-					webApps: [{ name: "admin", framework: "nextjs", client: true }],
-				},
-				modules: [appModule, adminModule],
-			}),
+		await projects.inProject(
+			{
+				...nextjs,
+				webApps: [{ name: "admin", framework: "nextjs", client: true }],
+			},
+			async (root) => {
+				await edit(root, "apps/admin/app/page.tsx");
+				await runRemove("admin", { yes: true });
+			},
 		);
-
-		lifecycleMocks.applyInstalledPlan.mockResolvedValue({
-			declined: [],
-			dropped: [],
-			mergedByLine: [],
-			written: [],
-			removed: [],
-			moved: [],
-			retained: ["apps/admin/app/page.tsx"],
-		});
-
-		await runRemove("admin", { yes: true });
 
 		expect(promptMocks.logInfo.mock.calls).toEqual([
 			["Remove WEB_URLS from .env: no secondary web app calls the API now."],
@@ -963,536 +682,298 @@ describe("remove command", () => {
 	});
 
 	it("reports the removal of a secondary whose directory is gone", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: {
-					web: "nextjs",
-					webApps: [{ name: "admin", framework: "nextjs", client: true }],
-				},
-				modules: [appModule],
-			}),
+		await projects.inProject(
+			{
+				...nextjs,
+				webApps: [{ name: "admin", framework: "nextjs", client: true }],
+			},
+			async (root) => {
+				await deleteApp(root, "apps/admin");
+				await runRemove("admin", { yes: true });
+			},
 		);
 
-		lifecycleMocks.applyInstalledPlan.mockResolvedValue({
-			dependenciesChanged: false,
-			declined: [],
-			dropped: [],
-			mergedByLine: [],
-			written: [],
-			removed: [],
-			moved: [],
-			retained: [],
-		});
-
-		await runRemove("admin", { yes: true });
-
-		expect(promptMocks.logSuccess.mock.calls).toEqual([
-			["We removed the admin web app."],
-		]);
+		expect(promptMocks.logSuccess).toHaveBeenCalledExactlyOnceWith(
+			expect.stringMatching(/^We removed the admin web app\./),
+		);
 
 		expect(promptMocks.logInfo.mock.calls).toEqual([
 			["Remove WEB_URLS from .env: no secondary web app calls the API now."],
 		]);
 	});
 
-	it("prints nothing when the removal fails to apply", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: {
-					web: "nextjs",
-					webApps: [{ name: "admin", framework: "nextjs", client: true }],
-				},
-				modules: [appModule, adminModule],
-			}),
+	it("prints nothing more when a pending rename stops the removal", async () => {
+		await projects.inProject(
+			{
+				...nextjs,
+				webApps: [
+					{ name: "admin", framework: "nextjs", client: true },
+					{ name: "docs", framework: "nextjs" },
+				],
+			},
+			async (root) => {
+				await editManifest(root, (manifest) => ({
+					...manifest,
+					config: {
+						...manifest.config,
+						webApps: [
+							{ name: "admin", framework: "nextjs", client: true, port: 3002 },
+							{ name: "guide", framework: "nextjs", port: 3003 },
+						],
+					},
+				}));
+
+				await refusesUnchanged(
+					root,
+					() => runRemove("admin", { yes: true }),
+					"Run forge update first to move apps/docs to apps/guide.",
+				);
+			},
 		);
 
-		lifecycleMocks.applyInstalledPlan.mockRejectedValue(new Error("exit:1"));
-
-		await expect(runRemove("admin", { yes: true })).rejects.toThrow("exit:1");
 		expect(promptMocks.logSuccess).not.toHaveBeenCalled();
 		expect(promptMocks.logInfo).not.toHaveBeenCalled();
 	});
 
 	it("refuses ambiguous adopted secondary roots", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		const project = managedProject({
-			config: {
-				web: "nextjs",
-				webApps: [{ name: "admin", framework: "nextjs" }],
-			},
-			modules: [
-				appModule,
-				{
-					...adminModule,
-					root: "sites/admin",
-					packageName: "@company/control",
-				},
-				{
-					...adminModule,
-					id: "other",
-					root: "tools/admin",
-					packageName: "@company/other",
-				},
-			],
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-		try {
-			await expect(runRemove("admin", { yes: true })).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				'We can\'t identify one managed web app named "admin".',
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("removes a secondary app named primary", async () => {
-		const project = managedProject({
-			config: {
-				web: "nextjs",
-				webApps: [{ name: "primary", framework: "nextjs" }],
-			},
-			modules: [
-				appModule,
-				{ ...adminModule, root: "apps/primary", packageName: "@acme/primary" },
-			],
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-		await runRemove("primary", { yes: true });
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			project.projectRoot,
-			{ web: "nextjs", webApps: [] },
-			[],
-			undefined,
-			{ command: ["remove", "primary"] },
+		await projects.inProject(
 			{
-				modules: [appModule],
-				records: project.manifest.modules,
-				removedRoots: ["apps/primary"],
+				...nextjs,
+				webApps: [
+					{ name: "admin", framework: "nextjs" },
+					{ name: "other", framework: "nextjs" },
+				],
+			},
+			async (root) => {
+				const admin = await moduleIdAt(root, "apps/admin");
+				const other = await moduleIdAt(root, "apps/other");
+
+				await knownAt(root, admin, "apps/admin", "sites/admin", false);
+				await knownAt(root, other, "apps/other", "tools/admin", false);
+				await moveApp(root, "apps/admin", "sites/admin", "@company/control");
+				await moveApp(root, "apps/other", "tools/admin", "@company/other");
+
+				await refusesUnchanged(
+					root,
+					() => runRemove("admin", { yes: true }),
+					'We can\'t identify one managed web app named "admin".',
+				);
 			},
 		);
 	});
 
-	it("protects the actual primary when a secondary is named primary", async () => {
-		if (appModule.type !== "app") throw new Error("Expected an app fixture");
+	it("refuses when a secondary's identity resolves to the primary app", async () => {
+		await projects.inProject(withAdmin, async (root) => {
+			const admin = await moduleIdAt(root, "apps/admin");
+			await deleteApp(root, "apps/admin");
+			await editRecords(root, withoutRecord(admin));
+			await moveApp(root, "apps/web", "apps/web", "@acme/admin");
 
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: {
-					web: "nextjs",
-					webApps: [{ name: "primary", framework: "nextjs" }],
-				},
-				modules: [{ ...appModule, id: "primary", role: "primary" }],
-			}),
-		);
-
-		try {
-			await expect(runRemove("primary", { yes: true })).rejects.toThrow(
-				"exit:1",
-			);
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+			await refusesUnchanged(
+				root,
+				() => runRemove("admin", { yes: true }),
 				"We can't remove the primary web app.",
 			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
+		});
 	});
 
-	it.each(["vault", "primary", "apps/vault", appModule.id, "nextjs"])(
+	it.each(["vault", "primary", "apps/vault", "the module id", "nextjs"])(
 		"refuses to remove custom primary web app by %s",
-		async (requestedId) => {
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
+		async (requested) => {
+			await projects.inProject(
+				{
+					...nextjs,
+					webName: "vault",
+					webApps: [{ name: "web", framework: "nextjs" }],
+				},
+				async (root) => {
+					const requestedId =
+						requested === "the module id"
+							? await moduleIdAt(root, "apps/vault")
+							: requested;
 
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({
-					config: {
-						web: "nextjs",
-						webName: "vault",
-						webApps: [{ name: "web", framework: "nextjs" }],
-					},
-					modules: [
-						{ ...appModule, root: "apps/vault", packageName: "@acme/vault" },
-						{ ...adminModule, root: "apps/web", packageName: "@acme/web" },
-					],
-				}),
+					await refusesUnchanged(
+						root,
+						() => runRemove(requestedId, { yes: true }),
+						requested === "nextjs"
+							? "We can't remove the primary web app. Pass a secondary app name instead."
+							: "We can't remove the primary web app.",
+					);
+				},
 			);
-
-			try {
-				await expect(runRemove(requestedId, { yes: true })).rejects.toThrow(
-					"exit:1",
-				);
-
-				expect(promptMocks.logError).toHaveBeenCalledWith(
-					requestedId === "nextjs"
-						? "We can't remove the primary web app. Pass a secondary app name instead."
-						: "We can't remove the primary web app.",
-				);
-
-				expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-			} finally {
-				exit.mockRestore();
-			}
 		},
 	);
 
 	it("removes a secondary named web without removing the custom primary", async () => {
-		const primary = {
-			...appModule,
-			root: "apps/vault",
-			packageName: "@acme/vault",
-		};
-
-		const project = managedProject({
-			config: {
-				web: "nextjs",
+		await projects.inProject(
+			{
+				...nextjs,
 				webName: "vault",
 				webApps: [{ name: "web", framework: "nextjs" }],
 			},
-			modules: [
-				primary,
-				{ ...adminModule, root: "apps/web", packageName: "@acme/web" },
-			],
-		});
+			async (root) => {
+				await runRemove("web", { yes: true });
 
-		lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-		await runRemove("web", { yes: true });
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			project.projectRoot,
-			{ web: "nextjs", webName: "vault", webApps: [] },
-			[],
-			undefined,
-			{ command: ["remove", "web"] },
-			{
-				modules: [primary],
-				records: project.manifest.modules,
-				removedRoots: ["apps/web"],
+				const { config } = await readManifest(root);
+				expect(config.webName).toBe("vault");
+				expect(config.webApps).toEqual([]);
+				expect(await exists(root, "apps/web/forge.json")).toBe(false);
+				expect(await exists(root, "apps/vault/forge.json")).toBe(true);
 			},
 		);
 	});
 
-	it.each(["web", "primary", "apps/web", appModule.id, "nextjs"])(
+	it.each(["web", "primary", "apps/web", "the module id", "nextjs"])(
 		"refuses to remove primary web app by %s",
-		async (requestedId) => {
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
+		async (requested) => {
+			await projects.inProject(withAdmin, async (root) => {
+				const requestedId =
+					requested === "the module id"
+						? await moduleIdAt(root, "apps/web")
+						: requested;
+
+				await refusesUnchanged(
+					root,
+					() => runRemove(requestedId, { yes: true }),
+					requested === "nextjs"
+						? "We can't remove the primary web app. Pass a secondary app name instead."
+						: "We can't remove the primary web app.",
+				);
 			});
-
-			try {
-				lifecycleMocks.loadManagedProject.mockResolvedValue(
-					managedProject({
-						config: {
-							web: "nextjs",
-							webApps: [{ name: "admin", framework: "nextjs" }],
-						},
-						modules: [appModule, adminModule],
-					}),
-				);
-
-				await expect(runRemove(requestedId, { yes: true })).rejects.toThrow(
-					"exit:1",
-				);
-
-				expect(promptMocks.logError).toHaveBeenCalledWith(
-					expect.stringContaining("primary web app"),
-				);
-
-				expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-			} finally {
-				exit.mockRestore();
-			}
 		},
 	);
 
-	beforeEach(() => {
-		lifecycleMocks.applyInstalledPlan.mockReset();
-		lifecycleMocks.configuredPackageManager.mockReset();
-		lifecycleMocks.loadManagedProject.mockReset();
-
-		promptMocks.intro.mockReset();
-		promptMocks.logError.mockReset();
-		promptMocks.logInfo.mockReset();
-		promptMocks.logSuccess.mockReset();
-		promptMocks.logWarn.mockReset();
-
-		promptMocks.multiselect.mockReset();
-		promptMocks.select.mockReset();
-		promptMocks.text.mockReset();
-
-		lifecycleMocks.configuredPackageManager.mockImplementation(
-			(config: { readonly packageManager?: unknown }) =>
-				["pnpm", "npm", "Yarn", "Bun"].includes(String(config.packageManager))
-					? config.packageManager
-					: "pnpm",
-		);
-
-		lifecycleMocks.applyInstalledPlan.mockResolvedValue({
-			dependenciesChanged: false,
-			declined: [],
-			dropped: [],
-			mergedByLine: [],
-			written: [],
-			removed: [],
-			moved: [],
-			retained: [],
-		});
-	});
-
 	it("prompts from installed addons when called without an id", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				installs: [
-					{
-						definitionId: "tailwind",
-						targets: [{ kind: "module", moduleId: "abcde" }],
-					},
-				],
-			}),
-		);
+		await projects.inProject(tailwind, async (root) => {
+			promptMocks.select.mockResolvedValue("tailwind");
 
-		promptMocks.select.mockResolvedValue("tailwind");
+			await onTerminal(() => runRemove(undefined, {}));
 
-		await onTerminal(() => runRemove(undefined, {}));
-
-		expect(lifecycleMocks.loadManagedProject).toHaveBeenCalledWith(
-			".",
-			"remove",
-		);
+			const manifest = await readManifest(root);
+			expect(manifest.config.style).toBeUndefined();
+			expect(await targetsOf(root, "tailwind")).toBeUndefined();
+		});
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "Which addon do you want to remove?",
 			options: [
-				{
-					hint: "Add Tailwind CSS support.",
-					label: "Tailwind CSS",
-					value: "tailwind",
-				},
-			],
+				"Set up pnpm workspace support.",
+				"Add TypeScript project support.",
+				"Add managed .gitignore entries.",
+				"Create a shared UI package.",
+				"Add Tailwind CSS support.",
+			].map((hint) => expect.objectContaining({ hint })),
 		});
 
 		expect(promptMocks.multiselect).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[],
-			undefined,
-			{ command: ["remove", "tailwind"] },
-		);
 	});
 
-	it("forwards the conflict policy when removing an addon", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				installs: [
-					{ definitionId: "tailwind", targets: [{ kind: "project" }] },
-				],
-			}),
-		);
+	it("applies the conflict policy when removing an addon", async () => {
+		await projects.inProject(tailwind, async (root) => {
+			const packagePath = join(root, "apps/web/package.json");
+			const userPackage = (await readFile(packagePath, "utf-8")).replace(
+				/"tailwindcss": "[^"]+"/,
+				'"tailwindcss": "user version"',
+			);
 
-		await runRemove("tailwind", { "accept-forge": true });
+			await writeFile(packagePath, userPackage);
+			const before = await forgeState(root);
 
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[],
-			undefined,
-			{ command: ["remove", "tailwind"], resolutionPolicy: "accept-forge" },
-		);
+			await expect(runRemove("tailwind", {})).rejects.toBeInstanceOf(
+				CommandEnd,
+			);
+
+			expect(await forgeState(root)).toEqual(before);
+			expect(await readFile(packagePath, "utf-8")).toBe(userPackage);
+
+			await runRemove("tailwind", { "accept-forge": true });
+
+			expect((await readManifest(root)).config.style).toBeUndefined();
+			expect(await readFile(packagePath, "utf-8")).not.toContain("tailwindcss");
+		});
 	});
 
 	it("drops the ui package along with tailwind", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: { slug: "acme", style: "tailwind", web: "nextjs" },
-				installs: [
-					{ definitionId: "ui", targets: [{ kind: "project" }] },
-					{ definitionId: "tailwind", targets: [{ kind: "project" }] },
-				],
-			}),
-		);
+		await projects.inProject(tailwind, async (root) => {
+			await runRemove("tailwind", {});
 
-		await runRemove("tailwind", {});
+			const manifest = await readManifest(root);
+			expect(manifest.config.style).toBeUndefined();
+			expect(await targetsOf(root, "tailwind")).toBeUndefined();
+			expect(await targetsOf(root, "ui")).toBeUndefined();
+			expect(await exists(root, "packages/ui/forge.json")).toBe(false);
+		});
 
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[],
-			undefined,
-			{ command: ["remove", "tailwind"] },
+		expect(promptMocks.logSuccess).toHaveBeenCalledExactlyOnceWith(
+			expect.stringMatching(/^We removed Tailwind CSS and the UI package\./),
 		);
 	});
 
 	it("names the edited ui files tailwind removal keeps", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: { slug: "acme", style: "tailwind", web: "nextjs" },
-				installs: [
-					{ definitionId: "ui", targets: [{ kind: "project" }] },
-					{ definitionId: "tailwind", targets: [{ kind: "project" }] },
-				],
-			}),
-		);
-
-		lifecycleMocks.applyInstalledPlan.mockResolvedValue({
-			dependenciesChanged: false,
-			declined: [],
-			dropped: [],
-			mergedByLine: [],
-			written: [],
-			removed: [],
-			moved: [],
-			retained: ["packages/ui/src/components/button.tsx"],
+		const kept = "packages/ui/src/styles/globals.css";
+		await projects.inProject(tailwind, async (root) => {
+			await edit(root, kept);
+			await runRemove("tailwind", {});
+			expect(await exists(root, kept)).toBe(true);
 		});
 
-		await runRemove("tailwind", {});
-
-		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
-			"We removed Tailwind CSS and the UI package.",
-		);
-
 		expect(promptMocks.logInfo).toHaveBeenCalledWith(
-			"We kept your edited file at packages/ui/src/components/button.tsx.",
+			`We kept your edited file at ${kept}.`,
 		);
 	});
 
 	it("drops opt-in addons from the config when fully removed", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: { addons: ["commitlint", "lefthook"], slug: "acme" },
-				installs: [
-					{ definitionId: "commitlint", targets: [{ kind: "project" }] },
-					{ definitionId: "lefthook", targets: [{ kind: "project" }] },
-				],
-			}),
-		);
+		await projects.inProject(
+			{ ...nextjs, addons: ["commitlint", "lefthook"] },
+			async (root) => {
+				await runRemove("commitlint", {});
 
-		await runRemove("commitlint", {});
+				expect((await readManifest(root)).config.addons).toEqual(["lefthook"]);
+				expect(await targetsOf(root, "commitlint")).toBeUndefined();
+				expect(await targetsOf(root, "lefthook")).toEqual([
+					{ kind: "project" },
+				]);
+			},
+		);
 
 		expect(promptMocks.multiselect).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ addons: ["lefthook"], slug: "acme" },
-			[{ definitionId: "lefthook", targets: [{ kind: "project" }] }],
-			undefined,
-			{ command: ["remove", "commitlint"] },
-		);
 	});
 
 	it("prompts for module targets only when an addon is installed in multiple modules", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: { slug: "acme", style: "tailwind", web: "nextjs" },
-				installs: [
-					{
-						definitionId: "tailwind",
-						targets: [
-							{ kind: "module", moduleId: "abcde" },
-							{ kind: "module", moduleId: "fghij" },
-						],
-					},
+		await projects.inProject(withAdmin, async (root) => {
+			const web = await moduleIdAt(root, "apps/web");
+			const admin = await moduleIdAt(root, "apps/admin");
+			await installAlso(root, {
+				definitionId: "mock-multi",
+				targets: [
+					{ kind: "module", moduleId: web },
+					{ kind: "module", moduleId: admin },
 				],
-				modules: [appModule, adminModule],
-			}),
-		);
+			});
 
-		promptMocks.multiselect.mockResolvedValue(["abcde"]);
+			promptMocks.multiselect.mockResolvedValue([web]);
 
-		await onTerminal(() => runRemove("tailwind", {}));
+			await onTerminal(() => runRemove("mock-multi", {}));
 
-		expect(promptMocks.multiselect).toHaveBeenCalledWith({
-			message: 'Where should we remove "Tailwind CSS" from?',
-			options: [
-				{ label: "@acme/web (apps/web)", value: "abcde" },
-				{ label: "@acme/admin (apps/admin)", value: "fghij" },
-			],
-			required: true,
+			expect(promptMocks.multiselect).toHaveBeenCalledWith({
+				message: 'Where should we remove "Mock Multi" from?',
+				options: [
+					{ label: "@acme/web (apps/web)", value: web },
+					{ label: "@acme/admin (apps/admin)", value: admin },
+				],
+				required: true,
+			});
+
+			expect(await targetsOf(root, "mock-multi")).toEqual([
+				{ kind: "module", moduleId: admin },
+			]);
 		});
 
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", style: "tailwind", web: "nextjs" },
-			[
-				{
-					definitionId: "tailwind",
-					targets: [{ kind: "module", moduleId: "fghij" }],
-				},
-			],
-			undefined,
-			{ command: ["remove", "tailwind"] },
+		expect(promptMocks.logSuccess).toHaveBeenCalledExactlyOnceWith(
+			expect.stringMatching(
+				/^We removed Mock Multi from @acme\/web \(apps\/web\)\./,
+			),
 		);
-	});
-
-	it("clears the mapped config field when removing an orm", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: { orm: "drizzle", slug: "acme", web: "nextjs" },
-				installs: [{ definitionId: "drizzle", targets: [{ kind: "project" }] }],
-			}),
-		);
-
-		await onTerminal(() => runRemove("drizzle", {}));
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[],
-			undefined,
-			{ command: ["remove", "drizzle"] },
-		);
-	});
-
-	it("refuses to remove the orm while better-auth depends on it", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({
-					config: {
-						authentication: "better-auth",
-						orm: "drizzle",
-						slug: "acme",
-						web: "nextjs",
-					},
-					installs: [
-						{ definitionId: "better-auth", targets: [{ kind: "project" }] },
-						{ definitionId: "drizzle", targets: [{ kind: "project" }] },
-					],
-				}),
-			);
-
-			await expect(runRemove("drizzle", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"We can't remove the ORM until you remove Better Auth.",
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
 	});
 
 	const emailRemovals: ReadonlyArray<{
@@ -1521,196 +1002,72 @@ describe("remove command", () => {
 		},
 	];
 
+	const betterAuth = {
+		...nextjs,
+		authentication: "better-auth",
+		database: "postgresql",
+		emailProvider: "resend",
+		orm: "drizzle",
+	} satisfies ForgeConfig;
+
 	it.each(emailRemovals)(
 		"refuses to remove email while $authMethods sign in with it",
 		async ({ authMethods, message }) => {
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
-
-			try {
-				lifecycleMocks.loadManagedProject.mockResolvedValue(
-					managedProject({
-						config: {
-							authentication: "better-auth",
-							authMethods,
-							emailProvider: "resend",
-							orm: "drizzle",
-							slug: "acme",
-							web: "nextjs",
-						},
-						installs: [
-							{ definitionId: "better-auth", targets: [{ kind: "project" }] },
-							{ definitionId: "drizzle", targets: [{ kind: "project" }] },
-							{ definitionId: "email", targets: [{ kind: "project" }] },
-						],
-					}),
-				);
-
-				await expect(runRemove("email", {})).rejects.toThrow("exit:1");
-
-				expect(promptMocks.logError).toHaveBeenCalledWith(message);
-				expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-			} finally {
-				exit.mockRestore();
-			}
+			await projects.inProject({ ...betterAuth, authMethods }, (root) =>
+				refusesUnchanged(root, () => runRemove("email", {}), message),
+			);
 		},
 	);
 
 	it("removes email once no sign-in method uses it", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: {
-					authentication: "better-auth",
-					authMethods: ["email-password"],
-					emailProvider: "resend",
-					slug: "acme",
-					web: "nextjs",
-				},
-				installs: [{ definitionId: "email", targets: [{ kind: "project" }] }],
-			}),
-		);
+		await projects.inProject(
+			{ ...betterAuth, authMethods: ["email-password"] },
+			async (root) => {
+				await runRemove("email", {});
 
-		await runRemove("email", {});
+				const { config } = await readManifest(root);
+				expect(config.emailProvider).toBeUndefined();
+				expect(config.authMethods).toEqual(["email-password"]);
+				expect(await targetsOf(root, "email")).toBeUndefined();
+			},
+		);
 
 		expect(promptMocks.logError).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{
-				authentication: "better-auth",
-				authMethods: ["email-password"],
-				slug: "acme",
-				web: "nextjs",
-			},
-			[],
-			undefined,
-			{ command: ["remove", "email"] },
-		);
 	});
 
-	it("refuses to remove addons the app template depends on", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({
-					installs: [
-						{ definitionId: "typescript", targets: [{ kind: "project" }] },
-					],
-				}),
+	it.each([
+		{
+			id: "typescript",
+			message: "We can't remove TypeScript because your Next.js app needs it.",
+		},
+		{ id: "pnpm", message: "We can't remove your package manager setup." },
+		{
+			id: "tailwind",
+			message: 'We couldn\'t find "tailwind" in this project.',
+		},
+	])(
+		"refuses to remove $id from a plain Next.js project",
+		async ({ id, message }) => {
+			await projects.inProject(nextjs, (root) =>
+				refusesUnchanged(root, () => runRemove(id, {}), message),
 			);
-
-			await expect(runRemove("typescript", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"We can't remove TypeScript because your Next.js app needs it.",
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("refuses to remove the package manager setup", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({
-					installs: [{ definitionId: "pnpm", targets: [{ kind: "project" }] }],
-				}),
-			);
-
-			await expect(runRemove("pnpm", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"We can't remove your package manager setup.",
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("removes better-auth while the orm stays installed", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: {
-					authentication: "better-auth",
-					orm: "prisma",
-					slug: "acme",
-					web: "nextjs",
-				},
-				installs: [
-					{ definitionId: "better-auth", targets: [{ kind: "project" }] },
-					{ definitionId: "prisma", targets: [{ kind: "project" }] },
-				],
-			}),
-		);
-
-		await runRemove("better-auth", {});
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ orm: "prisma", slug: "acme", web: "nextjs" },
-			[{ definitionId: "prisma", targets: [{ kind: "project" }] }],
-			undefined,
-			{ command: ["remove", "better-auth"] },
-		);
-	});
+		},
+	);
 
 	it("shows a friendly error when an installed addon id is no longer known", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
+		await projects.inProject(nextjs, async (root) => {
+			await installAlso(root, {
+				definitionId: "stale",
+				targets: [
+					{ kind: "module", moduleId: await moduleIdAt(root, "apps/web") },
+				],
+			});
 
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({
-					installs: [
-						{
-							definitionId: "stale",
-							targets: [{ kind: "module", moduleId: "abcde" }],
-						},
-					],
-				}),
-			);
-
-			await expect(runRemove("stale", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+			await refusesUnchanged(
+				root,
+				() => runRemove("stale", {}),
 				'We couldn\'t find "stale" in this project.',
 			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("shows a friendly error when a known addon is not installed", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
 		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-
-			await expect(runRemove("tailwind", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				'We couldn\'t find "tailwind" in this project.',
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
 	});
 });

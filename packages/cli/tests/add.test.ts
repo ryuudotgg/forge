@@ -1,9 +1,12 @@
+import { execFileSync } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
 	type AdapterDefinition,
 	type AddonDefinition,
-	type DiscoveredModule,
 	defineAdapter,
 	defineAddon,
+	Subprocess,
 } from "@ryuugg/core";
 import * as generators from "@ryuugg/generators";
 import {
@@ -14,19 +17,34 @@ import {
 	type ResolvedForgeConfig,
 	reservedWebAppNames,
 } from "@ryuugg/generators";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { runAdd } from "../src/commands/add";
+import { Effect } from "effect";
 import {
-	adminModule,
-	appModule,
+	afterAll,
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+import { runAdd } from "../src/commands/add";
+import { endRun } from "../src/run";
+import { inDirectory } from "./discovery-fixtures";
+import {
 	failingAddonRegistry,
-	managedProject,
-	packageModule,
 	planningFailures,
-	reactRouterModule,
 	withTempDir,
 	writeText,
 } from "./lifecycle-fixtures";
+import {
+	editManifest,
+	forgeState,
+	generatedProjects,
+	moduleIdAt,
+	readManifest,
+	rewriteManagedFile,
+	targetsOf,
+} from "./project-fixtures";
 
 function registryWith(options: {
 	readonly adapters?: ReadonlyArray<AdapterDefinition<ResolvedForgeConfig>>;
@@ -63,7 +81,6 @@ function registryWith(options: {
 
 const promptMocks = vi.hoisted(() => ({
 	cancel: vi.fn(),
-	confirm: vi.fn(),
 	intro: vi.fn(),
 	isCancel: vi.fn((_value: unknown) => false),
 	logError: vi.fn(),
@@ -72,27 +89,11 @@ const promptMocks = vi.hoisted(() => ({
 	logWarn: vi.fn(),
 	multiselect: vi.fn(),
 	select: vi.fn(),
-	spinner: vi.fn(),
-	spinnerStart: vi.fn(),
-	spinnerStop: vi.fn(),
 	text: vi.fn(),
-}));
-
-const lifecycleMocks = vi.hoisted(() => ({
-	applyInstalledPlan: vi.fn(),
-	configuredPackageManager: vi.fn(),
-	loadManagedProject: vi.fn(),
-}));
-
-const switchMocks = vi.hoisted(() => ({ runSwitch: vi.fn() }));
-
-vi.mock("../src/commands/switch", () => ({
-	runSwitch: switchMocks.runSwitch,
 }));
 
 vi.mock("@clack/prompts", () => ({
 	cancel: promptMocks.cancel,
-	confirm: promptMocks.confirm,
 	intro: promptMocks.intro,
 	isCancel: promptMocks.isCancel,
 	log: {
@@ -103,14 +104,8 @@ vi.mock("@clack/prompts", () => ({
 	},
 	multiselect: promptMocks.multiselect,
 	select: promptMocks.select,
-	spinner: promptMocks.spinner,
+	spinner: () => ({ start: vi.fn(), stop: vi.fn() }),
 	text: promptMocks.text,
-}));
-
-vi.mock("../src/commands/lifecycle", () => ({
-	applyInstalledPlan: lifecycleMocks.applyInstalledPlan,
-	configuredPackageManager: lifecycleMocks.configuredPackageManager,
-	loadManagedProject: lifecycleMocks.loadManagedProject,
 }));
 
 vi.mock("@ryuugg/generators", async (importOriginal) => {
@@ -138,241 +133,249 @@ vi.mock("@ryuugg/generators", async (importOriginal) => {
 	};
 });
 
+const projects = generatedProjects("add");
+afterAll(projects.cleanup);
+
+const nextjs = {
+	slug: "acme",
+	packageManager: "pnpm",
+	web: "nextjs",
+} satisfies ForgeConfig;
+
+const twoApps = {
+	...nextjs,
+	webApps: [{ name: "admin", framework: "nextjs" }],
+} satisfies ForgeConfig;
+
+const reactRouter = {
+	slug: "acme",
+	packageManager: "pnpm",
+	backend: "self",
+	web: "react-router",
+} satisfies ForgeConfig;
+
+const drizzle = {
+	...nextjs,
+	orm: "drizzle",
+	database: "postgresql",
+} satisfies ForgeConfig;
+
 async function onTerminal<A>(run: () => Promise<A>): Promise<A> {
 	const stdin = process.stdin.isTTY;
 	const stdout = process.stdout.isTTY;
 	const ci = process.env.CI;
+
 	process.stdin.isTTY = true;
 	process.stdout.isTTY = true;
 	delete process.env.CI;
+
 	try {
 		return await run();
 	} finally {
 		process.stdin.isTTY = stdin;
 		process.stdout.isTTY = stdout;
-		if (ci === undefined) delete process.env.CI;
-		else process.env.CI = ci;
+		if (ci !== undefined) process.env.CI = ci;
 	}
 }
 
+async function refusesUnchanged(
+	projectRoot: string,
+	run: () => Promise<unknown>,
+	message: string,
+) {
+	const before = await forgeState(projectRoot);
+	await expect(run()).rejects.toThrow("exit:1");
+	expect(promptMocks.logError).toHaveBeenCalledWith(message);
+	expect(await forgeState(projectRoot)).toEqual(before);
+}
+
+function commitAll(projectRoot: string) {
+	const git = (args: ReadonlyArray<string>) =>
+		execFileSync("git", args, {
+			cwd: projectRoot,
+			env: Object.fromEntries(
+				Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+			),
+			stdio: "ignore",
+		});
+
+	git(["init", "--quiet"]);
+	git(["add", "--all"]);
+	git([
+		"-c",
+		"user.name=Forge",
+		"-c",
+		"user.email=forge@example.com",
+		"-c",
+		"commit.gpgsign=false",
+		"-c",
+		"core.hooksPath=/dev/null",
+		"commit",
+		"--quiet",
+		"--message",
+		"fixture",
+	]);
+}
+
 describe("add command", () => {
+	beforeEach(() => {
+		endRun();
+		vi.spyOn(process, "exit").mockImplementation((code) => {
+			throw new Error(`exit:${code ?? 0}`);
+		});
+
+		for (const mock of Object.values(promptMocks)) mock.mockReset();
+		promptMocks.isCancel.mockReturnValue(false);
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
 	it.each([
 		["@tanstack/react-query", { yes: true }],
 		["@acme/forge-registry@1.2.3", {}],
 	])(
 		"refuses the third party id %s before loading the project",
 		async (id, values) => {
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
+			await withTempDir("add-third-party", (directory) =>
+				inDirectory(directory, async () => {
+					await expect(runAdd(id, values)).rejects.toThrow("exit:1");
+				}),
+			);
 
-			try {
-				await expect(runAdd(id, values)).rejects.toThrow("exit:1");
+			expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(
+				"We don't support third party registries yet.",
+			);
 
-				expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(
-					"We don't support third party registries yet.",
-				);
-
-				expect(exit).toHaveBeenCalledExactlyOnceWith(1);
-				expect(lifecycleMocks.loadManagedProject).not.toHaveBeenCalled();
-				expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-			} finally {
-				exit.mockRestore();
-			}
+			expect(process.exit).toHaveBeenCalledExactlyOnceWith(1);
 		},
 	);
 
 	it("adds a secondary named web beside a named primary", async () => {
-		const project = managedProject({
-			config: { slug: "acme", web: "nextjs", webName: "vault" },
-			modules: [
-				{ ...appModule, root: "apps/vault", packageName: "@acme/vault" },
-			],
+		await projects.inProject({ ...nextjs, webName: "vault" }, async (root) => {
+			await runAdd("nextjs", { name: "web", yes: true, "no-install": true });
+
+			const { config } = await readManifest(root);
+			expect(config.webApps).toEqual([
+				{ name: "web", framework: "nextjs", port: 3002 },
+			]);
+
+			await expect(moduleIdAt(root, "apps/web")).resolves.toEqual(
+				expect.any(String),
+			);
+
+			await expect(moduleIdAt(root, "apps/vault")).resolves.toEqual(
+				expect.any(String),
+			);
 		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-		await runAdd("nextjs", { name: "web", yes: true, "no-install": true });
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			project.projectRoot,
-			{
-				...project.config,
-				webApps: [{ name: "web", framework: "nextjs", port: 3002 }],
-			},
-			project.manifest.installs,
-			undefined,
-			{ command: ["add", "nextjs", "--name", "web"] },
-			{
-				additions: [{ framework: "nextjs", root: "apps/web" }],
-				modules: project.modules,
-				records: project.manifest.modules,
-			},
-		);
 	});
 
 	it("refuses an addition that takes the custom primary's name", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ config: { web: "nextjs", webName: "vault" } }),
-		);
-
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			await expect(
-				runAdd("nextjs", { name: "vault", yes: true }),
-			).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+		await projects.inProject({ ...nextjs, webName: "vault" }, (root) =>
+			refusesUnchanged(
+				root,
+				() => runAdd("nextjs", { name: "vault", yes: true }),
 				"vault names both the primary web app and a secondary one.",
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
+			),
+		);
 	});
 
 	it.each([false, true])(
 		"prompts for an app name and handles cancellation %s",
 		async (cancelled) => {
-			const stdin = process.stdin.isTTY;
-			const stdout = process.stdout.isTTY;
-			const ci = process.env.CI;
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
+			await projects.inProject(nextjs, async (root) => {
+				promptMocks.text.mockResolvedValue(
+					cancelled ? Symbol("cancel") : "site",
+				);
+
+				promptMocks.isCancel.mockReturnValue(cancelled);
+
+				if (cancelled) {
+					const before = await forgeState(root);
+					await expect(onTerminal(() => runAdd("nextjs", {}))).rejects.toThrow(
+						"exit:1",
+					);
+
+					expect(await forgeState(root)).toEqual(before);
+				} else {
+					await onTerminal(() => runAdd("nextjs", {}));
+
+					const { config } = await readManifest(root);
+					expect(config.webApps).toEqual([
+						{ name: "site", framework: "nextjs", port: 3002 },
+					]);
+				}
 			});
 
-			process.stdin.isTTY = true;
-			process.stdout.isTTY = true;
-			delete process.env.CI;
+			expect(promptMocks.text).toHaveBeenCalledWith(
+				expect.objectContaining({
+					message: "What is the name of this web app?",
+					validate: expect.any(Function),
+				}),
+			);
 
-			const project = managedProject();
-			lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-			promptMocks.text.mockResolvedValue(cancelled ? Symbol("cancel") : "site");
-			promptMocks.isCancel.mockReturnValue(cancelled);
+			const validate = promptMocks.text.mock.calls[0]?.[0].validate;
+			expect(validate?.("biome")).toBe(
+				"biome is an addon id. Pick another name for this web app.",
+			);
 
-			try {
-				if (cancelled) {
-					await expect(runAdd("nextjs", {})).rejects.toThrow("exit:1");
-					expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-				} else {
-					await runAdd("nextjs", {});
+			expect(validate?.("email")).toBe(
+				"email is reserved. Pick another name for this web app.",
+			);
 
-					expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-						".",
-						{
-							slug: "acme",
-							web: "nextjs",
-							webApps: [{ name: "site", framework: "nextjs", port: 3002 }],
-						},
-						[],
-						undefined,
-						{ command: ["add", "nextjs", "--name", "site"] },
-						{
-							additions: [{ framework: "nextjs", root: "apps/site" }],
-							modules: project.modules,
-							records: project.manifest.modules,
-						},
-					);
-				}
-
-				expect(promptMocks.text).toHaveBeenCalledWith(
-					expect.objectContaining({
-						message: "What is the name of this web app?",
-						validate: expect.any(Function),
-					}),
-				);
-
-				const validate = promptMocks.text.mock.calls[0]?.[0].validate;
-				expect(validate?.("biome")).toBe(
-					"biome is an addon id. Pick another name for this web app.",
-				);
-
-				expect(validate?.("email")).toBe(
-					"email is reserved. Pick another name for this web app.",
-				);
-
-				expect(validate?.("Bad_Name")).toBe(
-					"Bad_Name isn't a valid web app name. Start with a lowercase letter and use only lowercase letters, numbers and hyphens.",
-				);
-			} finally {
-				exit.mockRestore();
-				process.stdin.isTTY = stdin;
-				process.stdout.isTTY = stdout;
-
-				if (ci === undefined) delete process.env.CI;
-				else process.env.CI = ci;
-
-				promptMocks.isCancel.mockReturnValue(false);
-			}
+			expect(validate?.("Bad_Name")).toBe(
+				"Bad_Name isn't a valid web app name. Start with a lowercase letter and use only lowercase letters, numbers and hyphens.",
+			);
 		},
 	);
 
 	it("requires an app name outside an interactive session", async () => {
 		const stdin = process.stdin.isTTY;
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
 		process.stdin.isTTY = false;
-		lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
 
 		try {
-			await expect(runAdd("nextjs", {})).rejects.toThrow("exit:1");
+			await projects.inProject(nextjs, (root) =>
+				refusesUnchanged(
+					root,
+					() => runAdd("nextjs", {}),
+					"Pass --name to name the web app you want to add.",
+				),
+			);
+
 			expect(promptMocks.text).not.toHaveBeenCalled();
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
 		} finally {
-			exit.mockRestore();
 			process.stdin.isTTY = stdin;
 		}
 	});
 
 	it.each(["nextjs", "react-router", "tanstack-router", "tanstack-start"])(
-		"adds a named %s app without changing existing installs",
+		"adds a named %s client app without changing existing installs",
 		async (framework) => {
-			const project = managedProject({
-				installs: [
-					{
-						definitionId: "tailwind",
-						targets: [{ kind: "module", moduleId: appModule.id }],
-					},
-				],
+			await projects.inProject(nextjs, async (root) => {
+				const before = await readManifest(root);
+
+				await runAdd(framework, {
+					name: "site",
+					yes: true,
+					"no-install": true,
+					client: true,
+				});
+
+				const after = await readManifest(root);
+				expect(after.config.webApps).toEqual([
+					{ name: "site", framework, client: true, port: 3002 },
+				]);
+
+				expect(after.installs).toEqual(before.installs);
+				await expect(moduleIdAt(root, "apps/site")).resolves.toEqual(
+					expect.any(String),
+				);
 			});
 
-			lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-			await runAdd(framework, {
-				name: "site",
-				yes: true,
-				"no-install": true,
-				client: true,
-			});
-
-			expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-				project.projectRoot,
-				{
-					...project.config,
-					webApps: [{ name: "site", framework, client: true, port: 3002 }],
-				},
-				project.manifest.installs,
-				undefined,
-				{
-					command: ["add", framework, "--name", "site", "--client"],
-					followUp: expect.stringContaining("to WEB_URLS in .env so site"),
-				},
-				{
-					additions: [{ framework, root: "apps/site" }],
-					modules: project.modules,
-					records: project.manifest.modules,
-				},
+			expect(promptMocks.logSuccess).toHaveBeenCalledExactlyOnceWith(
+				expect.stringMatching(/^We added the site web app\./),
 			);
-
-			expect(promptMocks.logSuccess.mock.calls).toEqual([
-				["We added the site web app."],
-			]);
 
 			expect(promptMocks.logInfo.mock.calls).toEqual([
 				[
@@ -395,29 +398,27 @@ describe("add command", () => {
 	])(
 		"stamps existing ports and names every client when adding a client $client app",
 		async ({ client, info }) => {
-			const project = managedProject({
-				config: {
-					slug: "acme",
-					web: "nextjs",
-					webApps: [
-						{ name: "admin", framework: "nextjs", client: true },
-						{ name: "docs", framework: "nextjs" },
-					],
-				},
-			});
-
-			lifecycleMocks.loadManagedProject.mockResolvedValue(project);
-
-			await runAdd("tanstack-router", {
-				name: "portal",
-				yes: true,
-				...(client ? { client: true } : {}),
-			});
-
-			expect(lifecycleMocks.applyInstalledPlan.mock.calls[0]?.[1]).toEqual({
-				slug: "acme",
-				web: "nextjs",
+			const config = {
+				...nextjs,
 				webApps: [
+					{ name: "admin", framework: "nextjs", client: true },
+					{ name: "docs", framework: "nextjs" },
+				],
+			} satisfies ForgeConfig;
+
+			await projects.inProject(config, async (root) => {
+				await editManifest(root, (manifest) => ({
+					...manifest,
+					config: { ...manifest.config, webApps: config.webApps },
+				}));
+
+				await runAdd("tanstack-router", {
+					name: "portal",
+					yes: true,
+					...(client ? { client: true } : {}),
+				});
+
+				expect((await readManifest(root)).config.webApps).toEqual([
 					{ name: "admin", framework: "nextjs", client: true, port: 3002 },
 					{ name: "docs", framework: "nextjs", port: 3003 },
 					{
@@ -426,24 +427,33 @@ describe("add command", () => {
 						...(client ? { client: true } : {}),
 						port: 3004,
 					},
-				],
+				]);
 			});
 
-			expect(promptMocks.logSuccess.mock.calls).toEqual([
-				["We added the portal web app."],
-			]);
+			expect(promptMocks.logSuccess).toHaveBeenCalledExactlyOnceWith(
+				expect.stringMatching(/^We added the portal web app\./),
+			);
 
 			expect(promptMocks.logInfo.mock.calls).toEqual(info);
 		},
 	);
 
-	it("prints nothing when the add fails to apply", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-		lifecycleMocks.applyInstalledPlan.mockRejectedValue(new Error("exit:1"));
+	it("prints nothing more when a pending rename stops the add", async () => {
+		await projects.inProject(twoApps, async (root) => {
+			await editManifest(root, (manifest) => ({
+				...manifest,
+				config: {
+					...manifest.config,
+					webApps: [{ name: "dashboard", framework: "nextjs", port: 3002 }],
+				},
+			}));
 
-		await expect(
-			runAdd("nextjs", { name: "site", yes: true, client: true }),
-		).rejects.toThrow("exit:1");
+			await refusesUnchanged(
+				root,
+				() => runAdd("nextjs", { name: "site", yes: true, client: true }),
+				"We can't tell which apps to rename from apps/admin to apps/dashboard and apps/site. Rename one app at a time.",
+			);
+		});
 
 		expect(promptMocks.logSuccess).not.toHaveBeenCalled();
 		expect(promptMocks.logInfo).not.toHaveBeenCalled();
@@ -452,36 +462,23 @@ describe("add command", () => {
 	it.each(["web", "server", "auth", "../site", "Site", "site"])(
 		"rejects reserved, invalid or duplicate app name %s",
 		async (name) => {
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
+			await projects.inProject(
+				{ ...nextjs, webApps: [{ name: "site", framework: "nextjs" }] },
+				async (root) => {
+					const before = await forgeState(root);
+					await expect(runAdd("nextjs", { name, yes: true })).rejects.toThrow(
+						"exit:1",
+					);
 
-			try {
-				lifecycleMocks.loadManagedProject.mockResolvedValue(
-					managedProject({
-						config: {
-							web: "nextjs",
-							webApps: [{ name: "site", framework: "nextjs" }],
-						},
-					}),
-				);
+					expect(await forgeState(root)).toEqual(before);
+				},
+			);
 
-				await expect(runAdd("nextjs", { name, yes: true })).rejects.toThrow(
-					"exit:1",
-				);
-
-				expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-			} finally {
-				exit.mockRestore();
-			}
+			expect(promptMocks.logError).toHaveBeenCalledOnce();
 		},
 	);
 
 	it("refuses every addon id in the definition registry as an app name", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
 		const firstParty = loadDefinitionRegistry();
 		const projectAddon = defineAddon<ForgeConfig>({
 			id: "sentry",
@@ -493,11 +490,6 @@ describe("add command", () => {
 			when: () => false,
 			contribute: () => [],
 		});
-
-		const loaded = registryWith({ addons: [projectAddon] });
-		const registry = vi
-			.spyOn(generators, "loadDefinitionRegistry")
-			.mockReturnValue(loaded);
 
 		const addonIds = [
 			...firstParty.registry.addons.map((addon) => addon.id),
@@ -514,9 +506,14 @@ describe("add command", () => {
 			expect.arrayContaining(["biome", "tailwind", "sentry"]),
 		);
 
-		try {
+		await projects.inProject(nextjs, async (root) => {
+			vi.spyOn(generators, "loadDefinitionRegistry").mockReturnValue(
+				registryWith({ addons: [projectAddon] }),
+			);
+
+			const before = await forgeState(root);
+
 			for (const id of addonIds) {
-				lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
 				promptMocks.logError.mockReset();
 
 				await expect(runAdd("nextjs", { name: id, yes: true })).rejects.toThrow(
@@ -529,273 +526,117 @@ describe("add command", () => {
 					);
 			}
 
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			registry.mockRestore();
-			exit.mockRestore();
-		}
+			expect(await forgeState(root)).toEqual(before);
+		});
 	});
 
 	it("requires an app name with --yes", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-
-			await expect(runAdd("nextjs", { yes: true })).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+		await projects.inProject(nextjs, (root) =>
+			refusesUnchanged(
+				root,
+				() => runAdd("nextjs", { yes: true }),
 				"Pass --name to name the web app you want to add.",
-			);
+			),
+		);
 
-			expect(promptMocks.text).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
+		expect(promptMocks.text).not.toHaveBeenCalled();
 	});
 
 	it("refuses a secondary without a primary web app", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({ config: {}, modules: [] }),
-			);
-
-			await expect(runAdd("nextjs", { name: "site" })).rejects.toThrow(
-				"exit:1",
-			);
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+		await projects.inProject({ slug: "acme", packageManager: "pnpm" }, (root) =>
+			refusesUnchanged(
+				root,
+				() => runAdd("nextjs", { name: "site" }),
 				"You need a primary web app before adding another web app.",
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
+			),
+		);
 	});
 
 	it("refuses an unmanaged app directory", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
+		await projects.inProject(nextjs, async (root) => {
+			await writeText(join(root, "apps/site/README.md"), "Unmanaged app");
+
+			await refusesUnchanged(
+				root,
+				() => runAdd("nextjs", { name: "site" }),
+				'We can\'t add "site" because apps/site already exists.',
+			);
 		});
-
-		try {
-			await withTempDir("add-web-app", async (projectRoot) => {
-				await writeText(`${projectRoot}/apps/site/README.md`, "Unmanaged app");
-				lifecycleMocks.loadManagedProject.mockResolvedValue({
-					...managedProject(),
-					projectRoot,
-				});
-
-				await expect(runAdd("nextjs", { name: "site" })).rejects.toThrow(
-					"exit:1",
-				);
-
-				expect(promptMocks.logError).toHaveBeenCalledWith(
-					'We can\'t add "site" because apps/site already exists.',
-				);
-
-				expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-			});
-		} finally {
-			exit.mockRestore();
-		}
 	});
 
 	it.each(planningFailures)(
 		"prints planning failure: $message",
 		async ({ failure, message }) => {
-			const loaded = failingAddonRegistry(failure);
-			const registry = vi
-				.spyOn(generators, "loadDefinitionRegistry")
-				.mockReturnValue(loaded);
+			await projects.inProject(nextjs, async (root) => {
+				vi.spyOn(generators, "loadDefinitionRegistry").mockReturnValue(
+					failingAddonRegistry(failure),
+				);
 
-			const lifecycle = await vi.importActual<
-				typeof import("../src/commands/lifecycle")
-			>("../src/commands/lifecycle");
-
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
+				const before = await forgeState(root);
+				await expect(runAdd("test-refusal", {})).rejects.toThrow("exit:1");
+				expect(await forgeState(root)).toEqual(before);
 			});
 
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({ config: { slug: "acme" }, modules: [] }),
-			);
-
-			lifecycleMocks.applyInstalledPlan.mockImplementation(
-				(...args: Parameters<typeof lifecycle.applyInstalledPlan>) =>
-					lifecycle.applyInstalledPlan(
-						args[0],
-						args[1],
-						args[2],
-						{ node: "22.11.0", pnpm: "10.12.1" },
-						args[4],
-					),
-			);
-
-			try {
-				await expect(runAdd("test-refusal", {})).rejects.toThrow("exit:1");
-				expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(message);
-				expect(exit).toHaveBeenCalledWith(1);
-			} finally {
-				registry.mockRestore();
-				exit.mockRestore();
-			}
+			expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(message);
+			expect(process.exit).toHaveBeenCalledWith(1);
 		},
 	);
 
-	beforeEach(() => {
-		switchMocks.runSwitch.mockReset();
-
-		lifecycleMocks.applyInstalledPlan.mockReset();
-		lifecycleMocks.applyInstalledPlan.mockResolvedValue({
-			dependenciesChanged: false,
-			declined: [],
-			dropped: [],
-			mergedByLine: [],
-			written: [],
-			removed: [],
-			moved: [],
-			retained: [],
-		});
-
-		lifecycleMocks.configuredPackageManager.mockReset();
-
-		lifecycleMocks.loadManagedProject.mockReset();
-
-		promptMocks.cancel.mockReset();
-		promptMocks.intro.mockReset();
-		promptMocks.isCancel.mockReset();
-
-		promptMocks.logError.mockReset();
-		promptMocks.logInfo.mockReset();
-		promptMocks.logSuccess.mockReset();
-		promptMocks.logWarn.mockReset();
-
-		promptMocks.multiselect.mockReset();
-		promptMocks.select.mockReset();
-
-		promptMocks.spinner.mockReset();
-		promptMocks.spinnerStart.mockReset();
-		promptMocks.spinnerStop.mockReset();
-
-		promptMocks.text.mockReset();
-
-		lifecycleMocks.configuredPackageManager.mockImplementation(
-			(config: { readonly packageManager?: unknown }) =>
-				["pnpm", "npm", "Yarn", "Bun"].includes(String(config.packageManager))
-					? config.packageManager
-					: "pnpm",
-		);
-
-		promptMocks.spinner.mockImplementation(() => ({
-			start: promptMocks.spinnerStart,
-			stop: promptMocks.spinnerStop,
-		}));
-	});
-
 	it("rejects adding email to an existing project", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ config: { slug: "acme" } }),
-		);
-
-		try {
-			await expect(runAdd("email", {})).rejects.toThrow("exit:1");
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+		await projects.inProject(nextjs, (root) =>
+			refusesUnchanged(
+				root,
+				() => runAdd("email", {}),
 				"We can't add email to an existing project yet.",
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("adds oRPC to a Hono host with TanStack Router", async () => {
-		const host: DiscoveredModule = {
-			framework: "hono",
-			id: "hono-host",
-			packageName: "@acme/server",
-			root: "apps/server",
-			slots: { api: "src/routes", orpc: "src/index.ts" },
-			template: { id: "hono/base", version: 1 },
-			type: "app",
-		};
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: { slug: "acme", backend: "hono", web: "tanstack-router" },
-				modules: [host],
-			}),
-		);
-
-		await runAdd("orpc", {});
-
-		expect(promptMocks.logError).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", backend: "hono", web: "tanstack-router", rpc: "orpc" },
-			[
-				{
-					definitionId: "orpc",
-					targets: [{ kind: "module", moduleId: host.id }],
-				},
-			],
-			undefined,
-			{ command: ["add", "orpc"] },
+			),
 		);
 	});
 
-	it("adds oRPC to a host that records only its tRPC slot", async () => {
-		const host: DiscoveredModule = {
-			framework: "hono",
-			id: "hono-host",
-			packageName: "@acme/server",
-			root: "apps/server",
+	it.each([
+		{ label: "a Hono host", slots: undefined },
+		{
+			label: "a host that records only its tRPC slot",
 			slots: { trpc: "src/routes/trpc.ts" },
-			template: { id: "hono/base", version: 1 },
-			type: "app",
-		};
+		},
+	])("adds oRPC to $label with TanStack Router", async ({ slots }) => {
+		await projects.inProject(
+			{
+				slug: "acme",
+				packageManager: "pnpm",
+				backend: "hono",
+				web: "tanstack-router",
+			},
+			async (root) => {
+				if (slots !== undefined)
+					await rewriteManagedFile(
+						root,
+						"apps/server/forge.json",
+						(marker) => ({
+							...marker,
+							slots,
+						}),
+					);
 
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: { slug: "acme", backend: "hono", web: "tanstack-router" },
-				modules: [host],
-			}),
-		);
+				await runAdd("orpc", {});
 
-		await runAdd("orpc", {});
-
-		expect(promptMocks.logError).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", backend: "hono", web: "tanstack-router", rpc: "orpc" },
-			[
-				{
-					definitionId: "orpc",
-					targets: [{ kind: "module", moduleId: host.id }],
-				},
-			],
-			undefined,
-			{ command: ["add", "orpc"] },
+				expect(promptMocks.logError).not.toHaveBeenCalled();
+				expect((await readManifest(root)).config.rpc).toBe("orpc");
+				expect(await targetsOf(root, "orpc")).toEqual([
+					{ kind: "module", moduleId: await moduleIdAt(root, "apps/server") },
+				]);
+			},
 		);
 	});
 
 	it("searches the curated addon catalog when called without an id", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-		promptMocks.text.mockResolvedValue("tailwind");
+		await projects.inProject(nextjs, async (root) => {
+			promptMocks.text.mockResolvedValue("tailwind");
 
-		await onTerminal(() => runAdd(undefined, {}));
+			await onTerminal(() => runAdd(undefined, {}));
+
+			expect((await readManifest(root)).config.style).toBe("tailwind");
+			expect(await targetsOf(root, "tailwind")).toEqual([{ kind: "project" }]);
+		});
 
 		expect(promptMocks.text).toHaveBeenCalledWith({
 			message: "Search for an addon (leave blank to browse).",
@@ -804,22 +645,33 @@ describe("add command", () => {
 
 		expect(promptMocks.select).not.toHaveBeenCalled();
 		expect(promptMocks.multiselect).not.toHaveBeenCalled();
-		expect(lifecycleMocks.loadManagedProject).toHaveBeenCalledWith(".", "add");
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", style: "tailwind", web: "nextjs" },
-			[{ definitionId: "tailwind", targets: [{ kind: "project" }] }],
-			undefined,
-			{ command: ["add", "tailwind"] },
+	});
+
+	it("takes an interrupted add as its own run to finish", async () => {
+		await projects.inProject(nextjs, async (root) => {
+			const [manifest, lockfile] = await forgeState(root);
+			await writeFile(
+				join(root, ".forge/state.json"),
+				`{"command":["add","tailwind"],"lockfile":${lockfile},"manifest":${manifest}}`,
+			);
+
+			await expect(runAdd("tailwind", {})).rejects.toThrow("exit:1");
+		});
+
+		expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(
+			"An earlier Forge command stopped before it finished and left no record Forge can finish. Restore this project from version control, then delete .forge/state.json.",
 		);
 	});
 
 	it("offers every visible addon when the search is left blank", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-		promptMocks.text.mockResolvedValue("");
-		promptMocks.select.mockResolvedValue("tailwind");
+		await projects.inProject(nextjs, async (root) => {
+			promptMocks.text.mockResolvedValue("");
+			promptMocks.select.mockResolvedValue("tailwind");
 
-		await onTerminal(() => runAdd(undefined, {}));
+			await onTerminal(() => runAdd(undefined, {}));
+
+			expect(await targetsOf(root, "tailwind")).toEqual([{ kind: "project" }]);
+		});
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "Which addon do you want to add?",
@@ -829,483 +681,318 @@ describe("add command", () => {
 				value: entry.id,
 			})),
 		});
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", style: "tailwind", web: "nextjs" },
-			[{ definitionId: "tailwind", targets: [{ kind: "project" }] }],
-			undefined,
-			{ command: ["add", "tailwind"] },
-		);
 	});
 
-	it("keeps hidden addons out of the search results", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
+	it.each([
+		{ label: "hidden", query: "root" },
+		{ label: "announced", query: "authjs" },
+	])("keeps $label addons out of the search results", async ({ query }) => {
+		await projects.inProject(nextjs, async (root) => {
+			promptMocks.text.mockResolvedValue(query);
 
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-			promptMocks.text.mockResolvedValue("root");
-
-			await expect(onTerminal(() => runAdd(undefined, {}))).rejects.toThrow(
-				"exit:1",
-			);
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+			await refusesUnchanged(
+				root,
+				() => onTerminal(() => runAdd(undefined, {})),
 				"We couldn't find an addon matching that search.",
 			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("keeps announced addons out of the search results", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
 		});
 
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-			promptMocks.text.mockResolvedValue("authjs");
-
-			await expect(onTerminal(() => runAdd(undefined, {}))).rejects.toThrow(
-				"exit:1",
-			);
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"We couldn't find an addon matching that search.",
-			);
-
-			expect(promptMocks.select).not.toHaveBeenCalled();
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
+		expect(promptMocks.select).not.toHaveBeenCalled();
 	});
 
 	it("cancels the run when the addon search is dismissed", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
+		await projects.inProject(nextjs, async (root) => {
 			const cancelSentinel = Symbol("cancelled");
 			promptMocks.text.mockResolvedValue(cancelSentinel);
 			promptMocks.isCancel.mockImplementation(
 				(value: unknown) => value === cancelSentinel,
 			);
 
+			const before = await forgeState(root);
 			await expect(onTerminal(() => runAdd(undefined, {}))).rejects.toThrow(
 				"exit:1",
 			);
 
-			expect(promptMocks.cancel).toHaveBeenCalledWith(
-				"You've extinguished the forge.",
-			);
+			expect(await forgeState(root)).toEqual(before);
+		});
 
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
+		expect(promptMocks.cancel).toHaveBeenCalledWith(
+			"You've extinguished the forge.",
+		);
 	});
 
 	it("installs a project-level addon without prompting even when multiple modules exist", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ modules: [appModule, adminModule] }),
-		);
-
-		await runAdd("tailwind", {});
+		await projects.inProject(twoApps, async (root) => {
+			await runAdd("tailwind", {});
+			expect((await readManifest(root)).config.style).toBe("tailwind");
+			expect(await targetsOf(root, "tailwind")).toEqual([{ kind: "project" }]);
+		});
 
 		expect(promptMocks.select).not.toHaveBeenCalled();
 		expect(promptMocks.multiselect).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", style: "tailwind", web: "nextjs" },
-			[{ definitionId: "tailwind", targets: [{ kind: "project" }] }],
-			undefined,
-			{ command: ["add", "tailwind"] },
-		);
 	});
 
 	it("sets the mapped config field when adding an orm", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-
-		await runAdd("prisma", {});
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ orm: "prisma", slug: "acme", web: "nextjs" },
-			[{ definitionId: "prisma", targets: [{ kind: "project" }] }],
-			undefined,
-			{ command: ["add", "prisma"] },
-		);
+		await projects.inProject(nextjs, async (root) => {
+			await runAdd("prisma", {});
+			expect((await readManifest(root)).config.orm).toBe("prisma");
+			expect(await targetsOf(root, "prisma")).toEqual([{ kind: "project" }]);
+		});
 	});
 
-	it.each([false, true])(
+	it.each([true, false])(
 		"switches Biome to Oxc with no-install %s",
 		async (noInstall) => {
-			const project = managedProject({
-				config: { slug: "acme", web: "nextjs", linter: "biome" },
-				installs: [
-					{ definitionId: "biome", targets: [{ kind: "project" }] },
-					{ definitionId: "prisma", targets: [{ kind: "project" }] },
-				],
-			});
+			await projects.inProject(
+				{ ...drizzle, linter: "biome" },
+				async (root) => {
+					const packagePath = join(root, "package.json");
+					await writeFile(
+						packagePath,
+						(await readFile(packagePath, "utf-8")).replace(
+							/"check": "[^"]+"/,
+							'"check": "our own check"',
+						),
+					);
 
-			lifecycleMocks.loadManagedProject.mockResolvedValue(project);
+					commitAll(root);
 
-			await runAdd("oxc", { "no-install": noInstall, "accept-forge": true });
+					const before = await readManifest(root);
+					const run = Subprocess.run;
+					const packageManager = vi
+						.spyOn(Subprocess, "run")
+						.mockImplementation((options) =>
+							options.command === "git"
+								? run(options)
+								: Effect.succeed({ exitCode: 0, output: "" }),
+						);
 
-			expect(switchMocks.runSwitch).toHaveBeenCalledExactlyOnceWith(project, {
-				addon: expect.objectContaining({ id: "oxc" }),
-				holder: expect.objectContaining({ id: "biome" }),
-				command: ["add", "oxc"],
-				installs: [
-					{ definitionId: "prisma", targets: [{ kind: "project" }] },
-					{ definitionId: "oxc", targets: [{ kind: "project" }] },
-				],
-				noInstall,
-				resolution: [{ resolutionPolicy: "accept-forge" }],
-			});
+					await runAdd("oxc", {
+						"no-install": noInstall,
+						"accept-forge": true,
+					});
 
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
+					const after = await readManifest(root);
+					expect(after.config.linter).toBe("oxc");
+					expect(await readFile(packagePath, "utf-8")).toContain(
+						'"check": "oxlint && oxfmt --check"',
+					);
+
+					expect(after.installs.map((install) => install.definitionId)).toEqual(
+						[
+							...before.installs.flatMap((install) =>
+								install.definitionId === "biome" ? [] : [install.definitionId],
+							),
+							"oxc",
+						],
+					);
+
+					const commands = packageManager.mock.calls.flatMap(([options]) =>
+						options.command === "git"
+							? []
+							: [[options.command, ...options.args].join(" ")],
+					);
+
+					expect(commands[0]).toBe(
+						noInstall ? undefined : "pnpm install --no-frozen-lockfile",
+					);
+				},
+			);
+
+			expect(promptMocks.logError).not.toHaveBeenCalled();
 		},
 	);
 
 	it("rejects adding a second orm instead of swapping", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({
-					config: { orm: "drizzle", slug: "acme", web: "nextjs" },
-					installs: [
-						{ definitionId: "drizzle", targets: [{ kind: "project" }] },
-					],
-				}),
-			);
-
-			await expect(runAdd("prisma", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+		await projects.inProject(drizzle, (root) =>
+			refusesUnchanged(
+				root,
+				() => runAdd("prisma", {}),
 				"This project already uses Drizzle.",
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-			expect(switchMocks.runSwitch).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
+			),
+		);
 	});
 
-	it("refuses to switch package managers", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-
-			await expect(runAdd("yarn", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"We can't switch package managers yet.",
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("requires an orm before adding better-auth", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-
-			await expect(runAdd("better-auth", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"You need to add an ORM before you can use Better Auth.",
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("requires a style before adding the ui package", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-
-			await expect(runAdd("ui", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+	it.each([
+		{ id: "yarn", message: "We can't switch package managers yet." },
+		{
+			id: "better-auth",
+			message: "You need to add an ORM before you can use Better Auth.",
+		},
+		{
+			id: "ui",
+			message:
 				"You need a web app with Tailwind CSS before you can use the UI package.",
+		},
+		{
+			id: "hono",
+			message: "We can't add a backend framework to an existing project yet.",
+		},
+		{
+			id: "expo",
+			message: "We can't add a mobile framework to an existing project yet.",
+		},
+		{ id: "missing", message: 'We couldn\'t find the "missing" addon.' },
+		{ id: "authjs", message: '"Auth.js" isn\'t available yet.' },
+	])(
+		"refuses to add $id to a plain Next.js project",
+		async ({ id, message }) => {
+			await projects.inProject(nextjs, (root) =>
+				refusesUnchanged(root, () => runAdd(id, {}), message),
 			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
+		},
+	);
 
 	it("adds better-auth once an orm is installed", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: { orm: "drizzle", slug: "acme", web: "nextjs" },
-				installs: [{ definitionId: "drizzle", targets: [{ kind: "project" }] }],
-			}),
-		);
+		await projects.inProject(drizzle, async (root) => {
+			await runAdd("better-auth", {});
 
-		await runAdd("better-auth", {});
+			expect((await readManifest(root)).config.authentication).toBe(
+				"better-auth",
+			);
 
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{
-				authentication: "better-auth",
-				orm: "drizzle",
-				slug: "acme",
-				web: "nextjs",
-			},
-			[
-				{ definitionId: "drizzle", targets: [{ kind: "project" }] },
-				{
-					definitionId: "better-auth",
-					targets: [{ kind: "module", moduleId: appModule.id }],
-				},
-			],
-			undefined,
-			{ command: ["add", "better-auth"] },
-		);
+			expect(await targetsOf(root, "better-auth")).toEqual([
+				{ kind: "module", moduleId: await moduleIdAt(root, "apps/web") },
+			]);
+
+			expect(await targetsOf(root, "drizzle")).toEqual([{ kind: "project" }]);
+		});
 	});
 
 	it("records opt-in addons on the config so contributions stay in sync", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ config: { addons: ["lefthook"], slug: "acme" } }),
-		);
+		await projects.inProject(
+			{ ...nextjs, addons: ["lefthook"] },
+			async (root) => {
+				await runAdd("commitlint", {});
 
-		await runAdd("commitlint", {});
+				expect((await readManifest(root)).config.addons).toEqual([
+					"lefthook",
+					"commitlint",
+				]);
 
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ addons: ["lefthook", "commitlint"], slug: "acme" },
-			[{ definitionId: "commitlint", targets: [{ kind: "project" }] }],
-			undefined,
-			{ command: ["add", "commitlint"] },
+				expect(await targetsOf(root, "commitlint")).toEqual([
+					{ kind: "project" },
+				]);
+			},
 		);
 	});
 
 	it("installs a compatible addon into the only matching module without prompting", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
+		await projects.inProject(nextjs, async (root) => {
+			await runAdd("mock-single", {});
 
-		await runAdd("mock-single", {});
+			expect(await targetsOf(root, "mock-single")).toEqual([
+				{ kind: "module", moduleId: await moduleIdAt(root, "apps/web") },
+			]);
+		});
 
 		expect(promptMocks.select).not.toHaveBeenCalled();
 		expect(promptMocks.multiselect).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{
-					definitionId: "mock-single",
-					targets: [{ kind: "module", moduleId: appModule.id }],
-				},
-			],
-			undefined,
-			{ command: ["add", "mock-single"] },
-		);
 	});
 
 	it("uses the first compatible module for a single-target addon", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ modules: [appModule, adminModule] }),
-		);
+		await projects.inProject(twoApps, async (root) => {
+			await runAdd("mock-single", {});
 
-		await runAdd("mock-single", {});
+			expect(await targetsOf(root, "mock-single")).toEqual([
+				{ kind: "module", moduleId: await moduleIdAt(root, "apps/admin") },
+			]);
+		});
 
 		expect(promptMocks.select).not.toHaveBeenCalled();
 		expect(promptMocks.multiselect).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{
-					definitionId: "mock-single",
-					targets: [{ kind: "module", moduleId: appModule.id }],
-				},
-			],
-			undefined,
-			{ command: ["add", "mock-single"] },
-		);
 	});
 
 	it("skips package modules when adding an adapter addon", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ modules: [packageModule, appModule] }),
-		);
+		await projects.inProject({ ...nextjs, style: "tailwind" }, async (root) => {
+			await runAdd("trpc", {});
 
-		await runAdd("trpc", {});
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ rpc: "trpc", slug: "acme", web: "nextjs" },
-			[
-				{
-					definitionId: "trpc",
-					targets: [{ kind: "module", moduleId: appModule.id }],
-				},
-			],
-			undefined,
-			{ command: ["add", "trpc"] },
-		);
+			expect((await readManifest(root)).config.rpc).toBe("trpc");
+			expect(await targetsOf(root, "trpc")).toEqual([
+				{ kind: "module", moduleId: await moduleIdAt(root, "apps/web") },
+			]);
+		});
 	});
 
 	it("replaces the install record with the first compatible module", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
+		await projects.inProject(twoApps, async (root) => {
+			const web = await moduleIdAt(root, "apps/web");
+			await editManifest(root, (manifest) => ({
+				...manifest,
 				installs: [
-					{ definitionId: "tailwind", targets: [{ kind: "project" }] },
+					...manifest.installs,
 					{
 						definitionId: "mock-single",
-						targets: [{ kind: "module", moduleId: appModule.id }],
+						targets: [{ kind: "module", moduleId: web }],
 					},
 				],
-				modules: [adminModule, appModule],
-			}),
-		);
+			}));
 
-		await runAdd("mock-single", {});
+			await runAdd("mock-single", {});
 
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{ definitionId: "tailwind", targets: [{ kind: "project" }] },
-				{
-					definitionId: "mock-single",
-					targets: [{ kind: "module", moduleId: adminModule.id }],
-				},
-			],
-			undefined,
-			{ command: ["add", "mock-single"] },
-		);
+			expect(await targetsOf(root, "mock-single")).toEqual([
+				{ kind: "module", moduleId: await moduleIdAt(root, "apps/admin") },
+			]);
+		});
 	});
 
 	it("records every compatible module for a multiple-target addon", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ modules: [appModule, adminModule] }),
-		);
+		await projects.inProject(twoApps, async (root) => {
+			await runAdd("mock-multi", {});
 
-		await runAdd("mock-multi", {});
+			expect(await targetsOf(root, "mock-multi")).toEqual([
+				{ kind: "module", moduleId: await moduleIdAt(root, "apps/admin") },
+				{ kind: "module", moduleId: await moduleIdAt(root, "apps/web") },
+			]);
+		});
 
 		expect(promptMocks.select).not.toHaveBeenCalled();
 		expect(promptMocks.multiselect).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{
-					definitionId: "mock-multi",
-					targets: [
-						{ kind: "module", moduleId: appModule.id },
-						{ kind: "module", moduleId: adminModule.id },
-					],
-				},
-			],
-			undefined,
-			{ command: ["add", "mock-multi"] },
-		);
 	});
 
 	it("merges new module targets into an existing multi-target install without duplicates", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
+		await projects.inProject(twoApps, async (root) => {
+			const web = await moduleIdAt(root, "apps/web");
+			await editManifest(root, (manifest) => ({
+				...manifest,
 				installs: [
-					{ definitionId: "tailwind", targets: [{ kind: "project" }] },
+					...manifest.installs,
 					{
 						definitionId: "mock-multi",
-						targets: [{ kind: "module", moduleId: appModule.id }],
+						targets: [{ kind: "module", moduleId: web }],
 					},
 				],
-				modules: [appModule, adminModule],
-			}),
-		);
+			}));
 
-		promptMocks.multiselect.mockResolvedValue([appModule.id, adminModule.id]);
+			await runAdd("mock-multi", {});
 
-		await runAdd("mock-multi", {});
-
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{ definitionId: "tailwind", targets: [{ kind: "project" }] },
-				{
-					definitionId: "mock-multi",
-					targets: [
-						{ kind: "module", moduleId: appModule.id },
-						{ kind: "module", moduleId: adminModule.id },
-					],
-				},
-			],
-			undefined,
-			{ command: ["add", "mock-multi"] },
-		);
+			expect(await targetsOf(root, "mock-multi")).toEqual([
+				{ kind: "module", moduleId: web },
+				{ kind: "module", moduleId: await moduleIdAt(root, "apps/admin") },
+			]);
+		});
 	});
 
 	it("leaves the project untouched when re-adding an installed addon", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: { slug: "acme", style: "tailwind", web: "nextjs" },
-				installs: [
-					{ definitionId: "tailwind", targets: [{ kind: "project" }] },
-				],
-			}),
-		);
+		await projects.inProject({ ...nextjs, style: "tailwind" }, async (root) => {
+			const before = await forgeState(root);
+			await runAdd("tailwind", {});
+			expect(await forgeState(root)).toEqual(before);
+		});
 
-		await runAdd("tailwind", {});
-
-		expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
 		expect(promptMocks.logInfo).toHaveBeenCalledWith(
 			"Tailwind CSS is already installed.",
 		);
 	});
 
 	it("shows a friendly error when no module is compatible", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({ modules: [reactRouterModule] }),
-			);
-
-			await expect(runAdd("mock-single", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
+		await projects.inProject(reactRouter, (root) =>
+			refusesUnchanged(
+				root,
+				() => runAdd("mock-single", {}),
 				'We couldn\'t find a compatible target for "Mock Single".',
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
+			),
+		);
 	});
 
 	it.each([
@@ -1331,35 +1018,25 @@ describe("add command", () => {
 				contribute: () => [],
 			});
 
-			const loaded = registryWith({ addons: [addon], adapters: [adapter] });
-			const registry = vi
-				.spyOn(generators, "loadDefinitionRegistry")
-				.mockReturnValue(loaded);
+			await projects.inProject(reactRouter, async (root) => {
+				if (framework !== "react-router")
+					await rewriteManagedFile(root, "apps/web/forge.json", (marker) => ({
+						...marker,
+						framework,
+					}));
 
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
-
-			if (reactRouterModule.type !== "app")
-				throw new Error("Expected app fixture");
-
-			lifecycleMocks.loadManagedProject.mockResolvedValue(
-				managedProject({ modules: [{ ...reactRouterModule, framework }] }),
-			);
-
-			try {
-				await expect(runAdd(addon.id, {})).rejects.toThrow("exit:1");
-
-				expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(
-					`Adapter Only does not support ${name} yet.`,
+				vi.spyOn(generators, "loadDefinitionRegistry").mockReturnValue(
+					registryWith({ addons: [addon], adapters: [adapter] }),
 				);
 
-				expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-				expect(switchMocks.runSwitch).not.toHaveBeenCalled();
-			} finally {
-				registry.mockRestore();
-				exit.mockRestore();
-			}
+				await refusesUnchanged(
+					root,
+					() => runAdd(addon.id, {}),
+					`Adapter Only does not support ${name} yet.`,
+				);
+			});
+
+			expect(promptMocks.logError).toHaveBeenCalledOnce();
 		},
 	);
 
@@ -1375,45 +1052,40 @@ describe("add command", () => {
 			contribute: () => [],
 		});
 
-		const loaded = registryWith({
-			addons: [addon],
-			adapters: [
-				defineAdapter<ForgeConfig>({
-					addon: addon.id,
-					framework: "nextjs",
-					contribute: () => [],
-				}),
-			],
-		});
+		await projects.inProject(
+			{
+				slug: "acme",
+				packageManager: "pnpm",
+				orm: "drizzle",
+				database: "postgresql",
+			},
+			async (root) => {
+				vi.spyOn(generators, "loadDefinitionRegistry").mockReturnValue(
+					registryWith({
+						addons: [addon],
+						adapters: [
+							defineAdapter<ForgeConfig>({
+								addon: addon.id,
+								framework: "nextjs",
+								contribute: () => [],
+							}),
+						],
+					}),
+				);
 
-		const registry = vi
-			.spyOn(generators, "loadDefinitionRegistry")
-			.mockReturnValue(loaded);
-
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ modules: [packageModule] }),
+				await refusesUnchanged(
+					root,
+					() => runAdd(addon.id, {}),
+					'We couldn\'t find a compatible target for "No Targets".',
+				);
+			},
 		);
 
-		try {
-			await expect(runAdd(addon.id, {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledExactlyOnceWith(
-				'We couldn\'t find a compatible target for "No Targets".',
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-			expect(switchMocks.runSwitch).not.toHaveBeenCalled();
-		} finally {
-			registry.mockRestore();
-			exit.mockRestore();
-		}
+		expect(promptMocks.logError).toHaveBeenCalledOnce();
 	});
 
 	it("applies target predicates when adding directly", async () => {
+		let adminId: string | undefined;
 		const addon = defineAddon<ForgeConfig>({
 			id: "admin-only",
 			name: "Admin Only",
@@ -1422,134 +1094,34 @@ describe("add command", () => {
 			compatibility: { app: { frameworks: ["nextjs"] } },
 			exclusive: false,
 			targetMode: "multiple",
-			target: (_config, module) => module.id === adminModule.id,
+			target: (_config, module) => module.id === adminId,
 			when: () => false,
 			contribute: () => [],
 		});
 
-		const loaded = registryWith({ addons: [addon] });
-		const registry = vi
-			.spyOn(generators, "loadDefinitionRegistry")
-			.mockReturnValue(loaded);
+		await projects.inProject(twoApps, async (root) => {
+			adminId = await moduleIdAt(root, "apps/admin");
+			vi.spyOn(generators, "loadDefinitionRegistry").mockReturnValue(
+				registryWith({ addons: [addon] }),
+			);
 
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({ modules: [appModule, adminModule] }),
-		);
-
-		try {
 			await runAdd(addon.id, {});
-		} finally {
-			registry.mockRestore();
-		}
 
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ slug: "acme", web: "nextjs" },
-			[
-				{
-					definitionId: addon.id,
-					targets: [{ kind: "module", moduleId: adminModule.id }],
-				},
-			],
-			undefined,
-			{ command: ["add", "admin-only"] },
-		);
-	});
-
-	it("refuses to add Hono to an existing project", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
+			expect(await targetsOf(root, addon.id)).toEqual([
+				{ kind: "module", moduleId: adminId },
+			]);
 		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-			await expect(runAdd("hono", {})).rejects.toThrow("exit:1");
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"We can't add a backend framework to an existing project yet.",
-			);
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("refuses to add Expo to an existing project", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-			await expect(runAdd("expo", {})).rejects.toThrow("exit:1");
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"We can't add a mobile framework to an existing project yet.",
-			);
-		} finally {
-			exit.mockRestore();
-		}
 	});
 
 	it("adds tRPC to a React Router module", async () => {
-		lifecycleMocks.loadManagedProject.mockResolvedValue(
-			managedProject({
-				config: { backend: "self", slug: "acme", web: "react-router" },
-				modules: [packageModule, reactRouterModule],
-			}),
-		);
+		await projects.inProject(reactRouter, async (root) => {
+			await runAdd("trpc", {});
 
-		await runAdd("trpc", {});
-
-		expect(promptMocks.logError).not.toHaveBeenCalled();
-		expect(lifecycleMocks.applyInstalledPlan).toHaveBeenCalledWith(
-			".",
-			{ backend: "self", rpc: "trpc", slug: "acme", web: "react-router" },
-			[
-				{
-					definitionId: "trpc",
-					targets: [{ kind: "module", moduleId: reactRouterModule.id }],
-				},
-			],
-			undefined,
-			{ command: ["add", "trpc"] },
-		);
-	});
-
-	it("shows a friendly error when the addon id is unknown", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
+			expect(promptMocks.logError).not.toHaveBeenCalled();
+			expect((await readManifest(root)).config.rpc).toBe("trpc");
+			expect(await targetsOf(root, "trpc")).toEqual([
+				{ kind: "module", moduleId: await moduleIdAt(root, "apps/web") },
+			]);
 		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-
-			await expect(runAdd("missing", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				'We couldn\'t find the "missing" addon.',
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
-
-	it("shows the unavailable message for an announced addon id", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-			throw new Error(`exit:${code ?? 0}`);
-		});
-
-		try {
-			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
-
-			await expect(runAdd("authjs", {})).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				'"Auth.js" isn\'t available yet.',
-			);
-
-			expect(lifecycleMocks.applyInstalledPlan).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
 	});
 });

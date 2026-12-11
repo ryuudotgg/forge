@@ -11,7 +11,12 @@ import {
 	optionalAddons,
 	resolveForgeConfig,
 } from "../src";
-import { plannedDefinitionIds } from "./planner-harness";
+import { defineStandaloneBackend } from "../src/frameworks/standalone-backend";
+import { frameworkRecipes } from "../src/frameworks/templates";
+import { backendRows } from "../src/registry/backends";
+import { forgeRegistry } from "../src/registry/first-party";
+import { templates } from "../src/template";
+import { plannedDefinitionIds, plannedProject } from "./planner-harness";
 
 describe("registry loader", () => {
 	it("loads first-party definitions only", () => {
@@ -129,6 +134,71 @@ describe("framework cells", () => {
 			}
 		},
 	);
+
+	it("finds a backend registered once in the catalog, the choices and a project", async () => {
+		const fakeBackend = defineStandaloneBackend({
+			id: "fake-server",
+			name: "Fake Server",
+			dependencies: [],
+			devDependencies: [],
+			routes: {
+				symbols: { auth: "authRoutes", orpc: "orpcRoutes", trpc: "trpcRoutes" },
+				mount: (symbol) => `mount(${symbol});\n`,
+			},
+			recipes: {
+				app: frameworkRecipes["hono/src/app.ts"],
+				index: frameworkRecipes["hono/src/index.ts"],
+				env: frameworkRecipes["hono/env.ts"],
+				tsdownConfig: frameworkRecipes["hono/tsdown.config.ts"],
+			},
+		});
+
+		const registered = forgeRegistry([
+			...backendRows,
+			{ _tag: "Standalone", backend: fakeBackend },
+		]);
+
+		expect(registered.catalog).toContainEqual(
+			expect.objectContaining({
+				id: "fake-server",
+				kind: "framework",
+				category: "backend",
+				available: true,
+			}),
+		);
+
+		expect(registered.backends.availableIds).toContain("fake-server");
+		expect(registered.backends.normalize("Fake Server")).toBe("fake-server");
+
+		const plan = await plannedProject(
+			{ slug: "acme", backend: "fake-server" },
+			{},
+			registered.registry,
+		);
+
+		expect(
+			plan.writes.find((write) => write.path === "apps/server/src/app.ts")
+				?.content,
+		).toBe(
+			templates.render(frameworkRecipes["hono/src/app.ts"], {
+				AUTH_IMPORT: "",
+				AUTH_ROUTE: "",
+				TRPC_IMPORT: "",
+				TRPC_ROUTE: "",
+			}),
+		);
+
+		expect(
+			plan.writes.find((write) => write.path === "apps/server/forge.json")
+				?.content,
+		).toContain('"fake-server/base"');
+
+		expect(
+			plan.writes.find(
+				(write) => write.path === "tooling/tsconfig/fake-server.json",
+			)?.content,
+		).toContain('"display": "Fake Server"');
+	});
 });
 
 describe("removal blockers", () => {
