@@ -11,6 +11,7 @@ import {
 	tanstackStartConfig,
 } from "../smoke-configs";
 import {
+	createCanonicalProject,
 	createProject,
 	expectInstallBuildAndTypecheck,
 	pathExists,
@@ -22,6 +23,13 @@ import {
 } from "../utils/install-smoke";
 
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
+	it("installs, checks, builds, and typechecks the canonical default", async () => {
+		await withScenarioWorkspace("smoke-canonical", async (workspace) => {
+			await createCanonicalProject(workspace);
+			await expectInstallBuildAndTypecheck(workspace, "pnpm");
+		});
+	}, 600_000);
+
 	it("installs, builds, and typechecks the minimal config", async () => {
 		await withScenarioWorkspace("smoke-minimal", async (workspace) => {
 			await createProject(workspace, minimalConfig);

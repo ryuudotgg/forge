@@ -14,7 +14,7 @@ const commandNames = Object.keys(subcommands).filter(
 );
 
 function flagArgs(key: OptionKey) {
-	return options[key].type === "string" ? [`--${key}`, "x"] : [`--${key}`];
+	return options[key]?.type === "string" ? [`--${key}`, "x"] : [`--${key}`];
 }
 
 function stubCli() {

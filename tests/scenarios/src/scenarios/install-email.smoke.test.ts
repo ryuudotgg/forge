@@ -55,6 +55,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 			await withScenarioWorkspace("smoke-email-upgrade", async (baseline) => {
 				await createProject(baseline, emailBaselineConfig, {
 					cliPath: baselineCli,
+					baseline: true,
 				});
 
 				await expectRun(baseline, "git", ["init", "-q"]);
@@ -105,6 +106,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 			await withScenarioWorkspace("smoke-email-held", async (workspace) => {
 				await createProject(workspace, emailBaselineConfig, {
 					cliPath: baselineCliPath(),
+					baseline: true,
 				});
 
 				const layoutPath = join(

@@ -60,7 +60,6 @@ describe("registry loader", () => {
 		const resolved = await plannedDefinitionIds({
 			name: "Acme",
 			packageManager: "pnpm",
-			path: ".",
 			platforms: ["web"],
 			runtime: "Node.js",
 			slug: "acme",
@@ -77,7 +76,6 @@ describe("registry loader", () => {
 		const baseConfig = {
 			name: "Acme",
 			packageManager: "pnpm",
-			path: ".",
 			platforms: ["web"],
 			runtime: "Node.js",
 			slug: "acme",

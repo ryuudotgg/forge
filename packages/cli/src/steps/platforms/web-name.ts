@@ -1,23 +1,15 @@
-import { webAppNamesIssue } from "@ryuugg/generators";
+import { webAppNameRuleIssue, webAppNamesIssue } from "@ryuugg/generators";
 import { text } from "../../prompt";
-import { defineStep, SKIP } from "../types";
-import {
-	firstPartyAddonIds,
-	webAppNameIssue,
-	webAppNameRuleIssue,
-	webAppNameSchema,
-} from "./web-apps";
+import { defineStep } from "../types";
+import { firstPartyAddonIds, webAppNameIssue } from "./web-apps";
 
-export default defineStep<typeof webAppNameSchema.Type>({
+export default defineStep({
 	id: "webName",
 	group: "platforms",
 	configKey: "webName",
-	schema: webAppNameSchema,
 	dependencies: ["web"],
 	shouldRun: (config) => config.web !== undefined,
-	async execute(config, interactive) {
-		if (!interactive) return SKIP;
-
+	async execute(config) {
 		const addonIds = firstPartyAddonIds();
 		const name = await text({
 			message: "What is the name of your web app?",

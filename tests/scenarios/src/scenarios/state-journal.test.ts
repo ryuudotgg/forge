@@ -17,6 +17,7 @@ import {
 	readLockfile,
 	readManifest,
 	tryRunForge,
+	withExplicitNones,
 	withScenarioWorkspace,
 	writeJson,
 } from "../utils/harness";
@@ -300,14 +301,17 @@ describe("state journal", () => {
 
 				await chmod(join(bin, "pnpm"), 0o755);
 				const configPath = join(workspace.workspaceRoot, "forge.config.json");
-				await writeJson(configPath, {
-					...referenceConfig,
-					name: "acme",
-					path: "./project",
-					platforms: ["web"],
-					runtime: "Node.js",
-					slug: "acme",
-				});
+				await writeJson(
+					configPath,
+					withExplicitNones({
+						...referenceConfig,
+						name: "acme",
+						path: "./project",
+						platforms: ["web"],
+						runtime: "Node.js",
+						slug: "acme",
+					}),
+				);
 
 				const forge = spawn(
 					process.execPath,

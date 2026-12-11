@@ -172,5 +172,9 @@ export type {
 	Manifest,
 	StateBundle,
 } from "./state-format";
-export { LockfileSchema, ManifestSchema } from "./state-format";
+export {
+	LockfileSchema,
+	ManifestSchema,
+	runConfigKeys,
+} from "./state-format";
 export { LONG_RUNNING_TIMEOUT_MS, Subprocess } from "./subprocess";

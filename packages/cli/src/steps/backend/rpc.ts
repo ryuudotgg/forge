@@ -5,16 +5,11 @@ import {
 	rpcProviderError,
 	rpcProviders,
 } from "@ryuugg/generators";
-import { Schema } from "effect";
 import { select } from "../../prompt";
-import { availableChoice, type Choices } from "../../utils/choices";
+import type { Choices } from "../../utils/choices";
 import { listAnd } from "../../utils/list";
 import { webAppLabels } from "../../utils/web-apps";
-import { defineStep, SKIP, type Skip } from "../types";
-
-export const rpcSchema = Schema.Literals(rpcProviders.ids).pipe(
-	Schema.check(Schema.makeFilter(availableChoice(rpcProviders))),
-);
+import { defineStep, SKIP } from "../types";
 
 function rpcOptions<Id extends string>(
 	providers: Choices<Id>,
@@ -27,10 +22,9 @@ function rpcOptions<Id extends string>(
 	];
 }
 
-export default defineStep<typeof rpcSchema.Type>({
+export default defineStep({
 	id: "rpc",
 	group: "backend",
-	schema: rpcSchema,
 	configKey: "rpc",
 
 	dependencies: ["backend", "webApps"],
@@ -56,13 +50,7 @@ export default defineStep<typeof rpcSchema.Type>({
 		if (failure !== undefined) throw failure;
 	},
 
-	async execute(config, interactive): Promise<typeof rpcSchema.Type | Skip> {
-		if (!interactive) {
-			const normalized = rpcProviders.normalize(config.rpc);
-			if (normalized) return normalized;
-			return SKIP;
-		}
-
+	async execute(config) {
 		const apps = webAppLabels(config);
 
 		const rpc = await select({

@@ -5,25 +5,13 @@ import {
 	builtins,
 	resolveApiHost,
 } from "@ryuugg/generators";
-import { Result, Schema } from "effect";
 import { select } from "../../prompt";
-import {
-	availableChoice,
-	choiceOptions,
-	unsupportedMessage,
-} from "../../utils/choices";
+import { choiceOptions, unsupportedMessage } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
 
-export const authenticationSchema = Schema.Literals(
-	authenticationProviders.ids,
-).pipe(
-	Schema.check(Schema.makeFilter(availableChoice(authenticationProviders))),
-);
-
-const authenticationStep = defineStep<typeof authenticationSchema.Type>({
+const authenticationStep = defineStep({
 	id: "authentication",
 	group: "auth",
-	schema: authenticationSchema,
 	configKey: "authentication",
 
 	dependencies: ["orm"],
@@ -43,20 +31,7 @@ const authenticationStep = defineStep<typeof authenticationSchema.Type>({
 		if (failure !== undefined) throw failure;
 	},
 
-	async execute(config, interactive) {
-		if (!interactive) {
-			const normalized = authenticationProviders.normalize(
-				config.authentication,
-			);
-
-			if (normalized) {
-				const result = Schema.decodeResult(authenticationSchema)(normalized);
-				if (Result.isSuccess(result)) return result.success;
-			}
-
-			return SKIP;
-		}
-
+	async execute() {
 		for (;;) {
 			const authentication = await select({
 				message: "What is your preferred way to handle authentication?",

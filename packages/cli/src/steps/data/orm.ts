@@ -1,35 +1,21 @@
 import { orms } from "@ryuugg/generators";
-import { Result, Schema } from "effect";
 import { select } from "../../prompt";
 import { defineStep, SKIP } from "../types";
 
-export const ormSchema = Schema.Literals(["drizzle", "prisma"]);
-
-const ormStep = defineStep<typeof ormSchema.Type>({
+const ormStep = defineStep({
 	id: "orm",
 	group: "data",
-	schema: ormSchema,
 	configKey: "orm",
 
 	dependencies: ["database"],
 
 	shouldRun: (config) => !!config.database,
 
-	async execute(config, interactive) {
-		if (!interactive) {
-			const normalized = orms.normalize(config.orm);
-			if (normalized) {
-				const result = Schema.decodeResult(ormSchema)(normalized);
-				if (Result.isSuccess(result)) return result.success;
-			}
-
-			return SKIP;
-		}
-
+	async execute() {
 		const orm = await select({
 			message: "What is your preferred ORM?",
 			options: [
-				...ormSchema.literals.map((option) => ({
+				...orms.ids.map((option) => ({
 					label: orms.label(option),
 					value: option,
 				})),

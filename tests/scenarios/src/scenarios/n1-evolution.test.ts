@@ -428,7 +428,7 @@ describe.runIf(process.env.FORGE_N1 === "1")("N-1 evolution", () => {
 		await createProject(
 			workspace,
 			{ ...referenceConfig, name: projectName },
-			{ cliPath: requiredEnv("FORGE_N1_BASELINE_CLI") },
+			{ cliPath: requiredEnv("FORGE_N1_BASELINE_CLI"), baseline: true },
 		);
 
 		await expectRun(workspace, "git", ["init", "-q"]);

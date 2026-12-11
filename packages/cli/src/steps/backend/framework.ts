@@ -1,22 +1,12 @@
 import { log } from "@clack/prompts";
 import { backends, builtins, resolveApiHost } from "@ryuugg/generators";
-import { Schema } from "effect";
 import { select } from "../../prompt";
-import {
-	availableChoice,
-	choiceOptions,
-	unsupportedMessage,
-} from "../../utils/choices";
-import { defineStep, SKIP, type Skip } from "../types";
+import { choiceOptions, unsupportedMessage } from "../../utils/choices";
+import { defineStep, SKIP } from "../types";
 
-export const backendSchema = Schema.Literals(backends.ids).pipe(
-	Schema.check(Schema.makeFilter(availableChoice(backends))),
-);
-
-export default defineStep<typeof backendSchema.Type>({
+export default defineStep<string>({
 	id: "backend",
 	group: "backend",
-	schema: backendSchema,
 	configKey: "backend",
 
 	shouldRun: () => true,
@@ -25,16 +15,7 @@ export default defineStep<typeof backendSchema.Type>({
 		if (normalized !== undefined) config.backend = normalized;
 	},
 
-	async execute(
-		config,
-		interactive,
-	): Promise<typeof backendSchema.Type | Skip> {
-		if (!interactive) {
-			const normalized = backends.normalize(config.backend);
-			if (normalized && backends.available(normalized)) return normalized;
-			return SKIP;
-		}
-
+	async execute(config) {
 		const recommended =
 			resolveApiHost(
 				{ ...config, backend: "self" },
@@ -47,6 +28,7 @@ export default defineStep<typeof backendSchema.Type>({
 		for (;;) {
 			const backend = await select({
 				message: "What is your preferred backend framework?",
+				initialValue: recommended,
 				options: [
 					...choiceOptions(backends).map((option) =>
 						recommended === option.value

@@ -11,7 +11,6 @@ import {
 import { Effect, Layer } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runCreate } from "../src/commands/create";
-import { defaultPreset } from "../src/presets/default";
 import { steps } from "../src/steps";
 
 const promptMocks = vi.hoisted(() => ({
@@ -54,8 +53,8 @@ describe("create command", () => {
 			await runCreate({ web: ["nextjs"], "web-name": webName });
 
 			expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
-				initialConfig: { web: "nextjs", webName },
-				interactive: true,
+				values: { web: "nextjs", webName },
+				nones: new Set(),
 			});
 		},
 	);
@@ -70,8 +69,8 @@ describe("create command", () => {
 				await runCreate({ config: configPath });
 
 				expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
-					initialConfig: { web: "nextjs", webName },
-					interactive: false,
+					values: { web: "nextjs", webName },
+					nones: new Set(),
 				});
 			});
 		},
@@ -80,9 +79,12 @@ describe("create command", () => {
 	it.each([
 		[
 			"Vault",
-			"Vault isn't a valid web app name. Start with a lowercase letter and use only lowercase letters, numbers and hyphens.",
+			'"webName": Vault isn\'t a valid web app name. Start with a lowercase letter and use only lowercase letters, numbers and hyphens.',
 		],
-		["server", "server is reserved. Pick another name for this web app."],
+		[
+			"server",
+			'"webName": server is reserved. Pick another name for this web app.',
+		],
 		["biome", "biome is an addon id. Pick another name for this web app."],
 		["site", "site names both the primary web app and a secondary one."],
 	])(
@@ -157,12 +159,12 @@ describe("create command", () => {
 			});
 
 			expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
-				initialConfig: {
+				values: {
 					web: "tanstack-router",
 					webName: "vault",
 					webApps: [{ name: "web", framework: "nextjs" }],
 				},
-				interactive: false,
+				nones: new Set(),
 			});
 		});
 	});
@@ -188,7 +190,7 @@ describe("create command", () => {
 				);
 
 				expect(promptMocks.logError).toHaveBeenCalledWith(
-					"Site isn't a valid web app name. Start with a lowercase letter and use only lowercase letters, numbers and hyphens.",
+					'"webApps.0.name": Site isn\'t a valid web app name. Start with a lowercase letter and use only lowercase letters, numbers and hyphens.',
 				);
 
 				expect(orchestratorMocks.orchestrate).not.toHaveBeenCalled();
@@ -198,30 +200,30 @@ describe("create command", () => {
 		});
 	});
 
-	it("adds the platform of a framework flag to a preset's platforms", async () => {
-		await runCreate({ preset: "default", mobile: "expo" });
-
-		expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
-			initialConfig: {
-				...defaultPreset,
-				mobile: "expo",
-				platforms: ["web", "mobile"],
-			},
-			interactive: true,
-		});
-	});
-
-	it("leaves a malformed platforms value to the config diagnostics", async () => {
-		await withTempDir("create-null-platforms", async (directory) => {
+	it("adds the platform of a framework flag to a config file's platforms", async () => {
+		await withTempDir("create-flag-platform", async (directory) => {
 			const configPath = join(directory, "forge.config.json");
-			await writeFile(configPath, JSON.stringify({ platforms: null }));
+			await writeFile(configPath, JSON.stringify({ platforms: ["web"] }));
 
 			await runCreate({ config: configPath, mobile: "expo" });
 
 			expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
-				initialConfig: { platforms: null, mobile: "expo" },
-				interactive: false,
+				values: { mobile: "expo", platforms: ["web", "mobile"] },
+				nones: new Set(),
 			});
+		});
+	});
+
+	it("refuses a malformed platforms value before orchestration", async () => {
+		await withTempDir("create-null-platforms", async (directory) => {
+			const configPath = join(directory, "forge.config.json");
+			await writeFile(configPath, JSON.stringify({ platforms: null }));
+
+			await expect(runCreate({ config: configPath })).rejects.toThrow(
+				'Your config file sets "platforms" to null, but it takes Web or Mobile.',
+			);
+
+			expect(orchestratorMocks.orchestrate).not.toHaveBeenCalled();
 		});
 	});
 
@@ -389,6 +391,26 @@ describe("create command", () => {
 		});
 	});
 
+	it("refuses an ORM beside a database set to none", async () => {
+		const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
+			throw new Error(`exit:${code ?? 0}`);
+		});
+
+		try {
+			await expect(
+				runCreate({ database: "none", orm: "drizzle" }),
+			).rejects.toThrow("exit:1");
+
+			expect(promptMocks.logError).toHaveBeenCalledWith(
+				"An ORM needs a database, so pick one or leave the ORM out too.",
+			);
+
+			expect(orchestratorMocks.orchestrate).not.toHaveBeenCalled();
+		} finally {
+			exit.mockRestore();
+		}
+	});
+
 	it("keeps a UI library when the web platform supplies the framework", async () => {
 		await withTempDir("create-ui-library-default-web", async (directory) => {
 			const configPath = join(directory, "forge.config.json");
@@ -408,38 +430,7 @@ describe("create command", () => {
 		});
 	});
 
-	it("refuses a UI library without a web platform", async () => {
-		await withTempDir("create-ui-library-no-web", async (directory) => {
-			const configPath = join(directory, "forge.config.json");
-			await writeFile(
-				configPath,
-				JSON.stringify({
-					platforms: ["mobile"],
-					mobile: "expo",
-					style: "tailwind",
-					uiLibrary: "radix",
-				}),
-			);
-
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
-
-			try {
-				await expect(runCreate({ config: configPath })).rejects.toThrow(
-					"exit:1",
-				);
-
-				expect(promptMocks.logError.mock.calls).toEqual([
-					["A UI library needs a web framework."],
-				]);
-			} finally {
-				exit.mockRestore();
-			}
-		});
-	});
-
-	it("refuses a UI library without a style", async () => {
+	it("leaves the style a UI library needs to the styling default", async () => {
 		await withTempDir("create-ui-library", async (directory) => {
 			const configPath = join(directory, "forge.config.json");
 			await writeFile(
@@ -447,23 +438,10 @@ describe("create command", () => {
 				JSON.stringify({ web: "nextjs", uiLibrary: "radix" }),
 			);
 
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
+			await runCreate({ config: configPath });
 
-			try {
-				await expect(runCreate({ config: configPath })).rejects.toThrow(
-					"exit:1",
-				);
-
-				expect(promptMocks.logError.mock.calls).toEqual([
-					["A UI library needs a styling framework."],
-				]);
-
-				expect(orchestratorMocks.orchestrate).not.toHaveBeenCalled();
-			} finally {
-				exit.mockRestore();
-			}
+			expect(promptMocks.logError).not.toHaveBeenCalled();
+			expect(orchestratorMocks.orchestrate).toHaveBeenCalledTimes(1);
 		});
 	});
 
@@ -488,7 +466,7 @@ describe("create command", () => {
 			expect(orchestratorMocks.orchestrate).toHaveBeenCalledTimes(2);
 
 			for (const [, invocation] of orchestratorMocks.orchestrate.mock.calls)
-				expect(invocation.initialConfig).toMatchObject({
+				expect(invocation.values).toMatchObject({
 					database: "postgresql",
 					orm,
 					databaseProvider,
@@ -511,7 +489,7 @@ describe("create command", () => {
 
 			expect(orchestratorMocks.orchestrate).toHaveBeenCalledTimes(2);
 			for (const [, invocation] of orchestratorMocks.orchestrate.mock.calls)
-				expect(invocation.initialConfig).toMatchObject({ catalogs: "none" });
+				expect(invocation.values).toMatchObject({ catalogs: "none" });
 
 			expect(promptMocks.logError).not.toHaveBeenCalled();
 		});
@@ -521,14 +499,14 @@ describe("create command", () => {
 		await runCreate({ "database-provider": "neon" });
 
 		expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
-			initialConfig: { databaseProvider: "neon" },
-			interactive: true,
+			values: { databaseProvider: "neon" },
+			nones: new Set(),
 		});
 
 		expect(promptMocks.logError).not.toHaveBeenCalled();
 	});
 
-	it("checks dropped values after merging presets and flag overrides", async () => {
+	it("checks dropped values after merging a config file and flag overrides", async () => {
 		await withTempDir("create-merged-validation", async (directory) => {
 			const configPath = join(directory, "forge.config.json");
 			await writeFile(
@@ -547,14 +525,14 @@ describe("create command", () => {
 				"package-manager": "pnpm",
 			});
 
-			await runCreate({ preset: "default", "database-provider": "neon" });
+			await runCreate({ "database-provider": "neon" });
 
 			expect(orchestratorMocks.orchestrate).toHaveBeenCalledTimes(2);
 			expect(promptMocks.logError).not.toHaveBeenCalled();
 		});
 	});
 
-	it("merges presets, config files, and flag overrides before orchestration", async () => {
+	it("merges a config file and flag overrides before orchestration", async () => {
 		await withTempDir("create-test", async (directory) => {
 			const configPath = join(directory, "forge.config.json");
 
@@ -573,13 +551,11 @@ describe("create command", () => {
 				name: "From Flag",
 				"no-git": true,
 				"no-install": true,
-				preset: "default",
 				runtime: "node",
 			});
 
 			expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
-				initialConfig: {
-					...defaultPreset,
+				values: {
 					gitInit: false,
 					installDeps: false,
 					name: "From Flag",
@@ -587,17 +563,8 @@ describe("create command", () => {
 					runtime: "Node.js",
 					web: "tanstack-router",
 				},
-				interactive: false,
+				nones: new Set(),
 			});
-		});
-	});
-
-	it("passes the preset through untouched and stays interactive without a config file", async () => {
-		await runCreate({ preset: "default" });
-
-		expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
-			initialConfig: { ...defaultPreset },
-			interactive: true,
 		});
 	});
 
@@ -614,8 +581,8 @@ describe("create command", () => {
 			await runCreate({ config: configPath });
 
 			expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
-				initialConfig: { gitInit: true, installDeps: true },
-				interactive: false,
+				values: { gitInit: true, installDeps: true },
+				nones: new Set(),
 			});
 		});
 	});
@@ -636,11 +603,11 @@ describe("create command", () => {
 			await runCreate({ config: configPath });
 
 			expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
-				initialConfig: {
+				values: {
 					name: "Acme",
 					web: "tanstack-start",
 				},
-				interactive: false,
+				nones: new Set(),
 			});
 		});
 	});
@@ -658,8 +625,8 @@ describe("create command", () => {
 			await runCreate({ config: configPath });
 
 			expect(orchestratorMocks.orchestrate).toHaveBeenCalledWith(steps, {
-				initialConfig: { name: "Acme", web: "react-router" },
-				interactive: false,
+				values: { name: "Acme", web: "react-router" },
+				nones: new Set(),
 			});
 		});
 	});
@@ -721,26 +688,6 @@ describe("create command", () => {
 			});
 		},
 	);
-
-	it("logs a helpful error when the preset is unknown", async () => {
-		const exit = vi.spyOn(process, "exit").mockImplementation(((
-			code?: string | number | null,
-		) => {
-			throw new Error(`exit:${code ?? 0}`);
-		}) as never);
-
-		try {
-			await expect(runCreate({ preset: "unknown" })).rejects.toThrow("exit:1");
-
-			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"We couldn't find this preset. You can use: default.",
-			);
-
-			expect(orchestratorMocks.orchestrate).not.toHaveBeenCalled();
-		} finally {
-			exit.mockRestore();
-		}
-	});
 
 	it("logs a helpful error when the config file cannot be parsed", async () => {
 		await withTempDir("create-test", async (directory) => {
@@ -843,7 +790,7 @@ describe("create command", () => {
 				);
 
 				expect(promptMocks.logError).toHaveBeenCalledWith(
-					"Your config file is invalid.\n  Expected { readonly [x: string]: unknown }, actual [1,2]",
+					"Your config file needs to hold a JSON object of settings.",
 				);
 
 				expect(orchestratorMocks.orchestrate).not.toHaveBeenCalled();

@@ -6,28 +6,11 @@ import {
 	statSync,
 } from "node:fs";
 import { join, normalize } from "node:path";
-import { formatSchemaError } from "@ryuugg/core";
-import { Result, Schema } from "effect";
+import { projectPathIssue } from "@ryuugg/generators";
 import { fail } from "../../outcome";
 import { text } from "../../prompt";
 import { listAnd } from "../../utils/list";
-import { defineStep, SKIP } from "../types";
-
-export const pathSchema = Schema.Trim.pipe(
-	Schema.check(
-		Schema.isMinLength(1, { message: "You need to provide a path." }),
-		Schema.isPattern(/^(\.\/.*|\.)$/, {
-			message: "You need to provide a relative path.",
-		}),
-		Schema.makeFilter(
-			(value) => {
-				const normalized = normalize(value);
-				return normalized !== ".." && !normalized.startsWith("..");
-			},
-			{ message: "You need to provide a path inside the current directory." },
-		),
-	),
-);
+import { defineStep } from "../types";
 
 const shownEntryLimit = 3;
 
@@ -95,21 +78,13 @@ export function occupiedTargetIssue(path: string): string | undefined {
 	return `${target} already holds ${listAnd.format(shown)}. Pick a new or empty directory.`;
 }
 
-function pathIssue(value: unknown) {
-	const result = Schema.decodeUnknownResult(pathSchema)(value);
-	if (Result.isFailure(result))
-		return (
-			formatSchemaError(result.failure)[0]?.message ??
-			"You need to provide a valid path."
-		);
-
-	return occupiedTargetIssue(result.success);
+function pathIssue(value: string) {
+	return projectPathIssue(value) ?? occupiedTargetIssue(value);
 }
 
 const pathStep = defineStep<string>({
 	id: "path",
 	group: "project",
-	schema: pathSchema,
 	configKey: "path",
 
 	dependencies: ["name"],
@@ -117,35 +92,22 @@ const pathStep = defineStep<string>({
 	shouldRun: () => true,
 
 	validate(value) {
-		const issue = pathIssue(value);
-		if (issue === undefined) return;
-		fail(issue);
+		const issue =
+			typeof value === "string" ? occupiedTargetIssue(value) : undefined;
+
+		if (issue !== undefined) fail(issue);
 	},
 
-	async execute(config, interactive) {
-		const slug = config.slug ?? "my-app";
-		if (!interactive) {
-			const value = config.path ?? `./${slug}`;
-
-			const result = Schema.decodeResult(pathSchema)(value);
-			if (Result.isFailure(result)) return SKIP;
-
-			const issue = occupiedTargetIssue(result.success);
-			if (issue !== undefined) fail(issue);
-
-			return result.success;
-		}
-
-		const defaultValue = `./${slug}`;
-
+	async execute(config) {
+		const defaultValue = `./${config.slug ?? "my-app"}`;
 		const path = await text({
 			message: "Where do you want us to create your project?",
 			defaultValue,
 			placeholder: defaultValue,
-			validate: (value) => pathIssue(value || defaultValue),
+			validate: (value) => pathIssue(value?.trim() || defaultValue),
 		});
 
-		return path;
+		return path.trim() || defaultValue;
 	},
 });
 

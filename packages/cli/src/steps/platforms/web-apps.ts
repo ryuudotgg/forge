@@ -1,63 +1,15 @@
-import { formatSchemaError } from "@ryuugg/core";
 import {
 	loadDefinitionRegistry,
 	primaryWebAppName,
-	reservedWebAppNames,
+	type WebAppConfig,
 	webAppNamesIssue,
+	webAppsIssueMessage,
+	webAppsSchema,
 } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
 import { confirm, text } from "../../prompt";
 import { defineStep, SKIP } from "../types";
-import { selectWebFramework, webSchema } from "./web";
-
-const reservedNames = new Set<string>(reservedWebAppNames);
-export function webAppNameRuleIssue(name: string) {
-	if (name === "") return "Give this web app a name.";
-
-	if (!/^[a-z][a-z0-9-]*$/.test(name))
-		return `${name} isn't a valid web app name. Start with a lowercase letter and use only lowercase letters, numbers and hyphens.`;
-
-	if (reservedNames.has(name))
-		return `${name} is reserved. Pick another name for this web app.`;
-}
-
-export const webAppNameSchema = Schema.String.check(
-	Schema.makeFilter(webAppNameRuleIssue),
-);
-
-export const webAppsSchema = Schema.Array(
-	Schema.Struct({
-		name: webAppNameSchema,
-		framework: webSchema,
-		client: Schema.optional(Schema.Boolean),
-		port: Schema.optional(Schema.Number),
-	}),
-).check(
-	Schema.makeFilter((apps) => {
-		const nameIssue = webAppNamesIssue({ webApps: apps });
-		if (nameIssue !== undefined) return nameIssue;
-
-		const portOwners = new Map<number, string>();
-		for (const app of apps) {
-			if (app.port === undefined) continue;
-
-			if (!Number.isInteger(app.port) || app.port < 1 || app.port > 65535)
-				return `${app.name} needs a port between 1 and 65535.`;
-
-			const owner = portOwners.get(app.port);
-			if (owner !== undefined)
-				return `${owner} and ${app.name} both use port ${app.port}.`;
-
-			portOwners.set(app.port, app.name);
-		}
-	}),
-);
-
-export function webAppsIssueMessage(error: Schema.SchemaError) {
-	return formatSchemaError(error)
-		.map((issue) => issue.message)
-		.join(" ");
-}
+import { selectWebFramework } from "./web";
 
 export function webAppNameIssue(name: string, addonIds: ReadonlyArray<string>) {
 	if (addonIds.includes(name))
@@ -68,17 +20,14 @@ export function firstPartyAddonIds() {
 	return loadDefinitionRegistry().registry.addons.map((addon) => addon.id);
 }
 
-export default defineStep<typeof webAppsSchema.Type>({
+export default defineStep<ReadonlyArray<WebAppConfig>>({
 	id: "webApps",
 	group: "platforms",
 	configKey: "webApps",
-	schema: webAppsSchema,
 	dependencies: ["web", "webName"],
 	shouldRun: (config) => !!config.platforms?.includes("web"),
-	async execute(config, interactive) {
-		if (!interactive) return SKIP;
-
-		const apps: Array<(typeof webAppsSchema.Type)[number]> = [];
+	async execute(config) {
+		const apps: WebAppConfig[] = [];
 		const addonIds = firstPartyAddonIds();
 
 		for (;;) {

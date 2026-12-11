@@ -1,6 +1,7 @@
 import { ForgeError } from "@ryuugg/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { orchestrate } from "../src/orchestrator";
+import { endRun, runContext, startRun } from "../src/run";
 import backendStep from "../src/steps/backend/framework";
 import rpcStep from "../src/steps/backend/rpc";
 import { type PartialConfig, SKIP, type Step } from "../src/steps/types";
@@ -33,41 +34,28 @@ describe("backend step", () => {
 		promptMocks.isCancel.mockReturnValue(false);
 	});
 
-	it("accepts a canonical backend id without prompting", async () => {
-		await expect(backendStep.execute({ backend: "self" }, false)).resolves.toBe(
-			"self",
-		);
+	it("takes the recommended backend when Enter answers", async () => {
+		startRun(runContext("apply", "default"));
+
+		try {
+			await expect(
+				backendStep.execute({ web: "tanstack-router" }),
+			).resolves.toBe("hono");
+		} finally {
+			endRun();
+		}
 
 		expect(promptMocks.select).not.toHaveBeenCalled();
-	});
-
-	it("normalizes display-name aliases in non-interactive mode", async () => {
-		await expect(
-			backendStep.execute(rawConfig({ backend: "Next.js" }), false),
-		).resolves.toBe("self");
-	});
-
-	it("skips unavailable backends in non-interactive mode", async () => {
-		await expect(
-			backendStep.execute({ backend: "convex" }, false),
-		).resolves.toBe(SKIP);
-	});
-
-	it("skips when the configured backend is unknown", async () => {
-		await expect(
-			backendStep.execute(rawConfig({ backend: "rails" }), false),
-		).resolves.toBe(SKIP);
 	});
 
 	it("marks the chosen web framework as recommended", async () => {
 		promptMocks.select.mockResolvedValue("self");
 
-		await expect(backendStep.execute({ web: "nextjs" }, true)).resolves.toBe(
-			"self",
-		);
+		await expect(backendStep.execute({ web: "nextjs" })).resolves.toBe("self");
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "What is your preferred backend framework?",
+			initialValue: "self",
 			options: [
 				{ label: "Same app (Recommended)", value: "self" },
 				{ label: "Convex", value: "convex", hint: "coming soon" },
@@ -86,7 +74,7 @@ describe("backend step", () => {
 			.mockResolvedValueOnce("convex")
 			.mockResolvedValueOnce("self");
 
-		await expect(backendStep.execute({}, true)).resolves.toBe("self");
+		await expect(backendStep.execute({})).resolves.toBe("self");
 
 		expect(promptMocks.logWarn).toHaveBeenCalledWith(
 			"We don't support Convex yet.",
@@ -97,7 +85,7 @@ describe("backend step", () => {
 
 	it("skips when none is selected", async () => {
 		promptMocks.select.mockResolvedValue("none");
-		await expect(backendStep.execute({}, true)).resolves.toBe(SKIP);
+		await expect(backendStep.execute({})).resolves.toBe(SKIP);
 	});
 
 	it("exits when the backend prompt is cancelled", async () => {
@@ -111,7 +99,7 @@ describe("backend step", () => {
 			promptMocks.select.mockResolvedValue(Symbol.for("clack:cancel"));
 			promptMocks.isCancel.mockReturnValue(true);
 
-			await expect(backendStep.execute({}, true)).rejects.toThrow("exit:1");
+			await expect(backendStep.execute({})).rejects.toThrow("exit:1");
 
 			expect(promptMocks.cancel).toHaveBeenCalledWith(
 				"You've extinguished the forge.",
@@ -127,16 +115,13 @@ describe("rpc step", () => {
 		promptMocks.isCancel.mockReturnValue(false);
 		promptMocks.select.mockResolvedValue("trpc");
 
-		await rpcStep.execute(
-			{
-				web: "tanstack-router",
-				webApps: [
-					{ name: "admin", framework: "nextjs", client: true },
-					{ name: "docs", framework: "react-router" },
-				],
-			},
-			true,
-		);
+		await rpcStep.execute({
+			web: "tanstack-router",
+			webApps: [
+				{ name: "admin", framework: "nextjs", client: true },
+				{ name: "docs", framework: "react-router" },
+			],
+		});
 
 		expect(promptMocks.select).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -206,7 +191,6 @@ describe("rpc step", () => {
 			execute: generate,
 			group: "generate",
 			id: "generate",
-			schema: null,
 			shouldRun: () => true,
 		};
 
@@ -219,8 +203,8 @@ describe("rpc step", () => {
 		expect(rpcStep.shouldRun(initialConfig)).toBe(true);
 		await expect(
 			orchestrate([rpcStep, generateStep], {
-				initialConfig,
-				interactive: false,
+				values: initialConfig,
+				nones: new Set(),
 			}),
 		).rejects.toThrow(
 			"tRPC needs a backend. TanStack Router can't host it; add a backend framework.",
@@ -248,23 +232,10 @@ describe("rpc step", () => {
 		);
 	});
 
-	it("accepts a canonical rpc id without prompting", async () => {
-		await expect(rpcStep.execute({ rpc: "trpc" }, false)).resolves.toBe("trpc");
-		expect(promptMocks.select).not.toHaveBeenCalled();
-	});
-
-	it("skips when the configured rpc provider is unknown", async () => {
-		await expect(
-			rpcStep.execute(rawConfig({ rpc: "grpc" }), false),
-		).resolves.toBe(SKIP);
-	});
-
 	it("mentions the web framework in the prompt when one is chosen", async () => {
 		promptMocks.select.mockResolvedValue("trpc");
 
-		await expect(rpcStep.execute({ web: "nextjs" }, true)).resolves.toBe(
-			"trpc",
-		);
+		await expect(rpcStep.execute({ web: "nextjs" })).resolves.toBe("trpc");
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "Do you want to use an RPC API with Next.js?",
@@ -279,7 +250,7 @@ describe("rpc step", () => {
 	it("asks the plain question without a web framework", async () => {
 		promptMocks.select.mockResolvedValue("trpc");
 
-		await rpcStep.execute({}, true);
+		await rpcStep.execute({});
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "Do you want to use an RPC API?",
@@ -293,6 +264,6 @@ describe("rpc step", () => {
 
 	it("skips when none is selected", async () => {
 		promptMocks.select.mockResolvedValue("none");
-		await expect(rpcStep.execute({}, true)).resolves.toBe(SKIP);
+		await expect(rpcStep.execute({})).resolves.toBe(SKIP);
 	});
 });

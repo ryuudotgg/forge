@@ -66,10 +66,10 @@ describe("command registry", () => {
 	});
 
 	it("forwards values to runCreate", async () => {
-		await subcommands.create.run(["ignored"], { preset: "default" });
+		await subcommands.create.run(["ignored"], { yes: true });
 
 		expect(commandMocks.runCreate).toHaveBeenCalledWith({
-			preset: "default",
+			yes: true,
 		});
 	});
 

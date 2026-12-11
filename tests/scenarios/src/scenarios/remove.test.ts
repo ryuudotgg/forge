@@ -355,7 +355,6 @@ describe("remove", () => {
 				await createLegacyProject(workspace.projectRoot, {
 					name: "acme",
 					slug: "acme",
-					path: ".",
 					packageManager: "pnpm",
 					platforms: ["web"],
 					runtime: "Node.js",

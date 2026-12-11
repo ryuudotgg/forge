@@ -15,7 +15,6 @@ import { defineStep, SKIP } from "./types";
 const generateStep = defineStep({
 	id: "generate",
 	group: "generate",
-	schema: null,
 	configKey: null,
 
 	shouldRun: () => true,

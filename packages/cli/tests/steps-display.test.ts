@@ -1,6 +1,7 @@
 import * as generators from "@ryuugg/generators";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { version } from "../package.json" with { type: "json" };
+import { endRun, runContext, startRun } from "../src/run";
 import introStep from "../src/steps/intro";
 import outroStep from "../src/steps/outro";
 import summaryStep from "../src/steps/summary";
@@ -27,6 +28,15 @@ function stripAnsi(text: string): string {
 	return text.replace(ansiPattern, "");
 }
 
+async function withoutAsking<T>(run: () => Promise<T>): Promise<T> {
+	startRun(runContext("apply", "default"));
+	try {
+		return await run();
+	} finally {
+		endRun();
+	}
+}
+
 beforeEach(() => {
 	promptMocks.intro.mockReset();
 	promptMocks.logSuccess.mockReset();
@@ -51,18 +61,15 @@ describe("summary step", () => {
 	});
 
 	it("names the primary and every secondary framework", async () => {
-		await summaryStep.execute(
-			{
-				path: "./preview",
-				slug: "acme",
-				web: "tanstack-router",
-				webApps: [
-					{ name: "admin", framework: "nextjs", client: true },
-					{ name: "docs", framework: "react-router" },
-				],
-			},
-			true,
-		);
+		await summaryStep.execute({
+			path: "./preview",
+			slug: "acme",
+			web: "tanstack-router",
+			webApps: [
+				{ name: "admin", framework: "nextjs", client: true },
+				{ name: "docs", framework: "react-router" },
+			],
+		});
 
 		const [body] = promptMocks.note.mock.calls[0] ?? [];
 		expect(body).toContain("Framework: TanStack Router");
@@ -74,17 +81,17 @@ describe("summary step", () => {
 		expect(body).toContain("apps/docs");
 	});
 
-	it("skips without a note when non-interactive", async () => {
-		await expect(summaryStep.execute({}, false)).resolves.toBe(SKIP);
+	it("skips without a note when the run does not ask", async () => {
+		await expect(withoutAsking(() => summaryStep.execute({}))).resolves.toBe(
+			SKIP,
+		);
+
 		expect(promptMocks.note).not.toHaveBeenCalled();
 	});
 
 	it("notes the resolved framework, template, and module roots", async () => {
 		await expect(
-			summaryStep.execute(
-				{ path: "./preview", slug: "acme", web: "nextjs" },
-				true,
-			),
+			summaryStep.execute({ path: "./preview", slug: "acme", web: "nextjs" }),
 		).resolves.toBe(SKIP);
 
 		expect(promptMocks.note).toHaveBeenCalledTimes(1);
@@ -107,10 +114,12 @@ describe("summary step", () => {
 		"keeps %s as the framework when Hono hosts the backend",
 		async (web, framework) => {
 			await expect(
-				summaryStep.execute(
-					{ backend: "hono", path: "./preview", slug: "acme", web },
-					true,
-				),
+				summaryStep.execute({
+					backend: "hono",
+					path: "./preview",
+					slug: "acme",
+					web,
+				}),
 			).resolves.toBe(SKIP);
 
 			const [body, title] = promptMocks.note.mock.calls[0] ?? [];
@@ -122,7 +131,7 @@ describe("summary step", () => {
 	);
 
 	it("falls back to none for an empty config", async () => {
-		await expect(summaryStep.execute({}, true)).resolves.toBe(SKIP);
+		await expect(summaryStep.execute({})).resolves.toBe(SKIP);
 
 		expect(promptMocks.note).toHaveBeenCalledTimes(1);
 
@@ -163,9 +172,7 @@ describe("summary step", () => {
 			});
 
 		try {
-			await expect(summaryStep.execute({ web: "nextjs" }, true)).resolves.toBe(
-				SKIP,
-			);
+			await expect(summaryStep.execute({ web: "nextjs" })).resolves.toBe(SKIP);
 
 			const [body, title] = promptMocks.note.mock.calls[0] ?? [];
 			expect(title).toBe("Forge Plan");
@@ -189,7 +196,7 @@ describe("intro step", () => {
 	it("prints the banner and starts the forge when interactive", async () => {
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		try {
-			await introStep.execute({}, true);
+			await introStep.execute({});
 
 			const logged = logSpy.mock.calls
 				.map((call) => call.map(String).join(" "))
@@ -207,10 +214,13 @@ describe("intro step", () => {
 		expect(stripAnsi(message ?? "")).toBe(" START THE FORGE ");
 	});
 
-	it("skips without a banner when non-interactive", async () => {
+	it("skips without a banner when the run does not ask", async () => {
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		try {
-			await expect(introStep.execute({}, false)).resolves.toBe(SKIP);
+			await expect(withoutAsking(() => introStep.execute({}))).resolves.toBe(
+				SKIP,
+			);
+
 			expect(logSpy).not.toHaveBeenCalled();
 		} finally {
 			logSpy.mockRestore();
@@ -237,7 +247,9 @@ describe("outro step", () => {
 			.map(({ command }) => `"${command}"`);
 
 	it("quotes the README's first commands, install included, when dependencies were not installed", async () => {
-		await expect(outroStep.execute(reference, false)).resolves.toBe(SKIP);
+		await expect(
+			withoutAsking(() => outroStep.execute(reference)),
+		).resolves.toBe(SKIP);
 
 		expect(quoted(false)).toEqual([
 			'"pnpm install"',
@@ -252,9 +264,8 @@ describe("outro step", () => {
 	});
 
 	it("leaves the install out once create installed the dependencies", async () => {
-		await outroStep.execute(
-			{ ...reference, dependenciesInstalled: true },
-			false,
+		await withoutAsking(() =>
+			outroStep.execute({ ...reference, dependenciesInstalled: true }),
 		);
 
 		expect(quoted(true)).toEqual([
@@ -268,10 +279,7 @@ describe("outro step", () => {
 	});
 
 	it("prints the same commands before celebrating in the wizard", async () => {
-		await outroStep.execute(
-			{ ...reference, dependenciesInstalled: true },
-			true,
-		);
+		await outroStep.execute({ ...reference, dependenciesInstalled: true });
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
 			`Run "cd ./acme", then ${listAnd.format(quoted(true))}, in that order. README.md explains each one.`,
@@ -287,9 +295,13 @@ describe("outro step", () => {
 	});
 
 	it("quotes a project path with spaces and the chosen package manager", async () => {
-		await outroStep.execute(
-			{ name: "tiny", packageManager: "Bun", path: "./my tiny", slug: "tiny" },
-			false,
+		await withoutAsking(() =>
+			outroStep.execute({
+				name: "tiny",
+				packageManager: "Bun",
+				path: "./my tiny",
+				slug: "tiny",
+			}),
 		);
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith(

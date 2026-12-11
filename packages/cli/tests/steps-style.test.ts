@@ -1,9 +1,8 @@
-import { uiLibraries } from "@ryuugg/generators";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import nativeStyleFrameworkStep from "../src/steps/style/native-framework";
 import uiLibraryStep from "../src/steps/style/ui-library";
 import styleFrameworkStep from "../src/steps/style/web-framework";
-import { type PartialConfig, SKIP } from "../src/steps/types";
+import { SKIP } from "../src/steps/types";
 
 const promptMocks = vi.hoisted(() => ({
 	cancel: vi.fn(),
@@ -19,12 +18,6 @@ vi.mock("@clack/prompts", () => ({
 	select: promptMocks.select,
 }));
 
-function rawConfig(entries: Record<string, unknown>): PartialConfig {
-	const config: PartialConfig = {};
-	for (const [key, value] of Object.entries(entries)) config[key] = value;
-	return config;
-}
-
 beforeEach(() => {
 	promptMocks.cancel.mockReset();
 	promptMocks.isCancel.mockReset();
@@ -37,16 +30,13 @@ describe("style framework step", () => {
 	it("names all web apps in the styling prompt", async () => {
 		promptMocks.select.mockResolvedValue("tailwind");
 
-		await styleFrameworkStep.execute(
-			{
-				web: "tanstack-router",
-				webApps: [
-					{ name: "admin", framework: "nextjs" },
-					{ name: "docs", framework: "react-router" },
-				],
-			},
-			true,
-		);
+		await styleFrameworkStep.execute({
+			web: "tanstack-router",
+			webApps: [
+				{ name: "admin", framework: "nextjs" },
+				{ name: "docs", framework: "react-router" },
+			],
+		});
 
 		expect(promptMocks.select).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -62,30 +52,11 @@ describe("style framework step", () => {
 		expect(styleFrameworkStep.shouldRun({ desktop: "tauri" })).toBe(true);
 	});
 
-	it("keeps a valid style framework when non-interactive", async () => {
-		await expect(
-			styleFrameworkStep.execute({ style: "tailwind" }, false),
-		).resolves.toBe("tailwind");
-	});
-
-	it("skips when the style is missing or unknown", async () => {
-		await expect(styleFrameworkStep.execute({}, false)).resolves.toBe(SKIP);
-		await expect(
-			styleFrameworkStep.execute(rawConfig({ style: "sass" }), false),
-		).resolves.toBe(SKIP);
-	});
-
-	it("skips an unavailable style framework when non-interactive", async () => {
-		await expect(
-			styleFrameworkStep.execute({ style: "unocss" }, false),
-		).resolves.toBe(SKIP);
-	});
-
 	it("joins the selected framework labels in the interactive message", async () => {
 		promptMocks.select.mockResolvedValue("tailwind");
 
 		await expect(
-			styleFrameworkStep.execute({ desktop: "electron", web: "nextjs" }, true),
+			styleFrameworkStep.execute({ desktop: "electron", web: "nextjs" }),
 		).resolves.toBe("tailwind");
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
@@ -102,9 +73,9 @@ describe("style framework step", () => {
 	it("drops absent frameworks from the interactive message", async () => {
 		promptMocks.select.mockResolvedValue("tailwind");
 
-		await expect(
-			styleFrameworkStep.execute({ web: "nextjs" }, true),
-		).resolves.toBe("tailwind");
+		await expect(styleFrameworkStep.execute({ web: "nextjs" })).resolves.toBe(
+			"tailwind",
+		);
 
 		expect(promptMocks.select).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -118,9 +89,9 @@ describe("style framework step", () => {
 			.mockResolvedValueOnce("unocss")
 			.mockResolvedValueOnce("tailwind");
 
-		await expect(
-			styleFrameworkStep.execute({ web: "nextjs" }, true),
-		).resolves.toBe("tailwind");
+		await expect(styleFrameworkStep.execute({ web: "nextjs" })).resolves.toBe(
+			"tailwind",
+		);
 
 		expect(promptMocks.logWarn).toHaveBeenCalledWith(
 			"We don't support UnoCSS yet.",
@@ -132,63 +103,23 @@ describe("style framework step", () => {
 	it("skips when none is selected interactively", async () => {
 		promptMocks.select.mockResolvedValue("none");
 
-		await expect(
-			styleFrameworkStep.execute({ web: "nextjs" }, true),
-		).resolves.toBe(SKIP);
+		await expect(styleFrameworkStep.execute({ web: "nextjs" })).resolves.toBe(
+			SKIP,
+		);
 	});
 });
 
 describe("native style framework step", () => {
-	it("keeps NativeWind when non-interactive", async () => {
-		await expect(
-			nativeStyleFrameworkStep.execute(
-				{ nativeStyleFramework: "nativewind" },
-				false,
-			),
-		).resolves.toBe("nativewind");
-	});
-
 	it("only runs when a mobile framework is selected", () => {
 		expect(nativeStyleFrameworkStep.shouldRun({})).toBe(false);
 		expect(nativeStyleFrameworkStep.shouldRun({ mobile: "expo" })).toBe(true);
-	});
-
-	it("skips unavailable native style frameworks when non-interactive", async () => {
-		await expect(
-			nativeStyleFrameworkStep.execute(
-				{ nativeStyleFramework: "tamagui" },
-				false,
-			),
-		).resolves.toBe(SKIP);
-	});
-
-	it("skips when none is passed non-interactively", async () => {
-		await expect(
-			nativeStyleFrameworkStep.execute(
-				rawConfig({ nativeStyleFramework: "none" }),
-				false,
-			),
-		).resolves.toBe(SKIP);
-	});
-
-	it("skips when the native style framework is missing or unknown", async () => {
-		await expect(nativeStyleFrameworkStep.execute({}, false)).resolves.toBe(
-			SKIP,
-		);
-
-		await expect(
-			nativeStyleFrameworkStep.execute(
-				rawConfig({ nativeStyleFramework: "styled-components" }),
-				false,
-			),
-		).resolves.toBe(SKIP);
 	});
 
 	it("names the mobile framework and marks unavailable choices", async () => {
 		promptMocks.select.mockResolvedValue("none");
 
 		await expect(
-			nativeStyleFrameworkStep.execute({ mobile: "expo" }, true),
+			nativeStyleFrameworkStep.execute({ mobile: "expo" }),
 		).resolves.toBe(SKIP);
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
@@ -208,7 +139,7 @@ describe("native style framework step", () => {
 			.mockResolvedValueOnce("none");
 
 		await expect(
-			nativeStyleFrameworkStep.execute({ mobile: "expo" }, true),
+			nativeStyleFrameworkStep.execute({ mobile: "expo" }),
 		).resolves.toBe(SKIP);
 
 		expect(promptMocks.logWarn).toHaveBeenCalledWith(
@@ -222,7 +153,7 @@ describe("native style framework step", () => {
 		promptMocks.select.mockResolvedValue("none");
 
 		await expect(
-			nativeStyleFrameworkStep.execute({ mobile: "expo" }, true),
+			nativeStyleFrameworkStep.execute({ mobile: "expo" }),
 		).resolves.toBe(SKIP);
 	});
 
@@ -230,7 +161,7 @@ describe("native style framework step", () => {
 		promptMocks.select.mockResolvedValue("nativewind");
 
 		await expect(
-			nativeStyleFrameworkStep.execute({ mobile: "expo" }, true),
+			nativeStyleFrameworkStep.execute({ mobile: "expo" }),
 		).resolves.toBe("nativewind");
 
 		expect(promptMocks.logWarn).not.toHaveBeenCalled();
@@ -241,13 +172,10 @@ describe("ui library step", () => {
 	it("names all web apps in the primitive library prompt", async () => {
 		promptMocks.select.mockResolvedValue("radix");
 
-		await uiLibraryStep.execute(
-			{
-				web: "nextjs",
-				webApps: [{ name: "admin", framework: "react-router" }],
-			},
-			true,
-		);
+		await uiLibraryStep.execute({
+			web: "nextjs",
+			webApps: [{ name: "admin", framework: "react-router" }],
+		});
 
 		expect(promptMocks.select).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -265,24 +193,10 @@ describe("ui library step", () => {
 		);
 	});
 
-	it("round-trips every ui library id when non-interactive", async () => {
-		for (const id of uiLibraries.ids)
-			await expect(
-				uiLibraryStep.execute({ uiLibrary: id }, false),
-			).resolves.toBe(id);
-	});
-
-	it("skips when the ui library is missing or unknown", async () => {
-		await expect(uiLibraryStep.execute({}, false)).resolves.toBe(SKIP);
-		await expect(
-			uiLibraryStep.execute(rawConfig({ uiLibrary: "shadcn" }), false),
-		).resolves.toBe(SKIP);
-	});
-
 	it("returns the interactive choice", async () => {
 		promptMocks.select.mockResolvedValue("radix");
 
-		await expect(uiLibraryStep.execute({ web: "nextjs" }, true)).resolves.toBe(
+		await expect(uiLibraryStep.execute({ web: "nextjs" })).resolves.toBe(
 			"radix",
 		);
 
@@ -306,9 +220,9 @@ describe("ui library step", () => {
 			promptMocks.select.mockResolvedValue("base-ui");
 			promptMocks.isCancel.mockReturnValue(true);
 
-			await expect(
-				uiLibraryStep.execute({ web: "nextjs" }, true),
-			).rejects.toThrow("exit:1");
+			await expect(uiLibraryStep.execute({ web: "nextjs" })).rejects.toThrow(
+				"exit:1",
+			);
 
 			expect(promptMocks.cancel).toHaveBeenCalledWith(
 				"You've extinguished the forge.",

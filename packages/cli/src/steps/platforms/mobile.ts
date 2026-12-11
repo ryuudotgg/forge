@@ -1,35 +1,19 @@
 import { log } from "@clack/prompts";
 import { mobileFrameworks } from "@ryuugg/generators";
-import { Schema } from "effect";
 import { select } from "../../prompt";
-import {
-	availableChoice,
-	choiceOptions,
-	unsupportedMessage,
-} from "../../utils/choices";
-import { defineStep, SKIP } from "../types";
+import { choiceOptions, unsupportedMessage } from "../../utils/choices";
+import { defineStep } from "../types";
 
-export const mobileSchema = Schema.Literals(mobileFrameworks.ids).pipe(
-	Schema.check(Schema.makeFilter(availableChoice(mobileFrameworks))),
-);
-
-const mobileStep = defineStep<typeof mobileSchema.Type>({
+const mobileStep = defineStep({
 	id: "mobile",
 	group: "platforms",
-	schema: mobileSchema,
 	configKey: "mobile",
 
 	dependencies: ["platforms"],
 
 	shouldRun: (config) => !!config.platforms?.includes("mobile"),
 
-	async execute(config, interactive) {
-		if (!interactive) {
-			const normalized = mobileFrameworks.normalize(config.mobile);
-			if (normalized === undefined) return "expo";
-			return mobileFrameworks.available(normalized) ? normalized : SKIP;
-		}
-
+	async execute() {
 		for (;;) {
 			const mobile = await select({
 				message: "What is your preferred mobile framework?",

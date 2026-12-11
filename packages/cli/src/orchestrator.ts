@@ -1,39 +1,36 @@
+import type { CreateConfig, CreateKey } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
 import { options } from "./cli";
-import {
-	assembleSchema,
-	type Config,
-	invalidConfigMessage,
-} from "./config/schema";
+import type { GivenConfig } from "./config/input";
+import { configSchema, invalidConfigMessage } from "./config/schema";
 import { fail } from "./outcome";
 import { InputMissing } from "./prompt";
 import { activeRun } from "./run";
-import type { PartialConfig, Step } from "./steps/types";
-import { SKIP } from "./steps/types";
+import {
+	answerSchema,
+	type PartialConfig,
+	SKIP,
+	type Step,
+} from "./steps/types";
 import { listOr } from "./utils/list";
 
-export interface OrchestratorOptions {
-	interactive: boolean;
-	initialConfig: PartialConfig;
+function stepKeys(step: Step): ReadonlyArray<CreateKey> {
+	return step.configKey === null ? (step.answers ?? []) : [step.configKey];
 }
 
 function stepFlags(step: Step): ReadonlyArray<string> {
 	if (step.flags !== undefined) return step.flags;
 
-	const keys = [
-		...(step.configKey === null ? [] : [step.configKey ?? step.id]),
-		...Object.keys(step.schemaShape ?? {}),
-	];
-
+	const keys: ReadonlyArray<string> = stepKeys(step);
 	return Object.entries(options).flatMap(([flag, option]) =>
-		"configKey" in option && keys.includes(option.configKey)
+		option.configKey !== undefined && keys.includes(option.configKey)
 			? [`--${flag}`]
 			: [],
 	);
 }
 
 function settingKey(step: Step) {
-	return step.configKey ?? Object.keys(step.schemaShape ?? {})[0] ?? step.id;
+	return stepKeys(step)[0] ?? step.id;
 }
 
 export function missingInputSentence(step: Step, missing: InputMissing) {
@@ -71,45 +68,56 @@ async function refusingInput<A>(step: Step, ask: () => Promise<A>) {
 	}
 }
 
-export async function orchestrate(
-	steps: Step[],
-	options: OrchestratorOptions,
-): Promise<Config> {
-	const { interactive } = options;
-	const config: PartialConfig = { ...options.initialConfig };
+function answered(step: Step, result: unknown): PartialConfig {
+	const patch = step.configKey === null ? result : { [step.configKey]: result };
 
-	const runSteps = async (stepsToRun: Step[]) => {
+	const decoded = Schema.decodeUnknownResult(answerSchema)(patch, {
+		onExcessProperty: "error",
+	});
+
+	if (Result.isFailure(decoded))
+		throw new Error(
+			invalidConfigMessage(
+				decoded.failure,
+				step.configKey === null ? {} : { [step.configKey]: result },
+			),
+		);
+
+	return { ...decoded.success };
+}
+
+export async function orchestrate(
+	steps: ReadonlyArray<Step>,
+	input: GivenConfig,
+): Promise<CreateConfig> {
+	const config: PartialConfig = { ...input.values };
+	const given = (key: CreateKey) =>
+		input.nones.has(key) || config[key] !== undefined;
+
+	const runSteps = async (stepsToRun: ReadonlyArray<Step>) => {
 		for (const step of stepsToRun) {
 			if (!step.shouldRun(config)) continue;
 
-			const key = step.configKey === null ? null : (step.configKey ?? step.id);
-			if (key !== null && key in config && config[key] !== undefined) {
-				await step.validate?.(config[key], config);
+			const keys = stepKeys(step);
+			if (keys.length > 0 && keys.every(given)) {
+				const value =
+					step.configKey === null ? undefined : config[step.configKey];
+
+				if (value !== undefined) await step.validate?.(value, config);
 				continue;
 			}
 
-			if (key === null && step.schemaShape) {
-				const shapeKeys = Object.keys(step.schemaShape);
-				if (shapeKeys.every((k) => k in config && config[k] !== undefined))
-					continue;
-			}
-
-			const result = await refusingInput(step, () =>
-				step.execute(config, interactive),
-			);
-
+			const result = await refusingInput(step, () => step.execute(config));
 			if (result === SKIP || result === undefined) continue;
 
-			if (key === null) Object.assign(config, result);
-			else config[key] = result;
+			Object.assign(config, answered(step, result));
 		}
 	};
 
 	const decodeConfig = () => {
-		const schema = assembleSchema(steps);
-		const result = Schema.decodeResult(schema)(config);
+		const result = Schema.decodeResult(configSchema)(config);
 		if (Result.isFailure(result))
-			throw new Error(invalidConfigMessage(result.failure, config));
+			throw new Error(invalidConfigMessage(result.failure, { ...config }));
 
 		return result.success;
 	};
@@ -137,10 +145,7 @@ export async function orchestrate(
 	for (const step of steps) {
 		const decide = step.decide;
 		if (decide !== undefined && step.shouldRun(config))
-			Object.assign(
-				config,
-				await refusingInput(step, () => decide(config, interactive)),
-			);
+			Object.assign(config, await refusingInput(step, () => decide(config)));
 	}
 
 	await runSteps(sideEffectingSteps);

@@ -1,29 +1,15 @@
 import { databases } from "@ryuugg/generators";
-import { Result, Schema } from "effect";
 import { select } from "../../prompt";
 import { defineStep, SKIP } from "../types";
 
-export const databaseSchema = Schema.Literals(databases.ids);
-
-const databaseStep = defineStep<typeof databaseSchema.Type>({
+const databaseStep = defineStep({
 	id: "database",
 	group: "data",
-	schema: databaseSchema,
 	configKey: "database",
 
 	shouldRun: (config) => !!config.backend && config.backend !== "convex",
 
-	async execute(config, interactive) {
-		if (!interactive) {
-			const normalized = databases.normalize(config.database);
-			if (normalized) {
-				const result = Schema.decodeResult(databaseSchema)(normalized);
-				if (Result.isSuccess(result)) return result.success;
-			}
-
-			return SKIP;
-		}
-
+	async execute() {
 		const database = await select({
 			message: "What is your preferred database?",
 			options: [

@@ -1,22 +1,14 @@
 import { log } from "@clack/prompts";
+import type { WebFramework } from "@ryuugg/generators";
 import { webFrameworks } from "@ryuugg/generators";
-import { Result, Schema } from "effect";
 import { select } from "../../prompt";
-import {
-	availableChoice,
-	choiceOptions,
-	unsupportedMessage,
-} from "../../utils/choices";
+import { choiceOptions, unsupportedMessage } from "../../utils/choices";
 import { defineStep } from "../types";
-
-export const webSchema = Schema.Literals(webFrameworks.ids).pipe(
-	Schema.check(Schema.makeFilter(availableChoice(webFrameworks))),
-);
 
 export async function selectWebFramework(
 	message: string,
 	recommend: boolean,
-): Promise<typeof webSchema.Type> {
+): Promise<WebFramework> {
 	for (;;) {
 		const web = await select({
 			message,
@@ -33,27 +25,16 @@ export async function selectWebFramework(
 	}
 }
 
-const webStep = defineStep<typeof webSchema.Type>({
+const webStep = defineStep({
 	id: "web",
 	group: "platforms",
-	schema: webSchema,
 	configKey: "web",
 
 	dependencies: ["platforms"],
 
 	shouldRun: (config) => !!config.platforms?.includes("web"),
 
-	async execute(config, interactive) {
-		if (!interactive) {
-			const normalized = webFrameworks.normalize(config.web);
-			if (normalized) {
-				const result = Schema.decodeResult(webSchema)(normalized);
-				if (Result.isSuccess(result)) return result.success;
-			}
-
-			return "nextjs";
-		}
-
+	async execute() {
 		return selectWebFramework("What is your preferred web framework?", true);
 	},
 });

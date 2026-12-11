@@ -8,18 +8,18 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createFields } from "@ryuugg/generators";
 import { Effect, Result, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { orchestrate } from "../src/orchestrator";
+import { endRun, runContext, startRun } from "../src/run";
 import catalogsStep from "../src/steps/project/catalogs";
 import linterStep from "../src/steps/project/linter";
 import nameStep from "../src/steps/project/name";
 import packageManagerStep from "../src/steps/project/package-manager";
-import pathStep, {
-	occupiedTargetIssue,
-	pathSchema,
-} from "../src/steps/project/path";
+import pathStep, { occupiedTargetIssue } from "../src/steps/project/path";
 import runtimeStep from "../src/steps/project/runtime";
-import { type PartialConfig, SKIP } from "../src/steps/types";
+import { SKIP } from "../src/steps/types";
 
 const promptMocks = vi.hoisted(() => ({
 	logError: vi.fn(),
@@ -48,10 +48,13 @@ vi.mock("@ryuugg/core", async (importOriginal) => {
 	};
 });
 
-function rawConfig(values: Record<string, unknown>): PartialConfig {
-	const config: PartialConfig = {};
-	for (const [key, value] of Object.entries(values)) config[key] = value;
-	return config;
+async function withoutAsking<T>(run: () => Promise<T>): Promise<T> {
+	startRun(runContext("apply", "default"));
+	try {
+		return await run();
+	} finally {
+		endRun();
+	}
 }
 
 interface TextPromptOptions {
@@ -75,16 +78,18 @@ describe("project steps", () => {
 	describe("package manager", () => {
 		it("defaults to Bun when the runtime is Bun", async () => {
 			await expect(
-				packageManagerStep.execute({ runtime: "Bun" }, false),
+				withoutAsking(() => packageManagerStep.execute({ runtime: "Bun" })),
 			).resolves.toBe("Bun");
 		});
 
 		it("defaults to pnpm for every other runtime", async () => {
 			await expect(
-				packageManagerStep.execute({ runtime: "Deno" }, false),
+				withoutAsking(() => packageManagerStep.execute({ runtime: "Deno" })),
 			).resolves.toBe("pnpm");
 
-			await expect(packageManagerStep.execute({}, false)).resolves.toBe("pnpm");
+			await expect(
+				withoutAsking(() => packageManagerStep.execute({})),
+			).resolves.toBe("pnpm");
 		});
 
 		it("validates a supplied package manager against the version gate", async () => {
@@ -132,34 +137,6 @@ describe("project steps", () => {
 			expect(promptMocks.logError).not.toHaveBeenCalled();
 		});
 
-		it("exits non-interactively when the smart default fails the version gate", async () => {
-			const exit = vi.spyOn(process, "exit").mockImplementation(((
-				code?: string | number | null,
-			) => {
-				throw new Error(`exit:${code ?? 0}`);
-			}) as never);
-
-			try {
-				coreMocks.checkPackageManager.mockReturnValue(
-					Effect.succeed({
-						ok: false,
-						message:
-							"You don't have pnpm installed, please install it and try again.",
-					}),
-				);
-
-				await expect(packageManagerStep.execute({}, false)).rejects.toThrow(
-					"exit:1",
-				);
-
-				expect(promptMocks.logError).toHaveBeenCalledWith(
-					"You don't have pnpm installed, please install it and try again.",
-				);
-			} finally {
-				exit.mockRestore();
-			}
-		});
-
 		it("marks the smart default as recommended and returns the selection", async () => {
 			promptMocks.select.mockResolvedValue("Bun");
 			coreMocks.checkPackageManager.mockReturnValue(
@@ -170,7 +147,7 @@ describe("project steps", () => {
 			);
 
 			await expect(
-				packageManagerStep.execute({ runtime: "Node.js" }, true),
+				packageManagerStep.execute({ runtime: "Node.js" }),
 			).resolves.toBe("Bun");
 
 			expect(promptMocks.select).toHaveBeenCalledWith(
@@ -204,9 +181,7 @@ describe("project steps", () => {
 					}),
 				);
 
-				await expect(packageManagerStep.execute({}, true)).rejects.toThrow(
-					"exit:1",
-				);
+				await expect(packageManagerStep.execute({})).rejects.toThrow("exit:1");
 
 				expect(promptMocks.logError).toHaveBeenCalledWith(
 					"You don't have pnpm installed, please install it and try again.",
@@ -220,22 +195,17 @@ describe("project steps", () => {
 	describe("name", () => {
 		it("uses the configured name and slug without prompting", async () => {
 			await expect(
-				nameStep.execute({ name: "Acme", slug: "acme" }, false),
+				nameStep.execute({ name: "Acme", slug: "acme" }),
 			).resolves.toEqual({ name: "Acme", slug: "acme" });
 
 			expect(promptMocks.text).not.toHaveBeenCalled();
 		});
 
 		it("derives the slug from the configured name", async () => {
-			await expect(
-				nameStep.execute({ name: "My App" }, false),
-			).resolves.toEqual({ name: "My App", slug: "my-app" });
-		});
-
-		it("skips when the configured name is invalid and prompts are unavailable", async () => {
-			await expect(
-				nameStep.execute({ name: "a".repeat(16) }, false),
-			).resolves.toBe(SKIP);
+			await expect(nameStep.execute({ name: "My App" })).resolves.toEqual({
+				name: "My App",
+				slug: "my-app",
+			});
 		});
 
 		it("validates names and derived slugs in the prompt", async () => {
@@ -245,24 +215,27 @@ describe("project steps", () => {
 				return Promise.resolve("Acme");
 			});
 
-			await expect(nameStep.execute({}, true)).resolves.toEqual({
+			await expect(nameStep.execute({})).resolves.toEqual({
 				name: "Acme",
 				slug: "acme",
 			});
 
-			expect(validate?.("")).toBe("You need to provide a name.");
-			expect(validate?.("a".repeat(16))).toBe(
-				"It must be less than 15 characters.",
+			expect(validate?.("")).toBe("Give your project a name.");
+			expect(validate?.("a".repeat(215))).toBe(
+				"Your project name can be at most 214 characters long.",
 			);
 
-			expect(validate?.("!!!")).toBe("We couldn't generate a slug.");
+			expect(validate?.("!!!")).toBe(
+				'We couldn\'t make a package name from "!!!". Try a name with letters or numbers.',
+			);
+
 			expect(validate?.("Acme")).toBeUndefined();
 		});
 
 		it("trims prompted names before deriving the slug", async () => {
 			promptMocks.text.mockResolvedValue("  Acme  ");
 
-			await expect(nameStep.execute({}, true)).resolves.toEqual({
+			await expect(nameStep.execute({})).resolves.toEqual({
 				name: "Acme",
 				slug: "acme",
 			});
@@ -272,43 +245,22 @@ describe("project steps", () => {
 	describe("path", () => {
 		it("rejects paths that escape the current directory", () => {
 			for (const value of ["./../escape", "./.."]) {
-				const result = Schema.decodeResult(pathSchema)(value);
+				const result = Schema.decodeResult(createFields.path.schema)(value);
 				expect(Result.isFailure(result)).toBe(true);
 			}
 		});
 
 		it("accepts nested paths and the current directory", () => {
 			for (const value of ["./apps/web", "./my-app", "."]) {
-				const result = Schema.decodeResult(pathSchema)(value);
+				const result = Schema.decodeResult(createFields.path.schema)(value);
 				expect(Result.isSuccess(result)).toBe(true);
 			}
 		});
 
-		it("exits when a supplied path escapes the current directory", () => {
-			const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
-				throw new Error(`exit:${code ?? 0}`);
-			});
-
-			try {
-				expect(() => pathStep.validate?.("./../escape", {})).toThrow("exit:1");
-				expect(promptMocks.logError).toHaveBeenCalledWith(
-					"You need to provide a path inside the current directory.",
-				);
-			} finally {
-				exit.mockRestore();
-			}
-		});
-
 		it("defaults to the slug directory when no path is configured", async () => {
-			await expect(pathStep.execute({ slug: "acme" }, false)).resolves.toBe(
-				"./acme",
-			);
-		});
-
-		it("keeps a configured relative path", async () => {
-			await expect(pathStep.execute({ path: "./custom" }, false)).resolves.toBe(
-				"./custom",
-			);
+			await expect(
+				withoutAsking(() => pathStep.execute({ slug: "acme" })),
+			).resolves.toBe("./acme");
 		});
 
 		it("accepts a missing or empty target directory", async () => {
@@ -390,9 +342,14 @@ describe("project steps", () => {
 			});
 
 			try {
-				await expect(pathStep.execute({ slug: "src" }, false)).rejects.toThrow(
-					"exit:1",
-				);
+				await expect(
+					withoutAsking(() =>
+						orchestrate([pathStep], {
+							values: { slug: "src" },
+							nones: new Set(),
+						}),
+					),
+				).rejects.toThrow("exit:1");
 
 				expect(promptMocks.logError).toHaveBeenCalledWith(
 					expect.stringMatching(/^"\.\/src" already holds /),
@@ -417,12 +374,6 @@ describe("project steps", () => {
 			}
 		});
 
-		it("skips when the configured path is not relative", async () => {
-			await expect(
-				pathStep.execute({ path: "/abs/path" }, false),
-			).resolves.toBe(SKIP);
-		});
-
 		it("prompts with the slug default and validates relative paths", async () => {
 			let captured: TextPromptOptions | undefined;
 			promptMocks.text.mockImplementation((options: TextPromptOptions) => {
@@ -430,14 +381,14 @@ describe("project steps", () => {
 				return Promise.resolve("./somewhere");
 			});
 
-			await expect(pathStep.execute({ slug: "acme" }, true)).resolves.toBe(
+			await expect(pathStep.execute({ slug: "acme" })).resolves.toBe(
 				"./somewhere",
 			);
 
 			expect(captured?.defaultValue).toBe("./acme");
 			expect(captured?.validate?.("")).toBeUndefined();
 			expect(captured?.validate?.("/abs")).toBe(
-				"You need to provide a relative path.",
+				'"/abs" is an absolute path, so pick one inside the working directory, like my-app.',
 			);
 
 			expect(captured?.validate?.(".")).toMatch(
@@ -447,25 +398,10 @@ describe("project steps", () => {
 	});
 
 	describe("runtime", () => {
-		it("uses the configured runtime without prompting", async () => {
-			await expect(
-				runtimeStep.execute(rawConfig({ runtime: "node" }), false),
-			).resolves.toBe("Node.js");
-
-			expect(promptMocks.select).not.toHaveBeenCalled();
-		});
-
-		it("defaults to Node.js when the runtime is missing or invalid", async () => {
-			await expect(runtimeStep.execute({}, false)).resolves.toBe("Node.js");
-			await expect(
-				runtimeStep.execute(rawConfig({ runtime: "node18" }), false),
-			).resolves.toBe("Node.js");
-		});
-
 		it("marks Node.js as recommended and Bun and Deno as coming soon", async () => {
 			promptMocks.select.mockResolvedValue("Node.js");
 
-			await expect(runtimeStep.execute({}, true)).resolves.toBe("Node.js");
+			await expect(runtimeStep.execute({})).resolves.toBe("Node.js");
 
 			expect(promptMocks.select).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -483,7 +419,7 @@ describe("project steps", () => {
 				.mockResolvedValueOnce("Deno")
 				.mockResolvedValueOnce("Node.js");
 
-			await expect(runtimeStep.execute({}, true)).resolves.toBe("Node.js");
+			await expect(runtimeStep.execute({})).resolves.toBe("Node.js");
 
 			expect(promptMocks.logWarn).toHaveBeenCalledWith(
 				"We don't support Deno yet.",
@@ -494,37 +430,10 @@ describe("project steps", () => {
 	});
 
 	describe("linter", () => {
-		it("uses the configured linter without prompting", async () => {
-			await expect(
-				linterStep.execute({ linter: "biome" }, false),
-			).resolves.toBe("biome");
-
-			expect(promptMocks.select).not.toHaveBeenCalled();
-		});
-
-		it("normalizes display-name aliases", async () => {
-			await expect(
-				linterStep.execute(rawConfig({ linter: "Biome" }), false),
-			).resolves.toBe("biome");
-		});
-
-		it("skips when the linter is missing or unknown", async () => {
-			await expect(linterStep.execute({}, false)).resolves.toBe(SKIP);
-			await expect(
-				linterStep.execute(rawConfig({ linter: "tslint" }), false),
-			).resolves.toBe(SKIP);
-		});
-
-		it("skips an unavailable linter when non-interactive", async () => {
-			await expect(
-				linterStep.execute({ linter: "eslint-prettier" }, false),
-			).resolves.toBe(SKIP);
-		});
-
 		it("returns the selected linter", async () => {
 			promptMocks.select.mockResolvedValue("biome");
 
-			await expect(linterStep.execute({}, true)).resolves.toBe("biome");
+			await expect(linterStep.execute({})).resolves.toBe("biome");
 
 			expect(promptMocks.select).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -547,7 +456,7 @@ describe("project steps", () => {
 				.mockResolvedValueOnce("eslint-prettier")
 				.mockResolvedValueOnce("biome");
 
-			await expect(linterStep.execute({}, true)).resolves.toBe("biome");
+			await expect(linterStep.execute({})).resolves.toBe("biome");
 
 			expect(promptMocks.logWarn).toHaveBeenCalledWith(
 				"We don't support ESLint + Prettier yet.",
@@ -558,7 +467,7 @@ describe("project steps", () => {
 
 		it("skips when None is selected", async () => {
 			promptMocks.select.mockResolvedValue("none");
-			await expect(linterStep.execute({}, true)).resolves.toBe(SKIP);
+			await expect(linterStep.execute({})).resolves.toBe(SKIP);
 		});
 	});
 
@@ -569,21 +478,10 @@ describe("project steps", () => {
 			expect(catalogsStep.shouldRun({})).toBe(false);
 		});
 
-		it("always skips without prompts", async () => {
-			await expect(
-				catalogsStep.execute(
-					{ catalogs: "flat", packageManager: "pnpm" },
-					false,
-				),
-			).resolves.toBe(SKIP);
-
-			expect(promptMocks.select).not.toHaveBeenCalled();
-		});
-
 		it("returns the selected catalog mode with hints", async () => {
 			promptMocks.select.mockResolvedValue("scoped");
 
-			await expect(catalogsStep.execute({}, true)).resolves.toBe("scoped");
+			await expect(catalogsStep.execute({})).resolves.toBe("scoped");
 
 			expect(promptMocks.select).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -610,7 +508,7 @@ describe("project steps", () => {
 
 		it("keeps None as its own catalog mode", async () => {
 			promptMocks.select.mockResolvedValue("none");
-			await expect(catalogsStep.execute({}, true)).resolves.toBe("none");
+			await expect(catalogsStep.execute({})).resolves.toBe("none");
 		});
 	});
 });
