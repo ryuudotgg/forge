@@ -112,7 +112,7 @@ export const versions = {
 		version: expoNativeModules["expo-secure-store"],
 		group: "Framework",
 	},
-	isbot: { name: "isbot", version: "5.2.2", group: "Framework" },
+	isbot: { name: "isbot", version: "5.2.5", group: "Framework" },
 	serverOnly: { name: "server-only", version: "^0.0.1", group: "Framework" },
 	hono: { name: "hono", version: "4.13.14", group: "Framework" },
 	honoNodeServer: {
@@ -156,17 +156,17 @@ export const versions = {
 
 	reactRouter: {
 		name: "react-router",
-		version: "8.5.1",
+		version: "8.5.4",
 		group: "Framework",
 	},
 	reactRouterDev: {
 		name: "@react-router/dev",
-		version: "8.5.1",
+		version: "8.5.4",
 		group: "Tooling",
 	},
 	reactRouterNode: {
 		name: "@react-router/node",
-		version: "8.5.1",
+		version: "8.5.4",
 		group: "Framework",
 	},
 	srvx: { name: "srvx", version: "1.0.8", group: "Framework" },
