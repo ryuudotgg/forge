@@ -6,7 +6,13 @@ const noFileChanges: ApplyPreview = {
 	written: [],
 	removed: [],
 	moved: [],
-	result: { released: [], retained: [], dropped: [], declined: [] },
+	result: {
+		released: [],
+		retained: [],
+		dropped: [],
+		declined: [],
+		mergedByLine: [],
+	},
 };
 
 const declinedOnly: ApplyPreview = {

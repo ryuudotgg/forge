@@ -239,6 +239,11 @@ export function previewLines(
 				`It would keep your version of ${change.path} and save Forge's change as a diff.`,
 		),
 		...preview.result.released.map(releasedLine),
+		...(preview.result.mergedByLine.length === 0
+			? []
+			: [
+					`It would merge your edits with Forge's changes in ${listAnd.format(preview.result.mergedByLine)}.`,
+				]),
 		mode !== "check" || pending === 0
 			? "Nothing was written."
 			: changes > 0
