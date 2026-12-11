@@ -39,15 +39,15 @@ export const catalogNames = {
 export const versions = {
 	biome: {
 		name: "@biomejs/biome",
-		version: "2.6.4",
+		version: "2.6.10",
 		group: "Tooling",
 	},
 	oxlint: {
 		name: "oxlint",
-		version: "1.90.0",
+		version: "1.97.0",
 		group: "Tooling",
 	},
-	oxfmt: { name: "oxfmt", version: "0.75.0", group: "Tooling" },
+	oxfmt: { name: "oxfmt", version: "0.82.0", group: "Tooling" },
 	commitlintCli: {
 		name: "@commitlint/cli",
 		version: "^21.0.2",
@@ -194,13 +194,13 @@ export const versions = {
 
 	vite: {
 		name: "vite",
-		version: "8.3.5",
+		version: "8.4.2",
 		group: "Tooling",
 		builds: ["esbuild"],
 	},
 	viteReact: {
 		name: "@vitejs/plugin-react",
-		version: "6.1.2",
+		version: "6.3.1",
 		group: "Tooling",
 	},
 
