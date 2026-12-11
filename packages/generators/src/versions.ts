@@ -206,12 +206,12 @@ export const versions = {
 
 	nativewind: {
 		name: "nativewind",
-		version: "5.0.0-rc.0",
+		version: "5.0.0-rc.2",
 		group: "Styling",
 	},
 	reactNativeCss: {
 		name: "react-native-css",
-		version: "3.1.0-rc.0",
+		version: "3.1.0-rc.1",
 		group: "Styling",
 	},
 	reactNativeReanimated: {
