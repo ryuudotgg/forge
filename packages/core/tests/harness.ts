@@ -1,8 +1,14 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { Schema } from "effect";
-import { type Lockfile, LockfileSchema } from "../src/state-format";
+import { Effect, Schema } from "effect";
+import { formatJson } from "../src/format/json";
+import {
+	encodeManifest,
+	type Lockfile,
+	LockfileSchema,
+	type Manifest,
+} from "../src/state-format";
 
 export async function withTempDir<T>(
 	name: string,
@@ -45,4 +51,33 @@ export async function readLockfile(projectRoot: string): Promise<Lockfile> {
 	return Schema.decodeUnknownSync(LockfileSchema)(
 		JSON.parse(await readFile(join(projectRoot, ".forge/lock.json"), "utf-8")),
 	);
+}
+
+export function seedManifest(projectRoot: string, manifest: Manifest) {
+	return Effect.promise(() =>
+		writeText(
+			join(projectRoot, ".forge/manifest.json"),
+			formatJson(encodeManifest(manifest), { compact: false }),
+		),
+	);
+}
+
+export function seedLockfile(projectRoot: string, lockfile: Lockfile) {
+	return Effect.promise(() =>
+		writeText(
+			join(projectRoot, ".forge/lock.json"),
+			formatJson(Schema.encodeSync(LockfileSchema)(lockfile), {
+				compact: false,
+			}),
+		),
+	);
+}
+
+export function seedBase(projectRoot: string, hash: string, content: string) {
+	return Effect.promise(async () => {
+		if ((await hashContent(content)) !== hash)
+			throw new Error(`Seed Base Hash Mismatch: ${hash}`);
+
+		await writeText(join(projectRoot, ".forge/bases", hash), content);
+	});
 }

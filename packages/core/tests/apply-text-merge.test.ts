@@ -15,11 +15,17 @@ import {
 	ensuredModuleTarget,
 	leafTextFile,
 	Planner,
-	type ProjectPlan,
 	State,
 	surfaceText,
 } from "../src/index";
-import { hashContent, readLockfile, withTempDir, writeText } from "./harness";
+import type { ProjectPlan } from "../src/planner";
+import {
+	hashContent,
+	readLockfile,
+	seedLockfile,
+	withTempDir,
+	writeText,
+} from "./harness";
 
 type Flavor = "a" | "b";
 
@@ -151,7 +157,7 @@ async function dropConfigBase(root: string) {
 		}),
 	);
 
-	await run(State.writeLockfile(root, { artifacts }));
+	await run(seedLockfile(root, { artifacts }));
 }
 
 const mine = "export const mine = 1;\n";

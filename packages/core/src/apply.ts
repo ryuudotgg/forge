@@ -210,44 +210,6 @@ interface PreflightClassification {
 	readonly outsideRemoval?: ReadonlyArray<string>;
 }
 
-type ApplyReasons<Reason extends ApplyError["reason"]> = ReadonlyArray<Reason>;
-
-interface PreflightPhaseResult {
-	readonly bases: Map<string, string>;
-	readonly committedLockfile: Lockfile;
-	readonly committedManifest: Manifest;
-	readonly policyReadHashes: Map<string, string>;
-	readonly previousStateBundle: StateBundle;
-	readonly removals: Array<string>;
-	readonly writes: Array<PlannedWrite>;
-}
-
-interface PreflightPhaseContract {
-	// Error union is raise-site-derived, not compiler-bound.
-	readonly error: PreflightPhaseError;
-	readonly applyReasons: ApplyReasons<
-		| "path-escapes-project-root"
-		| "content-hash-failed"
-		| "file-read-failed"
-		| "move-source-missing"
-		| "move-destination-exists"
-		| "json-parse-failed"
-		| "managed-file-modified"
-		| "managed-file-unreadable"
-		| "managed-base-read-failed"
-		| "resolution-label-unknown"
-		| "unmanaged-file-exists"
-		| "preflight-failed"
-		| "managed-base-forbidden"
-		| "artifact-id-mismatch"
-		| "managed-base-content-missing"
-		| "managed-base-hash-mismatch"
-	>;
-	readonly result: PreflightPhaseResult;
-}
-
-type PreflightPhaseError = ApplyError | StateError;
-
 function classifyPreflight(
 	refusals: ReadonlyArray<ApplyRefusal>,
 	conflicts: ReadonlyArray<ApplyConflict>,
@@ -1541,7 +1503,7 @@ const makeApply = Effect.gen(function* () {
 				]),
 			);
 
-		const writesToApply: PreflightPhaseContract["result"]["writes"] = [];
+		const writesToApply: Array<PlannedWrite> = [];
 		const byteOrderMarked = new Set<string>();
 		const observed = new Map<string, string>();
 		const readCurrent = Effect.fn("Apply.readCurrent")(function* (
@@ -1554,7 +1516,7 @@ const makeApply = Effect.gen(function* () {
 			return content;
 		});
 
-		const removalsToApply: PreflightPhaseContract["result"]["removals"] = [];
+		const removalsToApply: Array<string> = [];
 
 		const retained: Array<string> = [];
 		const released: Array<StarterRelease> = [];
@@ -1921,8 +1883,7 @@ const makeApply = Effect.gen(function* () {
 				});
 		}
 
-		const policyReadHashes: PreflightPhaseContract["result"]["policyReadHashes"] =
-			new Map();
+		const policyReadHashes: Map<string, string> = new Map();
 
 		const resolvedWrites: Array<ResolvedWrite> = [];
 		for (const plannedFile of plan.writes) {
@@ -2700,7 +2661,7 @@ const makeApply = Effect.gen(function* () {
 		const committedManifest = {
 			...plan.manifest,
 			cliVersion: cliVersion.version,
-		} satisfies PreflightPhaseContract["result"]["committedManifest"];
+		} satisfies Manifest;
 
 		for (const [artifactId, artifact] of Object.entries(committedArtifacts)) {
 			if (!isUserOwnedEnv(artifact.path)) continue;
@@ -2716,14 +2677,14 @@ const makeApply = Effect.gen(function* () {
 		const committedLockfile = {
 			...plan.lockfile,
 			artifacts: committedArtifacts,
-		} satisfies PreflightPhaseContract["result"]["committedLockfile"];
+		} satisfies Lockfile;
 
 		const previousStateBundle = {
 			...(command === undefined ? {} : { command }),
 			lockfile: previousLockfile,
 			manifest: previousManifest,
 			target,
-		} satisfies PreflightPhaseContract["result"]["previousStateBundle"];
+		} satisfies StateBundle;
 
 		const pureWritesById = new Map(
 			plan.writes.flatMap((write) =>
@@ -2739,7 +2700,7 @@ const makeApply = Effect.gen(function* () {
 		])
 			pureWritesById.set(artifactId, content);
 
-		const bases: PreflightPhaseContract["result"]["bases"] = new Map();
+		const bases: Map<string, string> = new Map();
 		for (const [artifactId, artifact] of Object.entries(
 			committedLockfile.artifacts,
 		)) {

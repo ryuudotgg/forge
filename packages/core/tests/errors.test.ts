@@ -1,12 +1,14 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
-	ApplyError,
 	DiscoveryError,
-	GeneratorError,
 	ModuleConfigError,
 	PlannerError,
 	RegistryError,
+} from "../src/errors";
+import {
+	ApplyError,
+	GeneratorError,
 	StateError,
 	SubprocessError,
 } from "../src/index";
@@ -15,15 +17,9 @@ describe("structured error rendering", () => {
 	const stateCases = [
 		["base-hash-failed", "Base Hash Failed"],
 		["state-bundle-read-failed", "State Bundle Read Failed"],
-		["manifest-directory-failed", "Manifest Directory Failed"],
-		["manifest-write-failed", "Manifest Write Failed"],
 		["lockfile-read-failed", "Lockfile Read Failed"],
-		["lockfile-directory-failed", "Lockfile Directory Failed"],
-		["lockfile-write-failed", "Lockfile Write Failed"],
 		["base-hash-invalid", "Invalid Base Hash"],
 		["base-read-failed", "Base Read Failed"],
-		["base-directory-failed", "Base Directory Failed"],
-		["base-write-failed", "Base Write Failed"],
 		["base-directory-read-failed", "Base Directory Read Failed"],
 		["base-remove-failed", "Base Remove Failed"],
 	] satisfies ReadonlyArray<readonly [StateError["reason"], string]>;
@@ -175,6 +171,7 @@ describe("structured error rendering", () => {
 		expect(error.message).toBe(
 			"Module Config Read Failed: apps/web/forge.json",
 		);
+
 		expect(error.cause).toBe(cause);
 	});
 
@@ -189,6 +186,7 @@ describe("structured error rendering", () => {
 		expect(error.message).toBe(
 			"Module Config Directory Failed: apps/web/forge.json",
 		);
+
 		expect(error.cause).toBe(cause);
 	});
 
@@ -203,6 +201,7 @@ describe("structured error rendering", () => {
 		expect(error.message).toBe(
 			"Module Config Write Failed: apps/web/forge.json",
 		);
+
 		expect(error.cause).toBe(cause);
 	});
 

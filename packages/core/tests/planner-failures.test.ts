@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { Cause, Effect, Exit, Layer, Option } from "effect";
 import { describe, expect, it, vi } from "vitest";
+import { PlannerError } from "../src/errors";
 import {
 	type AdapterModule,
 	type AddonDefinition,
@@ -17,7 +18,6 @@ import {
 	leafTextFile,
 	moduleTarget,
 	Planner,
-	PlannerError,
 	projectTarget,
 	slotPath,
 } from "../src/index";

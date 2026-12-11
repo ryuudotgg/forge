@@ -3,6 +3,9 @@ import { join, posix } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Cause, Effect, Exit, Layer, Option, Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
+import type { EnsureModuleContribution } from "../src/authoring";
+import { PackageConfigSchema } from "../src/config";
+import { PlannerError } from "../src/errors";
 import {
 	type AddonDefinition,
 	Apply,
@@ -18,7 +21,6 @@ import {
 	defineRegistry,
 	defineTemplate,
 	derivedTextFile,
-	type EnsureModuleContribution,
 	ensureAppModule,
 	ensuredModuleTarget,
 	ensurePackageModule,
@@ -26,20 +28,14 @@ import {
 	type InstalledPlanningSeed,
 	type InstallRecord,
 	leafTextFile,
-	type ModuleRecord,
 	moduleCapabilities,
 	moduleTarget,
-	PackageConfigSchema,
 	Planner,
-	PlannerError,
-	type ProjectPlan,
 	projectTarget,
 	Refusal,
-	type RenderBucket,
 	Renderer,
 	State,
 	Subprocess,
-	selectedModuleTarget,
 	slotPath,
 	starterGroup,
 	surfaceDependencies,
@@ -48,7 +44,9 @@ import {
 	surfaceText,
 	templateModuleTarget,
 } from "../src/index";
-import { retargetAdoptedContribution } from "../src/planner";
+import { type ProjectPlan, retargetAdoptedContribution } from "../src/planner";
+import type { RenderBucket } from "../src/renderer";
+import type { ModuleRecord } from "../src/state-format";
 import { readJson, withTempDir, writeJson, writeText } from "./harness";
 
 interface TestConfig extends Record<string, unknown> {
@@ -1031,9 +1029,7 @@ describe("planner", () => {
 					app: { frameworks: ["nextjs"], requiredSlots: ["layout"] },
 				},
 				when: () => true,
-				contribute: () => [
-					leafTextFile(selectedModuleTarget(), "integration.txt", "primary\n"),
-				],
+				contribute: () => [],
 			});
 
 			const baseRegistry = testRegistry([addon]);
@@ -1071,17 +1067,6 @@ describe("planner", () => {
 					(install) => install.definitionId === "integration",
 				)?.targets,
 			).toEqual([{ kind: "module", moduleId: "bbbbb" }]);
-
-			expect(
-				plan.writes.find((write) => write.path === "apps/web/integration.txt")
-					?.content,
-			).toBe("primary\n");
-
-			expect(
-				plan.writes.some(
-					(write) => write.path === "apps/admin/integration.txt",
-				),
-			).toBe(false);
 
 			expect(
 				plan.writes.find((write) => write.path === "apps/web/forge.json")
@@ -2477,7 +2462,7 @@ describe("planner", () => {
 		});
 	});
 
-	it("routes contributions across project, selected, and template targets", async () => {
+	it("routes contributions across project, ensured, and template targets", async () => {
 		await withTempDir("planner-target-arms", async (directory) => {
 			const theme = defineAddon<TestConfig>({
 				id: "theme",
@@ -2499,7 +2484,7 @@ describe("planner", () => {
 						"theme.config.ts",
 						"export const theme = true;\n",
 					),
-					surfaceText(selectedModuleTarget(), "layout", "themed-layout", {
+					surfaceText(ensuredModuleTarget("web"), "layout", "themed-layout", {
 						priority: 1,
 					}),
 					moduleCapabilities(templateModuleTarget("ui", 1), ["theme"]),
@@ -2747,9 +2732,7 @@ describe("planner", () => {
 				targetMode: "multiple",
 				compatibility: { app: {} },
 				when: () => true,
-				contribute: () => [
-					leafTextFile(selectedModuleTarget(), "integration.txt", "generic\n"),
-				],
+				contribute: () => [],
 			});
 
 			const adapter = defineAdapter<TestConfig>({
@@ -2770,86 +2753,19 @@ describe("planner", () => {
 			);
 
 			expect(
-				plan.writes.find((write) => write.path === "apps/web/integration.txt")
-					?.content,
-			).toBe("generic\n");
+				plan.manifest.installs.find(
+					(install) => install.definitionId === "integration",
+				)?.targets,
+			).toEqual([
+				{
+					kind: "module",
+					moduleId: moduleIdByRoot(plan.manifest.modules, "apps/web"),
+				},
+			]);
 		});
 	});
 
-	it("uses adapter wiring for unconstrained declared overlap", async () => {
-		await withTempDir("planner-unconstrained-overlap", async (directory) => {
-			const solid = defineFramework({
-				id: "solid",
-				configFile: "vite.config.ts",
-				buildOutputs: [],
-				ignoreDirs: [],
-				name: "Solid",
-				sourceRoot: "",
-				slots: ["integration"],
-				tsconfigPreset: { content: {}, name: "solid" },
-			});
-
-			const template = defineTemplate<TestConfig>({
-				id: "solid/base",
-				framework: "solid",
-				name: "Base",
-				version: 1,
-				category: "web",
-				when: (config) => config.web === "nextjs",
-				contribute: () => [
-					ensureAppModule("web", "apps/web", {
-						framework: "solid",
-						template: { id: "solid/base", version: 1 },
-						slots: {},
-					}),
-				],
-			});
-
-			const addon = defineAddon<TestConfig>({
-				id: "integration",
-				name: "Integration",
-				version: "0.1.0",
-				category: "addon",
-				exclusive: false,
-				targetMode: "multiple",
-				compatibility: { app: {} },
-				when: () => true,
-				contribute: () => [
-					leafTextFile(selectedModuleTarget(), "integration.txt", "generic\n"),
-				],
-			});
-
-			const adapter = defineAdapter<TestConfig>({
-				addon: "integration",
-				framework: "solid",
-				contribute: (context) => [
-					leafTextFile(
-						moduleTarget(context.module),
-						"integration.txt",
-						"adapter\n",
-					),
-				],
-			});
-
-			const registry = defineRegistry({
-				adapters: [adapter],
-				frameworks: [solid],
-				templates: [template],
-				addons: [addon],
-			});
-
-			const plan = await Effect.runPromise(
-				planCreateEffect(directory, { web: "nextjs" }, registry),
-			);
-
-			expect(
-				plan.writes.find((write) => write.path === "apps/web/integration.txt")
-					?.content,
-			).toBe("adapter\n");
-		});
-	});
-
-	it("keeps generic project contributions across full adapter overlap", async () => {
+	it("keeps project and template contributions beside adapter output", async () => {
 		await withTempDir("planner-full-overlap", async (directory) => {
 			const nextjs = defineFramework({
 				id: "nextjs",
@@ -2923,7 +2839,6 @@ describe("planner", () => {
 						},
 					]),
 					moduleCapabilities(templateModuleTarget("ui", 1), ["integration"]),
-					leafTextFile(selectedModuleTarget(), "generic.txt", "generic\n"),
 				],
 			});
 
@@ -2968,8 +2883,8 @@ describe("planner", () => {
 								"integration-runtime"
 							]
 						: undefined,
-					genericPaths: plan.writes
-						.filter((write) => write.path.endsWith("/generic.txt"))
+					adapterPaths: plan.writes
+						.filter((write) => write.path.endsWith("/adapter.txt"))
 						.map((write) => write.path),
 					hasProjectFile: plan.writes.some(
 						(write) => write.path === "integration.config.ts",
@@ -2978,22 +2893,22 @@ describe("planner", () => {
 			};
 
 			expect(await summarize(false)).toEqual({
+				adapterPaths: ["apps/web/adapter.txt"],
 				capabilities: ["ui", "integration"],
 				dependency: "1.0.0",
-				genericPaths: [],
 				hasProjectFile: true,
 			});
 
 			expect(await summarize(true)).toEqual({
+				adapterPaths: ["apps/web/adapter.txt"],
 				capabilities: ["ui", "integration"],
 				dependency: "1.0.0",
-				genericPaths: ["apps/solid/generic.txt"],
 				hasProjectFile: true,
 			});
 		});
 	});
 
-	it("routes package targets generically when an addon also has adapters", async () => {
+	it("targets packages generically when an addon also has adapters", async () => {
 		await withTempDir(
 			"planner-package-target-with-adapter",
 			async (directory) => {
@@ -3042,13 +2957,7 @@ describe("planner", () => {
 						package: { capabilities: ["ui"] },
 					},
 					when: () => true,
-					contribute: () => [
-						leafTextFile(
-							selectedModuleTarget(),
-							"integration.txt",
-							"generic\n",
-						),
-					],
+					contribute: () => [],
 				});
 
 				const adapter = defineAdapter<TestConfig>({
@@ -3069,107 +2978,17 @@ describe("planner", () => {
 				);
 
 				expect(
-					plan.writes
-						.filter((write) => write.path.endsWith("/integration.txt"))
-						.map((write) => write.path)
-						.sort(),
-				).toEqual(["apps/web/integration.txt", "packages/ui/integration.txt"]);
+					plan.manifest.installs.find(
+						(install) => install.definitionId === "integration",
+					)?.targets,
+				).toEqual(
+					["apps/web", "packages/ui"].map((root) => ({
+						kind: "module",
+						moduleId: moduleIdByRoot(plan.manifest.modules, root),
+					})),
+				);
 			},
 		);
-	});
-
-	it("uses adapter wiring only for overlapping declared app cells", async () => {
-		await withTempDir("planner-adapter-precedence", async (directory) => {
-			const framework = defineFramework({
-				id: "nextjs",
-				configFile: "next.config.ts",
-				buildOutputs: [],
-				ignoreDirs: [],
-				name: "Next.js",
-				sourceRoot: "",
-				slots: ["integration"],
-				tsconfigPreset: { content: {}, name: "nextjs" },
-			});
-
-			const solidFramework = defineFramework({
-				id: "solid",
-				configFile: "vite.config.ts",
-				buildOutputs: [],
-				ignoreDirs: [],
-				name: "Solid",
-				sourceRoot: "",
-				slots: ["integration"],
-				tsconfigPreset: { content: {}, name: "solid" },
-			});
-
-			const template = defineTemplate<TestConfig>({
-				id: "nextjs/base",
-				framework: "nextjs",
-				name: "Base",
-				version: 1,
-				category: "web",
-				when: (config) => config.web === "nextjs",
-				contribute: () => [
-					ensureAppModule("web", "apps/web", {
-						framework: "nextjs",
-						template: { id: "nextjs/base", version: 1 },
-						slots: { integration: "src/integration.ts" },
-					}),
-					ensureAppModule("solid", "apps/solid", {
-						framework: "solid",
-						template: { id: "solid/base", version: 1 },
-						slots: { integration: "src/integration.ts" },
-					}),
-				],
-			});
-
-			const addon = defineAddon<TestConfig>({
-				id: "integration",
-				name: "Integration",
-				version: "0.1.0",
-				category: "addon",
-				exclusive: false,
-				targetMode: "multiple",
-				compatibility: { app: { frameworks: ["nextjs", "solid"] } },
-				when: () => true,
-				contribute: () => [
-					leafTextFile(selectedModuleTarget(), "integration.txt", "generic\n"),
-				],
-			});
-
-			const adapter = defineAdapter<TestConfig>({
-				addon: "integration",
-				framework: "nextjs",
-				contribute: (context) => [
-					leafTextFile(
-						moduleTarget(context.module),
-						"integration.txt",
-						"adapter\n",
-					),
-				],
-			});
-
-			const registry = defineRegistry({
-				adapters: [adapter],
-				frameworks: [framework, solidFramework],
-				templates: [template],
-				addons: [addon],
-			});
-
-			const plan = await Effect.runPromise(
-				planCreateEffect(directory, { web: "nextjs" }, registry),
-			);
-
-			expect(
-				plan.writes
-					.filter((entry) => entry.path.endsWith("/integration.txt"))
-					.map((entry) => ({ content: entry.content, path: entry.path }))
-					.sort((left, right) => left.path.localeCompare(right.path)),
-			).toEqual([
-				{ content: "generic\n", path: "apps/solid/integration.txt" },
-				{ content: "adapter\n", path: "apps/web/integration.txt" },
-			]);
-		});
 	});
 
 	it("applies adapter ensures to an adopted module root", async () => {
@@ -3530,13 +3349,7 @@ describe("planner", () => {
 				targetMode: "multiple",
 				compatibility: { app: { frameworks: ["nextjs"] } },
 				when: () => true,
-				contribute: () => [
-					leafTextFile(
-						selectedModuleTarget(),
-						"integration.txt",
-						"integration\n",
-					),
-				],
+				contribute: () => [],
 			});
 
 			const template = defineTemplate<TestConfig>({
@@ -3611,17 +3424,6 @@ describe("planner", () => {
 			).toContain("apps/site");
 
 			expect(installed.manifest.installs).toEqual(narrowedInstalls);
-			expect(
-				installed.writes.some(
-					(write) => write.path === "apps/site/integration.txt",
-				),
-			).toBe(false);
-
-			expect(
-				installed.writes.some(
-					(write) => write.path === "apps/web/integration.txt",
-				),
-			).toBe(true);
 		});
 	});
 
@@ -4674,7 +4476,11 @@ describe("planner", () => {
 				},
 				when: (config) => config.collision === true,
 				contribute: () => [
-					leafTextFile(selectedModuleTarget(), "app/layout.tsx", "collision"),
+					leafTextFile(
+						ensuredModuleTarget("web"),
+						"app/layout.tsx",
+						"collision",
+					),
 				],
 			});
 
@@ -4714,7 +4520,7 @@ describe("planner", () => {
 					},
 					when: (config) => config.collision === true,
 					contribute: () => [
-						leafTextFile(selectedModuleTarget(), leafPath, "invalid"),
+						leafTextFile(ensuredModuleTarget("web"), leafPath, "invalid"),
 					],
 				});
 
@@ -4749,43 +4555,6 @@ describe("planner", () => {
 				"packages/ui/forge.json",
 				"packages/ui/src/lib/utils.ts",
 			]);
-		});
-	});
-
-	it("fails when a selected module target resolves no modules", async () => {
-		await withTempDir("planner-selected-target-missing", async (directory) => {
-			const banner = defineAddon<TestConfig>({
-				id: "banner",
-				name: "Banner",
-				version: "0.1.0",
-				category: "ui",
-				exclusive: false,
-				targetMode: "single",
-				when: () => true,
-				contribute: () => [
-					surfaceText(selectedModuleTarget(), "layout", "banner-layout"),
-				],
-			});
-
-			const registry = defineRegistry({
-				frameworks: [],
-				templates: [],
-				addons: [banner],
-			});
-
-			const exit = await Effect.runPromiseExit(
-				planInstalledEffect(
-					directory,
-					{},
-					[{ definitionId: "banner", targets: [] }],
-					registry,
-				),
-			);
-
-			const error = plannerFailure(exit);
-
-			expect(error?.message).toBe("Selected Target Missing");
-			expect(error?.path).toBe("banner");
 		});
 	});
 

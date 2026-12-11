@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { stripTypeScriptTypes } from "node:module";
 import { dirname, join } from "node:path";
-import type { ProjectPlan } from "@ryuugg/core";
 import { Schema } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -30,6 +29,8 @@ const appPackageSchema = Schema.fromJsonString(
 		scripts: Schema.Struct({ dev: Schema.String }),
 	}),
 );
+
+type ProjectPlan = Awaited<ReturnType<typeof plannedProject>>;
 
 function contentAt(plan: ProjectPlan, path: string): string {
 	const write = plan.writes.find((entry) => entry.path === path);

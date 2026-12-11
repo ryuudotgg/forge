@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { NodeFileSystem, NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Layer, PlatformError, Schema } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { StateErrors } from "../src/errors";
 import {
 	Apply,
-	buildArtifactIndex,
 	CliVersion,
 	ConfigStore,
 	CoreLive,
@@ -15,11 +15,14 @@ import {
 	type Manifest,
 	ManifestSchema,
 	State,
-	StateErrors,
 } from "../src/index";
+import { buildArtifactIndex } from "../src/state";
 import {
 	hashContent,
 	readJson,
+	seedBase,
+	seedLockfile,
+	seedManifest,
 	withTempDir,
 	writeJson,
 	writeText,
@@ -130,26 +133,6 @@ describe("project state", () => {
 			);
 
 			expect(lockfile).toEqual({ artifacts: {} });
-		});
-	});
-
-	it("stamps every manifest write with the provided CLI version", async () => {
-		await withTempDir("state-cli-version", async (directory) => {
-			await Effect.runPromise(
-				State.writeManifest(directory, {
-					cliVersion: "older-cli",
-					config: {},
-					installs: [],
-					modules: {},
-				}).pipe(Effect.provide(projectLayer)),
-			);
-
-			expect(
-				await readJson(join(directory, ".forge/manifest.json")),
-			).toMatchObject({
-				cliVersion: "test-cli-version",
-				schemaVersion: 2,
-			});
 		});
 	});
 
@@ -353,7 +336,7 @@ describe("project state", () => {
 		});
 	});
 
-	it("writes and reads manifest and lockfile", async () => {
+	it("reads back a stored manifest and lockfile", async () => {
 		await withTempDir("state", async (directory) => {
 			const manifest: Manifest = {
 				config: { slug: "acme" },
@@ -379,15 +362,11 @@ describe("project state", () => {
 			};
 
 			await Effect.runPromise(
-				State.writeManifest(directory, manifest).pipe(
-					Effect.provide(projectLayer),
-				),
+				seedManifest(directory, manifest).pipe(Effect.provide(projectLayer)),
 			);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, lockfile).pipe(
-					Effect.provide(projectLayer),
-				),
+				seedLockfile(directory, lockfile).pipe(Effect.provide(projectLayer)),
 			);
 
 			const readManifest = await Effect.runPromise(
@@ -398,42 +377,20 @@ describe("project state", () => {
 				State.readLockfile(directory).pipe(Effect.provide(projectLayer)),
 			);
 
-			expect(readManifest).toEqual({
-				...manifest,
-				cliVersion: "test-cli-version",
-			});
+			expect(readManifest).toEqual(manifest);
 
 			expect(readLockfile).toEqual(lockfile);
-
-			expect(await readJson(join(directory, ".forge/manifest.json"))).toEqual({
-				...manifest,
-				cliVersion: "test-cli-version",
-				schemaVersion: 2,
-			});
-
-			expect(await readJson(join(directory, ".forge/lock.json"))).toEqual({
-				artifacts: {
-					"project:surface:rootPackageJson": {
-						base: { mergeKind: "json" },
-						definitionIds: ["root"],
-						hash: "abc",
-						path: "package.json",
-					},
-				},
-				schemaVersion: 2,
-			});
 		});
 	});
 
-	it("round-trips content-addressed bases and garbage collects unreferenced blobs", async () => {
+	it("reads content-addressed bases and garbage collects unreferenced blobs", async () => {
 		await withTempDir("state-bases", async (directory) => {
 			const keptHash = await hashContent("pure render\n");
 			const removedHash = await hashContent("obsolete\n");
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, keptHash, "pure render\n");
-					yield* State.writeBase(directory, keptHash, "pure render\n");
-					yield* State.writeBase(directory, removedHash, "obsolete\n");
+					yield* seedBase(directory, keptHash, "pure render\n");
+					yield* seedBase(directory, removedHash, "obsolete\n");
 				}).pipe(Effect.provide(projectLayer)),
 			);
 
@@ -489,12 +446,6 @@ describe("project state", () => {
 	it("rejects base blobs whose content does not match their address", async () => {
 		await withTempDir("state-base-integrity", async (directory) => {
 			const hash = await hashContent("pure render\n");
-			await Effect.runPromise(
-				State.writeBase(directory, hash, "pure render\n").pipe(
-					Effect.provide(projectLayer),
-				),
-			);
-
 			await writeText(join(directory, ".forge/bases", hash), "corrupt\n");
 			const error = await Effect.runPromise(
 				Effect.flip(
@@ -739,64 +690,19 @@ describe("project state", () => {
 		},
 	);
 
-	it("rejects invalid and mismatched base writes before filesystem IO", async () => {
-		const invalidRead = await Effect.runPromise(
+	it("rejects an invalid base hash before filesystem IO", async () => {
+		const error = await Effect.runPromise(
 			Effect.flip(
 				State.readBase(".", "not-a-hash").pipe(Effect.provide(projectLayer)),
 			),
 		);
 
-		const invalidWrite = await Effect.runPromise(
-			Effect.flip(
-				State.writeBase(".", "not-a-hash", "content").pipe(
-					Effect.provide(projectLayer),
-				),
-			),
-		);
-
-		const mismatchWrite = await Effect.runPromise(
-			Effect.flip(
-				State.writeBase(".", "a".repeat(64), "content").pipe(
-					Effect.provide(projectLayer),
-				),
-			),
-		);
-
-		expect(invalidRead).toMatchObject({ reason: "base-hash-invalid" });
-		expect(invalidWrite).toMatchObject({ reason: "base-hash-invalid" });
-		expect(mismatchWrite).toMatchObject({ reason: "base-hash-mismatch" });
+		expect(error).toMatchObject({ reason: "base-hash-invalid" });
 	});
 
-	it("maps base directory create and read failures", async () => {
+	it("maps base directory read failures", async () => {
 		await withTempDir("state-base-directory-failures", async (directory) => {
-			const content = "pure render\n";
-			const hash = await hashContent(content);
 			const bases = join(directory, ".forge/bases");
-			const createCause = PlatformError.systemError({
-				method: "makeDirectory",
-				module: "FileSystem",
-				pathOrDescriptor: bases,
-				_tag: "PermissionDenied",
-			});
-
-			const createLayer = await stateLayerWithFileSystem((fileSystem) => ({
-				...fileSystem,
-				makeDirectory: (target, options) =>
-					target === bases
-						? Effect.fail(createCause)
-						: fileSystem.makeDirectory(target, options),
-			}));
-
-			const createError = await Effect.runPromise(
-				Effect.flip(
-					State.writeBase(directory, hash, content).pipe(
-						Effect.provide(createLayer),
-					),
-				),
-			);
-
-			expect(createError).toMatchObject({ reason: "base-directory-failed" });
-
 			await mkdir(bases, { recursive: true });
 			const readCause = PlatformError.systemError({
 				method: "readDirectory",
@@ -833,11 +739,11 @@ describe("project state", () => {
 			const cause = new Error("digest failed");
 			vi.spyOn(globalThis.crypto.subtle, "digest").mockRejectedValueOnce(cause);
 
+			const hash = "a".repeat(64);
+			await writeText(join(directory, ".forge/bases", hash), "content");
 			const error = await Effect.runPromise(
 				Effect.flip(
-					State.writeBase(directory, "a".repeat(64), "content").pipe(
-						Effect.provide(projectLayer),
-					),
+					State.readBase(directory, hash).pipe(Effect.provide(projectLayer)),
 				),
 			);
 
@@ -847,90 +753,6 @@ describe("project state", () => {
 			expect(error.reason).toBe("base-hash-failed");
 			expect(error.message).toBe("Base Hash Failed");
 			expect(error.cause).toBe(cause);
-		});
-	});
-
-	it("maps base write failures with the original cause", async () => {
-		await withTempDir("state-base-write-failure", async (directory) => {
-			const content = "pure render\n";
-			const hash = await hashContent(content);
-			const path = join(directory, ".forge/bases", hash);
-			const cause = PlatformError.systemError({
-				method: "writeFileString",
-				module: "FileSystem",
-				pathOrDescriptor: path,
-				_tag: "PermissionDenied",
-			});
-
-			const failingLayer = await stateLayerWithFileSystem((fileSystem) => ({
-				...fileSystem,
-				writeFileString: () => Effect.fail(cause),
-			}));
-
-			const error = await Effect.runPromise(
-				Effect.flip(
-					State.writeBase(directory, hash, content).pipe(
-						Effect.provide(failingLayer),
-					),
-				),
-			);
-
-			expect(error._tag).toBe("StateError");
-			if (error._tag !== "StateError") throw new Error("Expected State Error");
-
-			expect(Schema.is(StateErrors)(error)).toBe(true);
-			expect(error.reason).toBe("base-write-failed");
-			expect(error.message).toBe("Base Write Failed");
-			expect(error.cause).toMatchObject({
-				_tag: "PlatformError",
-				reason: {
-					method: "writeFileString",
-					pathOrDescriptor: path,
-				},
-			});
-		});
-	});
-
-	it("maps base existence failures with the original cause", async () => {
-		await withTempDir("state-base-exists-failure", async (directory) => {
-			const content = "pure render\n";
-			const hash = await hashContent(content);
-			const path = join(directory, ".forge/bases", hash);
-			const cause = PlatformError.systemError({
-				method: "exists",
-				module: "FileSystem",
-				pathOrDescriptor: path,
-				_tag: "PermissionDenied",
-			});
-
-			const failingLayer = await stateLayerWithFileSystem((fileSystem) => ({
-				...fileSystem,
-				exists: (target) =>
-					target === path ? Effect.fail(cause) : fileSystem.exists(target),
-			}));
-
-			const error = await Effect.runPromise(
-				Effect.flip(
-					State.writeBase(directory, hash, content).pipe(
-						Effect.provide(failingLayer),
-					),
-				),
-			);
-
-			expect(error._tag).toBe("StateError");
-			if (error._tag !== "StateError") throw new Error("Expected State Error");
-
-			expect(error.filePath).toBe(path);
-			expect(error.reason).toBe("base-read-failed");
-			expect(error.message).toBe("Base Read Failed");
-			expect(error.cause).toMatchObject({
-				_tag: "PlatformError",
-				reason: {
-					_tag: "PermissionDenied",
-					method: "exists",
-					pathOrDescriptor: path,
-				},
-			});
 		});
 	});
 
@@ -1385,7 +1207,7 @@ describe("project state", () => {
 			expect(await isManaged(directory)).toBe(false);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, { artifacts: {} }).pipe(
+				seedLockfile(directory, { artifacts: {} }).pipe(
 					Effect.provide(projectLayer),
 				),
 			);
@@ -1397,7 +1219,7 @@ describe("project state", () => {
 	it("treats manifest-only projects as managed", async () => {
 		await withTempDir("manifest-only", async (directory) => {
 			await Effect.runPromise(
-				State.writeManifest(directory, {
+				seedManifest(directory, {
 					config: {},
 					installs: [],
 					modules: {},

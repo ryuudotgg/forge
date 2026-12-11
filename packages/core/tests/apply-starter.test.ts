@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
+import type { PlannedWrite } from "../src/apply";
 import {
 	Apply,
 	type ApplyOptions,
@@ -10,10 +11,14 @@ import {
 	CliVersion,
 	CoreLive,
 	type Lockfile,
-	type PlannedWrite,
-	State,
 } from "../src/index";
-import { hashContent, readLockfile, withTempDir, writeText } from "./harness";
+import {
+	hashContent,
+	readLockfile,
+	seedLockfile,
+	withTempDir,
+	writeText,
+} from "./harness";
 
 const coreLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
@@ -231,7 +236,7 @@ describe("starter files", () => {
 		await withTempDir("apply-starter-declined-base", async (directory) => {
 			await writeText(join(directory, starter), "mine\n");
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						[starterId]: {
 							base: {

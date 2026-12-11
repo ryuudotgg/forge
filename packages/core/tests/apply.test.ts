@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Layer, PlatformError } from "effect";
 import { describe, expect, it } from "vitest";
+import type { ResolutionFlag } from "../src/apply";
 import { unifiedDiff } from "../src/diff";
 import {
 	Apply,
@@ -12,15 +13,17 @@ import {
 	CoreLive,
 	formatApplyError,
 	type Lockfile,
-	type LockfileArtifact,
-	type ResolutionFlag,
 	type ResolutionPolicy,
 	State,
 } from "../src/index";
+import type { LockfileArtifact } from "../src/state-format";
 import {
 	hashContent,
 	readJson,
 	readLockfile,
+	seedBase,
+	seedLockfile,
+	seedManifest,
 	withTempDir,
 	writeJson,
 	writeText,
@@ -680,7 +683,7 @@ describe("apply", () => {
 						throw new Error("Artifact Base Missing: biome.json");
 
 					await Effect.runPromise(
-						State.writeLockfile(directory, {
+						seedLockfile(directory, {
 							...lockfile,
 							artifacts: {
 								[artifactId]: {
@@ -756,7 +759,7 @@ describe("apply", () => {
 				throw new Error("Artifact Base Missing: biome.json");
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					...lockfile,
 					artifacts: {
 						[artifactId]: {
@@ -1335,9 +1338,7 @@ describe("apply", () => {
 				if (entry !== "unmanaged-write") previous[artifactId] = artifact;
 				if (mergeKind !== undefined)
 					await Effect.runPromise(
-						State.writeBase(directory, baseHash, base).pipe(
-							Effect.provide(coreLayer),
-						),
+						seedBase(directory, baseHash, base).pipe(Effect.provide(coreLayer)),
 					);
 
 				if (entry.endsWith("removal")) removals.push(path);
@@ -1361,7 +1362,7 @@ describe("apply", () => {
 			}
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, { artifacts: previous }).pipe(
+				seedLockfile(directory, { artifacts: previous }).pipe(
 					Effect.provide(coreLayer),
 				),
 			);
@@ -1533,7 +1534,7 @@ describe("apply", () => {
 			await mkdir(projectRoot, { recursive: true });
 			await writeText(outside, content);
 			await Effect.runPromise(
-				State.writeLockfile(projectRoot, {
+				seedLockfile(projectRoot, {
 					artifacts: {
 						"project:file:../outside.txt": {
 							definitionIds: ["test"],
@@ -1603,7 +1604,7 @@ describe("apply", () => {
 
 			await writeText(join(directory, removedPath), removedContent);
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						[`project:file:${removedPath}`]: {
 							definitionIds: ["test"],
@@ -1647,7 +1648,7 @@ describe("apply", () => {
 				);
 
 				await Effect.runPromise(
-					State.writeLockfile(directory, {
+					seedLockfile(directory, {
 						artifacts: {
 							"project:file:apps/admin/index.ts": {
 								definitionIds: ["test"],
@@ -1692,7 +1693,7 @@ describe("apply", () => {
 			await writeText(join(directory, currentPath), content);
 			await writeText(join(directory, unrelatedPath), content);
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"project:file:apps/admin/index.ts": {
 							definitionIds: ["test"],
@@ -1828,7 +1829,7 @@ describe("apply", () => {
 			await writeText(join(directory, ".env"), userContent);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"project:file:.env": {
 							definitionIds: ["better-auth"],
@@ -1862,7 +1863,7 @@ describe("apply", () => {
 			await writeText(join(directory, ".env.example"), oldContent);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"project:file:.env.example": {
 							definitionIds: ["better-auth"],
@@ -2911,8 +2912,8 @@ describe("apply", () => {
 			await writeText(join(directory, ".gitignore"), "# Build\nbuild/\n");
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, baseHash, base);
-					yield* State.writeLockfile(directory, {
+					yield* seedBase(directory, baseHash, base);
+					yield* seedLockfile(directory, {
 						artifacts: {
 							"project:surface:gitignore": {
 								base: {
@@ -2982,8 +2983,8 @@ describe("apply", () => {
 
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, baseHash, base);
-					yield* State.writeLockfile(directory, {
+					yield* seedBase(directory, baseHash, base);
+					yield* seedLockfile(directory, {
 						artifacts: {
 							"project:surface:gitignore": {
 								base: {
@@ -3046,7 +3047,7 @@ describe("apply", () => {
 			await writeText(join(directory, firstPath), "user one\n");
 			await writeText(join(directory, secondPath), "user two\n");
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						[`project:file:${firstPath}`]: {
 							definitionIds: ["fixture"],
@@ -3174,7 +3175,7 @@ describe("apply", () => {
 			await writeText(join(directory, "package.json"), oldContent);
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeLockfile(directory, {
+					yield* seedLockfile(directory, {
 						artifacts: {
 							"project:surface:rootPackageJson": {
 								definitionIds: ["root"],
@@ -3185,7 +3186,7 @@ describe("apply", () => {
 						},
 					});
 
-					yield* State.writeManifest(directory, {
+					yield* seedManifest(directory, {
 						config: { version: "old" },
 						installs: [],
 						modules: {},
@@ -3650,7 +3651,7 @@ describe("apply", () => {
 			const baseHash = await hashContent(base);
 			await writeText(join(directory, "package.json"), base);
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"project:surface:rootPackageJson": {
 							definitionIds: ["root"],
@@ -3777,7 +3778,7 @@ describe("apply", () => {
 			const legacy = join(scratch, "legacy");
 			await writeText(join(legacy, ".gitignore"), incoming);
 			await Effect.runPromise(
-				State.writeLockfile(legacy, {
+				seedLockfile(legacy, {
 					artifacts: {
 						"project:surface:gitignore": {
 							definitionIds: ["gitignore"],
@@ -3801,8 +3802,8 @@ describe("apply", () => {
 			await writeText(join(matching, ".gitignore"), incoming);
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(matching, matchingBaseHash, matchingBase);
-					yield* State.writeLockfile(matching, {
+					yield* seedBase(matching, matchingBaseHash, matchingBase);
+					yield* seedLockfile(matching, {
 						artifacts: {
 							"project:surface:gitignore": {
 								base: {
@@ -3832,8 +3833,8 @@ describe("apply", () => {
 				await writeText(join(directory, ".gitignore"), incoming);
 				await Effect.runPromise(
 					Effect.gen(function* () {
-						yield* State.writeBase(directory, oldHash, old);
-						yield* State.writeLockfile(directory, {
+						yield* seedBase(directory, oldHash, old);
+						yield* seedLockfile(directory, {
 							artifacts: {
 								"project:surface:gitignore": {
 									base: {
@@ -3877,7 +3878,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"project:surface:rootPackageJson": {
 							definitionIds: ["root"],
@@ -3936,7 +3937,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"module:abcde:surface:tsconfig": {
 							definitionIds: ["nextjs/tsconfig"],
@@ -3983,8 +3984,8 @@ describe("apply", () => {
 
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, baseHash, base);
-					yield* State.writeLockfile(directory, {
+					yield* seedBase(directory, baseHash, base);
+					yield* seedLockfile(directory, {
 						artifacts: {
 							"project:surface:turboConfig": {
 								base: {
@@ -4053,7 +4054,7 @@ describe("apply", () => {
 			};
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, previousLockfile).pipe(
+				seedLockfile(directory, previousLockfile).pipe(
 					Effect.provide(coreLayer),
 				),
 			);
@@ -4103,7 +4104,7 @@ describe("apply", () => {
 					const forgeContent = "new-managed\n";
 					await writeText(join(directory, "config.txt"), userContent);
 					await Effect.runPromise(
-						State.writeLockfile(directory, {
+						seedLockfile(directory, {
 							artifacts: {
 								[artifactId]: {
 									definitionIds: ["test"],
@@ -4247,8 +4248,8 @@ describe("apply", () => {
 				await writeText(join(directory, path), userContent);
 				await Effect.runPromise(
 					Effect.gen(function* () {
-						yield* State.writeBase(directory, obsoleteHash, obsoleteBase);
-						yield* State.writeLockfile(directory, {
+						yield* seedBase(directory, obsoleteHash, obsoleteBase);
+						yield* seedLockfile(directory, {
 							artifacts: {
 								[artifactId]: {
 									definitionIds: ["nextjs/base"],
@@ -4369,7 +4370,7 @@ describe("apply", () => {
 				const user = "user\n";
 				await writeText(join(directory, path), user);
 				await Effect.runPromise(
-					State.writeLockfile(directory, {
+					seedLockfile(directory, {
 						artifacts: {
 							[`project:file:${path}`]: {
 								definitionIds: ["fixture"],
@@ -4417,8 +4418,8 @@ describe("apply", () => {
 					await writeText(join(directory, "turbo.json"), user);
 					await Effect.runPromise(
 						Effect.gen(function* () {
-							yield* State.writeBase(directory, baseHash, base);
-							yield* State.writeLockfile(directory, {
+							yield* seedBase(directory, baseHash, base);
+							yield* seedLockfile(directory, {
 								artifacts: {
 									[artifactId]: {
 										base: {
@@ -4523,8 +4524,8 @@ describe("apply", () => {
 			await writeText(join(directory, "turbo.json"), '{\n\t"tasks": {\n');
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, baseHash, base);
-					yield* State.writeLockfile(directory, {
+					yield* seedBase(directory, baseHash, base);
+					yield* seedLockfile(directory, {
 						artifacts: { [artifactId]: artifact(baseHash) },
 					});
 				}).pipe(Effect.provide(coreLayer)),
@@ -4566,7 +4567,7 @@ describe("apply", () => {
 			};
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, previousLockfile).pipe(
+				seedLockfile(directory, previousLockfile).pipe(
 					Effect.provide(coreLayer),
 				),
 			);
@@ -4616,8 +4617,8 @@ describe("apply", () => {
 			await writeText(join(directory, path), content);
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, hash, content);
-					yield* State.writeLockfile(directory, {
+					yield* seedBase(directory, hash, content);
+					yield* seedLockfile(directory, {
 						artifacts: {
 							[`project:file:${path}`]: {
 								base: {
@@ -4706,9 +4707,7 @@ describe("apply", () => {
 			};
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, previous).pipe(
-					Effect.provide(coreLayer),
-				),
+				seedLockfile(directory, previous).pipe(Effect.provide(coreLayer)),
 			);
 
 			const error = await Effect.runPromise(
@@ -4737,27 +4736,6 @@ describe("apply", () => {
 			const path = "surface.txt";
 			const content = "user\n";
 			await writeText(join(directory, path), content);
-
-			const written = await Effect.runPromise(
-				Effect.flip(
-					State.writeLockfile(directory, {
-						artifacts: {
-							[`project:file:${path}`]: {
-								base: {
-									hash: await hashContent("managed\n"),
-									mergeKind: "json",
-								},
-								definitionIds: ["fixture"],
-								hash: await hashContent("managed\n"),
-								kind: "file",
-								path,
-							},
-						},
-					}).pipe(Effect.provide(coreLayer)),
-				),
-			);
-
-			expect(written).toMatchObject({ reason: "lockfile-invalid" });
 
 			await writeJson(join(directory, ".forge/lock.json"), {
 				artifacts: {
@@ -5037,8 +5015,8 @@ describe("apply", () => {
 
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, baseHash, base);
-					yield* State.writeLockfile(directory, {
+					yield* seedBase(directory, baseHash, base);
+					yield* seedLockfile(directory, {
 						artifacts: {
 							"project:file:opaque.txt": {
 								definitionIds: ["test"],
@@ -5122,7 +5100,7 @@ describe("apply", () => {
 			await writeText(join(directory, "new/path.ts"), movedContent);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"project:file:old/path.ts": {
 							definitionIds: ["drizzle"],
@@ -5160,7 +5138,7 @@ describe("apply", () => {
 			await writeText(join(directory, "new/path.ts"), "user-tweak\n");
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"project:file:old/path.ts": {
 							definitionIds: ["drizzle"],
@@ -5209,7 +5187,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"module:abcde:file:apps/web/forge.json": {
 							definitionIds: ["nextjs/base"],
@@ -5373,7 +5351,7 @@ describe("apply", () => {
 
 			await writeText(join(directory, "forge.json"), userContent);
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"project:file:forge.json": {
 							definitionIds: ["test"],
@@ -5424,7 +5402,7 @@ describe("apply", () => {
 			await writeText(join(directory, siblingFile), content);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						[`project:file:${removedFile}`]: {
 							definitionIds: ["drizzle"],
@@ -5460,7 +5438,7 @@ describe("apply", () => {
 			await writeText(join(directory, "packages/db/notes.txt"), "keep me\n");
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						[`project:file:${removedFile}`]: {
 							definitionIds: ["drizzle"],
@@ -5501,7 +5479,7 @@ describe("apply", () => {
 			await writeText(join(projectRoot, removedFile), content);
 
 			await Effect.runPromise(
-				State.writeLockfile(projectRoot, {
+				seedLockfile(projectRoot, {
 					artifacts: {
 						[`project:file:${removedFile}`]: {
 							definitionIds: ["drizzle"],
@@ -5549,7 +5527,7 @@ describe("apply", () => {
 			await writeText(join(directory, removedFile), content);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						[`project:file:${removedFile}`]: {
 							definitionIds: ["drizzle"],
@@ -5582,7 +5560,7 @@ describe("apply", () => {
 			await mkdir(join(directory, "packages/db/src"), { recursive: true });
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						[`project:file:${missingFile}`]: {
 							definitionIds: ["drizzle"],
@@ -5615,7 +5593,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeManifest(directory, {
+				seedManifest(directory, {
 					config: {},
 					installs: [{ definitionId: "logs", targets: [{ kind: "project" }] }],
 					modules: {
@@ -5628,7 +5606,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"module:abcde:file:packages/telemetry/src/logs.ts": {
 							definitionIds: ["logs"],
@@ -5684,7 +5662,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeManifest(directory, {
+				seedManifest(directory, {
 					config: {},
 					installs: [{ definitionId: "logs", targets: [{ kind: "project" }] }],
 					modules: {
@@ -5697,7 +5675,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, { artifacts: {} }).pipe(
+				seedLockfile(directory, { artifacts: {} }).pipe(
 					Effect.provide(coreLayer),
 				),
 			);
@@ -5746,7 +5724,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeManifest(directory, {
+				seedManifest(directory, {
 					config: {},
 					installs: [{ definitionId: "logs", targets: [{ kind: "project" }] }],
 					modules: {
@@ -5759,7 +5737,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"module:abcde:file:packages/telemetry/src/logs.ts": {
 							definitionIds: ["logs"],
@@ -5816,7 +5794,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeManifest(directory, {
+				seedManifest(directory, {
 					config: {},
 					installs: [{ definitionId: "logs", targets: [{ kind: "project" }] }],
 					modules: {
@@ -5829,7 +5807,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"module:abcde:file:packages/telemetry/src/logs.ts": {
 							definitionIds: ["logs"],
@@ -5885,7 +5863,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeManifest(directory, {
+				seedManifest(directory, {
 					config: {},
 					installs: [{ definitionId: "logs", targets: [{ kind: "project" }] }],
 					modules: {},
@@ -5893,7 +5871,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"module:abcde:file:packages/telemetry/src/logs.ts": {
 							definitionIds: ["logs"],
@@ -5950,7 +5928,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeManifest(directory, {
+				seedManifest(directory, {
 					config: {},
 					installs: [{ definitionId: "logs", targets: [{ kind: "project" }] }],
 					modules: {
@@ -5963,7 +5941,7 @@ describe("apply", () => {
 			);
 
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"module:abcde:file:packages/telemetry/src/logs.ts": {
 							definitionIds: ["logs"],
@@ -6084,9 +6062,9 @@ describe("apply", () => {
 
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, packageHash, packageBase);
-					yield* State.writeBase(directory, adoptedHash, adopted);
-					yield* State.writeLockfile(directory, lockfile);
+					yield* seedBase(directory, packageHash, packageBase);
+					yield* seedBase(directory, adoptedHash, adopted);
+					yield* seedLockfile(directory, lockfile);
 				}).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -6281,7 +6259,7 @@ describe("apply", () => {
 					await writeText(join(directory, shared), "edited\n");
 					await writeText(join(directory, tools), "edited\n");
 					await Effect.runPromise(
-						State.writeLockfile(directory, {
+						seedLockfile(directory, {
 							artifacts: {
 								[`project:file:${shared}`]: await opaque(shared, "original\n"),
 								[`project:file:${tools}`]: await opaque(tools, "original\n"),
@@ -6354,7 +6332,7 @@ describe("apply", () => {
 				const path = "apps/admin-tools/page.tsx";
 				await writeText(join(directory, path), "edited\n");
 				await Effect.runPromise(
-					State.writeLockfile(directory, {
+					seedLockfile(directory, {
 						artifacts: {
 							[`project:file:${path}`]: await opaque(path, "original\n"),
 						},
@@ -6389,7 +6367,7 @@ describe("apply", () => {
 				await writeText(join(directory, "apps/dashboard/page.tsx"), "edited\n");
 
 				await Effect.runPromise(
-					State.writeLockfile(directory, {
+					seedLockfile(directory, {
 						artifacts: {
 							"project:file:apps/admin/page.tsx": await opaque(
 								"apps/admin/page.tsx",
@@ -6467,7 +6445,7 @@ describe("apply", () => {
 				const nextPlan = await preservedPlan(true);
 
 				await Effect.runPromise(
-					State.writeLockfile(directory, {
+					seedLockfile(directory, {
 						artifacts: plan.lockfile.artifacts,
 					}).pipe(Effect.provide(coreLayer)),
 				);
@@ -6502,7 +6480,7 @@ describe("apply", () => {
 					const currentPath = `${currentRoot}/src/routeTree.gen.ts`;
 
 					await Effect.runPromise(
-						State.writeLockfile(directory, {
+						seedLockfile(directory, {
 							artifacts: previous.lockfile.artifacts,
 						}).pipe(Effect.provide(coreLayer)),
 					);
@@ -6551,7 +6529,7 @@ describe("apply", () => {
 					const hash = await hashContent(stub);
 
 					await Effect.runPromise(
-						State.writeLockfile(directory, {
+						seedLockfile(directory, {
 							artifacts: {
 								[`project:file:${routeTree}`]: {
 									definitionIds: ["tanstack-router/base"],
@@ -6618,9 +6596,7 @@ describe("apply", () => {
 					};
 
 					await Effect.runPromise(
-						State.writeLockfile(directory, previous).pipe(
-							Effect.provide(coreLayer),
-						),
+						seedLockfile(directory, previous).pipe(Effect.provide(coreLayer)),
 					);
 
 					await Effect.runPromise(
@@ -6656,8 +6632,8 @@ describe("apply", () => {
 				await writeText(join(directory, routeTree), generated);
 				await Effect.runPromise(
 					Effect.gen(function* () {
-						yield* State.writeBase(directory, generatedHash, generated);
-						yield* State.writeLockfile(directory, {
+						yield* seedBase(directory, generatedHash, generated);
+						yield* seedLockfile(directory, {
 							artifacts: {
 								"module:web:file:apps/web/src/routeTree.gen.ts": adopted,
 							},
@@ -6707,13 +6683,13 @@ describe("apply", () => {
 				await writeText(join(directory, movedTree), generated);
 				await Effect.runPromise(
 					Effect.gen(function* () {
-						yield* State.writeLockfile(directory, {
+						yield* seedLockfile(directory, {
 							artifacts: {
 								"module:webap:file:apps/web/src/routeTree.gen.ts": previous,
 							},
 						});
 
-						yield* State.writeManifest(directory, {
+						yield* seedManifest(directory, {
 							config: {},
 							installs: [],
 							modules: {
@@ -6775,7 +6751,7 @@ describe("apply", () => {
 				await writeText(join(directory, routeTree), generated);
 				await writeText(join(directory, router), "edited\n");
 				await Effect.runPromise(
-					State.writeLockfile(directory, {
+					seedLockfile(directory, {
 						artifacts: {
 							[`project:file:${router}`]: {
 								definitionIds: ["tanstack-router/base"],

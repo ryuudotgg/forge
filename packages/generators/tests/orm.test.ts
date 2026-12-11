@@ -1,19 +1,27 @@
-import type {
-	AddonDefinition,
-	Contribution,
-	EnsureModuleContribution,
-	LeafTextFileContribution,
-	ManagedDependenciesSurfaceContribution,
-	ManagedJsonSurfaceContribution,
-	ManagedLinesSurfaceContribution,
-	ManagedScriptsSurfaceContribution,
-} from "@ryuugg/core";
+import type { AddonDefinition, Contribution } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
 import type { ResolvedForgeConfig } from "../src";
 import { resolveForgeConfig } from "../src";
 import type { ForgeConfig } from "../src/config";
 import { nextjsFramework } from "../src/frameworks/nextjs";
 import { drizzle, prisma } from "../src/index";
+
+type Tagged<Tag extends Contribution["_tag"]> = Extract<
+	Contribution,
+	{ _tag: Tag }
+>;
+
+type EnsureModuleContribution = Tagged<"EnsureModuleContribution">;
+type LeafTextFileContribution = Tagged<"LeafTextFileContribution">;
+type ManagedDependenciesSurfaceContribution =
+	Tagged<"ManagedDependenciesSurfaceContribution">;
+
+type ManagedJsonSurfaceContribution = Tagged<"ManagedJsonSurfaceContribution">;
+type ManagedLinesSurfaceContribution =
+	Tagged<"ManagedLinesSurfaceContribution">;
+
+type ManagedScriptsSurfaceContribution =
+	Tagged<"ManagedScriptsSurfaceContribution">;
 
 function contributionsFor(
 	addon: AddonDefinition<ResolvedForgeConfig>,

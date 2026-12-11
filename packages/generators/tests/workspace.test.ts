@@ -9,7 +9,6 @@ import {
 	type ManagedSurfaceName,
 	runtimes,
 	type WorkspaceCatalogEntry,
-	type WorkspaceDependencies,
 } from "@ryuugg/core";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
@@ -136,6 +135,10 @@ function linesSurface(
 
 	throw new Error(`Missing Lines Surface: ${surface}`);
 }
+
+type WorkspaceDependencies = Parameters<
+	Extract<Contribution, { _tag: "CatalogFileContribution" }>["render"]
+>[0];
 
 const emptyWorkspace: WorkspaceDependencies = {
 	catalog: [],

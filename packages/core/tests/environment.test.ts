@@ -1,13 +1,11 @@
 import { Effect, Layer } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { dependencyFormatFor, Environment } from "../src/environment";
 import {
 	CommandProbe,
 	CommandProbeError,
 	checkPackageManager,
 	checkRuntime,
-	defaultDependencyFormat,
-	dependencyFormatFor,
-	Environment,
 	packageManagerExecCommand,
 	packageManagerInstallCommand,
 	packageManagers,
@@ -15,6 +13,7 @@ import {
 	Subprocess,
 	SubprocessError,
 } from "../src/index";
+import { defaultDependencyFormat } from "../src/operations";
 
 function probeLayer(versions: Record<string, string>, probed: string[]) {
 	return Layer.succeed(
