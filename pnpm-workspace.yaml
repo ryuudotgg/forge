@@ -40,9 +40,9 @@ catalogs:
   # ===== LINTING & FORMATTING =====
   lint:
     # Commit Linting
-    "@commitlint/cli": ^21.2.4
-    "@commitlint/config-conventional": ^21.2.4
-    "@commitlint/types": ^21.2.3
+    "@commitlint/cli": ^21.3.0
+    "@commitlint/config-conventional": ^21.3.0
+    "@commitlint/types": ^21.3.0
     sherif: ^1.13.0
     "@ryuugg/stanza": 0.5.2
 
