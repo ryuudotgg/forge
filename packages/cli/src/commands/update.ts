@@ -16,7 +16,7 @@ import {
 	loadManagedProject,
 	type ManagedProject,
 } from "./lifecycle";
-import { resolutionArguments } from "./resolution";
+import { updateResolutionArguments } from "./resolution";
 import { secondaryAppModules } from "./secondary-apps";
 import {
 	checkWebAppRenames,
@@ -84,7 +84,7 @@ export function runUpdateEffect(
 ) {
 	return Effect.gen(function* () {
 		const command = yield* UpdateCommand;
-		const resolution = resolutionArguments(values);
+		const resolution = updateResolutionArguments(values);
 		command.intro("We're reconciling your installed addons and templates...");
 
 		const project: ManagedProject = yield* Effect.promise(() =>
@@ -155,31 +155,22 @@ export function runUpdateEffect(
 						}),
 					);
 
-		const applied =
-			renames.length === 0
-				? yield* Effect.promise(() =>
-						command.applyInstalledPlan(
-							project.projectRoot,
-							project.config,
-							project.manifest.installs,
-							undefined,
-							...resolution,
-						),
-					)
-				: yield* Effect.promise(() =>
-						command.applyInstalledPlan(
-							project.projectRoot,
-							project.config,
-							project.manifest.installs,
-							undefined,
-							resolution[0] ?? {},
-							{
-								modules: project.modules,
-								records: project.manifest.modules,
-								directoryMoves: directoryMoves(renames),
-							},
-						),
-					);
+		const applied = yield* Effect.promise(() =>
+			command.applyInstalledPlan(
+				project.projectRoot,
+				project.config,
+				project.manifest.installs,
+				undefined,
+				resolution,
+				renames.length === 0
+					? undefined
+					: {
+							modules: project.modules,
+							records: project.manifest.modules,
+							directoryMoves: directoryMoves(renames),
+						},
+			),
+		);
 
 		const modules = renamedModules(project.modules, renames);
 

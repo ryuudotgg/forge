@@ -299,7 +299,7 @@ it.effect(
 				project.config,
 				project.manifest.installs,
 				undefined,
-				{},
+				{ resolutionPolicy: "keep-user-files" },
 				{
 					modules: project.modules,
 					records: project.manifest.modules,
@@ -440,6 +440,9 @@ it.effect("re-applies the plan with the manifest installs", () => {
 				},
 			],
 			undefined,
+			{ resolutionPolicy: "keep-user-files" },
+
+			undefined,
 		);
 
 		const [, config, installs] = fixture.applyInstalledPlan.mock.calls[0] ?? [];
@@ -530,6 +533,8 @@ it.effect("forwards the selected conflict resolution policy", () => {
 			[],
 			undefined,
 			{ resolutionPolicy: "keep-user" },
+
+			undefined,
 		);
 	}).pipe(Effect.provide(fixture.layer));
 });

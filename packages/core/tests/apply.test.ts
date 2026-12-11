@@ -191,6 +191,93 @@ describe("apply", () => {
 		});
 	});
 
+	it("reports the skipped render when a JSON base is missing on a plain update", async () => {
+		await withTempDir("apply-declined-json-base-missing", async (directory) => {
+			const path = "config.json";
+			const original = '{ "a": 1 }\n';
+			const user = '{ "a": 2 }\n';
+			const forge = '{ "a": 1, "b": 1 }\n';
+
+			await Effect.runPromise(
+				Apply.applyPlan(
+					directory,
+					await declinedPlan(path, original, "json"),
+				).pipe(Effect.provide(coreLayer)),
+			);
+
+			await rm(join(directory, ".forge/bases", await hashContent(original)));
+			await writeText(join(directory, path), user);
+
+			const result = await Effect.runPromise(
+				Apply.applyPlan(directory, await declinedPlan(path, forge, "json"), {
+					resolutionPolicy: "keep-user-files",
+				}).pipe(Effect.provide(coreLayer)),
+			);
+
+			expect(await readFile(join(directory, path), "utf-8")).toBe(user);
+			expect(result.declined.map((change) => change.diff)).toEqual([
+				unifiedDiff(path, user, forge),
+			]);
+		});
+	});
+
+	it("keeps an edited opaque file on a plain update", async () => {
+		await withTempDir("apply-plain-update-opaque", async (directory) => {
+			const path = "config.txt";
+
+			await Effect.runPromise(
+				Apply.applyPlan(
+					directory,
+					await declinedPlan(path, "original\n", "opaque"),
+				).pipe(Effect.provide(coreLayer)),
+			);
+
+			await writeText(join(directory, path), "user\n");
+
+			const result = await Effect.runPromise(
+				Apply.applyPlan(
+					directory,
+					await declinedPlan(path, "forge\n", "opaque"),
+					{ resolutionPolicy: "keep-user-files" },
+				).pipe(Effect.provide(coreLayer)),
+			);
+
+			expect(await readFile(join(directory, path), "utf-8")).toBe("user\n");
+			expect(result.declined.map((change) => change.path)).toEqual([path]);
+		});
+	});
+
+	it("still refuses a value conflict on a plain update", async () => {
+		await withTempDir("apply-plain-update-conflict", async (directory) => {
+			const path = "config.json";
+			const user = '{ "a": 2 }\n';
+
+			await Effect.runPromise(
+				Apply.applyPlan(
+					directory,
+					await declinedPlan(path, '{ "a": 1 }\n', "json"),
+				).pipe(Effect.provide(coreLayer)),
+			);
+
+			await writeText(join(directory, path), user);
+
+			const error = await Effect.runPromise(
+				Apply.applyPlan(
+					directory,
+					await declinedPlan(path, '{ "a": 3 }\n', "json"),
+					{ resolutionPolicy: "keep-user-files" },
+				).pipe(Effect.flip, Effect.provide(coreLayer)),
+			);
+
+			const conflicts =
+				error instanceof ApplyError ? error.preflight?.conflicts : undefined;
+
+			expect(conflicts?.map(({ label }) => label)).toEqual([`${path} -> a`]);
+
+			expect(await readFile(join(directory, path), "utf-8")).toBe(user);
+		});
+	});
+
 	it("refuses before publishing when the declined reports escape the project", async () => {
 		await withTempDir("apply-declined-escape", async (directory) => {
 			const path = "config.txt";

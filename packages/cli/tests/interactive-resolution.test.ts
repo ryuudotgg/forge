@@ -748,6 +748,14 @@ describe("interactive resolution", () => {
 		}
 	});
 
+	it("still offers value conflicts under the plain update policy", () => {
+		expect(
+			canResolveInteractively(conflictError(), {
+				resolutionPolicy: "keep-user-files",
+			}),
+		).toBe(true);
+	});
+
 	it("skips prompts when a policy flag is present or CI is set", async () => {
 		const error = conflictError();
 		expect(

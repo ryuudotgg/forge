@@ -133,6 +133,8 @@ Lifecycle commands support explicit conflict resolution:
 | `--keep-user` | Keep your value in each conflicted cell while applying Forge's non-conflicting changes. |
 | `--accept-forge` | Take Forge's value in each conflicted cell and overwrite conflicting files. |
 
+Without a flag, `forge update` keeps your version of any file you edited that Forge can't merge with its new version, and saves Forge's change as a diff under `.forge/declined`. Conflicting values in a file it can merge still stop the update until you pick a side.
+
 ## ✨ Key Features
 
 - 🧩 **Composable addons** - Mix and match frameworks, ORMs, auth, and tooling instead of settling for one fixed template.

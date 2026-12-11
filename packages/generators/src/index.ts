@@ -175,6 +175,7 @@ export { default as gitignore } from "./tooling/gitignore";
 export { default as typescript } from "./tooling/typescript";
 export { default as ui } from "./ui";
 export { hasUiPackage, recordsUnstyledUi } from "./ui/web";
+export { catalogRef, type VersionKey } from "./versions";
 export {
 	addWebAppConfig,
 	primaryWebAppName,

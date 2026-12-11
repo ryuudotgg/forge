@@ -107,7 +107,8 @@ export function canResolveInteractively(
 	const preflight = error.preflight;
 	if (
 		preflight === undefined ||
-		options.resolutionPolicy !== undefined ||
+		(options.resolutionPolicy !== undefined &&
+			options.resolutionPolicy !== "keep-user-files") ||
 		options.conflictResolutions !== undefined ||
 		preflight.hasUnmanagedRefusals ||
 		preflight.hasManagedRemovals
