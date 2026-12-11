@@ -28,7 +28,7 @@ catalogs:
   # ===== DEVELOPMENT TOOLS =====
   dev:
     # Git Hooks & Development Workflow
-    lefthook: ^2.2.2
+    lefthook: ^2.3.2
 
     # TypeScript & Compilation
     "@types/node": 26.6.6
