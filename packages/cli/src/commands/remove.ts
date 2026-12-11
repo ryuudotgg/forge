@@ -285,7 +285,7 @@ async function removeWebApp(
 	};
 
 	if (removal.ids.length === 0) {
-		const { retained } = await applyInstalledPlan(
+		const applied = await applyInstalledPlan(
 			project.projectRoot,
 			nextConfig,
 			project.manifest.installs,
@@ -298,7 +298,7 @@ async function removeWebApp(
 			},
 		);
 
-		reportWebAppRemoval(selectedApp, config, nextConfig, retained, []);
+		reportWebAppRemoval(selectedApp, config, nextConfig, applied, []);
 		return true;
 	}
 
@@ -344,7 +344,7 @@ async function removeWebApp(
 			: `${relocation[0]}${path.slice(relocation[1].length)}`;
 	});
 
-	const { retained } = await applyInstalledPlan(
+	const applied = await applyInstalledPlan(
 		project.projectRoot,
 		nextConfig,
 		nextInstalls,
@@ -363,7 +363,7 @@ async function removeWebApp(
 		},
 	);
 
-	reportWebAppRemoval(selectedApp, config, nextConfig, retained, removal.roots);
+	reportWebAppRemoval(selectedApp, config, nextConfig, applied, removal.roots);
 	return true;
 }
 
@@ -371,10 +371,22 @@ function reportWebAppRemoval(
 	app: NonNullable<ForgeConfig["webApps"]>[number],
 	previousConfig: ForgeConfig,
 	nextConfig: ForgeConfig,
-	retained: ReadonlyArray<string>,
+	applied: {
+		readonly dependenciesChanged: boolean;
+		readonly retained: ReadonlyArray<string>;
+	},
 	removedRoots: ReadonlyArray<string>,
 ) {
-	succeed(`We removed the ${app.name} web app.`);
+	const { retained } = applied;
+	const packageManager = configuredPackageManager(nextConfig);
+	succeed(
+		completionLine(
+			`We removed the ${app.name} web app.`,
+			applied,
+			packageManager,
+		),
+		completionNext(applied, packageManager),
+	);
 
 	if (app.client === true)
 		log.info(removedClientEnvMessage(previousConfig, nextConfig, app.name));

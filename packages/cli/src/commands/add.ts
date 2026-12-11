@@ -312,7 +312,7 @@ async function addWebApp(
 		fail(`We can't add "${name}" because ${root} already exists.`);
 
 	const nextConfig = addWebAppConfig(config, draftApp(name));
-	await applyInstalledPlan(
+	const applied = await applyInstalledPlan(
 		project.projectRoot,
 		nextConfig,
 		project.manifest.installs,
@@ -331,7 +331,11 @@ async function addWebApp(
 		},
 	);
 
-	succeed(`We added the ${name} web app.`);
+	const packageManager = configuredPackageManager(nextConfig);
+	succeed(
+		completionLine(`We added the ${name} web app.`, applied, packageManager),
+		completionNext(applied, packageManager),
+	);
 	if (values.client === true) log.info(addedClientEnvMessage(nextConfig, name));
 }
 
