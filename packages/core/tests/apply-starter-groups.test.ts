@@ -143,6 +143,7 @@ describe("starter groups", () => {
 			expect(again).toEqual({
 				declined: [],
 				dropped: [],
+				mergedByLine: [],
 				released: [],
 				retained: [],
 			});

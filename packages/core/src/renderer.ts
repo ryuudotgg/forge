@@ -20,6 +20,7 @@ import { RendererError } from "./errors";
 import { formatJson } from "./format/json";
 import { mergeJson } from "./merge/json";
 import { appendLines } from "./merge/lines";
+import { textMergeEligible } from "./merge/text";
 import {
 	type Dependency,
 	type DependencyFormat,
@@ -28,7 +29,7 @@ import {
 	filePath,
 } from "./operations";
 import { sortPackageJson } from "./sort/package-json";
-import type { SurfaceMergeKind } from "./state-format";
+import type { SurfaceMergeKind, TextMergeKind } from "./state-format";
 
 export interface ProjectBucketTarget {
 	readonly kind: "project";
@@ -59,7 +60,7 @@ export interface RenderedArtifact {
 	readonly definitionIds: ReadonlyArray<string>;
 	readonly key: string;
 	readonly kind: "surface";
-	readonly mergeKind?: SurfaceMergeKind;
+	readonly mergeKind?: SurfaceMergeKind | TextMergeKind;
 	readonly path: ReturnType<typeof filePath>;
 	readonly update?: "starter";
 }
@@ -67,10 +68,13 @@ export interface RenderedArtifact {
 function resolveSurfaceMergeKind(
 	path: ReturnType<typeof filePath>,
 	tags: ReadonlySet<SurfaceRenderContribution["contribution"]["_tag"]>,
-): SurfaceMergeKind | undefined {
+	update: RenderedArtifact["update"],
+): SurfaceMergeKind | TextMergeKind | undefined {
 	const value = String(path);
 	if (value.endsWith("/.env") || value === ".env") return undefined;
-	if (tags.has("ManagedTextSurfaceContribution")) return undefined;
+	if (tags.has("ManagedTextSurfaceContribution"))
+		return textMergeEligible({ path: value, update }) ? "text" : undefined;
+
 	if (tags.has("ManagedLinesSurfaceContribution")) {
 		if (value.endsWith("/.gitignore") || value === ".gitignore") return "lines";
 		if (value.endsWith("/.gitattributes") || value === ".gitattributes")
@@ -401,7 +405,15 @@ const makeRenderer = Effect.succeed({
 							? renderLinesSurface(entries)
 							: renderJsonSurface(path, entries, format);
 
-					const mergeKind = resolveSurfaceMergeKind(path, tags);
+					const update = entries.every(
+						(entry) =>
+							entry.contribution._tag === "ManagedTextSurfaceContribution" &&
+							entry.contribution.update === "starter",
+					)
+						? "starter"
+						: undefined;
+
+					const mergeKind = resolveSurfaceMergeKind(path, tags, update);
 					rendered.push({
 						bucket: first.bucket,
 						content,
@@ -411,13 +423,7 @@ const makeRenderer = Effect.succeed({
 								? first.contribution.surface
 								: `${first.contribution.surface}`,
 						kind: "surface",
-						...(entries.every(
-							(entry) =>
-								entry.contribution._tag === "ManagedTextSurfaceContribution" &&
-								entry.contribution.update === "starter",
-						)
-							? { update: "starter" }
-							: {}),
+						...(update === undefined ? {} : { update }),
 						...(mergeKind === undefined ? {} : { mergeKind }),
 						path,
 					});

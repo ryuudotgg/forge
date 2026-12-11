@@ -738,12 +738,14 @@ describe("remove command", () => {
 		{
 			declined: [],
 			dropped: [],
+			mergedByLine: [],
 			retained: ["apps/admin/app/page.tsx"],
 			sentence: "We kept your edited file at apps/admin/app/page.tsx.",
 		},
 		{
 			declined: [],
 			dropped: [],
+			mergedByLine: [],
 			retained: ["apps/admin/app/page.tsx", "apps/admin/package.json"],
 			sentence:
 				"We kept your edited files at apps/admin/app/page.tsx and apps/admin/package.json.",
@@ -845,6 +847,7 @@ describe("remove command", () => {
 				dependenciesChanged: false,
 				declined: [],
 				dropped: [],
+				mergedByLine: [],
 				retained: [],
 			});
 
@@ -884,6 +887,7 @@ describe("remove command", () => {
 			dependenciesChanged: false,
 			declined: [],
 			dropped: [],
+			mergedByLine: [],
 			retained: [],
 		});
 
@@ -910,6 +914,7 @@ describe("remove command", () => {
 		lifecycleMocks.applyInstalledPlan.mockResolvedValue({
 			declined: [],
 			dropped: [],
+			mergedByLine: [],
 			retained: ["apps/admin/app/page.tsx"],
 		});
 
@@ -940,6 +945,7 @@ describe("remove command", () => {
 			dependenciesChanged: false,
 			declined: [],
 			dropped: [],
+			mergedByLine: [],
 			retained: [],
 		});
 
@@ -1210,6 +1216,7 @@ describe("remove command", () => {
 			dependenciesChanged: false,
 			declined: [],
 			dropped: [],
+			mergedByLine: [],
 			retained: [],
 		});
 	});
@@ -1313,6 +1320,7 @@ describe("remove command", () => {
 			dependenciesChanged: false,
 			declined: [],
 			dropped: [],
+			mergedByLine: [],
 			retained: ["packages/ui/src/components/button.tsx"],
 		});
 

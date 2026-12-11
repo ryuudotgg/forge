@@ -1,4 +1,4 @@
-import { appendFile, readFile, rm, stat } from "node:fs/promises";
+import { appendFile, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createAdoptedProject } from "../utils/adopted";
@@ -13,6 +13,8 @@ import {
 	withScenarioWorkspace,
 	writeJson,
 } from "../utils/harness";
+
+const mine = "export const mine = 1;\n";
 
 describe("update", () => {
 	it("leaves a two-app project clean with keep-user", async () => {
@@ -104,7 +106,7 @@ describe("update", () => {
 		});
 	}, 120_000);
 
-	it("keeps declined base-less surface renders durable", async () => {
+	it("keeps an edited layout durable across updates", async () => {
 		await withScenarioWorkspace(
 			"update-keep-user-layout",
 			async (workspace) => {
@@ -137,7 +139,7 @@ describe("update", () => {
 					(artifact) => artifact.path === "apps/web/app/layout.tsx",
 				);
 
-				expect(layoutArtifact?.base).toMatchObject({ mergeKind: "opaque" });
+				expect(layoutArtifact?.base).toMatchObject({ mergeKind: "text" });
 
 				if (layoutArtifact?.base === undefined)
 					throw new Error("Layout Base Not Recorded");
@@ -177,6 +179,103 @@ describe("update", () => {
 			},
 		);
 	}, 120_000);
+
+	it("merges an edit to next.config.ts through add and remove", async () => {
+		await withScenarioWorkspace("update-code-merge", async (workspace) => {
+			await createProject(workspace, { web: "nextjs", style: "tailwind" });
+
+			const configPath = join(workspace.projectRoot, "apps/web/next.config.ts");
+			await appendFile(configPath, mine, "utf-8");
+
+			const add = await tryRunForge(workspace.projectRoot, ["add", "drizzle"], {
+				workspaceRoot: workspace.workspaceRoot,
+			});
+
+			expect(add.exitCode, add.stdout + add.stderr).toBe(0);
+			expect(add.stdout).toContain("We merged your edits");
+			expect(add.stdout).toContain("apps/web/next.config.ts");
+
+			const added = await readFile(configPath, "utf-8");
+			expect(added).toContain(mine);
+			expect(added).toContain('transpilePackages: ["@acme/db", "@acme/ui"],');
+
+			const remove = await tryRunForge(
+				workspace.projectRoot,
+				["remove", "drizzle"],
+				{ workspaceRoot: workspace.workspaceRoot },
+			);
+
+			expect(remove.exitCode, remove.stdout + remove.stderr).toBe(0);
+
+			const removed = await readFile(configPath, "utf-8");
+			expect(removed).toContain(mine);
+			expect(removed).toContain('transpilePackages: ["@acme/ui"],');
+		});
+	}, 240_000);
+
+	const overlapFlags: ReadonlyArray<{ readonly flags: ReadonlyArray<string> }> =
+		[{ flags: [] }, { flags: ["--keep-user"] }, { flags: ["--accept-forge"] }];
+
+	it.each(overlapFlags)(
+		"settles an edit on Forge's next.config.ts line with $flags",
+		async ({ flags }) => {
+			await withScenarioWorkspace("update-code-overlap", async (workspace) => {
+				await createProject(workspace, { web: "nextjs", style: "tailwind" });
+
+				const configPath = join(
+					workspace.projectRoot,
+					"apps/web/next.config.ts",
+				);
+
+				const original = await readFile(configPath, "utf-8");
+				const edited = original.replace('["@acme/ui"]', '["@acme/ui", "mine"]');
+				await writeFile(configPath, edited, "utf-8");
+
+				const add = await tryRunForge(
+					workspace.projectRoot,
+					["add", "drizzle", ...flags],
+					{ workspaceRoot: workspace.workspaceRoot },
+				);
+
+				const output = add.stdout + add.stderr;
+				const content = await readFile(configPath, "utf-8");
+				expect(content).not.toContain("<<<<<<<");
+
+				if (flags.length === 0) {
+					expect(add.exitCode, output).toBe(1);
+					expect(content).toBe(edited);
+
+					expect(output).toContain("apps/web/next.config.ts");
+					expect(output).toContain("--keep-user");
+					expect(output).toContain("--accept-forge");
+					return;
+				}
+
+				expect(add.exitCode, output).toBe(0);
+
+				if (flags[0] === "--keep-user") {
+					const declined = await readFile(
+						join(
+							workspace.projectRoot,
+							".forge/declined/apps/web/next.config.ts.diff",
+						),
+						"utf-8",
+					);
+
+					expect(content).toBe(edited);
+					expect(declined).toContain(
+						'+  transpilePackages: ["@acme/db", "@acme/ui"],',
+					);
+
+					expect(declined).not.toContain('"mine"');
+				} else
+					expect(content).toBe(
+						original.replace('["@acme/ui"]', '["@acme/db", "@acme/ui"]'),
+					);
+			});
+		},
+		240_000,
+	);
 
 	it("preserves moved slot paths during replanning", async () => {
 		await withScenarioWorkspace("update", async (workspace) => {

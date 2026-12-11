@@ -641,6 +641,7 @@ describe("add command", () => {
 			dependenciesChanged: false,
 			declined: [],
 			dropped: [],
+			mergedByLine: [],
 			retained: [],
 		});
 

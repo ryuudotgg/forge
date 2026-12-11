@@ -1049,11 +1049,15 @@ describe("applyLifecyclePlan", () => {
 		declined: DeclinedChange[];
 		message: string | undefined;
 	}>)("reports declined files: $message", async ({ declined, message }) => {
-		const apply = vi
-			.spyOn(Apply, "applyPlan")
-			.mockReturnValue(
-				Effect.succeed({ released: [], retained: [], declined, dropped: [] }),
-			);
+		const apply = vi.spyOn(Apply, "applyPlan").mockReturnValue(
+			Effect.succeed({
+				released: [],
+				retained: [],
+				declined,
+				dropped: [],
+				mergedByLine: [],
+			}),
+		);
 
 		const warn = promptMocks.logWarn;
 		warn.mockClear();
@@ -1116,11 +1120,15 @@ describe("applyLifecyclePlan", () => {
 	])(
 		"reports released starter files: $name",
 		async ({ released, messages }) => {
-			const apply = vi
-				.spyOn(Apply, "applyPlan")
-				.mockReturnValue(
-					Effect.succeed({ released, retained: [], declined: [], dropped: [] }),
-				);
+			const apply = vi.spyOn(Apply, "applyPlan").mockReturnValue(
+				Effect.succeed({
+					released,
+					retained: [],
+					declined: [],
+					dropped: [],
+					mergedByLine: [],
+				}),
+			);
 
 			promptMocks.logInfo.mockClear();
 

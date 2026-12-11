@@ -35,6 +35,7 @@ function updateFixture(options: UpdateFixtureOptions) {
 		released: [],
 		declined: [],
 		dropped: [],
+		mergedByLine: [],
 		retained: [],
 		dependenciesChanged: false,
 	}));
@@ -559,6 +560,7 @@ it.effect.each<{
 			declined: [],
 			dependenciesChanged,
 			dropped: [],
+			mergedByLine: [],
 			released: [],
 			retained: [],
 		});
@@ -601,6 +603,7 @@ it.effect(
 			declined: [],
 			dependenciesChanged: true,
 			dropped: [],
+			mergedByLine: [],
 			released: [],
 			retained: [],
 		});

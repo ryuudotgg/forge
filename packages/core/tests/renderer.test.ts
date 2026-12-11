@@ -119,6 +119,10 @@ describe("renderer", () => {
 			expect(rendered).toHaveLength(1);
 			expect(rendered[0]?.content).toBe("override");
 			expect(rendered[0]?.update).toBe(update);
+			expect(rendered[0]?.mergeKind).toBe(
+				update === "starter" ? undefined : "text",
+			);
+
 			if (!baseStarter) expect(base).not.toHaveProperty("update");
 			if (update === undefined)
 				expect(rendered[0]).not.toHaveProperty("update");
@@ -322,6 +326,7 @@ describe("renderer", () => {
 				definitionIds: ["nextjs/base"],
 				key: "layout",
 				kind: "surface",
+				mergeKind: "text",
 				path: "apps/web/app/(site)/layout.tsx",
 			},
 		]);

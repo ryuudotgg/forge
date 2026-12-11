@@ -30,7 +30,7 @@ import {
 	surfaceJson,
 	surfaceText,
 } from "../src/index";
-import { withTempDir, writeJson, writeText } from "./harness";
+import { hashContent, withTempDir, writeJson, writeText } from "./harness";
 
 type RenameConfig = {
 	readonly web: "nextjs";
@@ -287,10 +287,16 @@ describe("directory publication", () => {
 
 				const removals = [...plan.removals, path];
 				const writes = plan.writes.filter((write) => write.path !== path);
+				const artifacts = Object.fromEntries(
+					Object.entries(plan.lockfile.artifacts).filter(
+						([, artifact]) => artifact.path !== path,
+					),
+				);
+
 				const result = await Effect.runPromise(
 					Apply.applyPlan(
 						root,
-						{ ...plan, writes, removals },
+						{ ...plan, writes, removals, lockfile: { artifacts } },
 						report === "retained"
 							? { resolutionPolicy: "keep-user" }
 							: {
@@ -352,10 +358,20 @@ describe("directory publication", () => {
 					: write,
 			);
 
+			const hash = await hashContent("new page\n");
+			const artifacts = Object.fromEntries(
+				Object.entries(plan.lockfile.artifacts).map(([id, artifact]) => [
+					id,
+					artifact.path.endsWith("app/page.tsx") && artifact.base !== undefined
+						? { ...artifact, hash, base: { ...artifact.base, hash } }
+						: artifact,
+				]),
+			);
+
 			const result = await Effect.runPromise(
 				Apply.applyPlan(
 					root,
-					{ ...plan, writes },
+					{ ...plan, writes, lockfile: { artifacts } },
 					{ resolutionPolicy: "keep-user" },
 				).pipe(Effect.provide(layer)),
 			);

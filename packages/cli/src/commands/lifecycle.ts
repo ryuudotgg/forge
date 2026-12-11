@@ -168,6 +168,11 @@ function releasedLine(release: StarterRelease): string {
 export function reportApplied(result: ApplyResult): ApplyResult {
 	for (const release of result.released) log.info(releasedLine(release));
 
+	if (result.mergedByLine.length > 0)
+		log.warn(
+			`We merged your edits with Forge's changes in ${listAnd.format(result.mergedByLine)}. Check ${result.mergedByLine.length === 1 ? "it" : "them"} before you commit, since a clean merge can still break code.`,
+		);
+
 	if (result.declined.length === 0) return result;
 
 	const count = result.declined.length;

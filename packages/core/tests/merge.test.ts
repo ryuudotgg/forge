@@ -14,6 +14,7 @@ import {
 	threeWayMergeSections,
 } from "../src/index";
 import { appendMissingLines } from "../src/merge/lines";
+import { threeWayMergeText } from "../src/merge/text";
 
 describe("append missing lines", () => {
 	it("appends a blank line without rewriting user CRLF or blank lines", () => {
@@ -64,6 +65,77 @@ describe("append missing lines", () => {
 	it.each(["", " \r\n\t\n"])("replaces blank current content %j", (current) => {
 		const incoming = "# Forge state\n.forge/** -text\n";
 		expect(appendMissingLines(current, incoming)).toBe(incoming);
+	});
+});
+
+describe("text merge", () => {
+	const base = "const a = 1;\nconst b = 2;\nconst c = 3;\n";
+	const forge = "const a = 1;\nconst b = 20;\nconst c = 3;\n";
+
+	it.each([
+		{
+			name: "an append beside a Forge change",
+			current: `${base}export const mine = 1;\n`,
+			expected: {
+				kind: "merged",
+				content: `${forge}export const mine = 1;\n`,
+				combined: true,
+			},
+		},
+		{
+			name: "an edit on the line Forge changes",
+			current: "const a = 1;\nconst b = 99;\nconst c = 3;\n",
+			expected: { kind: "overlap" },
+		},
+		{
+			name: "a CRLF checkout with no edit",
+			current: base.replaceAll("\n", "\r\n"),
+			expected: {
+				kind: "merged",
+				content: forge.replaceAll("\n", "\r\n"),
+				combined: false,
+			},
+		},
+		{
+			name: "a CRLF checkout with an append",
+			current: `${base}export const mine = 1;\n`.replaceAll("\n", "\r\n"),
+			expected: {
+				kind: "merged",
+				content: `${forge}export const mine = 1;\n`.replaceAll("\n", "\r\n"),
+				combined: true,
+			},
+		},
+		{
+			name: "a final newline the user removed",
+			current:
+				"const a = 1;\nconst b = 2;\nconst c = 3;\nexport const mine = 1;",
+			expected: {
+				kind: "merged",
+				content: `${forge}export const mine = 1;`,
+				combined: true,
+			},
+		},
+		{
+			name: "a file with mixed line endings",
+			current: `${base}export const mine = 1;\r\n`,
+			expected: {
+				kind: "merged",
+				content: `${forge}export const mine = 1;\r\n`,
+				combined: true,
+			},
+		},
+		{
+			name: "a file that did not decode as UTF-8",
+			current: `${base}// caf\uFFFD\n`,
+			expected: { kind: "overlap" },
+		},
+		{
+			name: "a file too large to diff",
+			current: `${base}${"x\n".repeat(30_000)}`,
+			expected: { kind: "overlap" },
+		},
+	])("merges $name", ({ current, expected }) => {
+		expect(threeWayMergeText(base, current, forge)).toEqual(expected);
 	});
 });
 

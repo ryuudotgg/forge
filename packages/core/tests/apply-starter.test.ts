@@ -105,6 +105,7 @@ describe("starter files", () => {
 				expect(result).toEqual({
 					declined: [],
 					dropped: [],
+					mergedByLine: [],
 					released: [],
 					retained: state === "untouched" ? [] : [starter],
 				});
@@ -181,6 +182,7 @@ describe("starter files", () => {
 				expect(owned).toEqual({
 					declined: [],
 					dropped: [],
+					mergedByLine: [],
 					released: [],
 					retained: [],
 				});
@@ -337,6 +339,7 @@ describe("starter files", () => {
 				expect(result).toEqual({
 					declined: [],
 					dropped: [],
+					mergedByLine: [],
 					released: [],
 					retained: [starter],
 				});

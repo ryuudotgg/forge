@@ -35,6 +35,7 @@ import {
 	sectionResidue,
 	threeWayMergeSections,
 } from "./merge/lines";
+import { threeWayMergeText } from "./merge/text";
 import type { MergeConflictResolution } from "./merge/types";
 import {
 	dependencyVersionPath,
@@ -105,6 +106,7 @@ export interface ApplyResult {
 	readonly retained: ReadonlyArray<string>;
 	readonly declined: ReadonlyArray<DeclinedChange>;
 	readonly dropped: ReadonlyArray<DroppedEdit>;
+	readonly mergedByLine: ReadonlyArray<string>;
 }
 
 export interface StarterRelease {
@@ -330,6 +332,7 @@ function descriptorsCompatible(
 	if (previousBase === undefined)
 		return (
 			nextBase === undefined ||
+			nextBase.mergeKind === "text" ||
 			(previous.kind === "file" && nextBase.mergeKind === "yaml") ||
 			(previous.kind === "surface" && nextBase.mergeKind !== "opaque")
 		);
@@ -338,12 +341,31 @@ function descriptorsCompatible(
 		return (
 			nextBase === undefined ||
 			nextBase.mergeKind === "opaque" ||
+			nextBase.mergeKind === "text" ||
 			(previous.kind === "file" && nextBase.mergeKind === "yaml")
 		);
 
 	return (
 		nextBase !== undefined && nextBase.mergeKind === previousBase.mergeKind
 	);
+}
+
+function lineMergeBase(
+	previous: LockfileArtifact,
+	next: LockfileArtifact | undefined,
+): ArtifactBase | undefined {
+	const base = previous.base;
+	if (
+		base === undefined ||
+		next?.base?.mergeKind !== "text" ||
+		previous.kind !== next.kind
+	)
+		return undefined;
+
+	return base.mergeKind === "text" ||
+		(base.mergeKind === "opaque" && base.origin !== "adopted")
+		? base
+		: undefined;
 }
 
 function isJsonObject(value: unknown): value is Record<string, unknown> {
@@ -619,6 +641,7 @@ function reportResult(
 		released: report.released,
 		retained: report.retained,
 		dropped: report.dropped,
+		mergedByLine: report.mergedByLine,
 		declined: report.declined.map((change) => ({
 			...change,
 			diffPath: reportsSaved ? change.diffPath : undefined,
@@ -1440,7 +1463,6 @@ const makeApply = Effect.gen(function* () {
 				: [...options.command, `--${requestedPolicy}`];
 
 		const resumed = yield* recoverInterruptedRun(projectRoot, command, target);
-
 		if (resumed !== undefined) return resumed;
 
 		const previousLockfile = yield* State.readLockfile(projectRoot);
@@ -1491,10 +1513,13 @@ const makeApply = Effect.gen(function* () {
 		});
 
 		const removalsToApply: PreflightPhaseContract["result"]["removals"] = [];
+
 		const retained: Array<string> = [];
 		const released: Array<StarterRelease> = [];
 		const declined: DeclinedChange[] = [];
 		const dropped: DroppedEdit[] = [];
+		const mergedByLine: Array<string> = [];
+
 		const recordDeclined = (path: string, before: string, after: string) => {
 			path = relocatePath(path, pendingChanges);
 			const diff = unifiedDiff(path, before, after);
@@ -1761,10 +1786,15 @@ const makeApply = Effect.gen(function* () {
 				continue;
 			}
 
+			const renderedBase = previousArtifact.base;
 			if (
-				currentHash === previousArtifact.hash &&
-				(previousArtifact.base === undefined ||
-					previousArtifact.base.hash === currentHash)
+				(currentHash === previousArtifact.hash &&
+					(renderedBase === undefined || renderedBase.hash === currentHash)) ||
+				(renderedBase !== undefined &&
+					(renderedBase.mergeKind === "text" ||
+						(renderedBase.mergeKind === "opaque" &&
+							renderedBase.origin !== "adopted")) &&
+					renderedBase.hash === currentHash)
 			) {
 				removalsToApply.push(relativePath);
 				continue;
@@ -1784,7 +1814,8 @@ const makeApply = Effect.gen(function* () {
 			if (
 				baseDescriptor === undefined ||
 				baseDescriptor.mergeKind === "opaque" ||
-				baseDescriptor.mergeKind === "yaml"
+				baseDescriptor.mergeKind === "yaml" ||
+				baseDescriptor.mergeKind === "text"
 			) {
 				refusals.push({
 					path: relativePath,
@@ -2176,7 +2207,11 @@ const makeApply = Effect.gen(function* () {
 							hash: currentHash,
 							base: {
 								hash: currentHash,
-								mergeKind: nextArtifact.base?.mergeKind ?? "opaque",
+								mergeKind:
+									nextArtifact.base === undefined ||
+									nextArtifact.base.mergeKind === "text"
+										? "opaque"
+										: nextArtifact.base.mergeKind,
 								origin: "adopted",
 							},
 						};
@@ -2277,6 +2312,72 @@ const makeApply = Effect.gen(function* () {
 				continue;
 			}
 
+			const lineBase = lineMergeBase(managedArtifact, nextArtifact);
+			if (
+				lineBase !== undefined &&
+				nextBase !== undefined &&
+				canRebaseCurrentContent
+			) {
+				if (lineBase.hash === nextHash) {
+					committedArtifacts[file.artifactId] = {
+						...nextArtifact,
+						hash: managedArtifact.hash,
+					};
+
+					continue;
+				}
+
+				const stored = yield* readBase(projectRoot, managedArtifact, lineBase);
+				const outcome =
+					stored === undefined
+						? undefined
+						: threeWayMergeText(stored, currentContent, file.content);
+
+				if (
+					outcome?.kind === "merged" &&
+					requestedResolutions.get(file.path) === undefined
+				) {
+					const mergedHash = yield* hashContent(outcome.content);
+					const unchanged = mergedHash === currentHash;
+					policyReadHashes.set(file.path, currentHash);
+
+					if (!unchanged)
+						writesToApply.push({ ...file, content: outcome.content });
+
+					if (!unchanged && outcome.combined)
+						mergedByLine.push(relocatePath(file.path, pendingChanges));
+
+					committedArtifacts[file.artifactId] = {
+						...nextArtifact,
+						hash: unchanged ? managedArtifact.hash : mergedHash,
+					};
+
+					continue;
+				}
+
+				if (fileResolution === "forge") {
+					writesToApply.push(file);
+					continue;
+				}
+
+				if (fileResolution === "user" && rebaseCurrentContent(nextBase)) {
+					recordDeclined(file.path, stored ?? currentContent, file.content);
+					continue;
+				}
+
+				refusals.push({
+					path: file.path,
+					reason:
+						stored === undefined
+							? "managed-base-damaged"
+							: "managed-file-modified",
+					operation: "write",
+					resolvedBy: resolvedByFor(file.path, true),
+				});
+
+				continue;
+			}
+
 			if (
 				nextBase?.mergeKind !== "yaml" &&
 				previousBase?.mergeKind === "opaque"
@@ -2286,10 +2387,12 @@ const makeApply = Effect.gen(function* () {
 					continue;
 				}
 
-				const declinedBase = {
-					hash: nextHash,
-					mergeKind: "opaque",
-				} satisfies ArtifactBase;
+				const declinedBase =
+					nextBase ??
+					({
+						hash: nextHash,
+						mergeKind: "opaque",
+					} satisfies ArtifactBase);
 
 				if (preserveUnchangedRender(declinedBase)) continue;
 
@@ -2317,7 +2420,12 @@ const makeApply = Effect.gen(function* () {
 			const kind =
 				nextBase?.mergeKind === "yaml" ? "yaml" : previousBase?.mergeKind;
 
-			if (nextBase === undefined || kind === undefined || kind === "opaque") {
+			if (
+				nextBase === undefined ||
+				kind === undefined ||
+				kind === "opaque" ||
+				kind === "text"
+			) {
 				if (fileResolution === "forge") {
 					writesToApply.push(file);
 					continue;
@@ -2789,6 +2897,7 @@ const makeApply = Effect.gen(function* () {
 			dropped: dropped.sort((left, right) =>
 				left.path.localeCompare(right.path),
 			),
+			mergedByLine: mergedByLine.sort(),
 			declined: declined.sort((left, right) =>
 				left.path.localeCompare(right.path),
 			),
