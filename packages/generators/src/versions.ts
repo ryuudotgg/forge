@@ -416,7 +416,7 @@ export const versions = {
 	},
 	polarBetterAuth: {
 		name: "@polar-sh/better-auth",
-		version: "^2.2.0",
+		version: "^3.0.0",
 		group: "Framework",
 	},
 	betterAuthPasskey: {
