@@ -2318,6 +2318,11 @@ const makeApply = Effect.gen(function* () {
 				nextBase !== undefined &&
 				canRebaseCurrentContent
 			) {
+				if (fileResolution === "forge") {
+					writesToApply.push(file);
+					continue;
+				}
+
 				if (lineBase.hash === nextHash) {
 					committedArtifacts[file.artifactId] = {
 						...nextArtifact,
@@ -2352,11 +2357,6 @@ const makeApply = Effect.gen(function* () {
 						hash: unchanged ? managedArtifact.hash : mergedHash,
 					};
 
-					continue;
-				}
-
-				if (fileResolution === "forge") {
-					writesToApply.push(file);
 					continue;
 				}
 

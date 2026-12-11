@@ -239,6 +239,25 @@ describe("text merge", () => {
 		},
 	);
 
+	const flavors: ReadonlyArray<Flavor> = ["a", "b"];
+
+	it.each(flavors)(
+		"takes Forge's file under accept-forge for a mergeable edit, rendering %s",
+		async (flavor) => {
+			await withTempDir("text-merge-accept-forge", async (root) => {
+				await created(root);
+				await writeText(join(root, configPath), `${render("a")}${mine}`);
+
+				const result = await apply(root, await planFlavor(root, flavor), {
+					resolutionPolicy: "accept-forge",
+				});
+
+				expect(await readConfig(root)).toBe(render(flavor));
+				expect(result.mergedByLine).toEqual([]);
+			});
+		},
+	);
+
 	it("follows the hash rule once for a file with no stored base, then merges", async () => {
 		await withTempDir("text-merge-legacy", async (root) => {
 			await created(root);
