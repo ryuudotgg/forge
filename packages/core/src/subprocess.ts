@@ -29,11 +29,6 @@ export interface SubprocessInput {
 	readonly outputMode: SubprocessOutputMode;
 }
 
-export interface SubprocessResult {
-	readonly exitCode: number;
-	readonly output: string;
-}
-
 function configureCommand(input: SubprocessInput) {
 	return ChildProcess.make(input.command, input.args, {
 		...(input.cwd === undefined ? {} : { cwd: input.cwd }),

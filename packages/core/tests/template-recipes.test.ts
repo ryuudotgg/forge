@@ -10,13 +10,13 @@ import {
 	inSourceRoot,
 	leftoverMarkers,
 	marker,
-	type RecipeDefinition,
 	renderAsset,
 	sharedAsset,
 	slotAsset,
 	templateSource,
 	variantAsset,
 } from "../src/index";
+import type { RecipeDefinition } from "../src/recipe";
 
 const framework = defineFramework({
 	id: "nextjs",

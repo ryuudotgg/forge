@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { type ConflictResolution, formatJson, mergeJson } from "../src/index";
+import { envResidue, threeWayMergeEnv } from "../src/merge/env";
+import { jsonResidue, threeWayMergeJson } from "../src/merge/json";
 import {
 	appendLines,
-	type ConflictResolution,
-	envResidue,
-	formatJson,
-	jsonResidue,
-	mergeJson,
+	appendMissingLines,
 	parseSections,
 	sectionResidue,
-	threeWayMergeEnv,
-	threeWayMergeJson,
 	threeWayMergeLines,
 	threeWayMergeSections,
-} from "../src/index";
-import { appendMissingLines } from "../src/merge/lines";
+} from "../src/merge/lines";
 import { threeWayMergeText } from "../src/merge/text";
 
 describe("append missing lines", () => {

@@ -1,19 +1,7 @@
-import {
-	Cause,
-	Effect,
-	Exit,
-	Option,
-	Result,
-	Schema,
-	SchemaIssue,
-} from "effect";
+import { Cause, Effect, Exit, Option, Schema, SchemaIssue } from "effect";
 import { describe, expect, it } from "vitest";
-import {
-	decodeJsonString,
-	formatSchemaIssues,
-	LockfileSchema,
-	ManifestSchema,
-} from "../src/index";
+import { LockfileSchema, ManifestSchema } from "../src/index";
+import { decodeJsonString, decodeJsonValue } from "../src/json";
 
 interface ParseFailure {
 	readonly kind: "parse";
@@ -54,9 +42,9 @@ function validationIssues(
 	schema: Schema.Codec<unknown, unknown, never, never>,
 	input: unknown,
 ) {
-	const result = Schema.decodeUnknownResult(schema)(input);
-	if (Result.isSuccess(result)) throw new Error("Expected Validation Failure");
-	return formatSchemaIssues(result.failure, input);
+	return Effect.runSync(
+		Effect.flip(decodeJsonValue(input, schema, (issues) => issues)),
+	);
 }
 
 describe("json", () => {

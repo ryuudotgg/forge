@@ -1,0 +1,28 @@
+{
+	"$schema": "https://turborepo.com/schema.json",
+	"extends": ["//"],
+	"tasks": {
+		"test": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/packages/cli/src/**",
+				"$TURBO_ROOT$/packages/cli/tests/**",
+				"$TURBO_ROOT$/packages/generators/src/**",
+				"$TURBO_ROOT$/packages/generators/tests/**",
+				"$TURBO_ROOT$/tests/scenarios/src/**",
+				"$TURBO_ROOT$/tests/scenarios/scripts/**"
+			]
+		},
+		"test:coverage": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/packages/cli/src/**",
+				"$TURBO_ROOT$/packages/cli/tests/**",
+				"$TURBO_ROOT$/packages/generators/src/**",
+				"$TURBO_ROOT$/packages/generators/tests/**",
+				"$TURBO_ROOT$/tests/scenarios/src/**",
+				"$TURBO_ROOT$/tests/scenarios/scripts/**"
+			]
+		}
+	}
+}

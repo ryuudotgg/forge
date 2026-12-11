@@ -6,12 +6,11 @@ import { describe, expect, it } from "vitest";
 import { unifiedDiff } from "../src/diff";
 import {
 	Apply,
-	type ArtifactBase,
 	CliVersion,
 	CoreLive,
-	type LockfileArtifact,
 	type ResolutionPolicy,
 } from "../src/index";
+import type { ArtifactBase, LockfileArtifact } from "../src/state-format";
 import { hashContent, readLockfile, withTempDir, writeText } from "./harness";
 
 const coreLayer = CoreLive.pipe(

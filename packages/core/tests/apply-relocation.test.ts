@@ -25,11 +25,11 @@ import {
 	formatApplyError,
 	leafTextFile,
 	Planner,
-	type ProjectPlan,
 	State,
 	surfaceJson,
 	surfaceText,
 } from "../src/index";
+import type { ProjectPlan } from "../src/planner";
 import { hashContent, withTempDir, writeJson, writeText } from "./harness";
 
 type RenameConfig = {

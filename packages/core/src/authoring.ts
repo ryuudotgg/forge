@@ -71,8 +71,6 @@ export const packageManagedSurfaceNames = {
 export type PackageManagedSurfaceName =
 	(typeof packageManagedSurfaceNames)[keyof typeof packageManagedSurfaceNames];
 
-export type PackageSurfaceName = PackageSlotName | PackageManagedSurfaceName;
-
 export type ManagedSurfaceName = string;
 
 export interface TemplateRef<Id extends TemplateId = TemplateId> {
@@ -82,10 +80,6 @@ export interface TemplateRef<Id extends TemplateId = TemplateId> {
 
 export interface ProjectTarget {
 	readonly _tag: "ProjectTarget";
-}
-
-export interface SelectedModuleTarget {
-	readonly _tag: "SelectedModuleTarget";
 }
 
 export interface EnsuredModuleTarget {
@@ -121,7 +115,6 @@ export interface TemplateModuleTarget<Id extends TemplateId = TemplateId> {
 }
 
 export type ModuleTarget =
-	| SelectedModuleTarget
 	| EnsuredModuleTarget
 	| ResolvedModuleTarget
 	| TemplateModuleTarget;
@@ -130,10 +123,6 @@ export type TargetRef = ProjectTarget | ModuleTarget;
 
 export function projectTarget(): ProjectTarget {
 	return { _tag: "ProjectTarget" };
-}
-
-export function selectedModuleTarget(): SelectedModuleTarget {
-	return { _tag: "SelectedModuleTarget" };
 }
 
 export function ensuredModuleTarget(moduleKey: string): EnsuredModuleTarget {

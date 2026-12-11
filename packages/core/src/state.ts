@@ -1,10 +1,8 @@
 import { join, sep } from "node:path";
-import { Context, Effect, FileSystem, Layer, Result, Schema } from "effect";
+import { Context, Effect, FileSystem, Layer, Result } from "effect";
 import { CliVersion, compareCliVersions } from "./cli-version";
 import { StateError } from "./errors";
-import { formatJson } from "./format/json";
 import { hashContentHex } from "./hash";
-import { formatSchemaIssues } from "./json";
 import { processRunning } from "./project-lock";
 import {
 	decodeLockfile,
@@ -12,10 +10,8 @@ import {
 	decodeStateBundle,
 	defaultLockfile,
 	defaultManifest,
-	encodeManifest,
 	type Lockfile,
 	type LockfileArtifact,
-	LockfileSchema,
 	type Manifest,
 	ManifestCliVersionSchema,
 	type ManifestSchema,
@@ -267,47 +263,6 @@ const makeState = Effect.gen(function* () {
 		},
 	);
 
-	const writeManifest = Effect.fn("State.writeManifest")(function* (
-		projectRoot: string,
-		manifest: Manifest,
-	) {
-		const path = manifestPath(projectRoot);
-
-		yield* fs
-			.makeDirectory(join(projectRoot, PROJECT_STATE_DIR), {
-				recursive: true,
-			})
-			.pipe(
-				Effect.mapError(
-					(cause) =>
-						new StateError({
-							filePath: path,
-							reason: "manifest-directory-failed",
-							cause,
-						}),
-				),
-			);
-
-		yield* fs
-			.writeFileString(
-				path,
-				formatJson(
-					encodeManifest({ ...manifest, cliVersion: cliVersion.version }),
-					{ compact: false },
-				),
-			)
-			.pipe(
-				Effect.mapError(
-					(cause) =>
-						new StateError({
-							filePath: path,
-							reason: "manifest-write-failed",
-							cause,
-						}),
-				),
-			);
-	});
-
 	const readLockfile = Effect.fn("State.readLockfile")(function* (
 		projectRoot: string,
 	) {
@@ -374,52 +329,6 @@ const makeState = Effect.gen(function* () {
 		);
 	});
 
-	const writeLockfile = Effect.fn("State.writeLockfile")(function* (
-		projectRoot: string,
-		lockfile: Lockfile,
-	) {
-		const path = lockfilePath(projectRoot);
-		const encoded = yield* Schema.encodeEffect(LockfileSchema)(lockfile).pipe(
-			Effect.mapError(
-				(cause) =>
-					new StateError({
-						filePath: path,
-						reason: "lockfile-invalid",
-						issues: formatSchemaIssues(cause, lockfile),
-						cause,
-					}),
-			),
-		);
-
-		yield* fs
-			.makeDirectory(join(projectRoot, PROJECT_STATE_DIR), {
-				recursive: true,
-			})
-			.pipe(
-				Effect.mapError(
-					(cause) =>
-						new StateError({
-							filePath: path,
-							reason: "lockfile-directory-failed",
-							cause,
-						}),
-				),
-			);
-
-		yield* fs
-			.writeFileString(path, formatJson(encoded, { compact: false }))
-			.pipe(
-				Effect.mapError(
-					(cause) =>
-						new StateError({
-							filePath: path,
-							reason: "lockfile-write-failed",
-							cause,
-						}),
-				),
-			);
-	});
-
 	const readBase = Effect.fn("State.readBase")(function* (
 		projectRoot: string,
 		hash: string,
@@ -449,63 +358,6 @@ const makeState = Effect.gen(function* () {
 			});
 
 		return content;
-	});
-
-	const writeBase = Effect.fn("State.writeBase")(function* (
-		projectRoot: string,
-		hash: string,
-		content: string,
-	) {
-		const path = basePath(projectRoot, hash);
-		if (!validBaseHash(hash))
-			return yield* new StateError({
-				filePath: path,
-				reason: "base-hash-invalid",
-			});
-
-		if ((yield* hashBaseContent(content, path)) !== hash)
-			return yield* new StateError({
-				filePath: path,
-				reason: "base-hash-mismatch",
-			});
-
-		yield* fs.makeDirectory(basesPath(projectRoot), { recursive: true }).pipe(
-			Effect.mapError(
-				(cause) =>
-					new StateError({
-						filePath: path,
-						reason: "base-directory-failed",
-						cause,
-					}),
-			),
-		);
-
-		const exists = yield* fs.exists(path).pipe(
-			Effect.mapError(
-				(cause) =>
-					new StateError({
-						filePath: path,
-						reason: "base-read-failed",
-						cause,
-					}),
-			),
-		);
-
-		if (exists) {
-			yield* readBase(projectRoot, hash);
-			return;
-		}
-
-		yield* fs.writeFileString(path, content).pipe(
-			Effect.mapError(
-				(cause) =>
-					new StateError({
-						filePath: path,
-						reason: "base-write-failed",
-						cause,
-					}),
-			),
-		);
 	});
 
 	const garbageCollectBases = Effect.fn("State.garbageCollectBases")(function* (
@@ -656,9 +508,6 @@ const makeState = Effect.gen(function* () {
 		readManifestOrDefault,
 		readStateBundle,
 		refuseOlderCli,
-		writeLockfile,
-		writeManifest,
-		writeBase,
 	};
 });
 
@@ -692,13 +541,4 @@ export class State extends Context.Service<State, StateService>()("State") {
 	static readonly refuseOlderCli = (
 		...args: Parameters<StateService["refuseOlderCli"]>
 	) => State.use((service) => service.refuseOlderCli(...args));
-	static readonly writeBase = (
-		...args: Parameters<StateService["writeBase"]>
-	) => State.use((service) => service.writeBase(...args));
-	static readonly writeLockfile = (
-		...args: Parameters<StateService["writeLockfile"]>
-	) => State.use((service) => service.writeLockfile(...args));
-	static readonly writeManifest = (
-		...args: Parameters<StateService["writeManifest"]>
-	) => State.use((service) => service.writeManifest(...args));
 }

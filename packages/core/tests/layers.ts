@@ -1,10 +1,10 @@
 import { NodeServices } from "@effect/platform-node";
 import { Context, Effect, FileSystem, Layer } from "effect";
+import { Environment } from "../src/environment";
 import {
 	CliVersion,
 	CommandProbe,
 	ConfigStore,
-	Environment,
 	State,
 	Subprocess,
 } from "../src/index";

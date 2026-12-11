@@ -1,9 +1,15 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import {
+	type Compatibility,
+	resolveSlotPath,
+	SlotPathError,
+	validateAddonAgainstSelection,
+} from "../src/authoring";
+import { RegistryError } from "../src/errors";
+import {
 	type AddonDefinition,
 	type AppConfig,
-	type Compatibility,
 	defineAdapter,
 	defineAddon,
 	defineFramework,
@@ -15,11 +21,7 @@ import {
 	isAddonCompatibleWithModule,
 	moduleTarget,
 	type PackageConfig,
-	RegistryError,
-	resolveSlotPath,
-	SlotPathError,
 	slotPath,
-	validateAddonAgainstSelection,
 } from "../src/index";
 
 interface TestConfig {

@@ -289,10 +289,6 @@ export function formatSchemaError(
 	});
 }
 
-export function formatSchemaIssues(error: Schema.SchemaError, input?: unknown) {
-	return schemaIssueLines(formatSchemaError(error, input));
-}
-
 function schemaIssueLines(issues: ReadonlyArray<FormattedSchemaIssue>) {
 	return issues.map((issue) =>
 		issue.path.length > 0

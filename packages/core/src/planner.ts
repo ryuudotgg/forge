@@ -17,7 +17,6 @@ import type {
 	TemplateDefinition,
 } from "./authoring";
 import {
-	addonDeclaresFramework,
 	isAddonCompatibleWithModule,
 	leafTextFile,
 	projectTarget,
@@ -39,11 +38,7 @@ import {
 	type Slots,
 } from "./config";
 import { dependencyFormatFor } from "./environment";
-import {
-	type GeneratorError,
-	PlannerError,
-	type RendererError,
-} from "./errors";
+import { type GeneratorError, PlannerError } from "./errors";
 import { formatJson } from "./format/json";
 import { hashContentHex } from "./hash";
 import { textMergeEligible } from "./merge/text";
@@ -53,14 +48,13 @@ import {
 	type Definition,
 	definitionKey,
 	type EvaluatedDefinition,
-	type EvaluationPhaseContract,
 	evaluateAdapters,
 	evaluateDefinitions,
 	type ManagedModuleRecord,
-	type PlannerReasons,
-	type SelectionPhaseContract,
+	type ModuleTargetingState,
+	type SelectedTargets,
+	type Selection,
 	type TargetedLeafFile,
-	type TargetingPhaseContract,
 } from "./planner-evaluation";
 import {
 	type DirectoryMove,
@@ -212,10 +206,7 @@ function isAppEnsure(
 	);
 }
 
-function ensuredPackageName(
-	entry: EvaluationPhaseContract["evaluated"][number],
-	moduleKey: string,
-) {
+function ensuredPackageName(entry: EvaluatedDefinition, moduleKey: string) {
 	for (const contribution of entry.contributions)
 		if (
 			contribution._tag === "ManagedJsonSurfaceContribution" &&
@@ -230,9 +221,9 @@ function ensuredPackageName(
 }
 
 function retargetMovedApps(
-	entry: EvaluationPhaseContract["evaluated"][number],
+	entry: EvaluatedDefinition,
 	modules: ReadonlyArray<DiscoveredModule>,
-): EvaluationPhaseContract["evaluated"][number] {
+): EvaluatedDefinition {
 	const ensures = entry.contributions.filter(isAppEnsure);
 	const ensuredRoots = new Set(ensures.map((ensure) => ensure.root));
 
@@ -307,7 +298,7 @@ interface UnresolvedTemplateInstances {
 }
 
 function unresolvedTemplateInstances<ConfigValue>(
-	evaluated: EvaluationPhaseContract["evaluated"],
+	evaluated: ReadonlyArray<EvaluatedDefinition>,
 	registry: DefinitionRegistry<ConfigValue>,
 	moduleIdsByKey: ReadonlyMap<string, ModuleId>,
 	discovered: ReadonlyArray<DiscoveredModule>,
@@ -364,9 +355,9 @@ function unresolvedTemplateInstances<ConfigValue>(
 }
 
 function withoutUnresolvedInstances(
-	evaluated: EvaluationPhaseContract["evaluated"],
+	evaluated: ReadonlyArray<EvaluatedDefinition>,
 	unresolved: UnresolvedTemplateInstances,
-): EvaluationPhaseContract["evaluated"] {
+): ReadonlyArray<EvaluatedDefinition> {
 	const targetsUnresolved = (target: TargetRef) =>
 		(target._tag === "EnsuredModuleTarget" &&
 			unresolved.keys.has(target.moduleKey)) ||
@@ -386,10 +377,10 @@ function withoutUnresolvedInstances(
 }
 
 function expandAdoptedTemplateEvaluations<ConfigValue>(
-	evaluated: EvaluationPhaseContract["evaluated"],
+	evaluated: ReadonlyArray<EvaluatedDefinition>,
 	registry: DefinitionRegistry<ConfigValue>,
 	modules: ReadonlyArray<DiscoveredModule>,
-): EvaluationPhaseContract["evaluated"] {
+): ReadonlyArray<EvaluatedDefinition> {
 	if (modules.length === 0) return evaluated;
 
 	const templateIds = new Set(
@@ -498,25 +489,6 @@ export interface ProjectPlan {
 	readonly removedRoots?: ReadonlyArray<string>;
 	readonly writes: ReadonlyArray<PlannedFile>;
 }
-
-interface RenderPlanningPhaseResult {
-	readonly leafFiles: TargetingPhaseContract["result"]["leafFiles"];
-	readonly lockfile: Lockfile;
-	readonly manifest: Manifest;
-	readonly renderedSurfaces: ReadonlyArray<RenderedArtifact>;
-	readonly writes: ReadonlyArray<PlannedFile>;
-}
-
-interface RenderPlanningPhaseContract {
-	// Error union is raise-site-derived, not compiler-bound.
-	readonly error: RenderPlanningPhaseError;
-	readonly plannerReasons: PlannerReasons<
-		"content-hash-failed" | "write-path-collision"
-	>;
-	readonly result: RenderPlanningPhaseResult;
-}
-
-type RenderPlanningPhaseError = GeneratorError | PlannerError | RendererError;
 
 interface TemplateAddition {
 	readonly framework: string;
@@ -791,10 +763,7 @@ const makePlanner = Effect.gen(function* () {
 	const resolveCreateSelection = <ConfigValue>(
 		config: ConfigValue,
 		registry: DefinitionRegistry<ConfigValue>,
-	): Effect.Effect<
-		SelectionPhaseContract<ConfigValue>["selection"],
-		PlannerError
-	> => {
+	): Effect.Effect<Selection<ConfigValue>, PlannerError> => {
 		const templates = registry.templates.filter((entry) => entry.when(config));
 		const templatesByCategory = new Map<
 			string,
@@ -871,10 +840,7 @@ const makePlanner = Effect.gen(function* () {
 		registry: DefinitionRegistry<ConfigValue>,
 		templates: ReadonlyArray<TemplateDefinition<ConfigValue>>,
 		addons: ReadonlyArray<AddonDefinition<ConfigValue>>,
-	): Effect.Effect<
-		SelectionPhaseContract<ConfigValue>["definitions"],
-		PlannerError
-	> =>
+	): Effect.Effect<ReadonlyArray<Definition<ConfigValue>>, PlannerError> =>
 		Effect.gen(function* () {
 			const templateById = new Map(
 				registry.templates.map((template) => [template.id, template]),
@@ -941,7 +907,7 @@ const makePlanner = Effect.gen(function* () {
 
 	const mergeEnsures = Effect.fn("Planner.mergeEnsures")(function* (
 		initialModules: ReadonlyArray<ManagedModuleRecord>,
-		evaluated: EvaluationPhaseContract["evaluated"],
+		evaluated: ReadonlyArray<EvaluatedDefinition>,
 		initialModuleIdsByKey: ReadonlyMap<string, ModuleId>,
 		initialEnsuredIds: ReadonlySet<ModuleId>,
 		onDiskSlots: ReadonlyMap<ModuleId, Slots>,
@@ -1017,13 +983,13 @@ const makePlanner = Effect.gen(function* () {
 			moduleIdsByKey: byKey,
 			modules: [...byRoot.values()],
 			onDiskSlots,
-		} satisfies TargetingPhaseContract["result"]["moduleState"];
+		} satisfies ModuleTargetingState;
 	});
 
 	const collectModules = Effect.fn("Planner.collectModules")(function* (
 		discovered: ReadonlyArray<DiscoveredModule>,
 		existingModules: Manifest["modules"],
-		evaluated: EvaluationPhaseContract["evaluated"],
+		evaluated: ReadonlyArray<EvaluatedDefinition>,
 	) {
 		const activeDefinitionIds = new Set(
 			evaluated.map((entry) => entry.definitionId),
@@ -1066,7 +1032,7 @@ const makePlanner = Effect.gen(function* () {
 
 	const applyAdapterEnsures = Effect.fn("Planner.applyAdapterEnsures")(
 		function* (
-			evaluated: EvaluationPhaseContract["evaluated"],
+			evaluated: ReadonlyArray<EvaluatedDefinition>,
 			modules: ReadonlyArray<ManagedModuleRecord>,
 			moduleIdsByKey: ReadonlyMap<string, ModuleId>,
 			ensuredIds: ReadonlySet<ModuleId>,
@@ -1087,37 +1053,10 @@ const makePlanner = Effect.gen(function* () {
 		evaluation: EvaluatedDefinition,
 		moduleIdsByKey: ReadonlyMap<string, ModuleId>,
 		modules: ReadonlyArray<ManagedModuleRecord>,
-		selectedTargets: TargetingPhaseContract["result"]["selectedTargets"],
 	): Effect.Effect<ReadonlyArray<RenderBucket>, PlannerError> => {
 		switch (target._tag) {
 			case "ProjectTarget":
 				return Effect.succeed([{ kind: "project" }]);
-
-			case "SelectedModuleTarget": {
-				const installTargets =
-					selectedTargets.get(evaluation.definitionId) ?? [];
-
-				const selectedModuleTargets = installTargets.filter(
-					(entry) => entry.kind === "module",
-				);
-
-				if (selectedModuleTargets.length === 0)
-					return Effect.fail(
-						new PlannerError({
-							path: evaluation.definitionId,
-							reason: "selected-target-missing",
-						}),
-					);
-
-				const moduleTargets = selectedModuleTargets.flatMap(
-					(entry): ReadonlyArray<RenderBucket> =>
-						!evaluation.excludedModuleIds?.has(entry.moduleId)
-							? [{ kind: "module", moduleId: entry.moduleId }]
-							: [],
-				);
-
-				return Effect.succeed(moduleTargets);
-			}
 
 			case "EnsuredModuleTarget": {
 				const moduleId = moduleIdsByKey.get(target.moduleKey);
@@ -1166,10 +1105,9 @@ const makePlanner = Effect.gen(function* () {
 
 	const applyModuleCapabilities = Effect.fn("Planner.applyModuleCapabilities")(
 		function* (
-			evaluated: EvaluationPhaseContract["evaluated"],
+			evaluated: ReadonlyArray<EvaluatedDefinition>,
 			modules: ReadonlyArray<ManagedModuleRecord>,
 			moduleIdsByKey: ReadonlyMap<string, ModuleId>,
-			selectedTargets: TargetingPhaseContract["result"]["selectedTargets"],
 		) {
 			const byId = new Map(modules.map((module) => [module.id, module]));
 			for (const entry of evaluated)
@@ -1180,7 +1118,6 @@ const makePlanner = Effect.gen(function* () {
 							entry,
 							moduleIdsByKey,
 							modules,
-							selectedTargets,
 						);
 
 						for (const target of targets) {
@@ -1208,10 +1145,9 @@ const makePlanner = Effect.gen(function* () {
 	const collectManagedSurfaceInputs = Effect.fn(
 		"Planner.collectManagedSurfaceInputs",
 	)(function* (
-		evaluated: EvaluationPhaseContract["evaluated"],
+		evaluated: ReadonlyArray<EvaluatedDefinition>,
 		modules: ReadonlyArray<ManagedModuleRecord>,
 		moduleIdsByKey: ReadonlyMap<string, ModuleId>,
-		selectedTargets: TargetingPhaseContract["result"]["selectedTargets"],
 	) {
 		const collected: SurfaceRenderContribution[] = [];
 		for (const entry of evaluated)
@@ -1230,7 +1166,6 @@ const makePlanner = Effect.gen(function* () {
 					entry,
 					moduleIdsByKey,
 					modules,
-					selectedTargets,
 				);
 
 				for (const bucket of targets)
@@ -1246,10 +1181,9 @@ const makePlanner = Effect.gen(function* () {
 	});
 
 	const collectLeafFiles = Effect.fn("Planner.collectLeafFiles")(function* (
-		evaluated: EvaluationPhaseContract["evaluated"],
+		evaluated: ReadonlyArray<EvaluatedDefinition>,
 		modules: ReadonlyArray<ManagedModuleRecord>,
 		moduleIdsByKey: ReadonlyMap<string, ModuleId>,
-		selectedTargets: TargetingPhaseContract["result"]["selectedTargets"],
 	) {
 		const byId = new Map(modules.map((module) => [module.id, module]));
 		const leafFiles = new Map<
@@ -1274,7 +1208,6 @@ const makePlanner = Effect.gen(function* () {
 					entry,
 					moduleIdsByKey,
 					modules,
-					selectedTargets,
 				);
 
 				for (const target of targets) {
@@ -1392,7 +1325,7 @@ const makePlanner = Effect.gen(function* () {
 
 	const collectDerivedFiles = Effect.fn("Planner.collectDerivedFiles")(
 		function* (
-			evaluated: EvaluationPhaseContract["evaluated"],
+			evaluated: ReadonlyArray<EvaluatedDefinition>,
 			modules: ReadonlyArray<ManagedModuleRecord>,
 			moduleIdsByKey: ReadonlyMap<string, ModuleId>,
 			renderedSurfaces: ReadonlyArray<RenderedArtifact>,
@@ -1498,8 +1431,8 @@ const makePlanner = Effect.gen(function* () {
 
 	const buildLockfile = Effect.fn("Planner.buildLockfile")(function* (
 		managedModules: ReadonlyArray<ManagedModuleRecord>,
-		renderedSurfaces: RenderPlanningPhaseContract["result"]["renderedSurfaces"],
-		leafFiles: RenderPlanningPhaseContract["result"]["leafFiles"],
+		renderedSurfaces: ReadonlyArray<RenderedArtifact>,
+		leafFiles: ReadonlyArray<TargetedLeafFile>,
 	) {
 		const artifacts: Record<string, LockfileArtifact> = {};
 		for (const artifact of renderedSurfaces) {
@@ -1575,8 +1508,8 @@ const makePlanner = Effect.gen(function* () {
 
 	const buildWrites = (
 		modules: ReadonlyArray<ManagedModuleRecord>,
-		renderedSurfaces: RenderPlanningPhaseContract["result"]["renderedSurfaces"],
-		leafFiles: RenderPlanningPhaseContract["result"]["leafFiles"],
+		renderedSurfaces: ReadonlyArray<RenderedArtifact>,
+		leafFiles: ReadonlyArray<TargetedLeafFile>,
 	) =>
 		Effect.gen(function* () {
 			const writes: PlannedFile[] = [];
@@ -1666,7 +1599,7 @@ const makePlanner = Effect.gen(function* () {
 		const existingManifest = yield* state.readManifestOrDefault(projectRoot);
 		const existingLockfile = yield* state.readLockfile(projectRoot);
 
-		const selection: SelectionPhaseContract<ConfigValue>["selection"] =
+		const selection: Selection<ConfigValue> =
 			intent._tag === "Create"
 				? yield* resolveCreateSelection(config, registry)
 				: {
@@ -1739,7 +1672,7 @@ const makePlanner = Effect.gen(function* () {
 				}
 			}
 
-		const definitions: SelectionPhaseContract<ConfigValue>["definitions"] =
+		const definitions: ReadonlyArray<Definition<ConfigValue>> =
 			yield* resolveDependencies(
 				config,
 				registry,
@@ -1747,7 +1680,7 @@ const makePlanner = Effect.gen(function* () {
 				selection.directAddons,
 			);
 
-		const baseEvaluated: EvaluationPhaseContract["evaluated"] =
+		const baseEvaluated: ReadonlyArray<EvaluatedDefinition> =
 			yield* evaluateDefinitions(
 				intent.commandVersions,
 				config,
@@ -1780,7 +1713,7 @@ const makePlanner = Effect.gen(function* () {
 						seed?.additions ?? [],
 					);
 
-		const evaluated: EvaluationPhaseContract["evaluated"] =
+		const evaluated: ReadonlyArray<EvaluatedDefinition> =
 			unresolved.keys.size === 0
 				? adoptedEvaluations
 				: withoutUnresolvedInstances(adoptedEvaluations, unresolved);
@@ -1896,50 +1829,14 @@ const makePlanner = Effect.gen(function* () {
 				});
 		}
 
-		const selectedTargets: TargetingPhaseContract["result"]["selectedTargets"] =
-			new Map(
-				defaultCreateInstalls.map((install) => [
-					install.definitionId,
-					install.targets,
-				]),
-			);
+		const selectedTargets: SelectedTargets = new Map(
+			defaultCreateInstalls.map((install) => [
+				install.definitionId,
+				install.targets,
+			]),
+		);
 
-		const genericEvaluations = evaluated.flatMap((entry) => {
-			const addon = registry.addons.find(
-				(candidate) => candidate.id === entry.definitionId,
-			);
-
-			if (!addon) return [entry];
-
-			const moduleTargets = (selectedTargets.get(addon.id) ?? []).filter(
-				(target) => target.kind === "module",
-			);
-
-			const adapterModuleIds = new Set(
-				moduleTargets.flatMap((target) => {
-					const module = mergedModules.find(
-						(candidate) => candidate.id === target.moduleId,
-					);
-
-					if (module?.config.type !== "app") return [];
-
-					const moduleConfig = module.config;
-					return registry.adapters.some(
-						(adapter) =>
-							adapter.addon === addon.id &&
-							adapter.framework === moduleConfig.framework,
-					) && addonDeclaresFramework(addon, moduleConfig.framework)
-						? [target.moduleId]
-						: [];
-				}),
-			);
-
-			if (adapterModuleIds.size === 0) return [entry];
-
-			return [{ ...entry, excludedModuleIds: adapterModuleIds }];
-		});
-
-		const adapterEvaluations: EvaluationPhaseContract["evaluated"] =
+		const adapterEvaluations: ReadonlyArray<EvaluatedDefinition> =
 			yield* evaluateAdapters(
 				config,
 				evaluated,
@@ -1949,8 +1846,8 @@ const makePlanner = Effect.gen(function* () {
 				commandProbe,
 			);
 
-		const allEvaluated: EvaluationPhaseContract["evaluated"] = [
-			...genericEvaluations,
+		const allEvaluated: ReadonlyArray<EvaluatedDefinition> = [
+			...evaluated,
 			...adapterEvaluations,
 		];
 
@@ -1963,12 +1860,11 @@ const makePlanner = Effect.gen(function* () {
 				onDiskSlots,
 			);
 
-		const modules: TargetingPhaseContract["result"]["modules"] =
+		const modules: ReadonlyArray<ManagedModuleRecord> =
 			yield* applyModuleCapabilities(
 				allEvaluated,
 				adapterMergedModules,
 				allModuleIdsByKey,
-				selectedTargets,
 			);
 
 		const dependencyFormat = dependencyFormatFor(intent.config);
@@ -1976,7 +1872,6 @@ const makePlanner = Effect.gen(function* () {
 			allEvaluated,
 			modules,
 			allModuleIdsByKey,
-			selectedTargets,
 		);
 
 		const readBase = (hash: string) => state.readBase(projectRoot, hash);
@@ -2062,7 +1957,7 @@ const makePlanner = Effect.gen(function* () {
 
 		yield* workspaceWith([]);
 
-		const expandedEvaluated: EvaluationPhaseContract["evaluated"] =
+		const expandedEvaluated: ReadonlyArray<EvaluatedDefinition> =
 			yield* Effect.forEach(allEvaluated, (entry) =>
 				Effect.forEach(entry.contributions, (contribution) =>
 					expandWorkspace(entry.definitionId, contribution),
@@ -2074,12 +1969,11 @@ const makePlanner = Effect.gen(function* () {
 				),
 			);
 
-		const managedInputs: TargetingPhaseContract["result"]["managedSurfaceInputs"] =
+		const managedInputs: ReadonlyArray<SurfaceRenderContribution> =
 			yield* collectManagedSurfaceInputs(
 				expandedEvaluated,
 				modules,
 				allModuleIdsByKey,
-				selectedTargets,
 			);
 
 		const importOrder = registry.addons.find(
@@ -2104,26 +1998,20 @@ const makePlanner = Effect.gen(function* () {
 						),
 					}));
 
-		const renderedSurfaces: RenderPlanningPhaseContract["result"]["renderedSurfaces"] =
-			ordered(
-				yield* renderer.render(
-					managedInputs,
-					modules.map((module) => ({ ...module.config, root: module.root })),
-					dependencyFormat,
-					registry.frameworks,
-				),
-			);
-
-		const collectedLeafFiles = ordered(
-			yield* collectLeafFiles(
-				expandedEvaluated,
-				modules,
-				allModuleIdsByKey,
-				selectedTargets,
+		const renderedSurfaces: ReadonlyArray<RenderedArtifact> = ordered(
+			yield* renderer.render(
+				managedInputs,
+				modules.map((module) => ({ ...module.config, root: module.root })),
+				dependencyFormat,
+				registry.frameworks,
 			),
 		);
 
-		const leafFiles: RenderPlanningPhaseContract["result"]["leafFiles"] = [
+		const collectedLeafFiles = ordered(
+			yield* collectLeafFiles(expandedEvaluated, modules, allModuleIdsByKey),
+		);
+
+		const leafFiles: ReadonlyArray<TargetedLeafFile> = [
 			...collectedLeafFiles,
 			...ordered(
 				yield* collectDerivedFiles(
@@ -2136,15 +2024,17 @@ const makePlanner = Effect.gen(function* () {
 			),
 		];
 
-		const writes: RenderPlanningPhaseContract["result"]["writes"] =
-			yield* buildWrites(modules, renderedSurfaces, leafFiles);
+		const writes: ReadonlyArray<PlannedFile> = yield* buildWrites(
+			modules,
+			renderedSurfaces,
+			leafFiles,
+		);
 
-		const manifest: RenderPlanningPhaseContract["result"]["manifest"] =
-			yield* buildManifest(
-				intent.config,
-				defaultCreateInstalls.filter((install) => install.targets.length > 0),
-				modules,
-			);
+		const manifest: Manifest = yield* buildManifest(
+			intent.config,
+			defaultCreateInstalls.filter((install) => install.targets.length > 0),
+			modules,
+		);
 
 		for (const move of seed?.directoryMoves ?? [])
 			if (manifest.modules[move.moduleId]?.root !== move.to)
@@ -2152,8 +2042,11 @@ const makePlanner = Effect.gen(function* () {
 					new Error(`Directory Move Mismatch: ${move.from}`),
 				);
 
-		const lockfile: RenderPlanningPhaseContract["result"]["lockfile"] =
-			yield* buildLockfile(modules, renderedSurfaces, leafFiles);
+		const lockfile: Lockfile = yield* buildLockfile(
+			modules,
+			renderedSurfaces,
+			leafFiles,
+		);
 
 		const previousPaths = new Set(
 			Object.values(

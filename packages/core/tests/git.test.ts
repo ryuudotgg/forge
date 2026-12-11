@@ -8,10 +8,10 @@ import {
 	GitError,
 	Subprocess,
 	SubprocessError,
-	type SubprocessInput,
 	trackedFiles,
 	workingTreeStatus,
 } from "../src/index";
+import type { SubprocessInput } from "../src/subprocess";
 import { withTempDir, writeText } from "./harness";
 
 const gitLayer = Subprocess.Default.pipe(

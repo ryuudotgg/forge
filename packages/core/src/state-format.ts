@@ -99,8 +99,6 @@ const ArtifactMergeKindSchema = Schema.Union([
 	Schema.Literal("opaque"),
 ]);
 
-export type ArtifactMergeKind = typeof ArtifactMergeKindSchema.Type;
-
 const baseFields = {
 	mergeKind: ArtifactMergeKindSchema,
 	origin: Schema.optional(Schema.Literal("adopted")),

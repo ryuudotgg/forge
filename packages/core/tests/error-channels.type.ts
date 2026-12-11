@@ -51,6 +51,13 @@ type _PlannerErrorsAreComplete = Assert<
 
 type _ApplyErrorsAreComplete = Assert<Equal<ApplyEffectErrors, ApplyErrors>>;
 type _StateErrorsAreComplete = Assert<Equal<StateEffectErrors, StateErrors>>;
+type _StateWritesOnlyThroughApply = Assert<
+	Equal<
+		Extract<keyof State["Service"] | keyof typeof State, `write${string}`>,
+		never
+	>
+>;
+
 type _SubprocessErrorsAreComplete = Assert<
 	Equal<SubprocessEffectErrors, SubprocessError>
 >;

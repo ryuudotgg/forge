@@ -1,21 +1,21 @@
 import { Cause, Effect, Exit, Option, Schema } from "effect";
 import { describe, expect, it } from "vitest";
+import { PlannerErrors } from "../src/errors";
 import {
-	type DependencyFormat,
 	type DiscoveredModule,
 	defineFramework,
+	ensuredModuleTarget,
 	type FrameworkDefinition,
-	PlannerErrors,
 	projectTarget,
 	Renderer,
-	type SurfaceRenderContribution,
-	selectedModuleTarget,
 	surfaceDependencies,
 	surfaceJson,
 	surfaceLines,
 	surfaceScripts,
 	surfaceText,
 } from "../src/index";
+import type { DependencyFormat } from "../src/operations";
+import type { SurfaceRenderContribution } from "../src/renderer";
 
 function appModule(
 	framework: string,
@@ -83,13 +83,13 @@ describe("renderer", () => {
 	])(
 		"uses the conservative text update policy for %j",
 		async ({ baseStarter, overrideStarter, update }) => {
-			const base = surfaceText(selectedModuleTarget(), "layout", "base", {
+			const base = surfaceText(ensuredModuleTarget("web"), "layout", "base", {
 				priority: 0,
 				...(baseStarter ? { update: "starter" } : {}),
 			});
 
 			const override = surfaceText(
-				selectedModuleTarget(),
+				ensuredModuleTarget("web"),
 				"layout",
 				"override",
 				{
@@ -306,7 +306,7 @@ describe("renderer", () => {
 			{
 				bucket: { kind: "module", moduleId: "abcde" },
 				contribution: surfaceText(
-					selectedModuleTarget(),
+					ensuredModuleTarget("web"),
 					"layout",
 					"export default function Layout() {}\n",
 				),
@@ -413,7 +413,7 @@ describe("renderer", () => {
 			{
 				bucket: { kind: "module", moduleId: "abcde" },
 				contribution: surfaceText(
-					selectedModuleTarget(),
+					ensuredModuleTarget("web"),
 					"layout",
 					"override layout\n",
 					{ priority: 1 },
@@ -424,7 +424,7 @@ describe("renderer", () => {
 			{
 				bucket: { kind: "module", moduleId: "abcde" },
 				contribution: surfaceText(
-					selectedModuleTarget(),
+					ensuredModuleTarget("web"),
 					"layout",
 					"base layout\n",
 					{ priority: 0 },
@@ -447,7 +447,7 @@ describe("renderer", () => {
 			[
 				{
 					bucket: { kind: "module", moduleId: "abcde" },
-					contribution: surfaceJson(selectedModuleTarget(), "tsconfig", {
+					contribution: surfaceJson(ensuredModuleTarget("web"), "tsconfig", {
 						compilerOptions: { strict: true },
 					}),
 					definitionId: "nextjs/tsconfig",
@@ -485,14 +485,18 @@ describe("renderer", () => {
 			[
 				{
 					bucket: { kind: "module", moduleId: "abcde" },
-					contribution: surfaceText(selectedModuleTarget(), "layout", "left\n"),
+					contribution: surfaceText(
+						ensuredModuleTarget("web"),
+						"layout",
+						"left\n",
+					),
 					definitionId: "left",
 					order: 0,
 				},
 				{
 					bucket: { kind: "module", moduleId: "abcde" },
 					contribution: surfaceText(
-						selectedModuleTarget(),
+						ensuredModuleTarget("web"),
 						"layout",
 						"right\n",
 					),
@@ -515,13 +519,17 @@ describe("renderer", () => {
 			[
 				{
 					bucket: { kind: "module", moduleId: "abcde" },
-					contribution: surfaceText(selectedModuleTarget(), "layout", "left\n"),
+					contribution: surfaceText(
+						ensuredModuleTarget("web"),
+						"layout",
+						"left\n",
+					),
 					definitionId: "left",
 					order: 0,
 				},
 				{
 					bucket: { kind: "module", moduleId: "abcde" },
-					contribution: surfaceJson(selectedModuleTarget(), "layout", {
+					contribution: surfaceJson(ensuredModuleTarget("web"), "layout", {
 						side: "right",
 					}),
 					definitionId: "right",
@@ -553,7 +561,7 @@ describe("renderer", () => {
 			{
 				bucket: { kind: "module", moduleId: "abcde" },
 				contribution: surfaceText(
-					selectedModuleTarget(),
+					ensuredModuleTarget("web"),
 					"frameworkConfig",
 					"export default {};\n",
 				),
@@ -576,7 +584,7 @@ describe("renderer", () => {
 				{
 					bucket: { kind: "module", moduleId: "abcde" },
 					contribution: surfaceText(
-						selectedModuleTarget(),
+						ensuredModuleTarget("web"),
 						"frameworkConfig",
 						"export default {};\n",
 					),
@@ -609,7 +617,7 @@ describe("renderer", () => {
 				{
 					bucket: { kind: "module", moduleId: "abcde" },
 					contribution: surfaceText(
-						selectedModuleTarget(),
+						ensuredModuleTarget("web"),
 						"frameworkConfig",
 						"export default {};\n",
 					),
@@ -632,7 +640,7 @@ describe("renderer", () => {
 				{
 					bucket: { kind: "module", moduleId: "abcde" },
 					contribution: surfaceText(
-						selectedModuleTarget(),
+						ensuredModuleTarget("web"),
 						"db",
 						"export {};\n",
 					),
@@ -652,7 +660,7 @@ describe("renderer", () => {
 			{
 				bucket: { kind: "module", moduleId: "fghij" },
 				contribution: surfaceText(
-					selectedModuleTarget(),
+					ensuredModuleTarget("web"),
 					"client",
 					'export const client = "db";\n',
 				),
@@ -694,7 +702,7 @@ describe("renderer", () => {
 				{
 					bucket: { kind: "module", moduleId: "zzzzz" },
 					contribution: surfaceText(
-						selectedModuleTarget(),
+						ensuredModuleTarget("web"),
 						"layout",
 						"export {};\n",
 					),

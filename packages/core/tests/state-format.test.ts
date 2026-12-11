@@ -568,27 +568,6 @@ describe("settled state format", () => {
 		});
 	});
 
-	it("refuses to write an artifact whose id names another path", async () => {
-		await withTempDir("state-format-id-path", async (directory) => {
-			const error = await Effect.runPromise(
-				Effect.flip(
-					State.writeLockfile(directory, {
-						artifacts: {
-							"project:file:a": {
-								definitionIds: [],
-								hash: "h",
-								kind: "file",
-								path: "b",
-							},
-						},
-					}).pipe(Effect.provide(coreLayer)),
-				),
-			);
-
-			expect(error).toMatchObject({ reason: "lockfile-invalid" });
-		});
-	});
-
 	it("refuses to apply a plan whose artifact id names another path", async () => {
 		await withTempDir("state-format-apply-id-path", async (directory) => {
 			const error = await Effect.runPromise(

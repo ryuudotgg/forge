@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { threeWayMergeYaml } from "../src/index";
+import { threeWayMergeYaml } from "../src/merge/yaml";
 
 const catalogs =
 	"catalogs:\n  framework:\n    next: 16.4.3\n    react: ^19.2.5\n\n  tooling:\n    vitest: ^5.0.0\n";

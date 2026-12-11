@@ -3,21 +3,23 @@ import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Layer, PlatformError, Schema } from "effect";
 import { describe, expect, it, vi } from "vitest";
+import { ApplyErrors } from "../src/errors";
 import {
 	Apply,
 	ApplyError,
-	ApplyErrors,
 	type ApplyPlan,
 	type ApplyRefusal,
 	CliVersion,
 	formatApplyError,
-	type LockfileArtifact,
 	type ResolutionPolicy,
 	State,
 } from "../src/index";
+import type { LockfileArtifact } from "../src/state-format";
 import {
 	hashContent,
 	readLockfile,
+	seedBase,
+	seedLockfile,
 	withTempDir,
 	writeJson,
 	writeText,
@@ -170,7 +172,7 @@ describe("apply edge coverage", () => {
 				const oldContent = "old\n";
 				await writeText(join(directory, "old.txt"), oldContent);
 				await Effect.runPromise(
-					State.writeLockfile(directory, {
+					seedLockfile(directory, {
 						artifacts: {
 							"project:file:old.txt": {
 								definitionIds: ["fixture"],
@@ -656,7 +658,7 @@ describe("apply edge coverage", () => {
 			const incomingHash = await hashContent(incoming);
 			await writeText(join(directory, path), current);
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						"project:surface:fixture": surfaceArtifact(path, "invalid", "json"),
 					},
@@ -855,7 +857,7 @@ describe("apply edge coverage", () => {
 				const previousArtifact = surfaceArtifact(path, baseHash, mergeKind);
 				await writeText(join(directory, path), current);
 				await Effect.runPromise(
-					State.writeLockfile(directory, {
+					seedLockfile(directory, {
 						artifacts: {
 							"project:surface:fixture": {
 								...previousArtifact,
@@ -975,9 +977,9 @@ describe("apply edge coverage", () => {
 			await writeText(join(directory, envPath), "MANAGED=forge\nUSER=kept\n");
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, jsonHash, jsonBase);
-					yield* State.writeBase(directory, envHash, envBase);
-					yield* State.writeLockfile(directory, {
+					yield* seedBase(directory, jsonHash, jsonBase);
+					yield* seedBase(directory, envHash, envBase);
+					yield* seedLockfile(directory, {
 						artifacts: {
 							"project:surface:empty": surfaceArtifact(
 								emptyPath,
@@ -1027,8 +1029,8 @@ describe("apply edge coverage", () => {
 				await writeText(join(directory, path), current);
 				await Effect.runPromise(
 					Effect.gen(function* () {
-						yield* State.writeBase(directory, hash, base);
-						yield* State.writeLockfile(directory, {
+						yield* seedBase(directory, hash, base);
+						yield* seedLockfile(directory, {
 							artifacts: {
 								"project:surface:fixture": surfaceArtifact(path, hash, "json"),
 							},
@@ -1071,8 +1073,8 @@ describe("apply edge coverage", () => {
 			await writeText(join(directory, path), current);
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, baseHash, base);
-					yield* State.writeLockfile(directory, {
+					yield* seedBase(directory, baseHash, base);
+					yield* seedLockfile(directory, {
 						artifacts: {
 							"project:surface:fixture": surfaceArtifact(
 								path,
@@ -1140,8 +1142,8 @@ describe("apply edge coverage", () => {
 			await writeText(join(directory, "loose.txt"), "user-owned\n");
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, baseHash, base);
-					yield* State.writeLockfile(directory, {
+					yield* seedBase(directory, baseHash, base);
+					yield* seedLockfile(directory, {
 						artifacts: {
 							"project:surface:fixture": surfaceArtifact(
 								path,
@@ -1247,8 +1249,8 @@ describe("apply edge coverage", () => {
 			await writeText(join(directory, path), current);
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, baseHash, base);
-					yield* State.writeLockfile(directory, {
+					yield* seedBase(directory, baseHash, base);
+					yield* seedLockfile(directory, {
 						artifacts: {
 							"project:surface:fixture": surfaceArtifact(
 								path,
@@ -1813,7 +1815,7 @@ describe("apply edge coverage", () => {
 			const content = "old\n";
 			await writeText(path, content);
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						[`project:file:${relativePath}`]: {
 							definitionIds: ["fixture"],
@@ -1855,7 +1857,7 @@ describe("apply edge coverage", () => {
 			const content = "old\n";
 			await writeText(join(directory, path), content);
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						[`project:file:${path}`]: {
 							definitionIds: ["fixture"],
@@ -1891,7 +1893,7 @@ describe("apply edge coverage", () => {
 			const content = "old\n";
 			await writeText(path, content);
 			await Effect.runPromise(
-				State.writeLockfile(directory, {
+				seedLockfile(directory, {
 					artifacts: {
 						[`project:file:${relativePath}`]: {
 							definitionIds: ["fixture"],
@@ -1934,8 +1936,8 @@ describe("apply edge coverage", () => {
 			await writeText(join(directory, path), current);
 			await Effect.runPromise(
 				Effect.gen(function* () {
-					yield* State.writeBase(directory, hash, base);
-					yield* State.writeLockfile(directory, {
+					yield* seedBase(directory, hash, base);
+					yield* seedLockfile(directory, {
 						artifacts: {
 							"project:surface:fixture": surfaceArtifact(path, hash, "json"),
 						},

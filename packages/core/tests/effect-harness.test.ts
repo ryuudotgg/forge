@@ -1,12 +1,8 @@
 import { expect, layer } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
-import {
-	ConfigStore,
-	Environment,
-	PROBE_TIMEOUT_MS,
-	State,
-	Subprocess,
-} from "../src/index";
+import { Environment } from "../src/environment";
+import { ConfigStore, State, Subprocess } from "../src/index";
+import { PROBE_TIMEOUT_MS } from "../src/subprocess";
 import {
 	configStoreLayerTest,
 	environmentLayerTest,

@@ -24,10 +24,10 @@ import {
 	Apply,
 	type ApplyPlan,
 	CliVersion,
-	type LockfileArtifact,
 	State,
 	StateError,
 } from "../src/index";
+import type { LockfileArtifact } from "../src/state-format";
 import { hashContent, readLockfile, withTempDir } from "./harness";
 
 const nodeLayer = NodeServices.layer;
@@ -322,6 +322,7 @@ describe("interrupted commits", () => {
 				await plan(added, ["old.txt"]),
 				addCommand,
 			);
+
 			const error = Exit.isFailure(exit)
 				? Cause.findErrorOption(exit.cause)
 				: Option.none();
@@ -329,6 +330,7 @@ describe("interrupted commits", () => {
 			expect(Option.getOrThrow(error).message).toContain(
 				"files/new.txt changed",
 			);
+
 			expect(await readdir(join(snapshot, ".forge"))).toContain("state.json");
 		});
 	});

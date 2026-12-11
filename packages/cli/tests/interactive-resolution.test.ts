@@ -2,11 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inspect } from "node:util";
-import {
-	ApplyError,
-	type ApplyPlan,
-	type LockfileArtifact,
-} from "@ryuugg/core";
+import { ApplyError, type ApplyPlan } from "@ryuugg/core";
 import { Cause } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -17,6 +13,8 @@ import {
 import { applyLifecyclePlan } from "../src/commands/lifecycle";
 import { failureFromCause } from "../src/runtime";
 import { withTempDir, writeText } from "./lifecycle-fixtures";
+
+type LockfileArtifact = ApplyPlan["lockfile"]["artifacts"][string];
 
 const promptMocks = vi.hoisted(() => ({
 	cancel: vi.fn(),

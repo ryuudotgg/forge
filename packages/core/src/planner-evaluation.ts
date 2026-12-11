@@ -14,55 +14,24 @@ import {
 } from "./authoring";
 import { CommandProbe } from "./command";
 import type { Config, ModuleId, Slots } from "./config";
-import {
-	GeneratorError,
-	type ModuleIdGenerationError,
-	PlannerError,
-} from "./errors";
+import { GeneratorError, PlannerError } from "./errors";
 import type { filePath } from "./operations";
-import type { RenderBucket, SurfaceRenderContribution } from "./renderer";
+import type { RenderBucket } from "./renderer";
 import type { InstallTarget } from "./state-format";
 
 export type Definition<ConfigValue> =
 	| TemplateDefinition<ConfigValue>
 	| AddonDefinition<ConfigValue>;
 
-export type PlannerReasons<Reason extends PlannerError["reason"]> =
-	ReadonlyArray<Reason>;
-
-interface SelectionPhaseResult<ConfigValue> {
+export interface Selection<ConfigValue> {
 	readonly directAddons: ReadonlyArray<AddonDefinition<ConfigValue>>;
 	readonly templates: ReadonlyArray<TemplateDefinition<ConfigValue>>;
 }
 
-export interface SelectionPhaseContract<ConfigValue> {
-	readonly definitions: ReadonlyArray<Definition<ConfigValue>>;
-	readonly error: SelectionPhaseError;
-	readonly plannerReasons: PlannerReasons<
-		| "multiple-templates-selected"
-		| "definition-dependency-missing"
-		| "definition-dependency-inactive"
-	>;
-	readonly selection: SelectionPhaseResult<ConfigValue>;
-}
-
-export type SelectionPhaseError = PlannerError;
-
 export interface EvaluatedDefinition {
 	readonly contributions: ReadonlyArray<Contribution>;
 	readonly definitionId: string;
-	readonly excludedModuleIds?: ReadonlySet<ModuleId>;
 	readonly order: number;
-}
-
-export interface EvaluationPhaseContract {
-	readonly error: EvaluationPhaseError;
-	readonly evaluated: ReadonlyArray<EvaluatedDefinition>;
-	readonly plannerReasons: PlannerReasons<
-		| "definition-cycle-detected"
-		| "adapter-target-must-be-module"
-		| "adapter-framework-missing"
-	>;
 }
 
 export type EvaluationPhaseError = PlannerError | GeneratorError;
@@ -74,14 +43,14 @@ export interface ManagedModuleRecord {
 	readonly root: string;
 }
 
-interface ModuleTargetingState {
+export interface ModuleTargetingState {
 	readonly ensuredIds: ReadonlySet<ModuleId>;
 	readonly moduleIdsByKey: ReadonlyMap<string, ModuleId>;
 	readonly modules: ReadonlyArray<ManagedModuleRecord>;
 	readonly onDiskSlots: ReadonlyMap<ModuleId, Slots>;
 }
 
-type SelectedTargets = ReadonlyMap<string, ReadonlyArray<InstallTarget>>;
+export type SelectedTargets = ReadonlyMap<string, ReadonlyArray<InstallTarget>>;
 
 export interface TargetedLeafFile {
 	readonly bucket: RenderBucket;
@@ -93,39 +62,6 @@ export interface TargetedLeafFile {
 	readonly generated?: boolean;
 	readonly mergeKind?: "yaml";
 }
-
-interface TargetingPhaseResult {
-	readonly leafFiles: ReadonlyArray<TargetedLeafFile>;
-	readonly managedSurfaceInputs: ReadonlyArray<SurfaceRenderContribution>;
-	readonly moduleState: ModuleTargetingState;
-	readonly modules: ReadonlyArray<ManagedModuleRecord>;
-	readonly selectedTargets: SelectedTargets;
-}
-
-export interface TargetingPhaseContract {
-	// Error union is raise-site-derived, not compiler-bound.
-	readonly error: TargetingPhaseError;
-	readonly plannerReasons: PlannerReasons<
-		| "ensured-module-type-conflict"
-		| "ensured-app-module-conflict"
-		| "ensured-package-module-conflict"
-		| "ensured-module-conflict"
-		| "module-key-conflict"
-		| "selected-target-missing"
-		| "ensured-module-missing"
-		| "target-module-missing"
-		| "slot-path-requires-module-target"
-		| "slot-path-module-missing"
-		| "slot-path-target-mismatch"
-		| "slot-path-invalid"
-		| "leaf-file-conflict"
-		| "definition-missing"
-		| "multiple-targets-selected"
-	>;
-	readonly result: TargetingPhaseResult;
-}
-
-export type TargetingPhaseError = PlannerError | ModuleIdGenerationError;
 
 export function definitionKey<ConfigValue>(
 	definition: Definition<ConfigValue>,
@@ -188,7 +124,7 @@ function normalizeContributionResult(
 }
 
 const orderDefinitions = <ConfigValue>(
-	definitions: SelectionPhaseContract<ConfigValue>["definitions"],
+	definitions: ReadonlyArray<Definition<ConfigValue>>,
 ) => {
 	const byId = new Map(
 		definitions.map((definition) => [definition.id, definition]),
@@ -234,7 +170,7 @@ export const evaluateDefinitions = Effect.fn("Planner.evaluateDefinitions")(
 	function* <ConfigValue extends Record<string, unknown>>(
 		commandVersions: Readonly<Record<string, string>>,
 		config: ConfigValue,
-		definitions: SelectionPhaseContract<ConfigValue>["definitions"],
+		definitions: ReadonlyArray<Definition<ConfigValue>>,
 		frameworks: DefinitionRegistry<ConfigValue>["frameworks"],
 		commandProbe: Context.Service.Shape<typeof CommandProbe>,
 	) {
@@ -264,10 +200,10 @@ export const evaluateDefinitions = Effect.fn("Planner.evaluateDefinitions")(
 export const evaluateAdapters = Effect.fn("Planner.evaluateAdapters")(
 	function* <ConfigValue extends Record<string, unknown>>(
 		config: ConfigValue,
-		evaluated: EvaluationPhaseContract["evaluated"],
+		evaluated: ReadonlyArray<EvaluatedDefinition>,
 		registry: DefinitionRegistry<ConfigValue>,
 		modules: ReadonlyArray<ManagedModuleRecord>,
-		selectedTargets: TargetingPhaseContract["result"]["selectedTargets"],
+		selectedTargets: SelectedTargets,
 		commandProbe: Context.Service.Shape<typeof CommandProbe>,
 	) {
 		const modulesById = new Map(modules.map((module) => [module.id, module]));

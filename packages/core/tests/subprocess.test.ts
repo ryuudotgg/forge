@@ -3,12 +3,12 @@ import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Cause, Effect, Exit, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
+import { Subprocess } from "../src/index";
 import {
 	PROBE_MAX_OUTPUT_BYTES,
 	PROBE_TIMEOUT_MS,
-	Subprocess,
 	type SubprocessInput,
-} from "../src/index";
+} from "../src/subprocess";
 import { withTempDir } from "./harness";
 
 const subprocessLayer = Subprocess.Default.pipe(
