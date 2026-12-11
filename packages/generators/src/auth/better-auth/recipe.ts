@@ -15,16 +15,13 @@ import {
 	surfaceDependencies,
 } from "@ryuugg/core";
 import { selfHostedCorsRoute } from "../../client-cors";
-import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
 import { expoFramework, expoScheme } from "../../frameworks/expo";
-import { expressFramework } from "../../frameworks/express";
-import { fastifyFramework } from "../../frameworks/fastify";
-import { honoFramework } from "../../frameworks/hono";
 import { nextjsFramework } from "../../frameworks/nextjs";
 import { reactRouterFramework } from "../../frameworks/react-router";
 import { tanstackStartFramework } from "../../frameworks/tanstack-start";
 import { deriveRecipeAdapters } from "../../registry/recipe-adapters";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { readTemplate } from "../../template";
 import { catalogRef } from "../../versions";
 import {
@@ -62,8 +59,8 @@ const betterAuthMarkers = {
 const { CLIENT_PLUGIN_IMPORTS, CLIENT_PLUGINS, ...betterAuthServerMarkers } =
 	betterAuthMarkers;
 
-function betterAuthModuleDependencies(config: ForgeConfig) {
-	const slug = config.slug ?? "my-app";
+function betterAuthModuleDependencies(config: ResolvedForgeConfig) {
+	const slug = config.slug;
 	return [
 		{
 			name: `@${slug}/auth`,
@@ -101,7 +98,7 @@ export const betterAuthAdapters = deriveRecipeAdapters({
 	frameworks: [nextjsFramework, reactRouterFramework, tanstackStartFramework],
 	readTemplate,
 	requiredSlots: ["auth"],
-	markers: (context: AdapterContext<ForgeConfig>) => {
+	markers: (context: AdapterContext<ResolvedForgeConfig>) => {
 		if (context.config.orm !== "drizzle" && context.config.orm !== "prisma")
 			throw new Error(
 				`Orm Required: better-auth adapter for ${context.framework.id}`,
@@ -158,11 +155,10 @@ export const betterAuthHonoRecipe = defineTemplateRecipe({
 
 export const betterAuthHonoAdapters = deriveRecipeAdapters({
 	recipe: betterAuthHonoRecipe,
-	frameworks: [honoFramework],
 	readTemplate,
 	requiredSlots: ["auth"],
-	markers: ({ config }: AdapterContext<ForgeConfig>) => ({
-		...betterAuthRecipeVars(config, honoFramework),
+	markers: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) => ({
+		...betterAuthRecipeVars(config, framework),
 	}),
 	include: (asset, { config }) =>
 		asset._tag === "SlotAssetDefinition" ||
@@ -205,11 +201,10 @@ export const betterAuthFastifyRecipe = defineTemplateRecipe({
 
 export const betterAuthFastifyAdapters = deriveRecipeAdapters({
 	recipe: betterAuthFastifyRecipe,
-	frameworks: [fastifyFramework],
 	readTemplate,
 	requiredSlots: ["auth"],
-	markers: ({ config }: AdapterContext<ForgeConfig>) =>
-		betterAuthRecipeVars(config, fastifyFramework),
+	markers: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) =>
+		betterAuthRecipeVars(config, framework),
 	include: (asset, { config }) =>
 		asset._tag === "SlotAssetDefinition" ||
 		asset.name === `fastify-index-${config.orm}`,
@@ -251,11 +246,10 @@ export const betterAuthExpressRecipe = defineTemplateRecipe({
 
 export const betterAuthExpressAdapters = deriveRecipeAdapters({
 	recipe: betterAuthExpressRecipe,
-	frameworks: [expressFramework],
 	readTemplate,
 	requiredSlots: ["auth"],
-	markers: ({ config }: AdapterContext<ForgeConfig>) =>
-		betterAuthRecipeVars(config, expressFramework),
+	markers: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) =>
+		betterAuthRecipeVars(config, framework),
 	include: (asset, { config }) =>
 		asset._tag === "SlotAssetDefinition" ||
 		asset.name === `express-index-${config.orm}`,
@@ -293,10 +287,10 @@ export const betterAuthExpoRecipe = defineTemplateRecipe({
 	],
 });
 
-export function expoAuthClientContributions(config: ForgeConfig) {
+export function expoAuthClientContributions(config: ResolvedForgeConfig) {
 	if (config.mobile !== "expo") return [];
 
-	const slug = config.slug ?? "my-app";
+	const slug = config.slug;
 	const plugins = authPluginBindings(config, "expo");
 	const markers = {
 		SCHEME: expoScheme(slug),

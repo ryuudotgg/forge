@@ -1,6 +1,7 @@
 import { createRequire, stripTypeScriptTypes } from "node:module";
 import { Script } from "node:vm";
 import { describe, expect, it } from "vitest";
+import { resolveForgeConfig } from "../src";
 import { renderBetterAuthTemplate } from "../src/auth/better-auth/shared";
 import type { ForgeConfig } from "../src/config";
 import { plannedProject } from "./planner-harness";
@@ -82,7 +83,7 @@ function clientAddressResult(
 	clientIpHeader?: string,
 ): unknown {
 	const source = renderBetterAuthTemplate(
-		config,
+		resolveForgeConfig(config),
 		"packages/auth/src/client-address.ts",
 	)
 		.replace('import { env } from "@acme/auth/env";', "")
@@ -104,7 +105,10 @@ function clientAddressResult(
 const betterAuthRequire = createRequire(import.meta.resolve("better-auth"));
 const zod: unknown = betterAuthRequire("zod");
 function authEnvResult(expression: string): unknown {
-	const source = renderBetterAuthTemplate(config, "packages/auth/env.ts")
+	const source = renderBetterAuthTemplate(
+		resolveForgeConfig(config),
+		"packages/auth/env.ts",
+	)
 		.replace('import { env as dbEnv } from "@acme/db/env";', "")
 		.replace('import { createEnv } from "@t3-oss/env-core";', "")
 		.replace('import { z } from "zod";', "")

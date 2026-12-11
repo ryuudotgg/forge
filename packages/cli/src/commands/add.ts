@@ -20,6 +20,7 @@ import {
 	loadDefinitionRegistry,
 	matchQuery,
 	orms,
+	type ResolvedForgeConfig,
 	webAppNamesIssue,
 	webFrameworks,
 } from "@ryuugg/generators";
@@ -150,14 +151,14 @@ function requiredAddon(loaded: LoadedDefinitionRegistry, id: string) {
 }
 
 function buildProjectInstallRecord(
-	addon: AddonDefinition<ForgeConfig>,
+	addon: AddonDefinition<ResolvedForgeConfig>,
 ): InstallRecord {
 	return { definitionId: addon.id, targets: [{ kind: "project" }] };
 }
 
 function selectInstallRecord(
 	project: Awaited<ReturnType<typeof loadManagedProject>>,
-	addon: AddonDefinition<ForgeConfig>,
+	addon: AddonDefinition<ResolvedForgeConfig>,
 	loaded: LoadedDefinitionRegistry,
 ): InstallRecord {
 	const registry = loaded.registry;
@@ -169,10 +170,10 @@ function selectInstallRecord(
 	if (addon.compatibility === undefined && !hasAdapters)
 		record = buildProjectInstallRecord(addon);
 	else {
+		const config = registry.resolveConfig(project.config satisfies ForgeConfig);
 		const targets = project.modules.filter(
 			(module) =>
-				(addon.target?.(project.config satisfies ForgeConfig, module) ??
-					true) &&
+				(addon.target?.(config, module) ?? true) &&
 				isAddonCompatibleWithModule(
 					addon,
 					module,

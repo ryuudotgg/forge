@@ -11,8 +11,9 @@ import { Effect, Schema } from "effect";
 import type { ForgeConfig } from "../config";
 import { resolveDatabaseProvider } from "../data/providers";
 import { standaloneApiOrigin, standaloneBackendKey } from "../origins";
-import { pmRun, pmRunIn, resolvePackageManager } from "../pm";
-import { webAppInstances } from "../web-apps";
+import { pmRun, pmRunIn } from "../pm";
+import type { ResolvedForgeConfig } from "../resolved-config";
+import { webAppPlacements } from "../web-apps";
 
 const listAnd = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -24,8 +25,8 @@ export interface FirstCommand {
 }
 
 type FirstCommandConfig = Pick<
-	ForgeConfig,
-	"database" | "databaseProvider" | "orm" | "packageManager" | "slug"
+	ResolvedForgeConfig,
+	"database" | "databaseProvider" | "orm" | "pm" | "slug"
 >;
 
 function firstCommandPurpose(kind: FirstCommandKind, config: ForgeConfig) {
@@ -80,7 +81,7 @@ export function firstCommands(
 	config: FirstCommandConfig,
 	options: { readonly dependenciesInstalled?: boolean } = {},
 ): ReadonlyArray<FirstCommand> {
-	const pm = resolvePackageManager(config);
+	const pm = config.pm;
 
 	const database: ReadonlyArray<FirstCommand> = !pushesToDatabase(config)
 		? []
@@ -89,7 +90,7 @@ export function firstCommands(
 					kind: "database",
 					command: pmRunIn(
 						pm,
-						{ name: `@${config.slug ?? "my-app"}/db`, path: "packages/db" },
+						{ name: `@${config.slug}/db`, path: "packages/db" },
 						"push",
 					),
 				},
@@ -107,7 +108,7 @@ export function firstCommands(
 }
 
 export function readmeFile(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	frameworks: ReadonlyArray<FrameworkDefinition>,
 ): DerivedTextFileContribution {
 	return derivedTextFile(
@@ -165,15 +166,15 @@ function readPackages(project: PlannedProject) {
 }
 
 function renderReadme(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	frameworks: ReadonlyArray<FrameworkDefinition>,
 	project: PlannedProject,
 	packages: ReadmePackages,
 ): string {
-	const pm = resolvePackageManager(config);
+	const pm = config.pm;
 
 	const sections = [
-		`# ${config.name ?? config.slug ?? "my-app"}`,
+		`# ${config.name}`,
 		appsSection(config, frameworks, project.modules),
 		packagesSection(project.modules, packages.modules),
 		environmentSection(project.files.get(".env.example")),
@@ -204,7 +205,7 @@ function appsSection(
 	if (apps.length === 0) return undefined;
 
 	const urls = new Map(
-		webAppInstances(config).map((instance) => [
+		webAppPlacements(config).map((instance) => [
 			instance.key,
 			`http://localhost:${instance.port}`,
 		]),
@@ -335,7 +336,7 @@ function environmentSection(envExample: string | undefined) {
 	].join("\n\n");
 }
 
-function firstCommandsSection(config: ForgeConfig) {
+function firstCommandsSection(config: ResolvedForgeConfig) {
 	const lines = firstCommands(config).map(
 		(entry, index) =>
 			`${index + 1}. \`${entry.command}\` ${firstCommandPurpose(entry.kind, config)}`,

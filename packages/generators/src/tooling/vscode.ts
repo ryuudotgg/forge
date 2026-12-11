@@ -1,10 +1,11 @@
 import { defineAddon, leafTextFile, projectTarget } from "@ryuugg/core";
-import { type ForgeConfig, hasAddon } from "../config";
+import { hasAddon } from "../config";
 import { toolingFor } from "../linters/tooling";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { interpolate, readTemplate } from "../template";
 
-const vscode = defineAddon<ForgeConfig, "vscode">({
+const vscode = defineAddon<ResolvedForgeConfig, "vscode">({
 	id: "vscode",
 	name: "VS Code",
 	version: "0.1.0",
@@ -47,15 +48,8 @@ const vscode = defineAddon<ForgeConfig, "vscode">({
 	},
 });
 
-export const vscodeMetadata = {
+export default catalogued(vscode, {
 	description: "Adds .vscode/settings.json and extensions recommendations.",
-	experimental: false,
-	hidden: false,
-	id: "vscode",
 	keywords: ["editor", "tooling", "vscode"],
-	kind: "addon",
-	name: "VS Code",
 	summary: "Configure VS Code workspace.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default vscode;
+});

@@ -5,10 +5,10 @@ import {
 	surfaceJson,
 	surfaceScripts,
 } from "@ryuugg/core";
-import type { ForgeConfig } from "../config";
 import { deps } from "../deps";
 import { pmExec } from "../pm";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { houseIgnores } from "./ignores";
 import type { LinterTooling } from "./tooling";
 
@@ -29,7 +29,7 @@ export const oxcTooling: LinterTooling = {
 	},
 };
 
-const oxc = defineAddon<ForgeConfig, "oxc">({
+const oxc = defineAddon<ResolvedForgeConfig, "oxc">({
 	id: "oxc",
 	name: "Oxc",
 	version: "0.1.0",
@@ -87,16 +87,9 @@ const oxc = defineAddon<ForgeConfig, "oxc">({
 	],
 });
 
-export const oxcMetadata = {
+export default catalogued(oxc, {
 	description:
 		"Adds Oxc formatting and linting configuration to the managed project surfaces.",
-	experimental: false,
-	hidden: false,
-	id: "oxc",
 	keywords: ["oxc", "formatting", "linting"],
-	kind: "addon",
-	name: "Oxc",
 	summary: "Add Oxc formatting and linting.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default oxc;
+});

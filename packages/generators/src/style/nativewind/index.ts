@@ -7,12 +7,12 @@ import {
 	surfaceJson,
 	templateModuleTarget,
 } from "@ryuugg/core";
-import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
-import type { FirstPartyAddonMetadata } from "../../registry/types";
+import { catalogued } from "../../registry/types";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { readTemplate } from "../../template";
 
-const nativewind = defineAddon<ForgeConfig, "nativewind", "expo">({
+const nativewind = defineAddon<ResolvedForgeConfig, "nativewind", "expo">({
 	id: "nativewind",
 	name: "NativeWind",
 	version: "0.1.0",
@@ -59,15 +59,8 @@ const nativewind = defineAddon<ForgeConfig, "nativewind", "expo">({
 	],
 });
 
-export const nativewindMetadata = {
+export default catalogued(nativewind, {
 	description: "Adds NativeWind v5 styling to the Expo mobile app.",
-	experimental: false,
-	hidden: false,
-	id: "nativewind",
 	keywords: ["expo", "nativewind", "react-native", "styles"],
-	kind: "addon",
-	name: "NativeWind",
 	summary: "Add NativeWind styling to the Expo app.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default nativewind;
+});

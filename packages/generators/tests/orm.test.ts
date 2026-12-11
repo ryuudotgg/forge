@@ -9,17 +9,19 @@ import type {
 	ManagedScriptsSurfaceContribution,
 } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
+import type { ResolvedForgeConfig } from "../src";
+import { resolveForgeConfig } from "../src";
 import type { ForgeConfig } from "../src/config";
 import { nextjsFramework } from "../src/frameworks/nextjs";
 import { drizzle, prisma } from "../src/index";
 
 function contributionsFor(
-	addon: AddonDefinition<ForgeConfig>,
+	addon: AddonDefinition<ResolvedForgeConfig>,
 	config: ForgeConfig,
 ): ReadonlyArray<Contribution> {
 	const result = addon.contribute({
 		commandVersions: {},
-		config,
+		config: resolveForgeConfig(config),
 		frameworks: [nextjsFramework],
 	});
 

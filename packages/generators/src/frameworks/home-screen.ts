@@ -1,5 +1,6 @@
 import { ensuredModuleTarget, leafTextFile } from "@ryuugg/core";
 import type { ForgeConfig } from "../config";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { interpolate, readTemplate, replaceAnchor } from "../template";
 import type { WebAppInstance } from "../web-apps";
 
@@ -8,7 +9,7 @@ function homeRpc(config: ForgeConfig, instance: WebAppInstance) {
 }
 
 function renderHome(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	instance: WebAppInstance,
 	shape: { readonly declaration: string; readonly components: string },
 ) {
@@ -26,7 +27,7 @@ function renderHome(
 	];
 
 	const home = interpolate(readTemplate("frameworks/home/home.tsx"), {
-		PROJECT_NAME: config.name ?? config.slug ?? "my-app",
+		PROJECT_NAME: config.name,
 		"__HOME_IMPORTS__\n":
 			rpc === undefined
 				? ""
@@ -38,7 +39,7 @@ function renderHome(
 }
 
 export function nextjsHomePage(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	instance: WebAppInstance,
 ): string {
 	return renderHome(config, instance, {
@@ -48,7 +49,7 @@ export function nextjsHomePage(
 }
 
 export function homeScreenContributions(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	instance: WebAppInstance,
 	sourceRoot: string,
 ) {

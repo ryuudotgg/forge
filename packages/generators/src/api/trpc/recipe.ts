@@ -16,14 +16,12 @@ import { selfHostedCorsRoute } from "../../client-cors";
 import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
 import { expoFramework } from "../../frameworks/expo";
-import { expressFramework } from "../../frameworks/express";
-import { fastifyFramework } from "../../frameworks/fastify";
-import { honoFramework } from "../../frameworks/hono";
 import { nextjsFramework } from "../../frameworks/nextjs";
 import { reactRouterFramework } from "../../frameworks/react-router";
 import { tanstackRouterFramework } from "../../frameworks/tanstack-router";
 import { tanstackStartFramework } from "../../frameworks/tanstack-start";
 import { deriveRecipeAdapters } from "../../registry/recipe-adapters";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { readTemplate, renderHeadersFromRequest } from "../../template";
 import { primaryWebAppName, webAppInstances } from "../../web-apps";
 import {
@@ -93,7 +91,7 @@ export const trpcAdapters = deriveRecipeAdapters({
 	frameworks: [nextjsFramework, reactRouterFramework, tanstackStartFramework],
 	readTemplate,
 	requiredSlots: ["trpc"],
-	markers: (context: AdapterContext<ForgeConfig>) =>
+	markers: (context: AdapterContext<ResolvedForgeConfig>) =>
 		trpcRecipeMarkers(context.config, context.framework, false),
 	content: (asset, content, { config, framework }) =>
 		asset._tag === "SlotAssetDefinition"
@@ -104,7 +102,7 @@ export const trpcAdapters = deriveRecipeAdapters({
 		surfaceDependencies(
 			moduleTarget(module),
 			"packageJson",
-			trpcWebDependencies(config.slug ?? "my-app"),
+			trpcWebDependencies(config.slug),
 		),
 		...expoTrpcClientContributions(config),
 		...secondaryTrpcClients(config),
@@ -128,10 +126,9 @@ export const trpcHonoRecipe = defineTemplateRecipe({
 
 export const trpcHonoAdapters = deriveRecipeAdapters({
 	recipe: trpcHonoRecipe,
-	frameworks: [honoFramework],
 	readTemplate,
 	requiredSlots: ["trpc"],
-	markers: ({ config }: AdapterContext<ForgeConfig>) => {
+	markers: ({ config }: AdapterContext<ResolvedForgeConfig>) => {
 		const values = trpcTemplateVars(config);
 		return {
 			SLUG: values.SLUG,
@@ -142,7 +139,7 @@ export const trpcHonoAdapters = deriveRecipeAdapters({
 	target: (_asset, context) => moduleTarget(context.module),
 	before: ({ config }) => standaloneTrpcClient(config),
 	after: ({ config, module }) => {
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 		return [
 			surfaceDependencies(moduleTarget(module), "packageJson", [
 				{ name: `@${slug}/trpc`, version: "workspace:*", type: "dependencies" },
@@ -171,10 +168,9 @@ export const trpcFastifyRecipe = defineTemplateRecipe({
 
 export const trpcFastifyAdapters = deriveRecipeAdapters({
 	recipe: trpcFastifyRecipe,
-	frameworks: [fastifyFramework],
 	readTemplate,
 	requiredSlots: ["trpc"],
-	markers: ({ config }: AdapterContext<ForgeConfig>) => {
+	markers: ({ config }: AdapterContext<ResolvedForgeConfig>) => {
 		const values = trpcTemplateVars(config);
 		return {
 			SLUG: values.SLUG,
@@ -187,7 +183,7 @@ export const trpcFastifyAdapters = deriveRecipeAdapters({
 	target: (_asset, context) => moduleTarget(context.module),
 	before: ({ config }) => standaloneTrpcClient(config),
 	after: ({ config, module }) => {
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 		return [
 			surfaceDependencies(moduleTarget(module), "packageJson", [
 				{ name: `@${slug}/trpc`, version: "workspace:*", type: "dependencies" },
@@ -215,10 +211,9 @@ export const trpcExpressRecipe = defineTemplateRecipe({
 
 export const trpcExpressAdapters = deriveRecipeAdapters({
 	recipe: trpcExpressRecipe,
-	frameworks: [expressFramework],
 	readTemplate,
 	requiredSlots: ["trpc"],
-	markers: ({ config }: AdapterContext<ForgeConfig>) => {
+	markers: ({ config }: AdapterContext<ResolvedForgeConfig>) => {
 		const values = trpcTemplateVars(config);
 		return {
 			SLUG: values.SLUG,
@@ -231,7 +226,7 @@ export const trpcExpressAdapters = deriveRecipeAdapters({
 	target: (_asset, context) => moduleTarget(context.module),
 	before: ({ config }) => standaloneTrpcClient(config),
 	after: ({ config, module }) => {
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 		return [
 			surfaceDependencies(moduleTarget(module), "packageJson", [
 				{ name: `@${slug}/trpc`, version: "workspace:*", type: "dependencies" },
@@ -257,11 +252,11 @@ export const trpcExpoRecipe = defineTemplateRecipe({
 	],
 });
 
-export function expoTrpcClientContributions(config: ForgeConfig) {
+export function expoTrpcClientContributions(config: ResolvedForgeConfig) {
 	if (config.mobile !== "expo") return [];
 
 	const markers = {
-		SLUG: config.slug ?? "my-app",
+		SLUG: config.slug,
 		AUTH_IMPORT:
 			config.authentication === "better-auth"
 				? 'import { authClient } from "./auth-client";\n'
@@ -296,7 +291,7 @@ export function expoTrpcClientContributions(config: ForgeConfig) {
 	];
 }
 
-function standaloneTrpcClient(config: ForgeConfig) {
+function standaloneTrpcClient(config: ResolvedForgeConfig) {
 	const webFramework = trpcWebFramework(config);
 	if (webFramework === undefined)
 		return [
@@ -330,7 +325,7 @@ function standaloneTrpcClient(config: ForgeConfig) {
 	];
 }
 
-function standaloneTrpcWebDependencies(config: ForgeConfig) {
+function standaloneTrpcWebDependencies(config: ResolvedForgeConfig) {
 	if (trpcWebFramework(config) === undefined)
 		return secondaryTrpcDependencies(config);
 
@@ -338,13 +333,13 @@ function standaloneTrpcWebDependencies(config: ForgeConfig) {
 		surfaceDependencies(
 			ensuredModuleTarget(primaryWebAppName(config)),
 			"packageJson",
-			trpcWebDependencies(config.slug ?? "my-app"),
+			trpcWebDependencies(config.slug),
 		),
 		...secondaryTrpcDependencies(config),
 	];
 }
 
-function secondaryTrpcClients(config: ForgeConfig) {
+function secondaryTrpcClients(config: ResolvedForgeConfig) {
 	return webAppInstances(config)
 		.filter((instance) => instance.client === true)
 		.flatMap((instance) => {
@@ -376,14 +371,14 @@ function secondaryTrpcClients(config: ForgeConfig) {
 		});
 }
 
-function secondaryTrpcDependencies(config: ForgeConfig) {
+function secondaryTrpcDependencies(config: ResolvedForgeConfig) {
 	return webAppInstances(config)
 		.filter((instance) => instance.client === true)
 		.map((instance) =>
 			surfaceDependencies(
 				ensuredModuleTarget(instance.key),
 				"packageJson",
-				trpcWebDependencies(config.slug ?? "my-app"),
+				trpcWebDependencies(config.slug),
 			),
 		);
 }

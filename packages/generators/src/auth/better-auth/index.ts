@@ -16,7 +16,7 @@ import {
 	apiHostError,
 	isApiHostModule,
 } from "../../api-host";
-import { authMethods, type ForgeConfig } from "../../config";
+import { authMethods } from "../../config";
 import { envFileLine } from "../../data/providers";
 import { deps } from "../../deps";
 import {
@@ -25,8 +25,9 @@ import {
 	secondaryClientOrigins,
 	standaloneApiOrigin,
 } from "../../origins";
-import { pmDlx, resolvePackageManager } from "../../pm";
-import type { FirstPartyAddonMetadata } from "../../registry/types";
+import { pmDlx } from "../../pm";
+import { catalogued } from "../../registry/types";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { catalogRef, typesNodeRef } from "../../versions";
 import { webAppInstances } from "../../web-apps";
 import {
@@ -60,7 +61,7 @@ function generateAuthSecret() {
 	);
 }
 
-const betterAuthAddon = defineAddon<ForgeConfig, "better-auth">({
+const betterAuthAddon = defineAddon<ResolvedForgeConfig, "better-auth">({
 	id: "better-auth",
 	name: "Better Auth",
 	version: "0.1.0",
@@ -74,7 +75,7 @@ const betterAuthAddon = defineAddon<ForgeConfig, "better-auth">({
 	target: isApiHostModule,
 	when: (config) => config.authentication === "better-auth",
 	contribute: ({ commandVersions, config, frameworks }) => {
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 
 		if (config.orm === undefined)
 			throw new Refusal({
@@ -90,7 +91,7 @@ const betterAuthAddon = defineAddon<ForgeConfig, "better-auth">({
 		const failure = apiHostError(config, betterAuthConsumer, frameworks);
 		if (failure !== undefined) return Effect.fail(failure);
 
-		const pm = resolvePackageManager(config);
+		const pm = config.pm;
 		const secretCommand = pmDlx(pm, "@better-auth/cli secret");
 		const origin = appOrigin(config);
 		const socialEnvLines = authSocialProviders(config).flatMap(
@@ -301,16 +302,9 @@ const betterAuthAddon = defineAddon<ForgeConfig, "better-auth">({
 	},
 });
 
-export const betterAuthMetadata = {
+export default catalogued(betterAuthAddon, {
 	description:
 		"Adds Better Auth server and client surfaces to a compatible application target.",
-	experimental: false,
-	hidden: false,
-	id: "better-auth",
 	keywords: ["auth", "authentication", "better-auth"],
-	kind: "addon",
-	name: "Better Auth",
 	summary: "Add Better Auth to an app target.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default betterAuthAddon;
+});

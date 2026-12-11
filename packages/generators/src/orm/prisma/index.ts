@@ -15,7 +15,6 @@ import {
 	authPluginFields,
 	authPluginTables,
 } from "../../auth/plugins";
-import type { ForgeConfig } from "../../config";
 import {
 	envFileLine,
 	envRuntimeLines,
@@ -24,8 +23,9 @@ import {
 	resolveDatabaseProvider,
 } from "../../data/providers";
 import { deps } from "../../deps";
-import { installHook, pmRun, pmRunIn, resolvePackageManager } from "../../pm";
-import type { FirstPartyAddonMetadata } from "../../registry/types";
+import { installHook, pmRun, pmRunIn } from "../../pm";
+import { catalogued } from "../../registry/types";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { interpolate, readTemplate } from "../../template";
 import { catalogRef, typesNodeRef } from "../../versions";
 import {
@@ -93,7 +93,7 @@ function prismaAuthFields(
 		.join("");
 }
 
-const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
+const prisma = defineAddon<ResolvedForgeConfig, "prisma", "nextjs">({
 	id: "prisma",
 	name: "Prisma",
 	version: "0.1.0",
@@ -103,9 +103,9 @@ const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
 	targetMode: "single",
 	when: (config) => config.orm === "prisma",
 	contribute: ({ commandVersions, config }) => {
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 
-		const pm = resolvePackageManager(config);
+		const pm = config.pm;
 		const provider = resolveDatabaseProvider(config);
 
 		const usesAuth = config.authentication === "better-auth";
@@ -285,16 +285,9 @@ const prisma = defineAddon<ForgeConfig, "prisma", "nextjs">({
 	},
 });
 
-export const prismaMetadata = {
+export default catalogued(prisma, {
 	description:
 		"Adds Prisma ORM configuration, schema, and database tooling to a compatible app.",
-	experimental: false,
-	hidden: false,
-	id: "prisma",
 	keywords: ["database", "orm", "prisma", "sql"],
-	kind: "addon",
-	name: "Prisma",
 	summary: "Add Prisma ORM support.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default prisma;
+});

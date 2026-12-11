@@ -4,7 +4,6 @@ export {
 	type ApiHostConsumer,
 	apiHostError,
 	apiHostFramework,
-	apiHostFrameworks,
 	resolveApiHost,
 	rpcConsumer,
 	rpcProviderError,
@@ -48,7 +47,6 @@ export type {
 	AuthenticationProvider,
 	AuthMethod,
 	AuthPlugin,
-	Backend,
 	Catalogs,
 	Database,
 	DatabaseProvider,
@@ -71,7 +69,6 @@ export {
 	authenticationProviders,
 	authMethods,
 	authPlugins,
-	backends,
 	catalogs,
 	configWithInstall,
 	configWithoutInstall,
@@ -115,12 +112,6 @@ export {
 	resolveDatabaseProvider,
 } from "./data/providers";
 export { default as expo, expoFramework } from "./frameworks/expo";
-export { default as express, expressFramework } from "./frameworks/express";
-export {
-	default as fastify,
-	fastifyFramework,
-} from "./frameworks/fastify";
-export { default as hono, honoFramework } from "./frameworks/hono";
 export { default as nextjs, nextjsFramework } from "./frameworks/nextjs";
 export {
 	default as reactRouter,
@@ -139,6 +130,7 @@ export { default as oxc } from "./linters/oxc";
 export {
 	secondaryClientOrigins,
 	standaloneBackendDevPort,
+	standaloneBackendInPlay,
 	webDevPort,
 } from "./origins";
 export { default as drizzle } from "./orm/drizzle";
@@ -146,16 +138,12 @@ export { default as prisma } from "./orm/prisma";
 export { pmRunIn } from "./pm";
 export {
 	AddonNotFoundError,
+	backends,
 	builtins,
 	findRemovalBlockers,
 	loadAddonDefinition,
 	loadDefinitionRegistry,
 } from "./registry";
-export {
-	standaloneBackendFrameworks,
-	standaloneBackendIds,
-	standaloneBackendInPlay,
-} from "./registry/backends";
 export type { RemovalBlockers } from "./registry/loader";
 export {
 	mobileAppFrameworkIds,
@@ -167,6 +155,10 @@ export type {
 	LoadedAddonDefinition,
 	LoadedDefinitionRegistry,
 } from "./registry/types";
+export {
+	type ResolvedForgeConfig,
+	resolveForgeConfig,
+} from "./resolved-config";
 export { type RpcDescriptor, rpcDescriptor, rpcDescriptors } from "./rpc";
 export { default as shared } from "./shared";
 export { default as nativewind } from "./style/nativewind";
@@ -183,8 +175,10 @@ export {
 	reservedWebAppNames,
 	type WebAppConfig,
 	type WebAppInstance,
+	type WebAppPlacement,
 	webAppInstances,
 	webAppNamesIssue,
+	webAppPlacements,
 	webAppPortIssue,
 	withWebAppPorts,
 } from "./web-apps";

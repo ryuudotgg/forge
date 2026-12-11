@@ -6,17 +6,14 @@ import {
 	starterGroup,
 	surfaceDependencies,
 } from "@ryuugg/core";
-import {
-	type AuthMethod,
-	authMethods,
-	type ForgeConfig,
-	type WebFramework,
-} from "../../config";
+import type { ForgeConfig } from "../../config";
+import { type AuthMethod, authMethods, type WebFramework } from "../../config";
 import { nextjsFramework } from "../../frameworks/nextjs";
 import { reactRouterFramework } from "../../frameworks/react-router";
 import { tanstackRouterFramework } from "../../frameworks/tanstack-router";
 import { tanstackStartFramework } from "../../frameworks/tanstack-start";
 import { standaloneApiOrigin } from "../../origins";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { interpolate, readTemplate, replaceAnchor } from "../../template";
 import { hasUiPackage } from "../../ui/web";
 import { primaryWebAppName } from "../../web-apps";
@@ -167,7 +164,10 @@ function shellImports(
 		.join("");
 }
 
-function renderShell(config: ForgeConfig, methods: ReadonlyArray<AuthMethod>) {
+function renderShell(
+	config: ResolvedForgeConfig,
+	methods: ReadonlyArray<AuthMethod>,
+) {
 	const lines = methodLines(methods);
 	const signedInActions = methods.flatMap((method) => {
 		const action = signInMethodViews[method].signedInAction;
@@ -175,20 +175,23 @@ function renderShell(config: ForgeConfig, methods: ReadonlyArray<AuthMethod>) {
 	});
 
 	return interpolate(readTemplate("auth/better-auth/web/sign-in/sign-in.tsx"), {
-		SLUG: config.slug ?? "my-app",
+		SLUG: config.slug,
 		"__IMPORTS__\n": `${shellImports(methods, lines)}\n`,
 		__SIGNED_IN__: signedInActions.map((line) => `        ${line}\n`).join(""),
 		__METHODS__: lines.map((line) => `      ${line}\n`).join(""),
 	});
 }
 
-function signInTemplate(config: ForgeConfig, file: string) {
+function signInTemplate(config: ResolvedForgeConfig, file: string) {
 	return interpolate(readTemplate(`auth/better-auth/web/sign-in/${file}`), {
-		SLUG: config.slug ?? "my-app",
+		SLUG: config.slug,
 	});
 }
 
-function emailPasswordTemplate(config: ForgeConfig, twoFactor: boolean) {
+function emailPasswordTemplate(
+	config: ResolvedForgeConfig,
+	twoFactor: boolean,
+) {
 	const template = signInTemplate(config, "email-password.tsx");
 	const source = twoFactor
 		? replaceAnchor(template, "const { error } =", "const { data, error } =")
@@ -210,11 +213,11 @@ function emailPasswordTemplate(config: ForgeConfig, twoFactor: boolean) {
 	});
 }
 
-function webAuthDependency(config: ForgeConfig) {
+function webAuthDependency(config: ResolvedForgeConfig) {
 	if (standaloneApiOrigin(config) === undefined) return [];
 
 	const dependency: Dependency = {
-		name: `@${config.slug ?? "my-app"}/auth`,
+		name: `@${config.slug}/auth`,
 		version: "workspace:*",
 		type: "dependencies",
 	};
@@ -228,7 +231,7 @@ function webAuthDependency(config: ForgeConfig) {
 	];
 }
 
-export function signInScreenContributions(config: ForgeConfig) {
+export function signInScreenContributions(config: ResolvedForgeConfig) {
 	if (config.web === undefined) return [];
 
 	const layout = signInFrameworks[config.web];

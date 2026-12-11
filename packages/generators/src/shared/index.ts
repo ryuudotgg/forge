@@ -6,13 +6,14 @@ import {
 	surfaceDependencies,
 	surfaceJson,
 } from "@ryuugg/core";
-import { type ForgeConfig, hasAddon } from "../config";
+import { hasAddon } from "../config";
 import { deps } from "../deps";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { readTemplate } from "../template";
 import { typesNodeRef } from "../versions";
 
-const shared = defineAddon<ForgeConfig, "shared">({
+const shared = defineAddon<ResolvedForgeConfig, "shared">({
 	id: "shared",
 	name: "Shared Package",
 	version: "0.1.0",
@@ -22,7 +23,7 @@ const shared = defineAddon<ForgeConfig, "shared">({
 	targetMode: "single",
 	when: (config) => hasAddon(config, "shared"),
 	contribute: ({ commandVersions, config }) => {
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 
 		const sharedPackageJson = {
 			name: `@${slug}/shared`,
@@ -85,16 +86,9 @@ const shared = defineAddon<ForgeConfig, "shared">({
 	},
 });
 
-export const sharedMetadata = {
+export default catalogued(shared, {
 	description:
 		"Creates a shared workspace package for utilities used across apps and packages.",
-	experimental: false,
-	hidden: false,
-	id: "shared",
 	keywords: ["shared", "utilities", "workspace"],
-	kind: "addon",
-	name: "Shared Package",
 	summary: "Create a shared utilities package.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default shared;
+});

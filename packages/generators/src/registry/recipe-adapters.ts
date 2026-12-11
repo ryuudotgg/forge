@@ -4,7 +4,7 @@ import type {
 	AddonId,
 	Contribution,
 	EnsuredModuleTarget,
-	FrameworkDefinition,
+	FrameworkId,
 	ReadTemplate,
 	RecipeMarkerValues,
 	RenderedRecipeAsset,
@@ -30,7 +30,7 @@ interface RecipeAdapterOptions<
 	Assets extends ReadonlyArray<TemplateAssetDefinition>,
 > {
 	readonly recipe: TemplateRecipeDefinition<Addon, Markers, Assets>;
-	readonly frameworks: ReadonlyArray<FrameworkDefinition>;
+	readonly frameworks?: ReadonlyArray<{ readonly id: FrameworkId }>;
 	readonly readTemplate: ReadTemplate;
 	readonly requiredSlots?: ReadonlyArray<string>;
 	readonly markers: (
@@ -62,6 +62,27 @@ interface RecipeAdapterOptions<
 	) => ReadonlyArray<Contribution>;
 }
 
+function variantHosts(
+	recipe: TemplateRecipeDefinition,
+): ReadonlyArray<FrameworkId> {
+	const hostSets = recipe.assets.flatMap((asset) =>
+		asset._tag === "SlotAssetDefinition" ? [Object.keys(asset.variants)] : [],
+	);
+
+	const [hosts, ...others] = hostSets;
+	if (hosts === undefined || hosts.length === 0)
+		throw new Error(`Recipe Hosts Missing: ${recipe.addon}`);
+
+	const sameHosts = (other: ReadonlyArray<string>) =>
+		other.length === hosts.length &&
+		other.every((host) => hosts.includes(host));
+
+	if (!others.every(sameHosts))
+		throw new Error(`Recipe Hosts Ambiguous: ${recipe.addon}`);
+
+	return hosts;
+}
+
 export function deriveRecipeAdapters<
 	Config,
 	const Addon extends AddonId,
@@ -70,10 +91,14 @@ export function deriveRecipeAdapters<
 >(
 	options: RecipeAdapterOptions<Config, Addon, Markers, Assets>,
 ): ReadonlyArray<AdapterDefinition<Config, Addon>> {
-	return options.frameworks.map((framework) =>
+	const frameworks =
+		options.frameworks?.map((framework) => framework.id) ??
+		variantHosts(options.recipe);
+
+	return frameworks.map((framework) =>
 		defineAdapter<Config, Addon>({
 			addon: options.recipe.addon,
-			framework: framework.id,
+			framework,
 			requiredSlots: options.requiredSlots,
 			contribute: (context) => {
 				const markers = options.markers(context);
@@ -83,7 +108,7 @@ export function deriveRecipeAdapters<
 						const rendered = renderRecipeAsset(
 							options.recipe,
 							asset,
-							framework,
+							context.framework,
 							{
 								markers,
 								readTemplate: options.readTemplate,

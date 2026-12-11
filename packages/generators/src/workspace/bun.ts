@@ -1,9 +1,9 @@
 import { defineAddon, workspaceJson } from "@ryuugg/core";
-import type { ForgeConfig } from "../config";
-import type { FirstPartyAddonMetadata } from "../registry/types";
+import { catalogued } from "../registry/types";
+import type { ResolvedForgeConfig } from "../resolved-config";
 import { approvedBuilds } from "../versions";
 
-const bun = defineAddon<ForgeConfig, "bun">({
+const bun = defineAddon<ResolvedForgeConfig, "bun">({
 	id: "bun",
 	name: "Bun Workspace",
 	version: "0.1.0",
@@ -19,16 +19,9 @@ const bun = defineAddon<ForgeConfig, "bun">({
 	],
 });
 
-export const bunMetadata = {
+export default catalogued(bun, {
 	description:
 		"Configures Bun workspace behavior and trusts the build scripts managed Forge projects rely on.",
-	experimental: false,
-	hidden: false,
-	id: "bun",
 	keywords: ["bun", "package manager", "workspace"],
-	kind: "addon",
-	name: "Bun Workspace",
 	summary: "Set up Bun workspace support.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default bun;
+});

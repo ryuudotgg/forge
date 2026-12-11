@@ -3,7 +3,7 @@ import { slotPath } from "@ryuugg/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ForgeConfig } from "../src";
-import { builtins, trpc } from "../src";
+import { builtins, resolveForgeConfig, trpc } from "../src";
 import { nextjsFramework } from "../src/frameworks/nextjs";
 import { reactRouterFramework } from "../src/frameworks/react-router";
 import { tanstackStartFramework } from "../src/frameworks/tanstack-start";
@@ -18,7 +18,7 @@ function contributionsFor(config: ForgeConfig): ReadonlyArray<Contribution> {
 
 	const core = trpc.contribute({
 		commandVersions: {},
-		config,
+		config: resolveForgeConfig(config),
 		frameworks: [framework],
 	});
 
@@ -52,7 +52,7 @@ function contributionsFor(config: ForgeConfig): ReadonlyArray<Contribution> {
 		throw new Error(`Missing Adapter: trpc:${framework.id}`);
 
 	const adapted = adapter.contribute({
-		config,
+		config: resolveForgeConfig(config),
 		framework,
 		module,
 		slots,

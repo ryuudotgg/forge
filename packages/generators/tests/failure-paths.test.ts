@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolveForgeConfig } from "../src";
 import betterAuth from "../src/auth/better-auth";
 import typescript from "../src/tooling/typescript";
 import { uiComponentsJson } from "../src/ui/shared";
@@ -13,7 +14,7 @@ describe("registry-era definition failures", () => {
 		expect(() =>
 			betterAuth.contribute({
 				...definitionContext,
-				config: { authentication: "better-auth" },
+				config: resolveForgeConfig({ authentication: "better-auth" }),
 			}),
 		).toThrow("You need to add an ORM before you can use Better Auth.");
 	});
@@ -22,13 +23,13 @@ describe("registry-era definition failures", () => {
 		expect(() =>
 			typescript.contribute({
 				...definitionContext,
-				config: { web: "nextjs" },
+				config: resolveForgeConfig({ web: "nextjs" }),
 			}),
 		).toThrow("Framework Definition Missing: nextjs");
 	});
 
 	it("uses the stable fallback slug in registry-era UI metadata", () => {
-		expect(uiComponentsJson({})).toMatchObject({
+		expect(uiComponentsJson(resolveForgeConfig({}))).toMatchObject({
 			aliases: {
 				components: "@my-app/ui/components",
 				hooks: "@my-app/ui/hooks",

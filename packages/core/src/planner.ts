@@ -1642,13 +1642,16 @@ const makePlanner = Effect.gen(function* () {
 		});
 
 	const plan = Effect.fn("Planner.plan")(function* <
-		ConfigValue extends Record<string, unknown>,
+		Input extends Record<string, unknown>,
+		ConfigValue extends Input,
 	>(
 		projectRoot: string,
-		registry: DefinitionRegistry<ConfigValue>,
-		intent: PlanIntent<ConfigValue>,
+		registry: DefinitionRegistry<ConfigValue, Input>,
+		intent: PlanIntent<Input>,
 		seed?: InstalledPlanningSeed,
 	) {
+		const config = registry.resolveConfig(intent.config);
+
 		const discovered = moveModules(
 			seed === undefined
 				? yield* configStore.discover(projectRoot)
@@ -1661,7 +1664,7 @@ const makePlanner = Effect.gen(function* () {
 
 		const selection: SelectionPhaseContract<ConfigValue>["selection"] =
 			intent._tag === "Create"
-				? yield* resolveCreateSelection(intent.config, registry)
+				? yield* resolveCreateSelection(config, registry)
 				: {
 						directAddons: registry.addons.filter((addon) =>
 							intent.installs.some(
@@ -1670,7 +1673,7 @@ const makePlanner = Effect.gen(function* () {
 						),
 						templates: registry.templates.filter(
 							(template) =>
-								(template.when(intent.config) &&
+								(template.when(config) &&
 									(seed?.additions ?? []).some(
 										(addition) => addition.framework === template.framework,
 									)) ||
@@ -1734,7 +1737,7 @@ const makePlanner = Effect.gen(function* () {
 
 		const definitions: SelectionPhaseContract<ConfigValue>["definitions"] =
 			yield* resolveDependencies(
-				intent.config,
+				config,
 				registry,
 				selection.templates,
 				selection.directAddons,
@@ -1743,7 +1746,7 @@ const makePlanner = Effect.gen(function* () {
 		const baseEvaluated: EvaluationPhaseContract["evaluated"] =
 			yield* evaluateDefinitions(
 				intent.commandVersions,
-				intent.config,
+				config,
 				definitions,
 				registry.frameworks,
 				commandProbe,
@@ -1794,7 +1797,7 @@ const makePlanner = Effect.gen(function* () {
 						definitionId: addon.id,
 						targets: buildTargetCandidates(
 							addon,
-							intent.config,
+							config,
 							mergedModules,
 							registry.frameworks,
 							registry.adapters,
@@ -1809,7 +1812,7 @@ const makePlanner = Effect.gen(function* () {
 
 						const candidates = buildTargetCandidates(
 							addon,
-							intent.config,
+							config,
 							mergedModules,
 							registry.frameworks,
 							registry.adapters,
@@ -1859,7 +1862,7 @@ const makePlanner = Effect.gen(function* () {
 				definitionId: addon.id,
 				targets: buildTargetCandidates(
 					addon,
-					intent.config,
+					config,
 					mergedModules,
 					registry.frameworks,
 					registry.adapters,
@@ -1934,7 +1937,7 @@ const makePlanner = Effect.gen(function* () {
 
 		const adapterEvaluations: EvaluationPhaseContract["evaluated"] =
 			yield* evaluateAdapters(
-				intent.config,
+				config,
 				evaluated,
 				registry,
 				mergedModules,
@@ -2182,11 +2185,12 @@ const makePlanner = Effect.gen(function* () {
 	});
 
 	const planCreate = Effect.fn("Planner.planCreate")(function* <
-		ConfigValue extends Record<string, unknown>,
+		Input extends Record<string, unknown>,
+		ConfigValue extends Input,
 	>(
 		projectRoot: string,
-		config: ConfigValue,
-		registry: DefinitionRegistry<ConfigValue>,
+		config: NoInfer<Input>,
+		registry: DefinitionRegistry<ConfigValue, Input>,
 		commandVersions: Readonly<Record<string, string>>,
 	) {
 		return yield* plan(projectRoot, registry, {
@@ -2197,12 +2201,13 @@ const makePlanner = Effect.gen(function* () {
 	});
 
 	const planInstalled = Effect.fn("Planner.planInstalled")(function* <
-		ConfigValue extends Record<string, unknown>,
+		Input extends Record<string, unknown>,
+		ConfigValue extends Input,
 	>(
 		projectRoot: string,
-		config: ConfigValue,
+		config: NoInfer<Input>,
 		installs: ReadonlyArray<InstallRecord>,
-		registry: DefinitionRegistry<ConfigValue>,
+		registry: DefinitionRegistry<ConfigValue, Input>,
 		commandVersions: Readonly<Record<string, string>>,
 		seed?: InstalledPlanningSeed,
 	) {

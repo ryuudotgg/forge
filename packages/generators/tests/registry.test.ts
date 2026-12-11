@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	addonConfigBindings,
@@ -7,6 +9,7 @@ import {
 	loadAddonDefinition,
 	loadDefinitionRegistry,
 	optionalAddons,
+	resolveForgeConfig,
 } from "../src";
 import { plannedDefinitionIds } from "./planner-harness";
 
@@ -100,6 +103,32 @@ describe("registry loader", () => {
 		expect(withIds).not.toContain("vscode");
 		expect(withIds).not.toContain("github-ci");
 	});
+});
+
+describe("framework cells", () => {
+	it.each([
+		{
+			builder: "defineStandaloneBackend",
+			cells: ["express", "fastify", "hono"],
+		},
+		{
+			builder: "defineViteWebFramework",
+			cells: ["react-router", "tanstack-router", "tanstack-start"],
+		},
+	])(
+		"builds each $builder cell through its shared builder",
+		async ({ builder, cells }) => {
+			for (const cell of cells) {
+				const source = await readFile(
+					join(import.meta.dirname, "../src/frameworks", cell, "index.ts"),
+					"utf8",
+				);
+
+				expect(source, cell).toContain(`${builder}(`);
+				expect(source, cell).not.toMatch(/define(Framework|Template)\(/);
+			}
+		},
+	);
 });
 
 describe("removal blockers", () => {
@@ -236,8 +265,12 @@ describe("addon config bindings", () => {
 	it("activates each bound addon through its own binding", () => {
 		for (const [addonId, binding] of Object.entries(addonConfigBindings)) {
 			const { addon } = loadAddonDefinition(addonId);
-			expect(addon.when({ mobile: "expo", ...binding }), addonId).toBe(true);
-			expect(addon.when({}), addonId).toBe(false);
+			expect(
+				addon.when(resolveForgeConfig({ mobile: "expo", ...binding })),
+				addonId,
+			).toBe(true);
+
+			expect(addon.when(resolveForgeConfig({})), addonId).toBe(false);
 		}
 	});
 
@@ -257,7 +290,7 @@ describe("addon config bindings", () => {
 				optionalAddons.normalize(addon.id) !== undefined ||
 				addon.category === "packageManager" ||
 				dependedOn.has(addon.id) ||
-				addon.when({});
+				addon.when(resolveForgeConfig({}));
 
 			expect(covered, addon.id).toBe(true);
 		}

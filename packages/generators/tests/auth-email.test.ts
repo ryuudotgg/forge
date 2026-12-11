@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolveForgeConfig } from "../src";
 import { renderBetterAuthTemplate } from "../src/auth/better-auth/shared";
 import { authEmailMethods, authUsesEmail } from "../src/auth/methods";
 import {
@@ -367,7 +368,10 @@ describe("email authentication methods", () => {
 		).toBe(false);
 
 		expect(
-			renderBetterAuthTemplate(config, "packages/auth/src/client.ts"),
+			renderBetterAuthTemplate(
+				resolveForgeConfig(config),
+				"packages/auth/src/client.ts",
+			),
 		).toContain("ReturnType<typeof createAuthClient>");
 	});
 });

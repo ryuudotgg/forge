@@ -12,8 +12,9 @@ import {
 	selfHostedOriginsSource,
 	webDevOrigin,
 } from "./origins";
+import type { ResolvedForgeConfig } from "./resolved-config";
 import { interpolate, readTemplate, replaceAnchor } from "./template";
-import { type WebAppInstance, webAppInstances } from "./web-apps";
+import { type WebAppInstance, webAppPlacements } from "./web-apps";
 
 export function selfHostedCorsViteConfig(
 	config: ForgeConfig,
@@ -34,7 +35,7 @@ export function selfHostedCorsViteConfig(
 }
 
 export function selfHostedCorsContributions(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	instance: WebAppInstance,
 ) {
 	if (
@@ -46,7 +47,7 @@ export function selfHostedCorsContributions(
 
 	const serverUrlLines = [
 		...new Set(
-			webAppInstances(config)
+			webAppPlacements(config)
 				.filter((client) => client.client === true)
 				.map((client) => serverUrlVariables[client.framework]),
 		),

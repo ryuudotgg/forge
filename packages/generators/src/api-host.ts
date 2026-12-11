@@ -5,33 +5,15 @@ import {
 	type PackageConfig,
 } from "@ryuugg/core";
 import {
-	backends,
 	type ForgeConfig,
 	mobileFrameworks,
 	type RpcProvider,
 	rpcProviders,
 	webFrameworks,
 } from "./config";
-import { expressFramework } from "./frameworks/express";
-import { fastifyFramework } from "./frameworks/fastify";
-import { honoFramework } from "./frameworks/hono";
-import { nextjsFramework } from "./frameworks/nextjs";
-import { reactRouterFramework } from "./frameworks/react-router";
-import { tanstackRouterFramework } from "./frameworks/tanstack-router";
-import { tanstackStartFramework } from "./frameworks/tanstack-start";
-import { standaloneBackendInPlay } from "./registry/backends";
-import { type RpcHostFramework, rpcDescriptors } from "./rpc";
+import { standaloneBackendInPlay } from "./origins";
+import { rpcDescriptors } from "./rpc";
 import { primaryWebAppName } from "./web-apps";
-
-export const apiHostFrameworks: ReadonlyArray<FrameworkDefinition> = [
-	expressFramework,
-	fastifyFramework,
-	honoFramework,
-	nextjsFramework,
-	reactRouterFramework,
-	tanstackRouterFramework,
-	tanstackStartFramework,
-];
 
 export type ApiHost = "server" | "web";
 
@@ -44,7 +26,7 @@ export interface ApiHostConsumer {
 export function resolveApiHost(
 	config: ForgeConfig,
 	slot: string,
-	frameworks: ReadonlyArray<FrameworkDefinition> = apiHostFrameworks,
+	frameworks: ReadonlyArray<FrameworkDefinition>,
 ): ApiHost | undefined {
 	const backend = frameworks.find((entry) => entry.id === config.backend);
 	if (backend?.slots.includes(slot)) return "server";
@@ -62,7 +44,6 @@ export function apiHostFramework(config: ForgeConfig): string | undefined {
 }
 
 const apiSlots = ["api", "trpc", "orpc", "auth"] as const;
-
 export function isApiHostModule(
 	config: ForgeConfig,
 	module: AppConfig | PackageConfig,
@@ -82,7 +63,7 @@ export function apiHostModule(config: ForgeConfig): string | undefined {
 export function apiHostError(
 	config: ForgeConfig,
 	consumer: ApiHostConsumer,
-	frameworks: ReadonlyArray<FrameworkDefinition> = apiHostFrameworks,
+	frameworks: ReadonlyArray<FrameworkDefinition>,
 ): GeneratorError | undefined {
 	if (resolveApiHost(config, consumer.slot, frameworks) !== undefined)
 		return undefined;
@@ -107,23 +88,10 @@ export function rpcConsumer(id: RpcProvider): ApiHostConsumer {
 	return { id, name: rpcProviders.label(id), slot: id };
 }
 
-function isRpcHost(
-	framework: string | undefined,
-): framework is RpcHostFramework {
-	return (
-		framework === "nextjs" ||
-		framework === "react-router" ||
-		framework === "tanstack-start" ||
-		framework === "hono" ||
-		framework === "express" ||
-		framework === "fastify"
-	);
-}
-
 export function rpcProviderError(
 	config: ForgeConfig,
 	id: RpcProvider,
-	frameworks: ReadonlyArray<FrameworkDefinition> = apiHostFrameworks,
+	frameworks: ReadonlyArray<FrameworkDefinition>,
 ): GeneratorError | undefined {
 	const host = apiHostFramework(config);
 	const support = rpcDescriptors[id].support;
@@ -134,15 +102,6 @@ export function rpcProviderError(
 			reason: "framework-not-supported-yet",
 			frameworkName,
 		});
-
-	if (isRpcHost(host) && !support.hosts[host]) {
-		const frameworkName =
-			host === "hono" || host === "express" || host === "fastify"
-				? backends.label(host)
-				: webFrameworks.label(host);
-
-		return unsupported(frameworkName);
-	}
 
 	const failure = apiHostError(config, rpcConsumer(id), frameworks);
 	if (failure !== undefined) return failure;

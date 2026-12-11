@@ -7,7 +7,11 @@ import {
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ForgeConfig } from "../src";
-import { loadAddonDefinition, loadDefinitionRegistry } from "../src";
+import {
+	loadAddonDefinition,
+	loadDefinitionRegistry,
+	resolveForgeConfig,
+} from "../src";
 import { nextjsFramework } from "../src/frameworks/nextjs";
 import { reactRouterFramework } from "../src/frameworks/react-router";
 import { tanstackStartFramework } from "../src/frameworks/tanstack-start";
@@ -25,7 +29,7 @@ function contributionsFor(config: ForgeConfig): ReadonlyArray<Contribution> {
 
 	const result = addon.contribute({
 		commandVersions: {},
-		config,
+		config: resolveForgeConfig(config),
 		frameworks: [framework],
 	});
 
@@ -58,7 +62,7 @@ function contributionsFor(config: ForgeConfig): ReadonlyArray<Contribution> {
 	};
 
 	const adapted = adapter.contribute({
-		config,
+		config: resolveForgeConfig(config),
 		framework,
 		module,
 		slots,
@@ -180,10 +184,18 @@ describe("ui addon", () => {
 	});
 
 	it("activates for a web framework styled with Tailwind", () => {
-		expect(addon.when({ style: "tailwind", web: "nextjs" })).toBe(true);
-		expect(addon.when({ style: "tailwind", web: "react-router" })).toBe(true);
-		expect(addon.when({ web: "nextjs" })).toBe(false);
-		expect(addon.when({ style: "tailwind" })).toBe(false);
+		expect(
+			addon.when(resolveForgeConfig({ style: "tailwind", web: "nextjs" })),
+		).toBe(true);
+
+		expect(
+			addon.when(
+				resolveForgeConfig({ style: "tailwind", web: "react-router" }),
+			),
+		).toBe(true);
+
+		expect(addon.when(resolveForgeConfig({ web: "nextjs" }))).toBe(false);
+		expect(addon.when(resolveForgeConfig({ style: "tailwind" }))).toBe(false);
 	});
 
 	it("emits the shadcn components.json for the ui package and the web app", () => {

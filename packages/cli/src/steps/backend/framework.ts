@@ -1,5 +1,5 @@
 import { isCancel, log, select } from "@clack/prompts";
-import { backends, resolveApiHost } from "@ryuugg/generators";
+import { backends, builtins, resolveApiHost } from "@ryuugg/generators";
 import { Schema } from "effect";
 import { cancel } from "../../utils/cancel";
 import {
@@ -36,7 +36,11 @@ export default defineStep<typeof backendSchema.Type>({
 		}
 
 		const recommended =
-			resolveApiHost({ ...config, backend: "self" }, "api") === "web"
+			resolveApiHost(
+				{ ...config, backend: "self" },
+				"api",
+				builtins.frameworks,
+			) === "web"
 				? "self"
 				: (backends.availableIds.find((id) => id !== "self") ?? "self");
 

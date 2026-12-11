@@ -231,7 +231,9 @@ describe("outro step", () => {
 
 	const quoted = (dependenciesInstalled: boolean) =>
 		generators
-			.firstCommands(reference, { dependenciesInstalled })
+			.firstCommands(generators.resolveForgeConfig(reference), {
+				dependenciesInstalled,
+			})
 			.map(({ command }) => `"${command}"`);
 
 	it("quotes the README's first commands, install included, when dependencies were not installed", async () => {

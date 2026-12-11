@@ -20,6 +20,7 @@ import {
 	builtins,
 	type ForgeConfig,
 	probeWorkspaceCommandVersions,
+	type ResolvedForgeConfig,
 } from "../src";
 
 function readWorkspaceCommandVersions(
@@ -80,7 +81,7 @@ export async function plannedDefinitionIds(config: ForgeConfig) {
 export async function plannedProject(
 	config: ForgeConfig,
 	versions: Readonly<Record<string, string>> = {},
-	registry: DefinitionRegistry<ForgeConfig> = builtins,
+	registry: DefinitionRegistry<ResolvedForgeConfig, ForgeConfig> = builtins,
 ) {
 	const directory = await mkdtemp(join(tmpdir(), "forge-generators-"));
 	const plannerLayer = makePlannerLayer(versions);

@@ -1,8 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { FrameworkDefinition } from "@ryuugg/core";
 import { type ForgeConfig, hasAddon } from "../config";
-import { webAppInstances } from "../web-apps";
-import { standaloneBackendInPlay } from "./backends";
+import { webAppPlacements } from "../web-apps";
 import { mobileAppFrameworkInPlay } from "./mobiles";
 
 function frameworkFor(
@@ -20,8 +19,10 @@ export function frameworksInPlay(
 ): ReadonlyArray<FrameworkDefinition> {
 	const ids = new Set(
 		[
-			...webAppInstances(config).map((instance) => instance.framework),
-			standaloneBackendInPlay(config),
+			...webAppPlacements(config).map((placement) => placement.framework),
+			frameworks.some((framework) => framework.id === config.backend)
+				? config.backend
+				: undefined,
 			hasAddon(config, "worker") ? "hono" : undefined,
 			mobileAppFrameworkInPlay(config),
 		].filter((id) => id !== undefined),

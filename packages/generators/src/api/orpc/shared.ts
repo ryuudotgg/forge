@@ -1,8 +1,8 @@
-import type { ForgeConfig } from "../../config";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { interpolate, readTemplate } from "../../template";
 
-export function orpcTemplateVars(config: ForgeConfig) {
-	const slug = config.slug ?? "my-app";
+export function orpcTemplateVars(config: ResolvedForgeConfig) {
+	const slug = config.slug;
 	const usesDb = config.orm !== undefined;
 	const usesAuth = config.authentication === "better-auth";
 	return {
@@ -27,7 +27,10 @@ export function orpcTemplateVars(config: ForgeConfig) {
 	};
 }
 
-export function renderOrpcTemplate(config: ForgeConfig, path: string): string {
+export function renderOrpcTemplate(
+	config: ResolvedForgeConfig,
+	path: string,
+): string {
 	return interpolate(
 		readTemplate(`api/orpc/${path}`),
 		orpcTemplateVars(config),

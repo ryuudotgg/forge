@@ -1578,6 +1578,60 @@ describe("planner", () => {
 		});
 	});
 
+	it("evaluates definitions on the resolved config and persists the input", async () => {
+		await withTempDir("planner-resolved-config", async (directory) => {
+			interface ResolvedTestConfig extends TestConfig {
+				readonly slug: string;
+			}
+
+			const resolvedConfigs: ResolvedTestConfig[] = [];
+			const template = defineTemplate<ResolvedTestConfig>({
+				id: "nextjs/base",
+				framework: "nextjs",
+				name: "Base",
+				version: 1,
+				category: "web",
+				when: (config) => config.slug === "my-app",
+				contribute: ({ config }) => [
+					ensureAppModule("web", "apps/web", {
+						framework: "nextjs",
+						template: { id: "nextjs/base", version: 1 },
+						slots: { layout: "app/layout.tsx" },
+					}),
+					surfaceText(ensuredModuleTarget("web"), "layout", config.slug),
+				],
+			});
+
+			const registry: DefinitionRegistry<ResolvedTestConfig, TestConfig> = {
+				...defineRegistry({
+					frameworks: testRegistry().frameworks,
+					templates: [template],
+					addons: [],
+				}),
+				resolveConfig: (input) => {
+					const resolved = { ...input, slug: "my-app" };
+					resolvedConfigs.push(resolved);
+					return resolved;
+				},
+			};
+
+			const input: TestConfig = { web: "nextjs" };
+			const plan = await Effect.runPromise(
+				Effect.flatMap(Planner, (planner) =>
+					planner.planCreate(directory, input, registry, {}),
+				).pipe(Effect.provide(coreLayer)),
+			);
+
+			expect(resolvedConfigs).toHaveLength(1);
+			expect(
+				plan.writes.find((write) => write.path === "apps/web/app/layout.tsx")
+					?.content,
+			).toBe("my-app");
+
+			expect(plan.manifest.config).toEqual({ web: "nextjs" });
+		});
+	});
+
 	it("activates only the dependency alternative the config selects", async () => {
 		await withTempDir("planner-dependency-alternatives", async (directory) => {
 			const plan = await Effect.runPromise(

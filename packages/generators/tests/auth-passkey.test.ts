@@ -1,6 +1,7 @@
 import { stripTypeScriptTypes } from "node:module";
 import { Script } from "node:vm";
 import { describe, expect, it } from "vitest";
+import { resolveForgeConfig } from "../src";
 import { renderBetterAuthTemplate } from "../src/auth/better-auth/shared";
 import { authPasskeyIssue, authUsesPasskey } from "../src/auth/methods";
 import {
@@ -282,10 +283,10 @@ describe("passkey generation", () => {
 		"runs secondary passkey options with RP ID %s",
 		(relyingPartyId) => {
 			const source = renderBetterAuthTemplate(
-				{
+				resolveForgeConfig({
 					...baseConfig,
 					webApps: [{ name: "admin", framework: "nextjs", client: true }],
-				},
+				}),
 				"packages/auth/src/passkey.ts",
 			)
 				.replace(
@@ -508,7 +509,7 @@ describe("passkey generation", () => {
 
 	it("escapes names as source strings", () => {
 		const options = renderBetterAuthTemplate(
-			{ ...baseConfig, name: 'Acme "Keys"\n' },
+			resolveForgeConfig({ ...baseConfig, name: 'Acme "Keys"\n' }),
 			"packages/auth/src/passkey.ts",
 		);
 

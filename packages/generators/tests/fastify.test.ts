@@ -4,9 +4,9 @@ import {
 	backends,
 	builtins,
 	type ForgeConfig,
-	fastifyFramework,
 	resolveApiHost,
 } from "../src";
+import { fastifyFramework } from "../src/frameworks/fastify";
 import { standaloneApiOrigin } from "../src/origins";
 import { plannedProject, serverEnvGroups } from "./planner-harness";
 

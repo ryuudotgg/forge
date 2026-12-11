@@ -1,5 +1,10 @@
-import type { ForgeConfig, WebFramework } from "./config";
-import { type WebAppInstance, webAppInstances } from "./web-apps";
+import {
+	announcedBackends,
+	type ForgeConfig,
+	type WebFramework,
+} from "./config";
+import type { ResolvedForgeConfig } from "./resolved-config";
+import { type WebAppInstance, webAppPlacements } from "./web-apps";
 
 export const standaloneBackendDevPort = 3001;
 export const standaloneBackendKey = "server";
@@ -9,16 +14,20 @@ export function webDevPort(framework?: WebFramework): number {
 	return framework === "react-router" ? 5173 : 3000;
 }
 
-const standaloneBackendOrigins = new Map<string, string>([
-	["express", `http://localhost:${standaloneBackendDevPort}`],
-	["fastify", `http://localhost:${standaloneBackendDevPort}`],
-	["hono", `http://localhost:${standaloneBackendDevPort}`],
-]);
+export function standaloneBackendInPlay(
+	config: ForgeConfig,
+): string | undefined {
+	return config.backend === undefined ||
+		config.backend === "self" ||
+		Object.hasOwn(announcedBackends, config.backend)
+		? undefined
+		: config.backend;
+}
 
 export function standaloneApiOrigin(config: ForgeConfig): string | undefined {
-	return config.backend === undefined
+	return standaloneBackendInPlay(config) === undefined
 		? undefined
-		: standaloneBackendOrigins.get(config.backend);
+		: `http://localhost:${standaloneBackendDevPort}`;
 }
 
 export function webDevOrigin(config: ForgeConfig): string {
@@ -26,11 +35,11 @@ export function webDevOrigin(config: ForgeConfig): string {
 }
 
 export function hasSecondaryClients(config: ForgeConfig): boolean {
-	return webAppInstances(config).some((instance) => instance.client === true);
+	return webAppPlacements(config).some((instance) => instance.client === true);
 }
 
 export function secondaryClientOrigins(config: ForgeConfig): string[] {
-	return webAppInstances(config)
+	return webAppPlacements(config)
 		.filter((instance) => instance.client === true)
 		.map((instance) => `http://localhost:${instance.port}`);
 }
@@ -104,11 +113,11 @@ export function authEnvOrigins(config: ForgeConfig): string {
 }
 
 export function withServerEnvOrigins(
-	config: ForgeConfig,
+	config: ResolvedForgeConfig,
 	content: string,
 ): string {
 	if (webOriginsOwner(config)?.kind === "auth-env")
-		return `${content}\nexport { webOrigins } from "@${config.slug ?? "my-app"}/auth/env";\n`;
+		return `${content}\nexport { webOrigins } from "@${config.slug}/auth/env";\n`;
 
 	const secondary = hasSecondaryClients(config);
 	const sources: OriginSource[] = secondary
@@ -128,9 +137,9 @@ export function withServerEnvOrigins(
 	return `${schema}\n${webOriginsDeclaration("export const", sources)}`;
 }
 
-export function selfHostedOriginsSource(config: ForgeConfig): string {
+export function selfHostedOriginsSource(config: ResolvedForgeConfig): string {
 	return webOriginsOwner(config)?.kind === "auth-env"
-		? `import { webOrigins } from "@${config.slug ?? "my-app"}/auth/env";`
+		? `import { webOrigins } from "@${config.slug}/auth/env";`
 		: webOriginsDeclaration("const", [
 				["WEB_URLS", "process.env.WEB_URLS"],
 			]).trimEnd();

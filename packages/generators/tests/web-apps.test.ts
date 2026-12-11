@@ -11,6 +11,7 @@ import {
 	primaryWebAppName,
 	removeWebAppConfig,
 	reservedWebAppNames,
+	resolveForgeConfig,
 	webAppInstances,
 	webAppNamesIssue,
 	webAppPortIssue,
@@ -82,7 +83,7 @@ describe("webAppInstances", () => {
 
 		expect(primaryWebAppName(config)).toBe("vault");
 		expect(primaryWebAppName({})).toBe("web");
-		expect(webAppInstances(config)).toEqual([
+		expect(webAppInstances(resolveForgeConfig(config))).toEqual([
 			{
 				key: "vault",
 				root: "apps/vault",
@@ -140,22 +141,28 @@ describe("webAppInstances", () => {
 
 		expect(added.webApps?.at(-1)?.port).toBe(emailPreviewPort + 1);
 		expect(
-			webAppInstances(added).map((instance) => instance.port),
+			webAppInstances(resolveForgeConfig(added)).map(
+				(instance) => instance.port,
+			),
 		).not.toContain(emailPreviewPort);
 	});
 
 	it("has no instances without a primary web framework", () => {
-		expect(webAppInstances({})).toEqual([]);
+		expect(webAppInstances(resolveForgeConfig({}))).toEqual([]);
 		expect(
-			webAppInstances({
-				webApps: [{ name: "admin", framework: "nextjs" }],
-			}),
+			webAppInstances(
+				resolveForgeConfig({
+					webApps: [{ name: "admin", framework: "nextjs" }],
+				}),
+			),
 		).toEqual([]);
 	});
 
 	it("keeps the primary unmarked without secondary apps", () => {
 		for (const webApps of [undefined, []]) {
-			const instances = webAppInstances({ web: "nextjs", webApps });
+			const instances = webAppInstances(
+				resolveForgeConfig({ web: "nextjs", webApps }),
+			);
 
 			expect(instances).toEqual([
 				{
@@ -174,15 +181,17 @@ describe("webAppInstances", () => {
 
 	it("allocates ordered instances without using the backend port", () => {
 		for (const backend of [undefined, "hono"] as const) {
-			const instances = webAppInstances({
-				slug: "acme",
-				web: "tanstack-router",
-				backend,
-				webApps: [
-					{ name: "admin", framework: "tanstack-router" },
-					{ name: "docs", framework: "tanstack-router" },
-				],
-			});
+			const instances = webAppInstances(
+				resolveForgeConfig({
+					slug: "acme",
+					web: "tanstack-router",
+					backend,
+					webApps: [
+						{ name: "admin", framework: "tanstack-router" },
+						{ name: "docs", framework: "tanstack-router" },
+					],
+				}),
+			);
 
 			expect(instances).toEqual([
 				{
@@ -216,10 +225,12 @@ describe("webAppInstances", () => {
 
 	it("allocates React Router ports above 5173", () => {
 		expect(
-			webAppInstances({
-				web: "react-router",
-				webApps: [{ name: "admin", framework: "react-router" }],
-			}).map((instance) => instance.port),
+			webAppInstances(
+				resolveForgeConfig({
+					web: "react-router",
+					webApps: [{ name: "admin", framework: "react-router" }],
+				}),
+			).map((instance) => instance.port),
 		).toEqual([5173, 5174]);
 	});
 
@@ -230,27 +241,31 @@ describe("webAppInstances", () => {
 		"resolves a legacy list without ports on $web as before",
 		({ web, ports }) => {
 			expect(
-				webAppInstances({
-					web,
-					webApps: [
-						{ name: "admin", framework: "nextjs" },
-						{ name: "docs", framework: "tanstack-router" },
-						{ name: "site", framework: "react-router" },
-					],
-				}).map((instance) => instance.port),
+				webAppInstances(
+					resolveForgeConfig({
+						web,
+						webApps: [
+							{ name: "admin", framework: "nextjs" },
+							{ name: "docs", framework: "tanstack-router" },
+							{ name: "site", framework: "react-router" },
+						],
+					}),
+				).map((instance) => instance.port),
 			).toEqual(ports);
 		},
 	);
 
 	it("keeps the positional cursor moving past an app with its own port", () => {
 		expect(
-			webAppInstances({
-				web: "nextjs",
-				webApps: [
-					{ name: "admin", framework: "nextjs", port: 4100 },
-					{ name: "docs", framework: "nextjs" },
-				],
-			}).map((instance) => instance.port),
+			webAppInstances(
+				resolveForgeConfig({
+					web: "nextjs",
+					webApps: [
+						{ name: "admin", framework: "nextjs", port: 4100 },
+						{ name: "docs", framework: "nextjs" },
+					],
+				}),
+			).map((instance) => instance.port),
 		).toEqual([3000, 4100, 3003]);
 	});
 
@@ -308,9 +323,11 @@ describe("web app ports", () => {
 			{ name: "site", framework: "react-router", port: 3004 },
 		]);
 
-		expect(webAppInstances(next).map((instance) => instance.port)).toEqual([
-			3000, 3002, 3004,
-		]);
+		expect(
+			webAppInstances(resolveForgeConfig(next)).map(
+				(instance) => instance.port,
+			),
+		).toEqual([3000, 3002, 3004]);
 	});
 
 	it.each([

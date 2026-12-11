@@ -4,6 +4,7 @@ import {
 	emptyVariables,
 	type ForgeConfig,
 	firstCommands,
+	resolveForgeConfig,
 	standaloneBackendDevPort,
 	webAppInstances,
 } from "../src";
@@ -111,7 +112,7 @@ describe.each([
 		expect(appRoots.length).toBeGreaterThan(0);
 		for (const root of appRoots) expect(apps).toContain(`\`${root}\``);
 
-		for (const instance of webAppInstances(config))
+		for (const instance of webAppInstances(resolveForgeConfig(config)))
 			expect(apps).toContain(
 				`\`${instance.root}\` runs ${frameworkNames[instance.framework]} at http://localhost:${instance.port}.`,
 			);
@@ -171,7 +172,7 @@ describe.each([
 		const commands = numberedCommands(readmeOf(plan));
 
 		expect(commands).toEqual(
-			firstCommands(config).map((entry) => entry.command),
+			firstCommands(resolveForgeConfig(config)).map((entry) => entry.command),
 		);
 
 		expect(commands).toEqual(
@@ -227,7 +228,13 @@ describe("README commands", () => {
 
 	it("speaks the chosen package manager", () => {
 		expect(
-			firstCommands({ orm: "prisma", packageManager: "npm", slug: "shop" }),
+			firstCommands(
+				resolveForgeConfig({
+					orm: "prisma",
+					packageManager: "npm",
+					slug: "shop",
+				}),
+			),
 		).toEqual([
 			{ kind: "install", command: "npm install" },
 			{ kind: "database", command: "npm run push --prefix packages/db" },
@@ -260,27 +267,33 @@ describe("README commands", () => {
 
 	it("leaves the push out where it would only reach Prisma's scratch file on Turso", () => {
 		expect(
-			firstCommands({
-				database: "sqlite",
-				databaseProvider: "turso",
-				orm: "prisma",
-				slug: "edge",
-			}).map((entry) => entry.kind),
+			firstCommands(
+				resolveForgeConfig({
+					database: "sqlite",
+					databaseProvider: "turso",
+					orm: "prisma",
+					slug: "edge",
+				}),
+			).map((entry) => entry.kind),
 		).toEqual(["install", "dev"]);
 
 		expect(
-			firstCommands({
-				database: "sqlite",
-				databaseProvider: "turso",
-				orm: "drizzle",
-				slug: "edge",
-			}).map((entry) => entry.kind),
+			firstCommands(
+				resolveForgeConfig({
+					database: "sqlite",
+					databaseProvider: "turso",
+					orm: "drizzle",
+					slug: "edge",
+				}),
+			).map((entry) => entry.kind),
 		).toEqual(["install", "database", "dev"]);
 	});
 
 	it("drops the install once dependencies are installed", () => {
 		expect(
-			firstCommands({ slug: "tiny" }, { dependenciesInstalled: true }),
+			firstCommands(resolveForgeConfig({ slug: "tiny" }), {
+				dependenciesInstalled: true,
+			}),
 		).toEqual([{ kind: "dev", command: "pnpm dev" }]);
 	});
 });
@@ -289,7 +302,7 @@ describe("README rendering", () => {
 	it("fails with a generator error when a planned package.json is not JSON", async () => {
 		const error = await Effect.runPromise(
 			Effect.flip(
-				readmeFile(minimal, []).render({
+				readmeFile(resolveForgeConfig(minimal), []).render({
 					files: new Map([["package.json", "{"]]),
 					modules: [],
 				}),

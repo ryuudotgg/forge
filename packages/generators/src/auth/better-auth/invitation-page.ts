@@ -1,5 +1,6 @@
 import { ensuredModuleTarget, leafTextFile } from "@ryuugg/core";
 import type { ForgeConfig, WebFramework } from "../../config";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { interpolate, readTemplate } from "../../template";
 import { primaryWebAppName } from "../../web-apps";
 import { acceptInvitationSegment } from "../invitations";
@@ -34,11 +35,11 @@ function invitationPageFramework(
 		: undefined;
 }
 
-export function invitationPageContributions(config: ForgeConfig) {
+export function invitationPageContributions(config: ResolvedForgeConfig) {
 	const framework = invitationPageFramework(config);
 	if (framework === undefined) return [];
 
-	const slug = config.slug ?? "my-app";
+	const slug = config.slug;
 	const layout = invitationPageLayouts[framework];
 	const head = interpolate(
 		readTemplate(`auth/better-auth/web/heads/${layout.head}.tsx`),

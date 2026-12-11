@@ -14,7 +14,7 @@ import {
 } from "@ryuugg/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import type { ForgeConfig } from "../src";
+import type { ForgeConfig, ResolvedForgeConfig } from "../src";
 import {
 	betterAuth,
 	biome,
@@ -24,6 +24,7 @@ import {
 	loadAddonDefinition,
 	nativewind,
 	oxc,
+	resolveForgeConfig,
 	shared,
 	tailwind,
 	trpc,
@@ -47,14 +48,19 @@ const vscode = loadAddonDefinition("vscode").addon;
 const placeholderPattern = /__[A-Z_]+__/;
 
 function contributionsOf(
-	addon: AddonDefinition<ForgeConfig>,
+	addon: AddonDefinition<ResolvedForgeConfig>,
 	config: ForgeConfig,
 	frameworks: ReadonlyArray<FrameworkDefinition> = [
 		nextjsFramework,
 		expoFramework,
 	],
 ): ReadonlyArray<Contribution> {
-	const result = addon.contribute({ commandVersions: {}, config, frameworks });
+	const result = addon.contribute({
+		commandVersions: {},
+		config: resolveForgeConfig(config),
+		frameworks,
+	});
+
 	if (Effect.isEffect(result) || result instanceof Promise)
 		throw new Error(`Unexpected Contribution Shape: ${addon.id}`);
 
@@ -86,7 +92,7 @@ function adapterContributionsOf(
 	};
 
 	const result = adapter.contribute({
-		config,
+		config: resolveForgeConfig(config),
 		framework,
 		module,
 		slots,
@@ -943,13 +949,13 @@ describe("vitest addon", () => {
 			platforms: [],
 		};
 
-		expect(vitest.when(config)).toBe(false);
+		expect(vitest.when(resolveForgeConfig(config))).toBe(false);
 		expect(() => contributionsOf(vitest, config)).not.toThrow();
 		expect(contributionsOf(vitest, config)).toEqual([]);
 	});
 
 	it("does not activate or resolve when it is not selected", async () => {
-		expect(vitest.when({})).toBe(false);
+		expect(vitest.when(resolveForgeConfig({}))).toBe(false);
 
 		const resolved = await plannedDefinitionIds({
 			name: "Acme",
@@ -1336,10 +1342,20 @@ describe("nativewind addon", () => {
 	});
 
 	it("requires both Expo and NativeWind", () => {
-		expect(nativewind.when({ nativeStyleFramework: "nativewind" })).toBe(false);
-		expect(nativewind.when({ mobile: "expo" })).toBe(false);
 		expect(
-			nativewind.when({ mobile: "expo", nativeStyleFramework: "nativewind" }),
+			nativewind.when(
+				resolveForgeConfig({ nativeStyleFramework: "nativewind" }),
+			),
+		).toBe(false);
+
+		expect(nativewind.when(resolveForgeConfig({ mobile: "expo" }))).toBe(false);
+		expect(
+			nativewind.when(
+				resolveForgeConfig({
+					mobile: "expo",
+					nativeStyleFramework: "nativewind",
+				}),
+			),
 		).toBe(true);
 	});
 });

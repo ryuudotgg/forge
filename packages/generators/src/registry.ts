@@ -1,4 +1,9 @@
-export { firstPartyRegistry as builtins } from "./registry/first-party";
+export {
+	backends,
+	type ForgeRegistry,
+	firstPartyRegistry as builtins,
+	forgeRegistry,
+} from "./registry/first-party";
 export {
 	AddonNotFoundError,
 	findRemovalBlockers,

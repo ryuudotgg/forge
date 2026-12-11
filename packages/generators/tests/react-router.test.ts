@@ -2,7 +2,7 @@ import { type Contribution, ensuredModuleTarget } from "@ryuugg/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ForgeConfig } from "../src";
-import { loadDefinitionRegistry } from "../src";
+import { loadDefinitionRegistry, resolveForgeConfig } from "../src";
 import { reactRouterFramework } from "../src/frameworks/react-router";
 import { versions } from "../src/versions";
 import { plannedProject } from "./planner-harness";
@@ -19,7 +19,7 @@ const template = (() => {
 function contributionsFor(config: ForgeConfig): ReadonlyArray<Contribution> {
 	const result = template.contribute({
 		commandVersions: {},
-		config,
+		config: resolveForgeConfig(config),
 		frameworks: [reactRouterFramework],
 	});
 
@@ -76,10 +76,16 @@ function leafFile(contributions: ReadonlyArray<Contribution>, path: string) {
 
 describe("react-router/base template", () => {
 	it("activates only for the react-router web framework", () => {
-		expect(template.when({ web: "react-router" })).toBe(true);
-		expect(template.when({ web: "nextjs" })).toBe(false);
-		expect(template.when({ web: "tanstack-start" })).toBe(false);
-		expect(template.when({})).toBe(false);
+		expect(template.when(resolveForgeConfig({ web: "react-router" }))).toBe(
+			true,
+		);
+
+		expect(template.when(resolveForgeConfig({ web: "nextjs" }))).toBe(false);
+		expect(template.when(resolveForgeConfig({ web: "tanstack-start" }))).toBe(
+			false,
+		);
+
+		expect(template.when(resolveForgeConfig({}))).toBe(false);
 	});
 
 	it("declares the verified framework contract and slot map", () => {

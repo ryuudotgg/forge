@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-	apiHostError,
-	backends,
-	builtins,
-	honoFramework,
-	resolveApiHost,
-} from "../src";
+import { apiHostError, backends, builtins, resolveApiHost } from "../src";
+import { honoFramework } from "../src/frameworks/hono";
 import { readTemplate } from "../src/template";
 import { plannedProject, serverEnvGroups } from "./planner-harness";
 

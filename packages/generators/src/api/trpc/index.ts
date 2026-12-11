@@ -8,13 +8,13 @@ import {
 } from "@ryuugg/core";
 import { Effect } from "effect";
 import { apiHostError, isApiHostModule, rpcConsumer } from "../../api-host";
-import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
-import type { FirstPartyAddonMetadata } from "../../registry/types";
+import { catalogued } from "../../registry/types";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 import { typesNodeRef } from "../../versions";
 import { renderTrpcTemplate } from "./shared";
 
-const trpc = defineAddon<ForgeConfig, "trpc">({
+const trpc = defineAddon<ResolvedForgeConfig, "trpc">({
 	id: "trpc",
 	name: "tRPC",
 	version: "0.1.0",
@@ -28,7 +28,7 @@ const trpc = defineAddon<ForgeConfig, "trpc">({
 		const failure = apiHostError(config, rpcConsumer("trpc"), frameworks);
 		if (failure !== undefined) return Effect.fail(failure);
 
-		const slug = config.slug ?? "my-app";
+		const slug = config.slug;
 		const usesDb = config.orm !== undefined;
 		const usesAuth = config.authentication === "better-auth";
 
@@ -108,16 +108,9 @@ const trpc = defineAddon<ForgeConfig, "trpc">({
 	},
 });
 
-export const trpcMetadata = {
+export default catalogued(trpc, {
 	description:
 		"Adds tRPC server and client surfaces to compatible Forge application targets.",
-	experimental: false,
-	hidden: false,
-	id: "trpc",
 	keywords: ["api", "rpc", "trpc", "typescript"],
-	kind: "addon",
-	name: "tRPC",
 	summary: "Add tRPC to an app target.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default trpc;
+});

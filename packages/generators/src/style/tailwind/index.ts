@@ -3,10 +3,10 @@ import {
 	moduleCapabilities,
 	templateModuleTarget,
 } from "@ryuugg/core";
-import type { ForgeConfig } from "../../config";
-import type { FirstPartyAddonMetadata } from "../../registry/types";
+import { catalogued } from "../../registry/types";
+import type { ResolvedForgeConfig } from "../../resolved-config";
 
-const tailwind = defineAddon<ForgeConfig, "tailwind", "nextjs">({
+const tailwind = defineAddon<ResolvedForgeConfig, "tailwind", "nextjs">({
 	id: "tailwind",
 	name: "Tailwind CSS",
 	version: "0.1.0",
@@ -20,16 +20,9 @@ const tailwind = defineAddon<ForgeConfig, "tailwind", "nextjs">({
 	],
 });
 
-export const tailwindMetadata = {
+export default catalogued(tailwind, {
 	description:
 		"Adds Tailwind CSS to compatible app and shared UI surfaces managed by Forge.",
-	experimental: false,
-	hidden: false,
-	id: "tailwind",
 	keywords: ["css", "styles", "tailwind"],
-	kind: "addon",
-	name: "Tailwind CSS",
 	summary: "Add Tailwind CSS support.",
-} as const satisfies FirstPartyAddonMetadata;
-
-export default tailwind;
+});
