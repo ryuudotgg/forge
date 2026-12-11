@@ -242,7 +242,7 @@ describe("update", () => {
 				expect(content).not.toContain("<<<<<<<");
 
 				if (flags.length === 0) {
-					expect(add.exitCode, output).toBe(1);
+					expect(add.exitCode, output).toBe(2);
 					expect(content).toBe(edited);
 
 					expect(output).toContain("apps/web/next.config.ts");
