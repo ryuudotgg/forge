@@ -17,7 +17,8 @@ export const planningFailures = [
 	},
 	{
 		failure: new Error("boom"),
-		message: "We couldn't plan this change. Definition Failed: boom.",
+		message:
+			"We couldn't plan this change. Planning test-refusal failed: boom.",
 	},
 ];
 

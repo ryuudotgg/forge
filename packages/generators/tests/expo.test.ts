@@ -1,4 +1,4 @@
-import { GeneratorError } from "@ryuugg/core";
+import { ForgeError } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
 import { expoFramework, type ForgeConfig } from "../src";
 import { apiRecipes } from "../src/api/templates";
@@ -474,12 +474,7 @@ describe("Expo mobile framework", () => {
 				}),
 			).catch((cause: unknown) => cause);
 
-			expect(error).toBeInstanceOf(GeneratorError);
-			expect(error).toMatchObject({
-				generatorId: rpc,
-				reason: "framework-not-supported-yet",
-			});
-
+			expect(error).toBeInstanceOf(ForgeError);
 			expect(error).toHaveProperty(
 				"message",
 				`${name} does not support Expo yet.`,

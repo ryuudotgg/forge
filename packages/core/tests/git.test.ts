@@ -5,6 +5,7 @@ import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import { referenceHits } from "../src/git";
 import {
+	ForgeError,
 	GitError,
 	Subprocess,
 	SubprocessError,
@@ -176,12 +177,12 @@ describe("project Git boundary", () => {
 
 			expect(failure).toBeInstanceOf(GitError);
 			expect(failure.root).toBe(root);
-			expect(failure.cause).toBeInstanceOf(SubprocessError);
+			expect(failure.cause).toBeInstanceOf(ForgeError);
 
-			if (!(failure.cause instanceof SubprocessError))
+			if (!(failure.cause instanceof ForgeError))
 				throw new Error("Expected subprocess failure");
 
-			expect(failure.cause.reason).toBe("spawn-error");
+			expect(failure.cause.message).toMatch(/^Subprocess Spawn Error: git /);
 			expect(failure.detail).toBe(failure.cause.message);
 			expect(failure.message).toBe(`Git Failed: ${failure.cause.message}`);
 		});
@@ -200,7 +201,6 @@ describe("project Git boundary", () => {
 			if (!(failure.cause instanceof SubprocessError))
 				throw new Error("Expected subprocess failure");
 
-			expect(failure.cause.reason).toBe("non-zero-exit");
 			expect(failure.cause.exitCode).toBe(128);
 			expect(failure.cause.detail).toContain("not a git repository");
 

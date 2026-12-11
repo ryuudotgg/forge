@@ -1,8 +1,8 @@
 import {
 	type DerivedTextFileContribution,
 	derivedTextFile,
+	ForgeError,
 	type FrameworkDefinition,
-	GeneratorError,
 	type PackageManagerId,
 	type PlannedProject,
 	type PlannedProjectModule,
@@ -137,10 +137,9 @@ function readPackageJson(project: PlannedProject, path: string) {
 	return Schema.decodeUnknownEffect(PackageJson)(content).pipe(
 		Effect.mapError(
 			() =>
-				new GeneratorError({
-					generatorId: "root",
-					reason: "definition-failed",
-					detail: `Package Json Invalid: ${path}`,
+				new ForgeError({
+					path,
+					message: `${path} isn't a valid package.json, so the root addon can't write README.md.`,
 				}),
 		),
 	);

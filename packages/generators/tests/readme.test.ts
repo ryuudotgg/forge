@@ -309,7 +309,11 @@ describe("README rendering", () => {
 			),
 		);
 
-		expect(error.detail).toBe("Package Json Invalid: package.json");
+		expect(error).toMatchObject({
+			path: "package.json",
+			message:
+				"package.json isn't a valid package.json, so the root addon can't write README.md.",
+		});
 	});
 });
 

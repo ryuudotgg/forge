@@ -1,7 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { Cause, Effect, Exit, Layer, Option } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { PlannerError } from "../src/errors";
+import { ForgeError } from "../src/errors";
 import {
 	type AdapterModule,
 	type AddonDefinition,
@@ -14,7 +14,6 @@ import {
 	defineTemplate,
 	ensureAppModule,
 	ensuredModuleTarget,
-	GeneratorError,
 	leafTextFile,
 	moduleTarget,
 	Planner,
@@ -100,7 +99,7 @@ async function failure(
 	if (!Exit.isFailure(exit)) throw new Error("Expected Planner Failure");
 
 	const found = Cause.findErrorOption(exit.cause);
-	if (Option.isNone(found) || !(found.value instanceof PlannerError))
+	if (Option.isNone(found) || !(found.value instanceof ForgeError))
 		throw new Error("Expected Planner Error");
 
 	return found.value;
@@ -134,10 +133,8 @@ describe("planner defensive failures", () => {
 				}),
 			);
 
-			expect(error.reason).toBe("multiple-templates-selected");
-			expect(error.category).toBe("web");
 			expect(error.message).toBe(
-				"Multiple Templates Selected: first in web: first/base and second/base",
+				"Only one web template can build first, but first/base and second/base are all selected.",
 			);
 		});
 	});
@@ -293,12 +290,12 @@ describe("planner defensive failures", () => {
 				Effect.flip(plan(directory, registryFor([unsupported]))),
 			);
 
-			expect(error).toBeInstanceOf(GeneratorError);
+			expect(error).toBeInstanceOf(ForgeError);
 
-			if (!(error instanceof GeneratorError))
-				throw new Error("Expected Generator Error");
+			if (!(error instanceof ForgeError))
+				throw new Error("Expected ForgeError");
 
-			expect(error.reason).toBe("framework-not-supported");
+			expect(error.message).toBe("Unsupported does not support Web.");
 		});
 	});
 
@@ -318,8 +315,10 @@ describe("planner defensive failures", () => {
 							templates: [],
 						}),
 					)
-				).reason,
-			).toBe("definition-dependency-missing");
+				).message,
+			).toBe(
+				"This version of Forge doesn't have absent, which missing-parent depends on.",
+			);
 
 			const first = addon("first", () => [], [{ id: "second", type: "addon" }]);
 			const second = addon("second", () => [], [
@@ -336,8 +335,10 @@ describe("planner defensive failures", () => {
 							templates: [],
 						}),
 					)
-				).reason,
-			).toBe("definition-cycle-detected");
+				).message,
+			).toBe(
+				"Forge can't order first and second, because they depend on each other in a cycle.",
+			);
 		});
 	});
 
@@ -357,8 +358,10 @@ describe("planner defensive failures", () => {
 							templates: [],
 						}),
 					)
-				).reason,
-			).toBe("ensured-module-missing");
+				).message,
+			).toBe(
+				"No addon in this project declares the absent module that missing writes to.",
+			);
 		});
 	});
 
@@ -370,8 +373,10 @@ describe("planner defensive failures", () => {
 			]);
 
 			expect(
-				(await failure(directory, webRegistry([projectSlot]))).reason,
-			).toBe("slot-path-requires-module-target");
+				(await failure(directory, webRegistry([projectSlot]))).message,
+			).toBe(
+				"The layout slot exists only inside a module, so project-slot can't write it to the whole project.",
+			);
 
 			const missingModule: AdapterModule = {
 				config: {
@@ -391,15 +396,17 @@ describe("planner defensive failures", () => {
 			]);
 
 			expect(
-				(await failure(directory, webRegistry([missingSlotModule]))).reason,
-			).toBe("slot-path-module-missing");
+				(await failure(directory, webRegistry([missingSlotModule]))).message,
+			).toBe(
+				"apps/missing, which missing-slot-module targets for its layout slot, isn't in this project.",
+			);
 
 			const mismatch = addon("slot-mismatch", () => [
 				leafTextFile(ensured, slotPath(resolved, "layout"), "mismatch\n"),
 			]);
 
-			expect((await failure(directory, webRegistry([mismatch]))).reason).toBe(
-				"slot-path-target-mismatch",
+			expect((await failure(directory, webRegistry([mismatch]))).message).toBe(
+				"apps/web is the target of slot-mismatch, which writes to the layout slot of apps/missing.",
 			);
 
 			const invalid = addon("slot-invalid", () => [
@@ -407,8 +414,8 @@ describe("planner defensive failures", () => {
 			]);
 
 			expect(
-				(await failure(directory, webRegistry([invalid], {}))).reason,
-			).toBe("slot-path-invalid");
+				(await failure(directory, webRegistry([invalid], {}))).message,
+			).toBe("apps/web has no layout slot for slot-invalid to write to.");
 		});
 	});
 
@@ -429,7 +436,7 @@ describe("planner defensive failures", () => {
 				}),
 			);
 
-			expect(error.reason).toBe("content-hash-failed");
+			expect(error.message).toBe("Content Hash Failed");
 			expect(error.cause).toBe(cause);
 		});
 	});

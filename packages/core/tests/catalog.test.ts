@@ -143,7 +143,7 @@ describe("resolveWorkspaceDependencies", () => {
 		);
 
 		expect(String(exit)).toContain(
-			"Dependency Version Conflict: zod is ^4.3.6 in catalog tooling from hono and ^4.3.6 in catalog validation from extra",
+			"Two addons place zod in different catalogs: hono puts it ^4.3.6 in catalog tooling and extra puts it ^4.3.6 in catalog validation.",
 		);
 	});
 
@@ -163,7 +163,7 @@ describe("resolveWorkspaceDependencies", () => {
 
 		expect(Exit.isFailure(exit)).toBe(true);
 		expect(String(exit)).toContain(
-			"Dependency Version Conflict: zod is ^4.3.6 from hono and ^3.0.0 from better-auth",
+			"Two addons ask for different versions of zod: hono wants ^4.3.6 and better-auth wants ^3.0.0.",
 		);
 	});
 });

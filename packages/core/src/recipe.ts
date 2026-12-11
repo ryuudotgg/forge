@@ -1,4 +1,4 @@
-import { RegistryError } from "./errors";
+import { ForgeError } from "./errors";
 
 export type MarkerToken = `__${string}__`;
 
@@ -144,23 +144,19 @@ function markerToken(name: string): string {
 }
 
 function recipeError(
-	reason:
-		| "recipe-marker-invalid"
-		| "recipe-marker-missing"
-		| "recipe-marker-count"
-		| "recipe-marker-undeclared"
-		| "recipe-literal-missing",
+	label:
+		| "Recipe Marker Invalid"
+		| "Recipe Marker Missing"
+		| "Recipe Marker Count"
+		| "Recipe Marker Undeclared"
+		| "Recipe Literal Missing",
 	recipe: AnyRecipe,
 	token: string,
 	detail?: string,
-): RegistryError {
-	return new RegistryError({
-		reason,
-		registryId: recipe.path,
-		subject: `${token}:${recipe.path}`,
-		template: recipe.path,
-		marker: token,
-		detail,
+) {
+	return new ForgeError({
+		path: recipe.path,
+		message: `${label}: ${token} in ${recipe.path}${detail === undefined ? "" : `: ${detail}`}`,
 	});
 }
 
@@ -188,7 +184,7 @@ function validateDeclaration(
 	const token = markerToken(name);
 	if (!markerNamePattern.test(name))
 		throw recipeError(
-			"recipe-marker-invalid",
+			"Recipe Marker Invalid",
 			recipe,
 			token,
 			"name does not match the marker grammar",
@@ -202,7 +198,7 @@ function validateDeclaration(
 
 	if (carried.length !== 1 || carried[0] !== token)
 		throw recipeError(
-			"recipe-marker-invalid",
+			"Recipe Marker Invalid",
 			recipe,
 			token,
 			`carrier must hold ${token} and no other marker`,
@@ -222,7 +218,7 @@ function compileRecipe(recipe: AnyRecipe, text: string): CompiledRecipe {
 		const previous = occurrences[index - 1];
 		if (previous !== undefined && occurrence.start < previous.end)
 			throw recipeError(
-				"recipe-marker-invalid",
+				"Recipe Marker Invalid",
 				recipe,
 				markerToken(occurrence.name),
 				`overlaps ${markerToken(previous.name)}`,
@@ -241,13 +237,13 @@ function compileRecipe(recipe: AnyRecipe, text: string): CompiledRecipe {
 
 		if (match[0].slice(2, -2) in recipe.markers)
 			throw recipeError(
-				"recipe-marker-invalid",
+				"Recipe Marker Invalid",
 				recipe,
 				match[0],
 				"found outside its carrier",
 			);
 
-		throw recipeError("recipe-marker-undeclared", recipe, match[0]);
+		throw recipeError("Recipe Marker Undeclared", recipe, match[0]);
 	}
 
 	for (const [name, declaration] of Object.entries(recipe.markers)) {
@@ -256,11 +252,11 @@ function compileRecipe(recipe: AnyRecipe, text: string): CompiledRecipe {
 		).length;
 
 		if (found === 0)
-			throw recipeError("recipe-marker-missing", recipe, markerToken(name));
+			throw recipeError("Recipe Marker Missing", recipe, markerToken(name));
 
 		if (found !== declaration.count)
 			throw recipeError(
-				"recipe-marker-count",
+				"Recipe Marker Count",
 				recipe,
 				markerToken(name),
 				`expected ${declaration.count}, found ${found}`,
@@ -271,14 +267,14 @@ function compileRecipe(recipe: AnyRecipe, text: string): CompiledRecipe {
 		const name = literal.slice(2, -2);
 		if (!markerNamePattern.test(name) || name in recipe.markers)
 			throw recipeError(
-				"recipe-marker-invalid",
+				"Recipe Marker Invalid",
 				recipe,
 				literal,
 				"literal must be a marker shaped token no marker declares",
 			);
 
 		if (!text.includes(literal))
-			throw recipeError("recipe-literal-missing", recipe, literal);
+			throw recipeError("Recipe Literal Missing", recipe, literal);
 	}
 
 	const segments: Array<RecipeSegment> = [];
@@ -369,18 +365,13 @@ export interface TemplateSource {
 }
 
 function templateError(
-	reason:
-		| "recipe-duplicate"
-		| "recipe-template-missing"
-		| "recipe-template-unclaimed",
+	label:
+		| "Recipe Duplicate"
+		| "Recipe Template Missing"
+		| "Recipe Template Unclaimed",
 	path: string,
-): RegistryError {
-	return new RegistryError({
-		reason,
-		registryId: path,
-		subject: path,
-		template: path,
-	});
+) {
+	return new ForgeError({ path, message: `${label}: ${path}` });
 }
 
 export function templateSource(files: TemplateFiles): TemplateSource {
@@ -410,10 +401,10 @@ export function templateSource(files: TemplateFiles): TemplateSource {
 			for (const recipe of recipes) {
 				const existing = claimed.get(recipe.path);
 				if (existing !== undefined && existing !== recipe)
-					throw templateError("recipe-duplicate", recipe.path);
+					throw templateError("Recipe Duplicate", recipe.path);
 
 				if (!present.has(recipe.path))
-					throw templateError("recipe-template-missing", recipe.path);
+					throw templateError("Recipe Template Missing", recipe.path);
 
 				claimed.set(recipe.path, recipe);
 				fresh.set(recipe, compileRecipe(recipe, files.read(recipe.path)));
@@ -421,7 +412,7 @@ export function templateSource(files: TemplateFiles): TemplateSource {
 
 			const unclaimed = [...present].sort().find((path) => !claimed.has(path));
 			if (unclaimed !== undefined)
-				throw templateError("recipe-template-unclaimed", unclaimed);
+				throw templateError("Recipe Template Unclaimed", unclaimed);
 
 			for (const [recipe, recompiled] of fresh)
 				compiled.set(recipe, recompiled);

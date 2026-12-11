@@ -178,7 +178,7 @@ describe("pnpm-workspace.yaml key merge", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
+				_tag: "ApplyRefused",
 				preflight: {
 					conflicts: [
 						{
@@ -201,8 +201,8 @@ describe("pnpm-workspace.yaml key merge", () => {
 	});
 
 	it.each([
-		{ policy: "keep-user", vitest: "2.9.0" },
-		{ policy: "accept-forge", vitest: "3.1.0" },
+		{ policy: "user", vitest: "2.9.0" },
+		{ policy: "forge", vitest: "3.1.0" },
 	] satisfies ReadonlyArray<{ policy: ResolutionPolicy; vitest: string }>)(
 		"resolves only the conflicting key with $policy",
 		async ({ policy, vitest }) => {
@@ -268,7 +268,7 @@ describe("pnpm-workspace.yaml key merge", () => {
 			);
 
 			const conflicts =
-				error._tag === "ApplyError" ? (error.preflight?.conflicts ?? []) : [];
+				error._tag === "ApplyRefused" ? (error.preflight.conflicts ?? []) : [];
 
 			const labels = conflicts.map((conflict) => conflict.label);
 
@@ -331,7 +331,7 @@ describe("pnpm-workspace.yaml key merge", () => {
 			await writeText(join(directory, path), user);
 
 			const result = await Effect.runPromise(
-				apply(directory, incoming, await yamlArtifact(incoming), "keep-user"),
+				apply(directory, incoming, await yamlArtifact(incoming), "user"),
 			);
 
 			expect(await readFile(join(directory, path), "utf-8")).toBe(
@@ -384,9 +384,9 @@ describe("pnpm-workspace.yaml key merge", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
+				_tag: "ApplyRefused",
 				path,
-				reason: "managed-file-modified",
+				message: `Forge cannot safely update these files:\n${path} was modified after Forge last managed it.`,
 			});
 		});
 	});
@@ -399,7 +399,7 @@ describe("pnpm-workspace.yaml key merge", () => {
 				await writeText(join(directory, path), "- apps/*\n");
 
 				const result = await Effect.runPromise(
-					apply(directory, incoming, await yamlArtifact(incoming), "keep-user"),
+					apply(directory, incoming, await yamlArtifact(incoming), "user"),
 				);
 
 				expect(await readFile(join(directory, path), "utf-8")).toBe(
@@ -427,8 +427,8 @@ describe("pnpm-workspace.yaml key merge", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				detail: `Managed YAML Parse Failed: ${path} (incoming)`,
+				_tag: "ForgeError",
+				message: `Managed YAML Parse Failed: ${path} (incoming)`,
 			});
 		});
 	});

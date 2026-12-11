@@ -3,15 +3,14 @@ import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Layer, PlatformError } from "effect";
 import { describe, expect, it } from "vitest";
-import type { ResolutionFlag } from "../src/apply";
+import type { ConflictResolution } from "../src/apply";
 import { unifiedDiff } from "../src/diff";
 import {
 	Apply,
-	ApplyError,
 	type ApplyPlan,
+	ApplyRefused,
 	CliVersion,
 	CoreLive,
-	formatApplyError,
 	type Lockfile,
 	type ResolutionPolicy,
 	State,
@@ -92,7 +91,7 @@ describe("apply", () => {
 			const plan = await declinedPlan(path, incoming, "opaque");
 			const result = await Effect.runPromise(
 				Apply.applyPlan(directory, plan, {
-					resolutionPolicy: "keep-user",
+					resolutionPolicy: "user",
 				}).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -126,7 +125,7 @@ describe("apply", () => {
 
 			const result = await Effect.runPromise(
 				Apply.applyPlan(directory, plan, {
-					resolutionPolicy: "keep-user",
+					resolutionPolicy: "user",
 				}).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -148,7 +147,7 @@ describe("apply", () => {
 						removals: [],
 						writes: [{ path: "notes.txt", content: "forge\n" }],
 					},
-					{ resolutionPolicy: "keep-user" },
+					{ resolutionPolicy: "user" },
 				).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -182,7 +181,7 @@ describe("apply", () => {
 					directory,
 					await declinedPlan(path, "forge\n", "opaque"),
 					{
-						resolutionPolicy: "keep-user",
+						resolutionPolicy: "user",
 					},
 				).pipe(Effect.provide(coreLayer)),
 			);
@@ -213,7 +212,7 @@ describe("apply", () => {
 
 			const result = await Effect.runPromise(
 				Apply.applyPlan(directory, await declinedPlan(path, forge, "json"), {
-					resolutionPolicy: "keep-user-files",
+					resolutionPolicy: "user-files",
 				}).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -241,7 +240,7 @@ describe("apply", () => {
 				Apply.applyPlan(
 					directory,
 					await declinedPlan(path, "forge\n", "opaque"),
-					{ resolutionPolicy: "keep-user-files" },
+					{ resolutionPolicy: "user-files" },
 				).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -268,12 +267,12 @@ describe("apply", () => {
 				Apply.applyPlan(
 					directory,
 					await declinedPlan(path, '{ "a": 3 }\n', "json"),
-					{ resolutionPolicy: "keep-user-files" },
+					{ resolutionPolicy: "user-files" },
 				).pipe(Effect.flip, Effect.provide(coreLayer)),
 			);
 
 			const conflicts =
-				error instanceof ApplyError ? error.preflight?.conflicts : undefined;
+				error instanceof ApplyRefused ? error.preflight?.conflicts : undefined;
 
 			expect(conflicts?.map(({ label }) => label)).toEqual([`${path} -> a`]);
 
@@ -313,7 +312,7 @@ describe("apply", () => {
 
 			expect(result).toMatchObject({
 				_tag: "Failure",
-				failure: { reason: "path-escapes-project-root" },
+				failure: { message: "Path Escapes Project Root" },
 			});
 
 			expect(await readFile(join(project, path), "utf-8")).toBe("original\n");
@@ -374,7 +373,7 @@ describe("apply", () => {
 				Apply.applyPlan(
 					directory,
 					await declinedPlan(path, "forge\n", "opaque"),
-					{ resolutionPolicy: "keep-user" },
+					{ resolutionPolicy: "user" },
 				).pipe(Effect.provide(reportFailingLayer)),
 			);
 
@@ -386,7 +385,7 @@ describe("apply", () => {
 		});
 	});
 
-	it.each<ResolutionPolicy>(["refuse", "keep-user"])(
+	it.each<ResolutionPolicy>(["refuse", "user"])(
 		"reports nothing for an edited file without a base when Forge's render is unchanged under %s",
 		async (resolutionPolicy) => {
 			await withTempDir("apply-declined-baseless", async (directory) => {
@@ -480,7 +479,7 @@ describe("apply", () => {
 						writes: [{ artifactId, path, content: "forge\n" }],
 					}).pipe(Effect.provide(coreLayer)),
 				),
-			).rejects.toMatchObject({ reason: "managed-file-modified" });
+			).rejects.toMatchObject({ _tag: "ApplyRefused" });
 
 			expect(await readFile(join(directory, path), "utf-8")).toBe("user\n");
 		});
@@ -500,7 +499,7 @@ describe("apply", () => {
 			const plan = await declinedPlan(path, "forge\n", "opaque");
 			await Effect.runPromise(
 				Apply.applyPlan(directory, plan, {
-					resolutionPolicy: "keep-user",
+					resolutionPolicy: "user",
 				}).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -516,7 +515,7 @@ describe("apply", () => {
 		});
 	});
 
-	it.each<ResolutionPolicy>(["refuse", "accept-forge", "keep-user"])(
+	it.each<ResolutionPolicy>(["refuse", "forge", "user"])(
 		"drops departing JSON edits under %s",
 		async (resolutionPolicy) => {
 			await withTempDir("apply-departing-json", async (directory) => {
@@ -931,7 +930,7 @@ describe("apply", () => {
 					Apply.applyPlan(
 						directory,
 						await declinedPlan(path, incoming, "json"),
-						{ resolutionPolicy: "keep-user" },
+						{ resolutionPolicy: "user" },
 					).pipe(Effect.provide(coreLayer)),
 				);
 
@@ -963,7 +962,7 @@ describe("apply", () => {
 	it.each([
 		{ path: ".gitattributes", policy: "refuse" },
 		{ path: "nested/.gitattributes", policy: "refuse" },
-		{ path: ".gitattributes", policy: "keep-user" },
+		{ path: ".gitattributes", policy: "user" },
 	] satisfies ReadonlyArray<{ path: string; policy: ResolutionPolicy }>)(
 		"adopts unmanaged $path under $policy and preserves it on a second apply",
 		async ({ path, policy }) => {
@@ -1052,7 +1051,7 @@ describe("apply", () => {
 				}).pipe(Effect.flip, Effect.provide(coreLayer)),
 			);
 
-			expect(error).toMatchObject({ reason: "unmanaged-file-exists" });
+			expect(error).toMatchObject({ _tag: "ApplyRefused" });
 			expect(await readFile(join(directory, ".gitignore"), "utf-8")).toBe(
 				"# User\n\nlocal/\n",
 			);
@@ -1103,7 +1102,7 @@ describe("apply", () => {
 							removals: [],
 							writes: [{ artifactId, content: incoming, path }],
 						},
-						{ resolutionPolicy: "keep-user" },
+						{ resolutionPolicy: "user" },
 					).pipe(Effect.provide(coreLayer)),
 				);
 
@@ -1178,13 +1177,13 @@ describe("apply", () => {
 								{ content: "new\n", path: "created.txt" },
 							],
 						},
-						{ resolutionPolicy: "keep-user" },
+						{ resolutionPolicy: "user" },
 					).pipe(Effect.provide(coreLayer)),
 				),
 			);
 
 			expect(error).toMatchObject({
-				preflight: { refusals: [{ path, resolvedBy: ["accept-forge"] }] },
+				preflight: { refusals: [{ path, resolvedBy: ["forge"] }] },
 			});
 
 			expect(await readFile(join(directory, path), "utf-8")).toBe(
@@ -1219,7 +1218,7 @@ describe("apply", () => {
 						removals: ["user.txt"],
 						writes: [],
 					},
-					{ resolutionPolicy: "keep-user" },
+					{ resolutionPolicy: "user" },
 				).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -1234,37 +1233,37 @@ describe("apply", () => {
 		{
 			name: "edited only",
 			entries: ["opaque-write"],
-			flags: ["keep-user", "accept-forge"],
+			flags: ["user", "forge"],
 		},
 		{
 			name: "edited with an opaque base",
 			entries: ["opaque-base-write"],
-			flags: ["keep-user", "accept-forge"],
+			flags: ["user", "forge"],
 		},
 		{
 			name: "unmanaged only",
 			entries: ["unmanaged-write"],
-			flags: ["keep-user", "accept-forge"],
+			flags: ["user", "forge"],
 		},
 		{
 			name: "edited plus unmanaged",
 			entries: ["opaque-write", "unmanaged-write"],
-			flags: ["keep-user", "accept-forge"],
+			flags: ["user", "forge"],
 		},
 		{
 			name: "edited opaque removal plus unmanaged",
 			entries: ["opaque-removal", "unmanaged-write"],
-			flags: ["accept-forge"],
+			flags: ["forge"],
 		},
 		{
 			name: "json residue removal plus conflict",
 			entries: ["json-removal", "json-write"],
-			flags: ["keep-user", "accept-forge"],
+			flags: ["user", "forge"],
 		},
 		{
 			name: "removal scope with outside conflict",
 			entries: ["unmanaged-write", "json-write"],
-			flags: ["keep-user"],
+			flags: ["user"],
 			removedRoots: ["apps/gone"],
 		},
 	] satisfies ReadonlyArray<{
@@ -1277,7 +1276,7 @@ describe("apply", () => {
 			| "json-removal"
 			| "json-write"
 		>;
-		flags: ReadonlyArray<ResolutionFlag>;
+		flags: ReadonlyArray<ConflictResolution>;
 		removedRoots?: ReadonlyArray<string>;
 	}>)("suggests only completing flags for $name", async (fixture) => {
 		const outcomes: Array<{
@@ -1388,34 +1387,33 @@ describe("apply", () => {
 					),
 				);
 
-				if (!(error instanceof ApplyError))
+				if (!(error instanceof ApplyRefused))
 					throw new Error("Expected Apply Error");
 
-				const guidance = formatApplyError(error)
-					.split("\n")
-					.flatMap(
-						(sentence) =>
-							/run again with (.*)$/i.exec(sentence)?.slice(1) ?? [],
-					)
-					.join("\n");
+				const items = [
+					...(error.preflight.refusals ?? []),
+					...(error.preflight.conflicts ?? []),
+				];
 
 				const flags = (
-					["keep-user", "accept-forge"] satisfies ReadonlyArray<ResolutionFlag>
-				).filter((flag) => guidance.includes(`--${flag}`));
+					["user", "forge"] satisfies ReadonlyArray<ConflictResolution>
+				).filter((resolution) =>
+					items.every((item) => item.resolvedBy.includes(resolution)),
+				);
 
 				expect(flags).toEqual(fixture.flags);
 
 				if ("removedRoots" in fixture)
-					expect(error.preflight?.outsideRemoval).toEqual(["json-write.json"]);
+					expect(error.preflight.outsideRemoval).toEqual(["json-write.json"]);
 
 				return flags;
 			},
 		);
 
 		for (const flag of [
-			"keep-user",
-			"accept-forge",
-		] satisfies ReadonlyArray<ResolutionFlag>)
+			"user",
+			"forge",
+		] satisfies ReadonlyArray<ConflictResolution>)
 			await withTempDir(`apply-guidance-${flag}`, async (directory) => {
 				const plan = await seed(directory);
 				const result = await Effect.runPromise(
@@ -1430,11 +1428,7 @@ describe("apply", () => {
 					expect(result._tag).toBe("Failure");
 
 					if (result._tag === "Failure")
-						expect(result.failure).toMatchObject({
-							reason: expect.stringMatching(
-								/^(managed-file-modified|unmanaged-file-exists|preflight-failed)$/,
-							),
-						});
+						expect(result.failure).toBeInstanceOf(ApplyRefused);
 
 					return;
 				}
@@ -1448,7 +1442,7 @@ describe("apply", () => {
 					);
 
 					const expected =
-						flag === "accept-forge" ? outcome.incoming : outcome.current;
+						flag === "forge" ? outcome.incoming : outcome.current;
 
 					if (outcome.path.endsWith(".json"))
 						expect(JSON.parse(content)).toEqual(JSON.parse(expected));
@@ -1516,7 +1510,7 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
+				_tag: "ForgeError",
 				message: "Path Escapes Project Root",
 				path: "../escape.txt",
 			});
@@ -1558,7 +1552,7 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
+				_tag: "ForgeError",
 				message: "Path Escapes Project Root",
 				path: "../outside.txt",
 			});
@@ -1586,7 +1580,7 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
+				_tag: "ForgeError",
 				message: "Path Escapes Project Root",
 				path: outside,
 			});
@@ -1670,7 +1664,7 @@ describe("apply", () => {
 							removals: [previousPath],
 							writes: [],
 						},
-						{ resolutionPolicy: "keep-user" },
+						{ resolutionPolicy: "user" },
 					).pipe(Effect.provide(coreLayer), Effect.result),
 				);
 
@@ -2300,7 +2294,7 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
+				_tag: "ApplyRefused",
 				path: "managed surfaces",
 				preflight: {
 					conflicts: [
@@ -2346,10 +2340,7 @@ describe("apply", () => {
 	});
 
 	it("resolves only conflicted cells while preserving clean changes", async () => {
-		const resolve = async (
-			policy: "accept-forge" | "keep-user",
-			expectedDev: string,
-		) => {
+		const resolve = async (policy: "forge" | "user", expectedDev: string) => {
 			await withTempDir(
 				`apply-cell-resolution-${policy}`,
 				async (directory) => {
@@ -2434,8 +2425,8 @@ describe("apply", () => {
 			);
 		};
 
-		await resolve("keep-user", "vite --host");
-		await resolve("accept-forge", "vite --port 4000");
+		await resolve("user", "vite --host");
+		await resolve("forge", "vite --port 4000");
 	});
 
 	it("resolves semantic conflicts with mixed per-cell decisions", async () => {
@@ -2813,7 +2804,7 @@ describe("apply", () => {
 					},
 					{
 						conflictResolutions: {},
-						resolutionPolicy: "accept-forge",
+						resolutionPolicy: "forge",
 					},
 				).pipe(Effect.provide(coreLayer)),
 			);
@@ -2888,7 +2879,7 @@ describe("apply", () => {
 
 			await Effect.runPromise(
 				Apply.applyPlan(directory, nextPlan, {
-					resolutionPolicy: "keep-user",
+					resolutionPolicy: "user",
 				}).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -3924,7 +3915,10 @@ describe("apply", () => {
 				),
 			);
 
-			expect(legacyError).toMatchObject({ message: "Managed File Modified" });
+			expect(legacyError).toMatchObject({
+				message:
+					"Forge cannot safely update these files:\npackage.json was modified after Forge last managed it.",
+			});
 		});
 	});
 
@@ -3967,7 +3961,8 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				message: "Managed File Modified",
+				message:
+					"Forge cannot safely update these files:\napps/web/tsconfig.json was modified after Forge last managed it.",
 				path: "apps/web/tsconfig.json",
 			});
 		});
@@ -4076,8 +4071,9 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				message: "Managed File Modified",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\napps/web/app/layout.tsx was modified after Forge last managed it.",
 				path: "apps/web/app/layout.tsx",
 			});
 
@@ -4094,7 +4090,7 @@ describe("apply", () => {
 	});
 
 	it("resolves modified non-mergeable files according to policy", async () => {
-		const resolve = async (policy: "accept-forge" | "keep-user") => {
+		const resolve = async (policy: "forge" | "user") => {
 			await withTempDir(
 				`apply-managed-resolution-${policy}`,
 				async (directory) => {
@@ -4144,7 +4140,7 @@ describe("apply", () => {
 						}).pipe(Effect.provide(coreLayer)),
 					);
 
-					const expected = policy === "keep-user" ? userContent : forgeContent;
+					const expected = policy === "user" ? userContent : forgeContent;
 					expect(await readFile(join(directory, "config.txt"), "utf-8")).toBe(
 						expected,
 					);
@@ -4154,7 +4150,7 @@ describe("apply", () => {
 						artifacts: { [artifactId]: { hash: await hashContent(expected) } },
 					});
 
-					if (policy === "keep-user") {
+					if (policy === "user") {
 						await Effect.runPromise(
 							Apply.applyPlan(directory, plan).pipe(Effect.provide(coreLayer)),
 						);
@@ -4188,7 +4184,7 @@ describe("apply", () => {
 
 						await Effect.runPromise(
 							Apply.applyPlan(directory, plan, {
-								resolutionPolicy: "accept-forge",
+								resolutionPolicy: "forge",
 							}).pipe(Effect.provide(coreLayer)),
 						);
 
@@ -4208,8 +4204,8 @@ describe("apply", () => {
 			);
 		};
 
-		await resolve("keep-user");
-		await resolve("accept-forge");
+		await resolve("user");
+		await resolve("forge");
 	});
 
 	it("makes keep-user durable for base-less surfaces", async () => {
@@ -4265,7 +4261,7 @@ describe("apply", () => {
 				const plan = await planFor(render);
 				await Effect.runPromise(
 					Apply.applyPlan(directory, plan, {
-						resolutionPolicy: "keep-user",
+						resolutionPolicy: "user",
 					}).pipe(Effect.provide(coreLayer)),
 				);
 
@@ -4320,7 +4316,11 @@ describe("apply", () => {
 					),
 				);
 
-				expect(error).toMatchObject({ message: "Managed File Modified", path });
+				expect(error).toMatchObject({
+					message: `Forge cannot safely update these files:\n${path} was modified after Forge last managed it.`,
+					path,
+				});
+
 				expect(await readFile(join(directory, path), "utf-8")).toBe(
 					userContent,
 				);
@@ -4331,7 +4331,7 @@ describe("apply", () => {
 
 				await Effect.runPromise(
 					Apply.applyPlan(directory, changedPlan, {
-						resolutionPolicy: "keep-user",
+						resolutionPolicy: "user",
 					}).pipe(Effect.provide(coreLayer)),
 				);
 
@@ -4350,7 +4350,7 @@ describe("apply", () => {
 
 				await Effect.runPromise(
 					Apply.applyPlan(directory, await planFor(acceptedRender), {
-						resolutionPolicy: "accept-forge",
+						resolutionPolicy: "forge",
 					}).pipe(Effect.provide(coreLayer)),
 				);
 
@@ -4392,19 +4392,23 @@ describe("apply", () => {
 								removals: [],
 								writes: [{ content: "incoming\n", path }],
 							},
-							{ resolutionPolicy: "keep-user" },
+							{ resolutionPolicy: "user" },
 						).pipe(Effect.provide(coreLayer)),
 					),
 				);
 
-				expect(error).toMatchObject({ message: "Managed File Modified", path });
+				expect(error).toMatchObject({
+					message: `Forge cannot safely update these files:\n${path} was modified after Forge last managed it.`,
+					path,
+				});
+
 				expect(await readFile(join(directory, path), "utf-8")).toBe(user);
 			},
 		);
 	});
 
 	it("refuses unreadable managed JSON and resolves it by policy", async () => {
-		const resolve = async (policy: "accept-forge" | "keep-user") => {
+		const resolve = async (policy: "forge" | "user") => {
 			await withTempDir(
 				`apply-jsonc-resolution-${policy}`,
 				async (directory) => {
@@ -4462,7 +4466,7 @@ describe("apply", () => {
 						).pipe(Effect.provide(coreLayer)),
 					);
 
-					const expected = policy === "keep-user" ? user : incoming;
+					const expected = policy === "user" ? user : incoming;
 					expect(await readFile(join(directory, "turbo.json"), "utf-8")).toBe(
 						expected,
 					);
@@ -4471,7 +4475,7 @@ describe("apply", () => {
 						artifacts: { [artifactId]: { hash: await hashContent(expected) } },
 					});
 
-					if (policy === "keep-user") {
+					if (policy === "user") {
 						await Effect.runPromise(
 							Apply.applyPlan(directory, {
 								lockfile: {
@@ -4502,8 +4506,8 @@ describe("apply", () => {
 			);
 		};
 
-		await resolve("keep-user");
-		await resolve("accept-forge");
+		await resolve("user");
+		await resolve("forge");
 	});
 
 	it("says unreadable managed JSON could not be read, never that it was modified", async () => {
@@ -4542,12 +4546,16 @@ describe("apply", () => {
 				),
 			);
 
-			if (!(error instanceof ApplyError))
-				throw new Error("Expected ApplyError");
+			if (!(error instanceof ApplyRefused))
+				throw new Error("Expected ApplyRefused");
 
-			expect(formatApplyError(error)).toBe(
-				"Forge cannot safely update these files:\nturbo.json could not be read as JSON.\nRun again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours.",
+			expect(error.message).toBe(
+				"Forge cannot safely update these files:\nturbo.json could not be read as JSON.",
 			);
+
+			expect(error.preflight.refusals).toMatchObject([
+				{ path: "turbo.json", resolvedBy: ["user", "forge"] },
+			]);
 		});
 	});
 
@@ -4584,18 +4592,19 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				message: "Managed File Modified",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\npackages/ui/forge.json was modified after Forge last managed it.",
 				path: "packages/ui/forge.json",
 				preflight: { hasManagedRemovals: true },
 			});
 
-			if (!(error instanceof ApplyError))
-				throw new Error("Expected ApplyError");
+			if (!(error instanceof ApplyRefused))
+				throw new Error("Expected ApplyRefused");
 
-			expect(formatApplyError(error)).toBe(
-				"Forge cannot safely update these files:\npackages/ui/forge.json was modified after Forge last managed it.\nRun again with --accept-forge to let Forge delete it.",
-			);
+			expect(error.preflight.refusals).toMatchObject([
+				{ operation: "removal", resolvedBy: ["forge"] },
+			]);
 
 			expect(
 				await readFile(`${directory}/packages/ui/forge.json`, "utf-8"),
@@ -4636,9 +4645,9 @@ describe("apply", () => {
 				}).pipe(Effect.provide(coreLayer)),
 			);
 
-			const resolutionPolicies: ReadonlyArray<"refuse" | "keep-user"> = [
+			const resolutionPolicies: ReadonlyArray<"refuse" | "user"> = [
 				"refuse",
-				"keep-user",
+				"user",
 			];
 
 			for (const resolutionPolicy of resolutionPolicies) {
@@ -4658,19 +4667,18 @@ describe("apply", () => {
 				);
 
 				expect(error).toMatchObject({
-					message: "Managed File Modified",
+					message: `Forge cannot safely update these files:\n${path} was modified after Forge last managed it.`,
 					path,
 					preflight: { hasManagedRemovals: true },
 				});
 
-				if (!(error instanceof ApplyError))
-					throw new Error("Expected ApplyError");
+				if (!(error instanceof ApplyRefused))
+					throw new Error("Expected ApplyRefused");
 
-				expect(formatApplyError(error)).toContain(
-					"Run again with --accept-forge to let Forge delete it.",
-				);
+				expect(error.preflight.refusals).toMatchObject([
+					{ operation: "removal", resolvedBy: ["forge"] },
+				]);
 
-				expect(formatApplyError(error)).not.toContain("--keep-user");
 				expect(await readFile(join(directory, path), "utf-8")).toBe(content);
 			}
 
@@ -4683,7 +4691,7 @@ describe("apply", () => {
 						removals: [path],
 						writes: [],
 					},
-					{ resolutionPolicy: "accept-forge" },
+					{ resolutionPolicy: "forge" },
 				).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -4720,12 +4728,16 @@ describe("apply", () => {
 							removals: [path],
 							writes: [],
 						},
-						{ resolutionPolicy: "keep-user" },
+						{ resolutionPolicy: "user" },
 					).pipe(Effect.provide(coreLayer)),
 				),
 			);
 
-			expect(error).toMatchObject({ message: "Managed File Modified", path });
+			expect(error).toMatchObject({
+				message: `Forge cannot safely update these files:\n${path} was modified after Forge last managed it.`,
+				path,
+			});
+
 			expect(await readFile(join(directory, path), "utf-8")).toBe("user\n");
 			expect(await readLockfile(directory)).toEqual(previous);
 		});
@@ -4758,12 +4770,16 @@ describe("apply", () => {
 							removals: [path],
 							writes: [],
 						},
-						{ resolutionPolicy: "accept-forge" },
+						{ resolutionPolicy: "forge" },
 					).pipe(Effect.provide(coreLayer)),
 				),
 			);
 
-			expect(error).toMatchObject({ reason: "lockfile-invalid" });
+			expect(error).toMatchObject({
+				_tag: "ForgeError",
+				message: expect.stringMatching(/^Invalid Lockfile\n/),
+			});
+
 			expect(await readFile(join(directory, path), "utf-8")).toBe(content);
 		});
 	});
@@ -4792,8 +4808,9 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				message: "Unmanaged File Exists",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\napps/web/app/layout.tsx already exists and is not managed by Forge.",
 				path: "apps/web/app/layout.tsx",
 			});
 
@@ -4830,7 +4847,7 @@ describe("apply", () => {
 			await writeText(join(directory, "config.txt"), "user\n");
 			await Effect.runPromise(
 				Apply.applyPlan(directory, plan, {
-					resolutionPolicy: "keep-user",
+					resolutionPolicy: "user",
 				}).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -4854,7 +4871,7 @@ describe("apply", () => {
 				await writeText(join(directory, "config.txt"), "forge\n");
 				await Effect.runPromise(
 					Apply.applyPlan(directory, plan, {
-						resolutionPolicy: "keep-user",
+						resolutionPolicy: "user",
 					}).pipe(Effect.provide(coreLayer)),
 				);
 
@@ -4868,7 +4885,7 @@ describe("apply", () => {
 			await writeText(join(directory, "config.txt"), "user\n");
 			await Effect.runPromise(
 				Apply.applyPlan(directory, plan, {
-					resolutionPolicy: "accept-forge",
+					resolutionPolicy: "forge",
 				}).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -4947,7 +4964,7 @@ describe("apply", () => {
 							},
 						],
 					},
-					{ resolutionPolicy: "keep-user" },
+					{ resolutionPolicy: "user" },
 				).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -4983,8 +5000,9 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				message: "Unmanaged File Exists",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\npackages/ui/notes.txt already exists and is not managed by Forge.",
 				path: "packages/ui/notes.txt",
 			});
 
@@ -4992,12 +5010,16 @@ describe("apply", () => {
 				await readFile(join(directory, "packages/ui/notes.txt"), "utf-8"),
 			).toBe("keep me\n");
 
-			if (!(error instanceof ApplyError))
-				throw new Error("Expected ApplyError");
+			if (!(error instanceof ApplyRefused))
+				throw new Error("Expected ApplyRefused");
 
-			expect(formatApplyError(error)).toBe(
-				"Forge cannot safely update these files:\npackages/ui/notes.txt already exists and is not managed by Forge.\nRun again with --keep-user to keep it, or --accept-forge to let Forge delete it.",
+			expect(error.message).toBe(
+				"Forge cannot safely update these files:\npackages/ui/notes.txt already exists and is not managed by Forge.",
 			);
+
+			expect(error.preflight.refusals).toMatchObject([
+				{ operation: "removal", resolvedBy: ["user", "forge"] },
+			]);
 		});
 	});
 
@@ -5048,7 +5070,7 @@ describe("apply", () => {
 						removals: ["unmanaged.txt", "opaque.txt", "turbo.json"],
 						writes: [],
 					},
-					{ resolutionPolicy: "accept-forge" },
+					{ resolutionPolicy: "forge" },
 				).pipe(Effect.provide(coreLayer)),
 			);
 
@@ -5168,8 +5190,9 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				message: "Managed File Modified",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\nnew/path.ts was modified after Forge last managed it.",
 				path: "new/path.ts",
 			});
 
@@ -5335,7 +5358,7 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				message: "Unmanaged File Exists",
+				message: `Forge cannot safely update these files:\n${path} already exists and is not managed by Forge.`,
 				path,
 			});
 
@@ -5381,8 +5404,9 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				message: "Managed File Modified",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\nforge.json was modified after Forge last managed it.",
 				path: "forge.json",
 			});
 
@@ -5503,7 +5527,7 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
+				_tag: "ForgeError",
 				message: "Path Escapes Project Root",
 				path: removedFile,
 			});
@@ -5709,8 +5733,9 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				message: "Unmanaged File Exists",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\npackages/telemetry/src/logs.ts already exists and is not managed by Forge.",
 				path: "packages/telemetry/src/logs.ts",
 			});
 		});
@@ -5779,8 +5804,9 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				message: "Managed File Modified",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\npackages/observability/src/logs.ts was modified after Forge last managed it.",
 				path: "packages/observability/src/logs.ts",
 			});
 		});
@@ -5848,8 +5874,9 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				message: "Unmanaged File Exists",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\npackages/elsewhere/logs.ts already exists and is not managed by Forge.",
 				path: "packages/elsewhere/logs.ts",
 			});
 		});
@@ -5913,8 +5940,9 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				message: "Unmanaged File Exists",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\npackages/observability/src/logs.ts already exists and is not managed by Forge.",
 				path: "packages/observability/src/logs.ts",
 			});
 		});
@@ -5983,8 +6011,9 @@ describe("apply", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "ApplyError",
-				message: "Unmanaged File Exists",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\npackages/observability/src/logs.ts already exists and is not managed by Forge.",
 				path: "packages/observability/src/logs.ts",
 			});
 		});
@@ -6161,8 +6190,7 @@ describe("apply", () => {
 				);
 
 				expect(error).toMatchObject({
-					_tag: "ApplyError",
-					reason: "preflight-failed",
+					_tag: "ApplyRefused",
 				});
 
 				for (const [path, content] of Object.entries(files))
@@ -6186,15 +6214,16 @@ describe("apply", () => {
 				const error = await Effect.runPromise(
 					Effect.flip(
 						Apply.applyPlan(directory, plan, {
-							resolutionPolicy: "accept-forge",
+							resolutionPolicy: "forge",
 						}).pipe(Effect.provide(coreLayer)),
 					),
 				);
 
 				expect(error).toMatchObject({
-					_tag: "ApplyError",
+					_tag: "ApplyRefused",
 					path: "apps/web/app/page.tsx",
-					reason: "managed-file-modified",
+					message:
+						"Forge cannot safely update these files:\napps/web/app/page.tsx was modified after Forge last managed it.",
 				});
 
 				for (const [path, content] of Object.entries(files))
@@ -6205,7 +6234,7 @@ describe("apply", () => {
 						conflictResolutions: {
 							"apps/web/app/page.tsx": { resolution: "user" },
 						},
-						resolutionPolicy: "accept-forge",
+						resolutionPolicy: "forge",
 					}).pipe(Effect.provide(coreLayer)),
 				);
 
@@ -6231,22 +6260,18 @@ describe("apply", () => {
 				const error = await Effect.runPromise(
 					Effect.flip(
 						Apply.applyPlan(directory, plan, {
-							resolutionPolicy: "accept-forge",
+							resolutionPolicy: "forge",
 						}).pipe(Effect.provide(coreLayer)),
 					),
 				);
 
-				if (!(error instanceof ApplyError))
-					throw new Error("Expected ApplyError");
+				if (!(error instanceof ApplyRefused))
+					throw new Error("Expected ApplyRefused");
 
-				expect(formatApplyError(error)).toBe(
-					[
-						"Forge cannot safely update these files:",
-						"apps/web/app/page.tsx was modified after Forge last managed it.",
-						"apps/web/app/page.tsx sits outside the app you're removing, so --accept-forge leaves it alone.",
-						"Run again with --keep-user to keep your version wherever you and Forge disagree.",
-					].join("\n"),
-				);
+				expect(error.preflight).toMatchObject({
+					outsideRemoval: ["apps/web/app/page.tsx"],
+					refusals: [{ resolvedBy: ["user"] }],
+				});
 			});
 		});
 
@@ -6278,25 +6303,18 @@ describe("apply", () => {
 									removedRoots: ["apps/admin"],
 									writes: [],
 								},
-								{ resolutionPolicy: "accept-forge" },
+								{ resolutionPolicy: "forge" },
 							).pipe(Effect.provide(coreLayer)),
 						),
 					);
 
-					if (!(error instanceof ApplyError))
-						throw new Error("Expected ApplyError");
+					if (!(error instanceof ApplyRefused))
+						throw new Error("Expected ApplyRefused");
 
-					const message = formatApplyError(error);
-					expect(message).toContain(
-						`${shared} and ${tools} sit outside the app you're removing, so --accept-forge leaves them alone.`,
-					);
-
-					expect(message).toContain(
-						`Neither flag resolves ${shared} and ${tools}, so move them out of the way first.`,
-					);
-
-					expect(message).not.toContain("Run again with --accept-forge");
-					expect(message).not.toContain("--keep-user");
+					expect(error.preflight).toMatchObject({
+						outsideRemoval: [shared, tools],
+						refusals: [{ resolvedBy: [] }, { resolvedBy: [] }],
+					});
 				},
 			);
 		});
@@ -6311,14 +6329,15 @@ describe("apply", () => {
 						Apply.applyPlan(
 							directory,
 							{ ...plan, removals: [] },
-							{ resolutionPolicy: "accept-forge" },
+							{ resolutionPolicy: "forge" },
 						).pipe(Effect.provide(coreLayer)),
 					),
 				);
 
 				expect(error).toMatchObject({
 					path: "apps/web/app/page.tsx",
-					reason: "managed-file-modified",
+					message:
+						"Forge cannot safely update these files:\napps/web/app/page.tsx was modified after Forge last managed it.",
 				});
 
 				expect(
@@ -6350,14 +6369,14 @@ describe("apply", () => {
 								removedRoots: ["apps/admin"],
 								writes: [],
 							},
-							{ resolutionPolicy: "accept-forge" },
+							{ resolutionPolicy: "forge" },
 						).pipe(Effect.provide(coreLayer)),
 					),
 				);
 
 				expect(error).toMatchObject({
 					path,
-					reason: "managed-file-modified",
+					message: `Forge cannot safely update these files:\n${path} was modified after Forge last managed it.`,
 				});
 			});
 		});
@@ -6503,7 +6522,7 @@ describe("apply", () => {
 
 					if (!removedRoot) {
 						await expect(applyRemoval).rejects.toMatchObject({
-							reason: "managed-file-modified",
+							_tag: "ApplyRefused",
 						});
 
 						expect(await readFile(join(directory, currentPath), "utf-8")).toBe(
@@ -6579,7 +6598,7 @@ describe("apply", () => {
 			},
 		);
 
-		it.each(["refuse", "keep-user", "accept-forge"] as const)(
+		it.each(["refuse", "user", "forge"] as const)(
 			"keeps an existing preserved file under %s",
 			async (resolutionPolicy) => {
 				await withTempDir("apply-preserve-existing", async (directory) => {
@@ -6782,7 +6801,7 @@ describe("apply", () => {
 
 				expect(error).toMatchObject({
 					path: router,
-					reason: "managed-file-modified",
+					message: `Forge cannot safely update these files:\n${router} was modified after Forge last managed it.`,
 				});
 			});
 		});

@@ -55,12 +55,8 @@ vi.mock("@ryuugg/core", async (importOriginal) => {
 			if (defect !== undefined) return Effect.die(defect);
 			if (subprocessMocks.timeoutCommit)
 				return Effect.fail(
-					new original.SubprocessError({
-						command: input.command,
-						args: input.args,
-						reason: "timeout-error",
-						timeoutMs: input.timeoutMs,
-						elapsedMs: input.timeoutMs,
+					new original.ForgeError({
+						message: `Subprocess Timeout Error: ${input.command} exceeded ${input.timeoutMs}ms.`,
 					}),
 				);
 
@@ -69,7 +65,6 @@ vi.mock("@ryuugg/core", async (importOriginal) => {
 					new original.SubprocessError({
 						command: input.command,
 						args: input.args,
-						reason: "non-zero-exit",
 						exitCode: 1,
 					}),
 				);
@@ -81,12 +76,8 @@ vi.mock("@ryuugg/core", async (importOriginal) => {
 		if (defect !== undefined) return Effect.die(defect);
 		if (subprocessMocks.installOutcome() === "timeout")
 			return Effect.fail(
-				new original.SubprocessError({
-					command: input.command,
-					args: input.args,
-					reason: "timeout-error",
-					timeoutMs: input.timeoutMs,
-					elapsedMs: input.timeoutMs,
+				new original.ForgeError({
+					message: `Subprocess Timeout Error: ${input.command} exceeded ${input.timeoutMs}ms.`,
 				}),
 			);
 
@@ -95,7 +86,6 @@ vi.mock("@ryuugg/core", async (importOriginal) => {
 				new original.SubprocessError({
 					command: input.command,
 					args: input.args,
-					reason: "non-zero-exit",
 					exitCode: 1,
 				}),
 			);

@@ -4,8 +4,8 @@ import {
 	CommandProbeError,
 	type Contribution,
 	defineFramework,
+	ForgeError,
 	type FrameworkDefinition,
-	GeneratorError,
 	type ManagedSurfaceName,
 	runtimes,
 	type WorkspaceCatalogEntry,
@@ -530,8 +530,7 @@ describe("root workspace", () => {
 			),
 		);
 
-		expect(error).toBeInstanceOf(GeneratorError);
-		expect(error.generatorId).toBe("root");
+		expect(error).toBeInstanceOf(ForgeError);
 		expect(error.message).toBe("Command Version Probe Failed: node not found");
 	});
 
@@ -543,8 +542,7 @@ describe("root workspace", () => {
 			),
 		);
 
-		expect(error).toBeInstanceOf(GeneratorError);
-		expect(error.generatorId).toBe("root");
+		expect(error).toBeInstanceOf(ForgeError);
 		expect(error.message).toBe("Command Version Probe Failed: bun not found");
 	});
 });

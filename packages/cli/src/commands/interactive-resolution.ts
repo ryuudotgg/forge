@@ -1,9 +1,9 @@
 import { log } from "@clack/prompts";
 import {
 	type ApplyConflict,
-	type ApplyError,
 	type ApplyOptions,
 	type ApplyRefusal,
+	type ApplyRefused,
 	type ApplyResolution,
 	type ConflictResolution,
 	describeConflictValue,
@@ -97,14 +97,13 @@ export function isInteractiveLifecycleSession(): boolean {
 }
 
 export function canResolveInteractively(
-	error: ApplyError,
+	error: ApplyRefused,
 	options: ApplyOptions,
 ): boolean {
 	const preflight = error.preflight;
 	if (
-		preflight === undefined ||
 		(options.resolutionPolicy !== undefined &&
-			options.resolutionPolicy !== "keep-user-files") ||
+			options.resolutionPolicy !== "user-files") ||
 		options.conflictResolutions !== undefined ||
 		preflight.hasUnmanagedRefusals ||
 		preflight.hasManagedRemovals
@@ -115,7 +114,7 @@ export function canResolveInteractively(
 
 	if (
 		(preflight.refusals ?? []).some(
-			(refusal) => !refusal.resolvedBy.includes("keep-user"),
+			(refusal) => !refusal.resolvedBy.includes("user"),
 		)
 	)
 		return false;
@@ -124,10 +123,7 @@ export function canResolveInteractively(
 }
 
 function managedWriteMessage(refusal: ApplyRefusal): string | undefined {
-	if (
-		refusal.operation !== "write" ||
-		!refusal.resolvedBy.includes("keep-user")
-	)
+	if (refusal.operation !== "write" || !refusal.resolvedBy.includes("user"))
 		return undefined;
 
 	switch (refusal.reason) {
@@ -146,7 +142,7 @@ function managedWriteMessage(refusal: ApplyRefusal): string | undefined {
 }
 
 function managedWriteCells(
-	preflight: NonNullable<ApplyError["preflight"]>,
+	preflight: ApplyRefused["preflight"],
 ): ConflictCell[] {
 	return (preflight.refusals ?? []).flatMap((refusal) => {
 		const message = managedWriteMessage(refusal);
@@ -163,14 +159,9 @@ function managedWriteCells(
 }
 
 export async function promptForConflictResolutions(
-	error: ApplyError,
+	error: ApplyRefused,
 ): Promise<InteractiveResolution> {
 	const preflight = error.preflight;
-	if (preflight === undefined)
-		throw new Error(
-			"Interactive Resolution Missing: preflight details are required.",
-		);
-
 	const cells = managedWriteCells(preflight);
 
 	const grouped = new Map<string, ReadonlyArray<ApplyConflict>>();

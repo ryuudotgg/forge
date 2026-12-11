@@ -1,7 +1,14 @@
+import { ApplyRefused } from "@ryuugg/core";
 import { describe, expect, it, vi } from "vitest";
 import type { SubcommandDef } from "../src/commands/registry";
 import { runCli } from "../src/index";
-import { recordChanges, resultEnvelope, succeed } from "../src/outcome";
+import {
+	conflictsOf,
+	recordChanges,
+	refusalsOf,
+	resultEnvelope,
+	succeed,
+} from "../src/outcome";
 import { promptPolicyOf, runContext } from "../src/run";
 
 describe("prompt policy", () => {
@@ -141,5 +148,79 @@ describe("--json at the entry point", () => {
 			message:
 				"--name needs a value. Run forge --help to see the available flags.",
 		});
+	});
+});
+
+describe("refusal envelope", () => {
+	it("reports each refused file with its reason and the flags that resolve it, in order", () => {
+		const refused = new ApplyRefused({
+			path: "managed files",
+			message: "Refused.",
+			preflight: {
+				conflicts: [
+					{
+						base: "tsc",
+						forge: "tsc -b",
+						label: "package.json -> scripts.build",
+						resolvedBy: ["user", "forge"],
+						user: "tsc --watch",
+					},
+				],
+				refusals: [
+					{
+						path: "turbo.json",
+						reason: "managed-file-modified",
+						operation: "write",
+						resolvedBy: ["user", "forge"],
+					},
+					{
+						path: "old.txt",
+						reason: "unmanaged-file-exists",
+						operation: "removal",
+						resolvedBy: ["forge"],
+					},
+				],
+				hasConflicts: true,
+				hasManagedRefusals: true,
+				hasManagedRemovals: false,
+				hasUnmanagedRefusals: true,
+				hasUnmanagedRemovals: true,
+			},
+		});
+
+		const context = runContext();
+		context.report.ending = {
+			status: "refused",
+			message: "Refused.",
+			conflicts: conflictsOf(refused),
+			refusals: refusalsOf(refused),
+		};
+
+		const envelope = resultEnvelope("update", context, 2);
+		expect(envelope.status).toBe("refused");
+		expect(JSON.stringify(envelope.refusals)).toBe(
+			JSON.stringify([
+				{
+					path: "turbo.json",
+					reason: "managed-file-modified",
+					resolvedBy: ["--keep-user", "--accept-forge"],
+				},
+				{
+					path: "old.txt",
+					reason: "unmanaged-file-exists",
+					resolvedBy: ["--accept-forge"],
+				},
+			]),
+		);
+
+		expect(envelope.conflicts).toEqual([
+			{
+				path: "package.json",
+				key: "scripts.build",
+				base: "tsc",
+				user: "tsc --watch",
+				forge: "tsc -b",
+			},
+		]);
 	});
 });

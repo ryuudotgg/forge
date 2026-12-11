@@ -6,7 +6,7 @@ import {
 	SlotPathError,
 	validateAddonAgainstSelection,
 } from "../src/authoring";
-import { RegistryError } from "../src/errors";
+import { ForgeError } from "../src/errors";
 import {
 	type AddonDefinition,
 	type AppConfig,
@@ -17,7 +17,6 @@ import {
 	defineTemplate,
 	deriveAddonFrameworks,
 	ensuredModuleTarget,
-	GeneratorError,
 	isAddonCompatibleWithModule,
 	moduleTarget,
 	type PackageConfig,
@@ -69,7 +68,7 @@ function compatibilityAddon(
 function resolveFailure(
 	addon: AddonDefinition<TestConfig>,
 	config: TestConfig = { style: "tailwind", web: "nextjs" },
-): Promise<GeneratorError> {
+): Promise<ForgeError> {
 	return Effect.runPromise(
 		Effect.flip(
 			validateAddonAgainstSelection(
@@ -166,8 +165,7 @@ describe("authoring", () => {
 			{ style: "tailwind" },
 		);
 
-		expect(error).toBeInstanceOf(GeneratorError);
-		expect(error.generatorId).toBe("tailwind");
+		expect(error).toBeInstanceOf(ForgeError);
 		expect(error.message).toBe(
 			"Tailwind CSS requires a web framework template.",
 		);
@@ -178,8 +176,7 @@ describe("authoring", () => {
 			compatibilityAddon({ app: { frameworks: ["astro"] } }),
 		);
 
-		expect(error).toBeInstanceOf(GeneratorError);
-		expect(error.generatorId).toBe("tailwind");
+		expect(error).toBeInstanceOf(ForgeError);
 		expect(error.message).toBe("Tailwind CSS does not support Next.js.");
 	});
 
@@ -190,8 +187,7 @@ describe("authoring", () => {
 			}),
 		);
 
-		expect(error).toBeInstanceOf(GeneratorError);
-		expect(error.generatorId).toBe("tailwind");
+		expect(error).toBeInstanceOf(ForgeError);
 		expect(error.message).toBe(
 			"Tailwind CSS does not support the selected Next.js template.",
 		);
@@ -202,8 +198,7 @@ describe("authoring", () => {
 			compatibilityAddon({ app: { requiredSlots: ["db"] } }),
 		);
 
-		expect(error).toBeInstanceOf(GeneratorError);
-		expect(error.generatorId).toBe("tailwind");
+		expect(error).toBeInstanceOf(ForgeError);
 		expect(error.message).toBe(
 			"Tailwind CSS requires the db slot, but Next.js does not provide it.",
 		);
@@ -435,7 +430,7 @@ describe("authoring", () => {
 			),
 		);
 
-		expect(error).toBeInstanceOf(GeneratorError);
+		expect(error).toBeInstanceOf(ForgeError);
 		expect(error.message).toBe("tRPC requires a web framework template.");
 	});
 
@@ -494,7 +489,7 @@ describe("authoring", () => {
 				templates: [],
 				addons: [],
 			}),
-		).toThrow(RegistryError);
+		).toThrow(ForgeError);
 	});
 
 	it("registers a framework without a config file", () => {
@@ -588,7 +583,7 @@ describe("authoring", () => {
 				addons: [appAddon],
 			});
 
-		expect(register).toThrow(RegistryError);
+		expect(register).toThrow(ForgeError);
 		expect(register).toThrow("Adapter Addon Missing: missing");
 	});
 

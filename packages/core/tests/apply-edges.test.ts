@@ -1,16 +1,14 @@
 import { chmod, mkdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
-import { Effect, FileSystem, Layer, PlatformError, Schema } from "effect";
+import { Effect, FileSystem, Layer, PlatformError } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { ApplyErrors } from "../src/errors";
 import {
 	Apply,
-	ApplyError,
 	type ApplyPlan,
-	type ApplyRefusal,
+	ApplyRefused,
 	CliVersion,
-	formatApplyError,
+	ForgeError,
 	type ResolutionPolicy,
 	State,
 } from "../src/index";
@@ -260,10 +258,8 @@ describe("apply edge coverage", () => {
 
 				expect(error.message).toBe(message);
 
-				if (!(error instanceof ApplyError))
-					throw new Error("Expected ApplyError");
-
-				expect(Schema.is(ApplyErrors)(error)).toBe(true);
+				if (!(error instanceof ForgeError))
+					throw new Error("Expected ForgeError");
 
 				if (path === ".forge/.staging-") expect(error.path).toContain(path);
 				else expect(error.path).toBe(path);
@@ -393,8 +389,8 @@ describe("apply edge coverage", () => {
 
 			expect(error.message).toBe("Path Escapes Project Root");
 
-			if (!(error instanceof ApplyError))
-				throw new Error("Expected ApplyError");
+			if (!(error instanceof ForgeError))
+				throw new Error("Expected ForgeError");
 
 			expect(error.path).toContain(".forge/.staging-");
 			expect(error.path).toContain("/files/file.txt");
@@ -433,11 +429,7 @@ describe("apply edge coverage", () => {
 	];
 
 	const damageKinds: ReadonlyArray<"crlf" | "missing"> = ["crlf", "missing"];
-	const policies: ReadonlyArray<ResolutionPolicy> = [
-		"refuse",
-		"keep-user",
-		"accept-forge",
-	];
+	const policies: ReadonlyArray<ResolutionPolicy> = ["refuse", "user", "forge"];
 
 	const operations: ReadonlyArray<"write" | "removal"> = ["write", "removal"];
 	const damagedBaseCases = surfaces.flatMap((surface) =>
@@ -522,11 +514,10 @@ describe("apply edge coverage", () => {
 
 				if (policy === "refuse") {
 					const error = await Effect.runPromise(Effect.flip(applied));
-					if (!(error instanceof ApplyError))
-						throw new Error("Expected ApplyError");
+					if (!(error instanceof ApplyRefused))
+						throw new Error("Expected ApplyRefused");
 
 					expect(error).toMatchObject({
-						reason: "managed-base-damaged",
 						path,
 						preflight: {
 							hasManagedRefusals: true,
@@ -536,18 +527,14 @@ describe("apply edge coverage", () => {
 									reason: "managed-base-damaged",
 									path,
 									operation,
-									resolvedBy: ["keep-user", "accept-forge"],
+									resolvedBy: ["user", "forge"],
 								},
 							],
 						},
 					});
 
-					expect(formatApplyError(error)).toBe(
-						`Forge cannot safely update these files:\n${path}'s stored base under .forge/bases is missing or no longer matches its hash.\n${
-							operation === "removal"
-								? "Run again with --keep-user to keep it, or --accept-forge to let Forge delete it."
-								: "Run again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours."
-						}`,
+					expect(error.message).toBe(
+						`Forge cannot safely update these files:\n${path}'s stored base under .forge/bases is missing or no longer matches its hash.`,
 					);
 
 					expect(await readFile(join(directory, path), "utf-8")).toBe(current);
@@ -558,9 +545,9 @@ describe("apply edge coverage", () => {
 
 				const result = await Effect.runPromise(applied);
 				if (operation === "removal") {
-					expect(result.retained).toEqual(policy === "keep-user" ? [path] : []);
+					expect(result.retained).toEqual(policy === "user" ? [path] : []);
 
-					if (policy === "keep-user")
+					if (policy === "user")
 						expect(await readFile(join(directory, path), "utf-8")).toBe(
 							current,
 						);
@@ -570,7 +557,7 @@ describe("apply edge coverage", () => {
 				}
 
 				const fileContent = await readFile(join(directory, path), "utf-8");
-				expect(fileContent).toBe(policy === "keep-user" ? current : incoming);
+				expect(fileContent).toBe(policy === "user" ? current : incoming);
 
 				const lockfile = await Effect.runPromise(
 					State.readLockfile(directory).pipe(Effect.provide(coreLayer)),
@@ -636,13 +623,12 @@ describe("apply edge coverage", () => {
 									},
 								],
 							},
-							{ resolutionPolicy: "accept-forge" },
+							{ resolutionPolicy: "forge" },
 						).pipe(Effect.provide(coreLayer)),
 					),
 				);
 
 				expect(error).toMatchObject({
-					reason: "managed-base-read-failed",
 					path,
 					message: `Managed Base Read Failed: ${path}`,
 				});
@@ -689,9 +675,9 @@ describe("apply edge coverage", () => {
 			);
 
 			expect(error).toMatchObject({
-				reason: "managed-base-read-failed",
+				message: `Managed Base Read Failed: ${path}`,
 				path,
-				cause: { reason: "base-hash-invalid" },
+				cause: { message: "Invalid Base Hash" },
 			});
 		});
 	});
@@ -736,10 +722,7 @@ describe("apply edge coverage", () => {
 		},
 	);
 
-	const recoveryPolicies: ReadonlyArray<ResolutionPolicy> = [
-		"keep-user",
-		"accept-forge",
-	];
+	const recoveryPolicies: ReadonlyArray<ResolutionPolicy> = ["user", "forge"];
 
 	it.skipIf(process.getuid?.() === 0).each(recoveryPolicies)(
 		"recovers an unreadable base reused by the next render with %s",
@@ -779,7 +762,7 @@ describe("apply edge coverage", () => {
 				);
 
 				expect(await readFile(join(directory, path), "utf-8")).toBe(
-					policy === "keep-user" ? current : base,
+					policy === "user" ? current : base,
 				);
 
 				expect(await readFile(basePath, "utf-8")).toBe(base);
@@ -834,7 +817,7 @@ describe("apply edge coverage", () => {
 				);
 
 				expect(error).toMatchObject({
-					reason: "managed-base-hash-mismatch",
+					message: "Managed Base Hash Mismatch",
 					path: `.forge/bases/${baseHash}`,
 				});
 
@@ -900,7 +883,7 @@ describe("apply edge coverage", () => {
 								},
 							},
 						},
-						{ resolutionPolicy: "keep-user" },
+						{ resolutionPolicy: "user" },
 					).pipe(Effect.provide(rejectingLayer)),
 				);
 
@@ -1054,7 +1037,7 @@ describe("apply edge coverage", () => {
 					});
 				else
 					expect(error).toMatchObject({
-						message: "Managed File Unreadable",
+						message: `Forge cannot safely update these files:\n${path} could not be read as JSON.`,
 						path,
 					});
 			});
@@ -1201,41 +1184,6 @@ describe("apply edge coverage", () => {
 		});
 	});
 
-	it("formats both refusal variants and ordinary apply errors", () => {
-		expect(
-			formatApplyError(
-				new ApplyError({
-					path: "loose.txt",
-					reason: "unmanaged-file-exists",
-				}),
-			),
-		).toBe(
-			"Forge cannot safely update these files:\nloose.txt already exists and is not managed by Forge.\nRun again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours.\nWith --keep-user, Forge keeps the files you already had and manages them from then on.",
-		);
-
-		expect(
-			formatApplyError(
-				new ApplyError({ path: "file.txt", reason: "file-read-failed" }),
-			),
-		).toBe("File Read Failed");
-
-		expect(
-			formatApplyError(
-				new ApplyError({
-					path: "file.txt",
-					reason: "file-read-failed",
-					preflight: {
-						hasConflicts: false,
-						hasManagedRemovals: false,
-						hasManagedRefusals: false,
-						hasUnmanagedRefusals: false,
-						hasUnmanagedRemovals: false,
-					},
-				}),
-			),
-		).toBe("File Read Failed");
-	});
-
 	it("does not infer guidance classes from user-controlled conflict text", async () => {
 		await withTempDir("apply-structured-guidance", async (directory) => {
 			const path = "surface.json";
@@ -1287,96 +1235,16 @@ describe("apply edge coverage", () => {
 				),
 			);
 
-			if (!(error instanceof ApplyError))
-				throw new Error("Expected ApplyError");
+			if (!(error instanceof ApplyRefused))
+				throw new Error("Expected ApplyRefused");
 
-			const formatted = formatApplyError(error);
-			expect(formatted).toContain(
-				"Run again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours.",
-			);
-
-			expect(formatted).not.toContain(
-				"--keep-user cannot resolve unmanaged files",
-			);
-		});
-	});
-
-	it.each([
-		{
-			name: "stuck only",
-			refusals: [
-				{
-					path: "broken.txt",
-					reason: "managed-file-modified",
-					operation: "write",
-					resolvedBy: [],
-				},
-			],
-			guidance:
-				"Neither flag resolves broken.txt, so move it out of the way first.",
-		},
-		{
-			name: "stuck with a resolvable write",
-			refusals: [
-				{
-					path: "broken.txt",
-					reason: "managed-file-modified",
-					operation: "write",
-					resolvedBy: [],
-				},
-				{
-					path: "user.txt",
-					reason: "unmanaged-file-exists",
-					operation: "write",
-					resolvedBy: ["keep-user", "accept-forge"],
-				},
-			],
-			guidance:
-				"Neither flag resolves broken.txt, so move it out of the way first, then run again with --keep-user or --accept-forge.\nWith --keep-user, Forge keeps the files you already had and manages them from then on.",
-		},
-		{
-			name: "no shared flag",
-			refusals: [
-				{
-					path: "user.txt",
-					reason: "unmanaged-file-exists",
-					operation: "write",
-					resolvedBy: ["keep-user"],
-				},
-				{
-					path: "old.txt",
-					reason: "managed-file-modified",
-					operation: "removal",
-					resolvedBy: ["accept-forge"],
-				},
-			],
-			guidance:
-				"Neither flag resolves user.txt and old.txt, so move them out of the way first.",
-		},
-	] satisfies ReadonlyArray<{
-		name: string;
-		refusals: ReadonlyArray<ApplyRefusal>;
-		guidance: string;
-	}>)("formats $name from the resolution sets", ({ refusals, guidance }) => {
-		const error = new ApplyError({
-			reason: "preflight-failed",
-			path: "managed files",
-			detail: "Refused.",
-			preflight: {
-				refusals,
-				conflicts: [],
-				hasConflicts: false,
-				hasManagedRefusals: true,
-				hasManagedRemovals: false,
+			expect(error.preflight).toMatchObject({
+				conflicts: [{ resolvedBy: ["user", "forge"] }],
+				hasConflicts: true,
 				hasUnmanagedRefusals: false,
-				hasUnmanagedRemovals: false,
-			},
+				refusals: [],
+			});
 		});
-
-		expect(formatApplyError(error)).toBe(`Refused.\n${guidance}`);
-		expect(formatApplyError(error, { includeResolutionGuidance: false })).toBe(
-			"Refused.",
-		);
 	});
 
 	it.each<"json" | "lines">(["json", "lines"])(
@@ -1444,7 +1312,11 @@ describe("apply edge coverage", () => {
 					),
 				);
 
-				expect(error).toMatchObject({ reason: "managed-file-modified", path });
+				expect(error).toMatchObject({
+					message: `Forge cannot safely update these files:\n${path} was modified after Forge last managed it.`,
+					path,
+				});
+
 				expect(await readFile(join(directory, path), "utf-8")).toBe(
 					"mid-run\n",
 				);
@@ -1496,26 +1368,24 @@ describe("apply edge coverage", () => {
 								{ artifactId: `project:file:${path}`, content: incoming, path },
 							],
 						},
-						{ resolutionPolicy: "keep-user" },
+						{ resolutionPolicy: "user" },
 					).pipe(Effect.provide(racingLayer)),
 				),
 			);
 
 			expect(error).toMatchObject({
-				reason: "managed-file-modified",
 				preflight: {
-					refusals: [{ path, operation: "write", resolvedBy: ["keep-user"] }],
+					refusals: [{ path, operation: "write", resolvedBy: ["user"] }],
 				},
 			});
 
-			if (!(error instanceof ApplyError))
+			if (!(error instanceof ApplyRefused))
 				throw new Error("Expected Apply Error");
 
-			expect(formatApplyError(error)).toContain(
-				"Run again with --keep-user to keep your version wherever you and Forge disagree.",
-			);
+			expect(error.preflight.refusals).toMatchObject([
+				{ path, resolvedBy: ["user"] },
+			]);
 
-			expect(formatApplyError(error)).not.toContain("--accept-forge");
 			expect(await readFile(join(directory, path), "utf-8")).toBe("mid-run\n");
 			await expect(
 				readFile(join(directory, ".forge/lock.json")),
@@ -1590,16 +1460,16 @@ describe("apply edge coverage", () => {
 								{ content: "new\n", path: "new.txt" },
 							],
 						},
-						{ resolutionPolicy: "keep-user" },
+						{ resolutionPolicy: "user" },
 					).pipe(Effect.provide(racingLayer)),
 				),
 			);
 
 			expect(error).toMatchObject({
-				message: "Managed File Modified",
+				message: `Forge cannot safely update these files:\n${path} was modified after Forge last managed it.`,
 				path,
 				preflight: {
-					refusals: [{ path, operation: "write", resolvedBy: ["keep-user"] }],
+					refusals: [{ path, operation: "write", resolvedBy: ["user"] }],
 				},
 			});
 
@@ -1688,12 +1558,16 @@ describe("apply edge coverage", () => {
 								{ content: "new\n", path: "new.txt" },
 							],
 						},
-						{ resolutionPolicy: "keep-user" },
+						{ resolutionPolicy: "user" },
 					).pipe(Effect.provide(racingLayer)),
 				),
 			);
 
-			expect(error).toMatchObject({ message: "Managed File Modified", path });
+			expect(error).toMatchObject({
+				message: `Forge cannot safely update these files:\n${path} was modified after Forge last managed it.`,
+				path,
+			});
+
 			expect(await readFile(join(directory, path), "utf-8")).toBe(
 				'{"forge":"mid-run","user":"mid-run"}\n',
 			);
@@ -1789,13 +1663,10 @@ describe("apply edge coverage", () => {
 				),
 			);
 
-			expect(error).toBeInstanceOf(ApplyError);
-
-			if (!(error instanceof ApplyError))
-				throw new Error("Expected ApplyError");
+			if (!(error instanceof ForgeError))
+				throw new Error("Expected ForgeError");
 
 			expect(error.path).toBe(relativePath);
-			expect(error.reason).toBe("file-read-failed");
 			expect(error.message).toBe("File Read Failed");
 			expect(error.cause).toMatchObject({
 				_tag: "PlatformError",
@@ -2024,7 +1895,7 @@ describe("apply edge coverage", () => {
 							removals: [path],
 						}).pipe(Effect.provide(coreLayer)),
 					),
-				).rejects.toMatchObject({ reason: "managed-file-modified" });
+				).rejects.toMatchObject({ _tag: "ApplyRefused" });
 
 				expect(await readFile(join(directory, path), "utf-8")).toBe(current);
 			});

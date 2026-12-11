@@ -1,5 +1,6 @@
 import { log } from "@clack/prompts";
-import type { ApplyChanges, ApplyError } from "@ryuugg/core";
+import type { ApplyChanges, ApplyRefused } from "@ryuugg/core";
+import { resolutionFlag } from "./commands/resolution";
 import {
 	activeRun,
 	type Conflict,
@@ -66,8 +67,8 @@ export function recordChanges(changes: ApplyChanges) {
 	report.moved.push(...changes.moved);
 }
 
-export function conflictsOf(error: ApplyError): ReadonlyArray<Conflict> {
-	return (error.preflight?.conflicts ?? []).map((conflict) => {
+export function conflictsOf(error: ApplyRefused): ReadonlyArray<Conflict> {
+	return (error.preflight.conflicts ?? []).map((conflict) => {
 		const separator = conflict.label.indexOf(" -> ");
 		return {
 			path:
@@ -80,11 +81,11 @@ export function conflictsOf(error: ApplyError): ReadonlyArray<Conflict> {
 	});
 }
 
-export function refusalsOf(error: ApplyError): ReadonlyArray<Refusal> {
-	return (error.preflight?.refusals ?? []).map((refusal) => ({
+export function refusalsOf(error: ApplyRefused): ReadonlyArray<Refusal> {
+	return (error.preflight.refusals ?? []).map((refusal) => ({
 		path: refusal.path,
 		reason: refusal.reason,
-		resolvedBy: refusal.resolvedBy.map((flag) => `--${flag}`),
+		resolvedBy: refusal.resolvedBy.map(resolutionFlag),
 	}));
 }
 

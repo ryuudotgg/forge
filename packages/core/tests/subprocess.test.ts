@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Cause, Effect, Exit, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
+import { ForgeError, SubprocessError } from "../src/errors";
 import { Subprocess } from "../src/index";
 import {
 	PROBE_MAX_OUTPUT_BYTES,
@@ -33,6 +34,20 @@ async function failure(input: SubprocessInput) {
 		throw new Error("Expected Typed Subprocess Failure");
 
 	return error.value;
+}
+
+async function exitFailure(input: SubprocessInput) {
+	const error = await failure(input);
+	if (!(error instanceof SubprocessError))
+		throw new Error("Expected Subprocess Exit");
+
+	return error;
+}
+
+async function runFailure(input: SubprocessInput) {
+	const error = await failure(input);
+	if (!(error instanceof ForgeError)) throw new Error("Expected Run Failure");
+	return error;
 }
 
 async function groupEnded(group: number) {
@@ -100,23 +115,22 @@ describe("Subprocess", () => {
 	});
 
 	it("maps a missing executable to a spawn error with its cause", async () => {
-		const error = await failure({
+		const error = await runFailure({
 			command: "forge-test-missing-subprocess-4242",
 			args: ["--version"],
 			timeoutMs: PROBE_TIMEOUT_MS,
 			outputMode: "capture",
 		});
 
-		expect(error.reason).toBe("spawn-error");
 		expect(error.cause).toBeDefined();
-		expect(error.detail).toContain("ENOENT");
+		expect(error.message).toContain("ENOENT");
 		expect(error.message).toContain(
 			"Subprocess Spawn Error: forge-test-missing-subprocess-4242 --version.",
 		);
 	});
 
 	it("retains the operating-system reason for a missing cwd", async () => {
-		const error = await failure({
+		const error = await runFailure({
 			command: process.execPath,
 			args: [],
 			cwd: "/forge-test-missing-cwd-4242",
@@ -124,15 +138,13 @@ describe("Subprocess", () => {
 			outputMode: "capture",
 		});
 
-		expect(error.reason).toBe("spawn-error");
-		expect(error.detail).toContain("ENOENT");
 		expect(error.message).toContain("ENOENT");
 	});
 
 	it("ends a timed out command's process group even when it ignores SIGTERM", async () => {
 		await withTempDir("subprocess-timeout", async (directory) => {
 			const pidPath = join(directory, "pid");
-			const error = await failure({
+			const error = await runFailure({
 				command: process.execPath,
 				args: [
 					"-e",
@@ -147,10 +159,10 @@ describe("Subprocess", () => {
 				outputMode: "capture",
 			});
 
-			expect(error.reason).toBe("timeout-error");
-			expect(error.timeoutMs).toBe(500);
-			expect(error.elapsedMs).toBeLessThan(10_000);
-			expect(error.message).toContain(`exceeded ${error.elapsedMs ?? 0}ms`);
+			const elapsed = Number(/exceeded (\d+)ms\.$/.exec(error.message)?.[1]);
+			expect(error.message).toMatch(/^Subprocess Timeout Error: /);
+			expect(elapsed).toBeGreaterThanOrEqual(500);
+			expect(elapsed).toBeLessThan(10_000);
 
 			const group = Number(await readFile(pidPath, "utf8"));
 			expect(await groupEnded(group)).toBe(true);
@@ -158,7 +170,7 @@ describe("Subprocess", () => {
 	}, 20_000);
 
 	it("fails while streaming when captured output exceeds its byte cap", async () => {
-		const error = await failure({
+		const error = await runFailure({
 			command: process.execPath,
 			args: ["-e", 'process.stdout.write("x".repeat(128))'],
 			timeoutMs: PROBE_TIMEOUT_MS,
@@ -166,26 +178,25 @@ describe("Subprocess", () => {
 			outputMode: "capture",
 		});
 
-		expect(error.reason).toBe("output-limit-error");
-		expect(error.maxOutputBytes).toBe(16);
-		expect(error.message).toContain("exceeded 16 bytes");
+		expect(error.message).toMatch(
+			/^Subprocess Output Limit Error: .* exceeded 16 bytes\.$/,
+		);
 	});
 
 	it("maps non-zero exit codes to a typed failure", async () => {
-		const error = await failure({
+		const error = await exitFailure({
 			command: process.execPath,
 			args: ["-e", "process.exit(7)"],
 			timeoutMs: PROBE_TIMEOUT_MS,
 			outputMode: "pipe",
 		});
 
-		expect(error.reason).toBe("non-zero-exit");
 		expect(error.exitCode).toBe(7);
 		expect(error.message).toContain("exited with code 7");
 	});
 
 	it("retains exactly the last bytes of stderr across multiple writes", async () => {
-		const error = await failure({
+		const error = await exitFailure({
 			command: process.execPath,
 			args: [
 				"-e",
@@ -199,25 +210,19 @@ describe("Subprocess", () => {
 			outputMode: "capture",
 		});
 
-		expect(error.reason).toBe("non-zero-exit");
 		expect(error.detail).toBe(
 			`${"a".repeat(924)}${"b".repeat(1_024)}${"c".repeat(100)}`,
 		);
 	});
 
 	it("maps a platform BadArgument to a spawn error sentence", async () => {
-		const error = await failure({
+		const error = await runFailure({
 			command: process.execPath,
 			args: [],
 			cwd: "\u0000",
 			timeoutMs: PROBE_TIMEOUT_MS,
 			outputMode: "capture",
 		});
-
-		expect(error.reason).toBe("spawn-error");
-		expect(error.detail).toBe(
-			"FileSystem.access: The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received '\\x00'",
-		);
 
 		expect(error.message).toBe(
 			`Subprocess Spawn Error: ${process.execPath}. FileSystem.access: The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received '\\x00'`,
@@ -227,7 +232,7 @@ describe("Subprocess", () => {
 	it.each<SubprocessInput["outputMode"]>(["capture", "pipe"])(
 		"adds a bounded stderr tail to %s-mode non-zero failures",
 		async (outputMode) => {
-			const error = await failure({
+			const error = await exitFailure({
 				command: process.execPath,
 				args: [
 					"-e",
@@ -237,7 +242,6 @@ describe("Subprocess", () => {
 				outputMode,
 			});
 
-			expect(error.reason).toBe("non-zero-exit");
 			expect(error.detail).toBeDefined();
 			expect(Buffer.byteLength(error.detail ?? "")).toBeLessThanOrEqual(2_048);
 			expect(error.detail).toMatch(/x+tail-marker$/);

@@ -10,6 +10,7 @@ import {
 	type InstallRecord,
 	ManifestSchema,
 	Planner,
+	type ResolutionPolicy,
 } from "@ryuugg/core";
 import * as generators from "@ryuugg/generators";
 import { Effect, Layer, Schema } from "effect";
@@ -944,7 +945,7 @@ describe("lifecycle", () => {
 			});
 
 			expect(promptMocks.logError).toHaveBeenCalledWith(
-				"We couldn't plan this change. Definition Missing.",
+				"We couldn't plan this change. This project installs missing, which this version of Forge doesn't have.",
 			);
 		} finally {
 			exit.mockRestore();
@@ -1144,6 +1145,43 @@ describe("applyLifecyclePlan", () => {
 			expect(promptMocks.logInfo.mock.calls).toEqual(
 				messages.map((message) => [message]),
 			);
+		},
+	);
+
+	it.each([
+		{ policy: "user", command: ["update", "--keep-user"] },
+		{ policy: "forge", command: ["update", "--accept-forge"] },
+		{ policy: "user-files", command: ["update"] },
+	] satisfies ReadonlyArray<{
+		policy: ResolutionPolicy;
+		command: ReadonlyArray<string>;
+	}>)(
+		"records the $policy run under the command a resume compares",
+		async ({ policy, command }) => {
+			const apply = vi.spyOn(Apply, "applyPlan").mockReturnValue(
+				Effect.succeed({
+					released: [],
+					retained: [],
+					declined: [],
+					dropped: [],
+					mergedByLine: [],
+					written: [],
+					removed: [],
+					moved: [],
+				}),
+			);
+
+			await applyLifecyclePlan("unused", plan, {
+				command: ["update"],
+				resolutionPolicy: policy,
+			});
+
+			expect(apply).toHaveBeenCalledExactlyOnceWith("unused", plan, {
+				command,
+				resolutionPolicy: policy,
+			});
+
+			apply.mockRestore();
 		},
 	);
 });

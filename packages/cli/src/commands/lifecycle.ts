@@ -2,22 +2,23 @@ import { resolve } from "node:path";
 import { log } from "@clack/prompts";
 import {
 	Apply,
-	ApplyError,
 	type ApplyOptions,
 	type ApplyPlan,
 	type ApplyPreview,
+	ApplyRefused,
 	type ApplyResult,
+	CommandInterrupted,
 	ConfigStore,
 	commandLabel,
-	commandWithResolution,
 	type DeclinedChange,
 	type DiscoveredModule,
-	formatApplyError,
 	type InstalledPlanningSeed,
 	type InstallRecord,
 	isPackageManager,
-	isResolvableApplyError,
+	LockfileMissing,
 	type Manifest,
+	ManifestMissing,
+	OlderCli,
 	type PackageManager,
 	Planner,
 	packageManagerCommand,
@@ -26,8 +27,9 @@ import {
 	type StarterRelease,
 	State,
 	type StateBundle,
-	StateError,
 	sourcePath,
+	UnknownStateVersion,
+	UnsupportedRegistries,
 } from "@ryuugg/core";
 import {
 	backends,
@@ -70,6 +72,12 @@ import {
 	isInteractiveLifecycleSession,
 	promptForConflictResolutions,
 } from "./interactive-resolution";
+import {
+	commandWithResolution,
+	isResolvable,
+	refusalWithGuidance,
+	withResolutionCommand,
+} from "./resolution";
 import { pendingWebAppRenameIssue } from "./web-app-renames";
 
 function dependencySnapshot(projectRoot: string, paths: ReadonlyArray<string>) {
@@ -107,10 +115,8 @@ function readWorkspaceCommandVersions(
 function refuseUnknownLockfile(projectRoot: string) {
 	return State.readLockfile(projectRoot).pipe(
 		Effect.asVoid,
-		Effect.catchTag("StateError", (error) =>
-			error.reason === "schema-version-unknown"
-				? Effect.fail(error)
-				: Effect.void,
+		Effect.catch((error) =>
+			error instanceof UnknownStateVersion ? Effect.fail(error) : Effect.void,
 		),
 	);
 }
@@ -136,20 +142,21 @@ function reportLifecycleFailure(
 	if (refusal !== undefined) fail(refusal);
 
 	if (
-		failure instanceof StateError &&
-		(failure.reason === "schema-version-unknown" ||
-			failure.reason === "cli-version-older" ||
-			failure.reason === "registries-unsupported" ||
-			failure.reason === "lockfile-missing" ||
-			failure.reason === "command-interrupted")
+		failure instanceof UnknownStateVersion ||
+		failure instanceof OlderCli ||
+		failure instanceof UnsupportedRegistries ||
+		failure instanceof LockfileMissing ||
+		failure instanceof CommandInterrupted
 	)
 		fail(failure.message);
 
 	const detail =
-		failure instanceof ApplyError ? formatApplyError(failure) : failure.message;
+		failure instanceof ApplyRefused
+			? refusalWithGuidance(failure)
+			: failure.message;
 
 	const sentence = `${failureMessage} ${detail.endsWith(".") ? detail.slice(0, -1) : detail}.`;
-	if (!(failure instanceof ApplyError && isResolvableApplyError(failure)))
+	if (!(failure instanceof ApplyRefused && isResolvable(failure)))
 		fail(sentence);
 
 	log.error(sentence);
@@ -293,14 +300,14 @@ export async function applyLifecyclePlan(
 	options: ApplyOptions,
 ): Promise<ApplyResult> {
 	const apply = (applyOptions: ApplyOptions) =>
-		Apply.applyPlan(projectRoot, plan, applyOptions);
+		Apply.applyPlan(projectRoot, plan, withResolutionCommand(applyOptions));
 
 	const exit = await runCliEffect(apply(options));
 	if (Exit.isSuccess(exit)) return reportApplied(exit.value);
 
 	const failure = failureFromCause(exit.cause);
 	if (
-		failure instanceof ApplyError &&
+		failure instanceof ApplyRefused &&
 		isInteractiveLifecycleSession() &&
 		canResolveInteractively(failure, options)
 	) {
@@ -358,9 +365,7 @@ export async function loadManagedProject(
 			Effect.tap((manifest) =>
 				State.refuseOlderCli(absoluteProjectRoot, manifest),
 			),
-			Effect.catchTag("StateError", (error) =>
-				error.reason === "manifest-missing" ? Effect.void : Effect.fail(error),
-			),
+			Effect.catchTag("ManifestMissing", () => Effect.void),
 		),
 		"We couldn't read this project's Forge metadata.",
 	);
@@ -436,12 +441,11 @@ export async function guardDiscovery(projectRoot: string) {
 	if (Result.isSuccess(state)) return;
 
 	const { failure } = state;
-	if (failure.reason === "manifest-missing") return;
-	if (failure.reason === "schema-version-unknown") fail(failure.message);
+	if (failure instanceof ManifestMissing) return;
+	if (failure instanceof UnknownStateVersion) fail(failure.message);
 
 	log.warn(
-		failure.reason === "registries-unsupported" ||
-			failure.reason === "cli-version-older"
+		failure instanceof UnsupportedRegistries || failure instanceof OlderCli
 			? failure.message
 			: `We couldn't read this project's Forge metadata (${failure.message}), so we're showing the first-party catalog.`,
 		{ output: process.stderr },
@@ -572,7 +576,7 @@ export async function applyInstalledPlan(
 	const mode = runMode();
 	if (mode !== "apply") {
 		const previewed = await runCliEffect(
-			Apply.previewPlan(projectRoot, applyPlan, options),
+			Apply.previewPlan(projectRoot, applyPlan, withResolutionCommand(options)),
 		);
 
 		if (Exit.isSuccess(previewed))

@@ -203,12 +203,12 @@ describe("text merge", () => {
 	});
 
 	const overlaps: ReadonlyArray<{
-		readonly policy: "keep-user" | "accept-forge" | undefined;
+		readonly policy: "user" | "forge" | undefined;
 		readonly expected: string;
 	}> = [
 		{ policy: undefined, expected: 'const flavor = "mine";' },
-		{ policy: "keep-user", expected: 'const flavor = "mine";' },
-		{ policy: "accept-forge", expected: render("b") },
+		{ policy: "user", expected: 'const flavor = "mine";' },
+		{ policy: "forge", expected: render("b") },
 	];
 
 	it.each(overlaps)(
@@ -222,7 +222,7 @@ describe("text merge", () => {
 				if (policy === undefined) {
 					expect(await refusal(root, plan)).toMatchObject({
 						path: configPath,
-						reason: "managed-file-modified",
+						message: `Forge cannot safely update these files:\n${configPath} was modified after Forge last managed it.`,
 					});
 
 					expect(await readConfig(root)).toBe(edited);
@@ -237,7 +237,7 @@ describe("text merge", () => {
 				expect(result.mergedByLine).toEqual([]);
 				expect(await storedBase(root)).toBe(render("b"));
 
-				if (policy === "keep-user")
+				if (policy === "user")
 					expect(result.declined.map((change) => change.path)).toEqual([
 						configPath,
 					]);
@@ -255,7 +255,7 @@ describe("text merge", () => {
 				await writeText(join(root, configPath), `${render("a")}${mine}`);
 
 				const result = await apply(root, await planFlavor(root, flavor), {
-					resolutionPolicy: "accept-forge",
+					resolutionPolicy: "forge",
 				});
 
 				expect(await readConfig(root)).toBe(render(flavor));
@@ -279,11 +279,11 @@ describe("text merge", () => {
 
 			expect(await refusal(root, await planFlavor(root, "a"))).toMatchObject({
 				path: configPath,
-				reason: "managed-file-modified",
+				message: `Forge cannot safely update these files:\n${configPath} was modified after Forge last managed it.`,
 			});
 
 			await apply(root, await planFlavor(root, "a"), {
-				resolutionPolicy: "keep-user",
+				resolutionPolicy: "user",
 			});
 
 			expect(await readConfig(root)).toBe(`${render("b")}${mine}`);
@@ -327,7 +327,7 @@ describe("text merge", () => {
 
 			expect(await refusal(root, await withoutConfig())).toMatchObject({
 				path: configPath,
-				reason: "managed-file-modified",
+				message: `Forge cannot safely update these files:\n${configPath} was modified after Forge last managed it.`,
 			});
 
 			expect(await readConfig(root)).toBe(`${render("b")}${mine}`);

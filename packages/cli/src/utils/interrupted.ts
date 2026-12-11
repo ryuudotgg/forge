@@ -1,18 +1,17 @@
 import { resolve } from "node:path";
 import {
-	commandWithResolution,
+	CommandInterrupted,
 	type ResolutionPolicy,
 	type StateBundle,
-	StateError,
 } from "@ryuugg/core";
 import { Effect, FileSystem } from "effect";
 import type { ManagedProject } from "../commands/lifecycle";
+import { commandWithResolution } from "../commands/resolution";
 import { runCliEffectValue } from "../runtime";
 
 export function interruptedMessage(projectRoot: string, journal: StateBundle) {
-	return new StateError({
+	return new CommandInterrupted({
 		filePath: resolve(projectRoot, ".forge/state.json"),
-		reason: "command-interrupted",
 		...(journal.command === undefined
 			? {}
 			: { interruptedCommand: journal.command }),

@@ -2,11 +2,17 @@ import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { Context, Effect, FileSystem, Layer, Option, Schema } from "effect";
-import { LockHolderSchema, ProjectLockError } from "./errors";
+import { commandLabel, ForgeError, formatCause } from "./errors";
 
 export const PROJECT_LOCK_PATH = ".forge/command.lock";
 
 const PROJECT_LOCK_TAKEOVER_PATH = `${PROJECT_LOCK_PATH}.takeover`;
+
+const LockHolderSchema = Schema.Struct({
+	pid: Schema.Int,
+	host: Schema.String,
+	command: Schema.Array(Schema.String),
+});
 
 export type LockHolder = typeof LockHolderSchema.Type;
 
@@ -40,9 +46,9 @@ const makeProjectLock = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 
 	const lockFailed = (projectRoot: string) => (cause: unknown) =>
-		new ProjectLockError({
-			filePath: join(projectRoot, PROJECT_LOCK_PATH),
-			reason: "lock-failed",
+		new ForgeError({
+			path: join(projectRoot, PROJECT_LOCK_PATH),
+			message: `Command Lock Failed: ${formatCause(cause)}`,
 			cause,
 		});
 
@@ -158,27 +164,26 @@ const makeProjectLock = Effect.gen(function* () {
 
 		const current = decodeHolder(read.value);
 		if (Option.isNone(current))
-			return yield* new ProjectLockError({
-				filePath: path,
-				reason: "lock-unreadable",
+			return yield* new ForgeError({
+				path,
+				message:
+					"We can't tell whether another Forge command is running in this project, because .forge/command.lock is unreadable. If none is running, delete that file and try again.",
 			});
 
 		const previous = current.value;
 		if (previous.host !== holder.host)
-			return yield* new ProjectLockError({
-				filePath: path,
-				reason: "held-elsewhere",
-				holder: previous,
+			return yield* new ForgeError({
+				path,
+				message: `Another Forge command (${commandLabel(previous.command)}) is running in this project on ${previous.host}. If it has stopped, delete .forge/command.lock and try again.`,
 			});
 
 		if (previous.pid === holder.pid)
 			return { _tag: "Acquired" } satisfies LockAcquisition;
 
 		if (processRunning(previous.pid))
-			return yield* new ProjectLockError({
-				filePath: path,
-				reason: "held",
-				holder: previous,
+			return yield* new ForgeError({
+				path,
+				message: `Another Forge command (${commandLabel(previous.command)}) is running in this project. Wait for it to finish, then try again. If it isn't running, delete .forge/command.lock.`,
 			});
 
 		return yield* takeOver(projectRoot, holder, read.value, previous);
@@ -207,9 +212,10 @@ const makeProjectLock = Effect.gen(function* () {
 			if (claimed._tag !== "Contended") return claimed;
 		}
 
-		return yield* new ProjectLockError({
-			filePath: join(projectRoot, PROJECT_LOCK_PATH),
-			reason: "lock-contended",
+		return yield* new ForgeError({
+			path: join(projectRoot, PROJECT_LOCK_PATH),
+			message:
+				"Another Forge command started in this project at the same time. Run yours again once it finishes. If this keeps happening, delete .forge/command.lock.takeover.",
 		});
 	});
 

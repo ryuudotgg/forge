@@ -58,7 +58,7 @@ const request: Parameters<typeof runSwitch>[1] = {
 	command: ["add", "oxc"],
 	installs,
 	noInstall: false,
-	resolution: [{ resolutionPolicy: "accept-forge" }],
+	resolution: [{ resolutionPolicy: "forge" }],
 };
 
 const remaining =
@@ -174,7 +174,7 @@ describe("exclusive addon switch", () => {
 			{
 				command: ["add", "oxc"],
 				followUp: remaining,
-				resolutionPolicy: "accept-forge",
+				resolutionPolicy: "forge",
 				departing: { definitionIds: ["biome"], committedPaths: ["a.ts"] },
 			},
 		);
@@ -190,7 +190,6 @@ describe("exclusive addon switch", () => {
 				new SubprocessError({
 					command: "pnpm",
 					args: ["install", "--no-frozen-lockfile"],
-					reason: "non-zero-exit",
 					exitCode: 1,
 					detail: "Dependency registry unavailable",
 				}),
@@ -268,7 +267,6 @@ describe("exclusive addon switch", () => {
 							"--no-error-on-unmatched-pattern",
 							"./a.ts",
 						],
-						reason: "non-zero-exit",
 						exitCode: 1,
 						detail: "Formatter failed",
 					}),
@@ -332,7 +330,7 @@ describe("exclusive addon switch", () => {
 			{
 				command: ["add", "oxc"],
 				followUp: remaining,
-				resolutionPolicy: "accept-forge",
+				resolutionPolicy: "forge",
 				departing: { definitionIds: ["biome"], committedPaths: ["a.ts"] },
 			},
 		);
@@ -345,7 +343,7 @@ describe("exclusive addon switch", () => {
 			undefined,
 			{
 				command: ["update"],
-				resolutionPolicy: "keep-user",
+				resolutionPolicy: "user",
 				departing: { definitionIds: ["biome"], committedPaths: ["a.ts"] },
 			},
 		);

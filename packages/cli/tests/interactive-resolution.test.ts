@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inspect } from "node:util";
-import { ApplyError, type ApplyPlan } from "@ryuugg/core";
+import { type ApplyPlan, ApplyRefused } from "@ryuugg/core";
 import { Cause } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -87,9 +87,8 @@ const bulkOptions = [
 ];
 
 function conflictError() {
-	return new ApplyError({
-		reason: "preflight-failed",
-		detail: "Semantic merge conflicts were found.",
+	return new ApplyRefused({
+		message: "Semantic merge conflicts were found.",
 		path: "managed files",
 		preflight: {
 			conflicts: [
@@ -97,14 +96,14 @@ function conflictError() {
 					base: "tsc",
 					forge: "tsc -b",
 					label: "package.json -> scripts.build",
-					resolvedBy: ["keep-user", "accept-forge"],
+					resolvedBy: ["user", "forge"],
 					user: "tsc --watch",
 				},
 				{
 					base: "vite",
 					forge: "vite --port 4000",
 					label: "package.json -> scripts.dev",
-					resolvedBy: ["keep-user", "accept-forge"],
+					resolvedBy: ["user", "forge"],
 					user: "vite --host",
 				},
 			],
@@ -118,7 +117,7 @@ function conflictError() {
 					reason: "managed-file-modified",
 					operation: "write",
 					path: "README.md",
-					resolvedBy: ["keep-user", "accept-forge"],
+					resolvedBy: ["user", "forge"],
 				},
 			],
 		},
@@ -308,8 +307,8 @@ describe("interactive resolution", () => {
 	it.each(["user", "forge"])(
 		"offers %s for a damaged managed base",
 		async (choice) => {
-			const error = new ApplyError({
-				reason: "managed-base-damaged",
+			const error = new ApplyRefused({
+				message: "Refused.",
 				path: "package.json",
 				preflight: {
 					hasConflicts: false,
@@ -322,7 +321,7 @@ describe("interactive resolution", () => {
 							reason: "managed-base-damaged",
 							operation: "write",
 							path: "package.json",
-							resolvedBy: ["keep-user", "accept-forge"],
+							resolvedBy: ["user", "forge"],
 						},
 					],
 				},
@@ -351,10 +350,9 @@ describe("interactive resolution", () => {
 	);
 
 	it("offers a choice for unreadable JSON and skips refusals it cannot keep", async () => {
-		const error = new ApplyError({
-			reason: "preflight-failed",
+		const error = new ApplyRefused({
 			path: "managed files",
-			detail: "Forge cannot safely update these files.",
+			message: "Forge cannot safely update these files.",
 			preflight: {
 				hasConflicts: false,
 				hasManagedRemovals: false,
@@ -366,13 +364,13 @@ describe("interactive resolution", () => {
 						reason: "managed-file-unreadable",
 						operation: "write",
 						path: "turbo.json",
-						resolvedBy: ["keep-user", "accept-forge"],
+						resolvedBy: ["user", "forge"],
 					},
 					{
 						reason: "managed-file-modified",
 						operation: "removal",
 						path: "biome.json",
-						resolvedBy: ["accept-forge"],
+						resolvedBy: ["forge"],
 					},
 				],
 			},
@@ -749,16 +747,16 @@ describe("interactive resolution", () => {
 	it("still offers value conflicts under the plain update policy", () => {
 		expect(
 			canResolveInteractively(conflictError(), {
-				resolutionPolicy: "keep-user-files",
+				resolutionPolicy: "user-files",
 			}),
 		).toBe(true);
 	});
 
 	it("skips prompts when a policy flag is present or CI is set", async () => {
 		const error = conflictError();
-		expect(
-			canResolveInteractively(error, { resolutionPolicy: "keep-user" }),
-		).toBe(false);
+		expect(canResolveInteractively(error, { resolutionPolicy: "user" })).toBe(
+			false,
+		);
 
 		const restoreTTY = setTTY(true);
 		vi.stubEnv("CI", "true");
@@ -770,7 +768,7 @@ describe("interactive resolution", () => {
 			await withTempDir("interactive-policy", async (directory) => {
 				const { plan } = await semanticFixture(directory);
 				await applyLifecyclePlan(directory, plan, {
-					resolutionPolicy: "accept-forge",
+					resolutionPolicy: "forge",
 				});
 
 				expect(promptMocks.select).not.toHaveBeenCalled();
@@ -791,13 +789,11 @@ describe("interactive resolution", () => {
 	it("never prompts for unmanaged files", () => {
 		const error = conflictError();
 		const preflight = error.preflight;
-		if (preflight === undefined) throw new Error("Expected preflight details");
 
 		expect(
 			canResolveInteractively(
-				new ApplyError({
-					reason: error.reason,
-					detail: error.message,
+				new ApplyRefused({
+					message: error.message,
 					path: error.path,
 					preflight: { ...preflight, hasUnmanagedRefusals: true },
 				}),
@@ -809,13 +805,11 @@ describe("interactive resolution", () => {
 	it("does not treat a resolvable unmanaged write as interactive", () => {
 		const error = conflictError();
 		const preflight = error.preflight;
-		if (preflight === undefined) throw new Error("Expected preflight details");
 
 		expect(
 			canResolveInteractively(
-				new ApplyError({
-					reason: error.reason,
-					detail: error.message,
+				new ApplyRefused({
+					message: error.message,
 					path: error.path,
 					preflight: {
 						...preflight,
@@ -826,7 +820,7 @@ describe("interactive resolution", () => {
 								reason: "unmanaged-file-exists",
 								operation: "write",
 								path: "README.md",
-								resolvedBy: ["keep-user", "accept-forge"],
+								resolvedBy: ["user", "forge"],
 							},
 						],
 					},
@@ -839,12 +833,11 @@ describe("interactive resolution", () => {
 	it("never prompts for managed removals", () => {
 		const error = conflictError();
 		const preflight = error.preflight;
-		if (preflight === undefined) throw new Error("Expected preflight details");
 
 		expect(
 			canResolveInteractively(
-				new ApplyError({
-					reason: "managed-file-modified",
+				new ApplyRefused({
+					message: "Refused.",
 					path: "README.md",
 					preflight: {
 						...preflight,
@@ -856,7 +849,7 @@ describe("interactive resolution", () => {
 								reason: "managed-file-modified",
 								operation: "removal",
 								path: "README.md",
-								resolvedBy: ["accept-forge"],
+								resolvedBy: ["forge"],
 							},
 						],
 					},

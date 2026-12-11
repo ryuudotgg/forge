@@ -13,13 +13,7 @@ export type {
 	ResolutionPolicy,
 	StarterRelease,
 } from "./apply";
-export {
-	Apply,
-	commandWithResolution,
-	describeConflictValue,
-	formatApplyError,
-	isResolvableApplyError,
-} from "./apply";
+export { Apply, describeConflictValue } from "./apply";
 export type {
 	AdapterContext,
 	AdapterDefinition,
@@ -121,14 +115,19 @@ export {
 	runtimes,
 } from "./environment";
 export {
-	ApplyError,
+	ApplyRefused,
+	CommandInterrupted,
 	CommandProbeError,
 	commandLabel,
-	GeneratorError,
+	ForgeError,
+	LockfileMissing,
+	ManifestMissing,
+	OlderCli,
 	Refusal,
-	StateError,
 	SubprocessError,
 	THIRD_PARTY_REGISTRIES_MESSAGE,
+	UnknownStateVersion,
+	UnsupportedRegistries,
 } from "./errors";
 export { formatJson } from "./format/json";
 export type { ReferenceHit, ReferenceToken } from "./git";

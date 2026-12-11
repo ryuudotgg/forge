@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { NodeFileSystem, NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Layer, PlatformError, Schema } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { StateErrors } from "../src/errors";
 import {
 	Apply,
 	CliVersion,
@@ -105,7 +104,6 @@ describe("project state", () => {
 			]) {
 				const error = await operation();
 				expect(error).toMatchObject({
-					reason: "lockfile-missing",
 					filePath: join(directory, ".forge/lock.json"),
 					message:
 						"This project's .forge/lock.json is missing, so Forge can't tell which files it manages. Restore it from version control.",
@@ -227,7 +225,6 @@ describe("project state", () => {
 				);
 
 				expect(error).toMatchObject({
-					reason: "schema-version-unknown",
 					message:
 						"We can't read this project's metadata because it was saved by a different version of Forge.",
 				});
@@ -280,7 +277,7 @@ describe("project state", () => {
 		);
 
 		expect(error).toMatchObject({
-			_tag: "ModuleIdGenerationError",
+			_tag: "ForgeError",
 			message: "Module Id Generation Failed",
 		});
 
@@ -479,11 +476,10 @@ describe("project state", () => {
 				),
 			);
 
-			expect(error._tag).toBe("StateError");
-			if (error._tag !== "StateError") throw new Error("Expected State Error");
+			expect(error._tag).toBe("ForgeError");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-			expect(error.filePath).toBe(path);
-			expect(error.reason).toBe("state-bundle-read-failed");
+			expect(error.path).toBe(path);
 			expect(error.message).toBe("State Bundle Read Failed");
 			expect(error.cause).toMatchObject({
 				_tag: "PlatformError",
@@ -520,11 +516,10 @@ describe("project state", () => {
 				),
 			);
 
-			expect(error._tag).toBe("StateError");
-			if (error._tag !== "StateError") throw new Error("Expected State Error");
+			expect(error._tag).toBe("ForgeError");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-			expect(error.filePath).toBe(path);
-			expect(error.reason).toBe("manifest-read-failed");
+			expect(error.path).toBe(path);
 			expect(error.message).toBe("Manifest Read Failed");
 			expect(error.cause).toMatchObject({
 				_tag: "PlatformError",
@@ -559,11 +554,10 @@ describe("project state", () => {
 				),
 			);
 
-			expect(error._tag).toBe("StateError");
-			if (error._tag !== "StateError") throw new Error("Expected State Error");
+			expect(error._tag).toBe("ForgeError");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-			expect(error.filePath).toBe(path);
-			expect(error.reason).toBe("manifest-read-failed");
+			expect(error.path).toBe(path);
 			expect(error.message).toBe("Manifest Read Failed");
 			expect(error.cause).toMatchObject({
 				_tag: "PlatformError",
@@ -598,11 +592,10 @@ describe("project state", () => {
 				),
 			);
 
-			expect(error._tag).toBe("StateError");
-			if (error._tag !== "StateError") throw new Error("Expected State Error");
+			expect(error._tag).toBe("ForgeError");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-			expect(error.filePath).toBe(path);
-			expect(error.reason).toBe("lockfile-read-failed");
+			expect(error.path).toBe(path);
 			expect(error.message).toBe("Lockfile Read Failed");
 			expect(error.cause).toMatchObject({
 				_tag: "PlatformError",
@@ -638,20 +631,20 @@ describe("project state", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "StateError",
-				filePath: path,
-				reason: "manifest-read-failed",
+				_tag: "ForgeError",
+				path,
+				message: "Manifest Read Failed",
 				cause: { _tag: "PlatformError" },
 			});
 		});
 	});
 
 	it.each([
-		["state bundle", ".forge/state.json", "state-bundle-read-failed"],
-		["lockfile", ".forge/lock.json", "lockfile-read-failed"],
-	] satisfies ReadonlyArray<readonly [string, string, StateErrors["reason"]]>)(
+		["state bundle", ".forge/state.json", "State Bundle Read Failed"],
+		["lockfile", ".forge/lock.json", "Lockfile Read Failed"],
+	] satisfies ReadonlyArray<readonly [string, string, string]>)(
 		"maps $0 content read failures",
-		async (_label, relativePath, reason) => {
+		async (_label, relativePath, message) => {
 			await withTempDir("state-content-read-failure", async (directory) => {
 				const path = join(directory, relativePath);
 				await writeText(path, "{}");
@@ -679,12 +672,11 @@ describe("project state", () => {
 					Effect.flip(read.pipe(Effect.provide(failingLayer))),
 				);
 
-				expect(error._tag).toBe("StateError");
+				expect(error._tag).toBe("ForgeError");
 
-				if (error._tag !== "StateError")
-					throw new Error("Expected State Error");
+				if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-				expect(error.reason).toBe(reason);
+				expect(error.message).toBe(message);
 				expect(error.cause).toBe(cause);
 			});
 		},
@@ -697,7 +689,7 @@ describe("project state", () => {
 			),
 		);
 
-		expect(error).toMatchObject({ reason: "base-hash-invalid" });
+		expect(error).toMatchObject({ message: "Invalid Base Hash" });
 	});
 
 	it("maps base directory read failures", async () => {
@@ -729,7 +721,7 @@ describe("project state", () => {
 
 			expect(readError).toMatchObject({
 				cause: readCause,
-				reason: "base-directory-read-failed",
+				message: "Base Directory Read Failed",
 			});
 		});
 	});
@@ -747,10 +739,9 @@ describe("project state", () => {
 				),
 			);
 
-			expect(error._tag).toBe("StateError");
-			if (error._tag !== "StateError") throw new Error("Expected State Error");
+			expect(error._tag).toBe("ForgeError");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-			expect(error.reason).toBe("base-hash-failed");
 			expect(error.message).toBe("Base Hash Failed");
 			expect(error.cause).toBe(cause);
 		});
@@ -780,11 +771,10 @@ describe("project state", () => {
 				),
 			);
 
-			expect(error._tag).toBe("StateError");
-			if (error._tag !== "StateError") throw new Error("Expected State Error");
+			expect(error._tag).toBe("ForgeError");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-			expect(error.filePath).toBe(path);
-			expect(error.reason).toBe("base-directory-read-failed");
+			expect(error.path).toBe(path);
 			expect(error.message).toBe("Base Directory Read Failed");
 			expect(error.cause).toMatchObject({
 				_tag: "PlatformError",
@@ -798,29 +788,12 @@ describe("project state", () => {
 	});
 
 	it.each([
-		[
-			"state bundle",
-			".forge/state.json",
-			"state-bundle-read-failed",
-			"State Bundle Read Failed",
-		],
-		[
-			"lockfile",
-			".forge/lock.json",
-			"lockfile-read-failed",
-			"Lockfile Read Failed",
-		],
-		[
-			"manifest",
-			".forge/manifest.json",
-			"manifest-read-failed",
-			"Manifest Read Failed",
-		],
-	] satisfies ReadonlyArray<
-		readonly [string, string, StateErrors["reason"], string]
-	>)(
+		["state bundle", ".forge/state.json", "State Bundle Read Failed"],
+		["lockfile", ".forge/lock.json", "Lockfile Read Failed"],
+		["manifest", ".forge/manifest.json", "Manifest Read Failed"],
+	] satisfies ReadonlyArray<readonly [string, string, string]>)(
 		"maps managed-project $0 existence failures with the original cause",
-		async (_label, relativePath, reason, message) => {
+		async (_label, relativePath, message) => {
 			await withTempDir("managed-project-exists-failure", async (directory) => {
 				const path = join(directory, relativePath);
 				const cause = PlatformError.systemError({
@@ -844,13 +817,11 @@ describe("project state", () => {
 					),
 				);
 
-				expect(error._tag).toBe("StateError");
+				expect(error._tag).toBe("ForgeError");
 
-				if (error._tag !== "StateError")
-					throw new Error("Expected State Error");
+				if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-				expect(error.filePath).toBe(path);
-				expect(error.reason).toBe(reason);
+				expect(error.path).toBe(path);
 				expect(error.message).toBe(message);
 				expect(error.cause).toMatchObject({
 					_tag: "PlatformError",
@@ -875,8 +846,8 @@ describe("project state", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "StateError",
-				filePath: join(directory, ".forge/manifest.json"),
+				_tag: "ForgeError",
+				path: join(directory, ".forge/manifest.json"),
 			});
 
 			expect(error.message).toMatch(/^Manifest Parse Failed: /);
@@ -890,8 +861,8 @@ describe("project state", () => {
 			);
 
 			expect(fallbackError).toMatchObject({
-				_tag: "StateError",
-				filePath: join(directory, ".forge/manifest.json"),
+				_tag: "ForgeError",
+				path: join(directory, ".forge/manifest.json"),
 			});
 
 			expect(fallbackError.message).toMatch(/^Manifest Parse Failed: /);
@@ -909,10 +880,9 @@ describe("project state", () => {
 				),
 			);
 
-			expect(error._tag).toBe("StateError");
-			if (error._tag !== "StateError") throw new Error("Expected State Error");
+			expect(error._tag).toBe("ForgeError");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-			expect(error.reason).toBe("manifest-read-failed");
 			expect(error.message).toBe("Manifest Read Failed");
 			expect(error.cause).toMatchObject({
 				_tag: "PlatformError",
@@ -942,7 +912,6 @@ describe("project state", () => {
 
 			expect(error).toMatchObject({
 				filePath: join(directory, ".forge/manifest.json"),
-				reason: "registries-unsupported",
 				registries: ["@acme/forge-registry", "unscoped"],
 				message:
 					"This project uses the third party registries @acme/forge-registry and unscoped. We don't support third party registries yet.",
@@ -1013,7 +982,6 @@ describe("project state", () => {
 			);
 
 			expect(error).toMatchObject({
-				reason: "cli-version-older",
 				projectCliVersion: "999.0.0",
 			});
 		});
@@ -1039,7 +1007,6 @@ describe("project state", () => {
 
 			expect(error).toMatchObject({
 				filePath: join(directory, ".forge/state.json"),
-				reason: "registries-unsupported",
 			});
 		});
 	});
@@ -1080,7 +1047,7 @@ describe("project state", () => {
 
 			const [head, ...issues] = error.message.split("\n");
 
-			expect(error._tag).toBe("StateError");
+			expect(error._tag).toBe("ForgeError");
 			expect(head).toBe("Invalid Manifest");
 			expect(issues.length).toBeGreaterThan(0);
 			for (const issue of issues) expect(issue).toMatch(/^ {2}\S/);
@@ -1093,7 +1060,7 @@ describe("project state", () => {
 				),
 			);
 
-			expect(fallbackError).toMatchObject({ _tag: "StateError" });
+			expect(fallbackError).toMatchObject({ _tag: "ForgeError" });
 			expect(fallbackError.message).toMatch(/^Invalid Manifest\n/);
 		});
 	});
@@ -1115,7 +1082,7 @@ describe("project state", () => {
 					),
 				);
 
-				expect(manifestError.reason).toBe("schema-version-unknown");
+				expect(manifestError._tag).toBe("UnknownStateVersion");
 				expect(manifestError.message).toBe(versionMessage);
 
 				await writeJson(join(directory, ".forge/lock.json"), {
@@ -1129,7 +1096,7 @@ describe("project state", () => {
 					),
 				);
 
-				expect(lockfileError.reason).toBe("schema-version-unknown");
+				expect(lockfileError._tag).toBe("UnknownStateVersion");
 				expect(lockfileError.message).toBe(versionMessage);
 			}
 		});
@@ -1161,8 +1128,8 @@ describe("project state", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "StateError",
-				filePath: join(directory, ".forge/lock.json"),
+				_tag: "ForgeError",
+				path: join(directory, ".forge/lock.json"),
 			});
 
 			expect(error.message).toMatch(/^Lockfile Parse Failed: /);
@@ -1178,7 +1145,7 @@ describe("project state", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "StateError",
+				_tag: "ManifestMissing",
 				message: "Manifest Not Found",
 			});
 

@@ -1,7 +1,11 @@
 import { Effect, Option, Schema, SchemaTransformation } from "effect";
 import { ModuleIdSchema } from "./config";
 import { packageManagers, runtimes } from "./environment";
-import { StateError, UNKNOWN_STATE_VERSION_MESSAGE } from "./errors";
+import {
+	ForgeError,
+	UNKNOWN_STATE_VERSION_MESSAGE,
+	UnknownStateVersion,
+} from "./errors";
 import {
 	decodeJsonValue,
 	type FormattedSchemaIssue,
@@ -581,34 +585,31 @@ function decodeStateFile<
 	path: string,
 	versionSchema: V,
 	schema: S,
-	reasons: {
-		readonly parse:
-			| "manifest-parse-failed"
-			| "lockfile-parse-failed"
-			| "state-bundle-parse-failed";
-		readonly invalid:
-			| "manifest-invalid"
-			| "lockfile-invalid"
-			| "state-bundle-invalid";
+	labels: {
+		readonly parse: string;
+		readonly invalid: string;
 		readonly versionAt: (issuePath: ReadonlyArray<PropertyKey>) => boolean;
 	},
 ) {
 	const handlers = {
 		onParseError: (detail: string, cause: unknown) =>
-			new StateError({ filePath: path, reason: reasons.parse, detail, cause }),
+			new ForgeError({
+				path,
+				message: `${labels.parse}: ${detail}`,
+				cause,
+			}),
 		onValidationError: (
 			issues: ReadonlyArray<string>,
 			cause: unknown,
 			structuredIssues: ReadonlyArray<FormattedSchemaIssue>,
 		) =>
-			new StateError({
-				filePath: path,
-				reason: structuredIssues.some((issue) => reasons.versionAt(issue.path))
-					? "schema-version-unknown"
-					: reasons.invalid,
-				issues,
-				cause,
-			}),
+			structuredIssues.some((issue) => labels.versionAt(issue.path))
+				? new UnknownStateVersion({ filePath: path, cause })
+				: new ForgeError({
+						path,
+						message: `${labels.invalid}\n${issues.map((issue) => `  ${issue}`).join("\n")}`,
+						cause,
+					}),
 	};
 
 	return parseJsonString(raw, handlers.onParseError).pipe(
@@ -626,16 +627,16 @@ const versionAtRoot = (issuePath: ReadonlyArray<PropertyKey>) =>
 
 export function decodeManifest(raw: string, path: string) {
 	return decodeStateFile(raw, path, StateFileVersionSchema, ManifestSchema, {
-		parse: "manifest-parse-failed",
-		invalid: "manifest-invalid",
+		parse: "Manifest Parse Failed",
+		invalid: "Invalid Manifest",
 		versionAt: versionAtRoot,
 	});
 }
 
 export function decodeLockfile(raw: string, path: string) {
 	return decodeStateFile(raw, path, StateFileVersionSchema, LockfileSchema, {
-		parse: "lockfile-parse-failed",
-		invalid: "lockfile-invalid",
+		parse: "Lockfile Parse Failed",
+		invalid: "Invalid Lockfile",
 		versionAt: versionAtRoot,
 	});
 }
@@ -647,8 +648,8 @@ export function decodeStateBundle(raw: string, path: string) {
 		StateBundleVersionSchema,
 		StateBundleSchema,
 		{
-			parse: "state-bundle-parse-failed",
-			invalid: "state-bundle-invalid",
+			parse: "State Bundle Parse Failed",
+			invalid: "Invalid State Bundle",
 			versionAt: (issuePath) =>
 				(issuePath[0] === "manifest" || issuePath[0] === "lockfile") &&
 				issuePath[1] === "schemaVersion",

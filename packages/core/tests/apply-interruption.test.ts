@@ -24,8 +24,8 @@ import {
 	Apply,
 	type ApplyPlan,
 	CliVersion,
+	CommandInterrupted,
 	State,
-	StateError,
 } from "../src/index";
 import type { LockfileArtifact } from "../src/state-format";
 import { hashContent, readLockfile, withTempDir } from "./harness";
@@ -261,9 +261,7 @@ describe("interrupted commits", () => {
 							: Option.none();
 
 						expect(
-							Option.isSome(error) &&
-								error.value instanceof StateError &&
-								error.value.reason === "command-interrupted",
+							Option.isSome(error) && error.value instanceof CommandInterrupted,
 							`step ${step}`,
 						).toBe(true);
 

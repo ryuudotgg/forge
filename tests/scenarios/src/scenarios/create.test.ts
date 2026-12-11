@@ -827,7 +827,7 @@ describe("create", () => {
 			);
 
 			expect(output).not.toMatch(
-				/Generation Failed|--accept-forge|--keep-user/,
+				/Generation Failed|We couldn't create this project|--accept-forge|--keep-user/,
 			);
 
 			expect(await snapshotTree(workspace.projectRoot)).toEqual(before);
