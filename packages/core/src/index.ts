@@ -9,6 +9,7 @@ export type {
 	ApplyResult,
 	ConflictResolution,
 	DeclinedChange,
+	PlannedMove,
 	ResolutionPolicy,
 	StarterRelease,
 } from "./apply";
