@@ -95,7 +95,7 @@ describe("choice flags", () => {
 		});
 	});
 
-	it.each([[], ["--yes"]])(
+	it.each([[], ["--no-git"]])(
 		"refuses an invalid ORM before prompts with flags %j",
 		async (...flags) => {
 			const error = vi.fn();

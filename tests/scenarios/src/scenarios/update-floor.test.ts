@@ -168,7 +168,7 @@ describe("update version floor", () => {
 
 					await setVersions(workspace, layout, touched);
 					const refused = await update(workspace, []);
-					expect(refused.exitCode).toBe(1);
+					expect(refused.exitCode).toBe(2);
 					expect(refused.stdout + refused.stderr).toContain(
 						`base was "${viteMajor - 1}.1.0", user has "${lowered}", and forge wants "${floor.vite}"`,
 					);

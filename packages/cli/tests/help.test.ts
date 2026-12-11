@@ -48,8 +48,6 @@ describe("printHelp", () => {
 				"  forge [create] options",
 				"    -c, --config <value>               Use a JSON Config File.",
 				"    -p, --preset <value>               Start from a named preset configuration.",
-				"        --no-install                   Do not install dependencies.",
-				"        --no-git                       Do not initialize a Git repository.",
 				"        --name <value>                 A name for the project.",
 				"        --path <value>                 Where you want the project to be created.",
 				"        --runtime <value>              Node.js · Bun (soon) · Deno (soon)",
@@ -70,19 +68,36 @@ describe("printHelp", () => {
 				"        --database-provider <value>    PlanetScale · Neon · Nile · Supabase · Prisma Postgres · Turso",
 				"        --style <value>                Tailwind CSS · UnoCSS (soon)",
 				"        --native-style <value>         NativeWind · Tamagui (soon) · Unistyles (soon)",
+				"        --no-install                   Do not install dependencies.",
+				"        --no-git                       Do not initialize a Git repository.",
 				"",
-				"  forge list/info options",
+				"  forge list options",
 				"        --kind <value>                 Filter the catalog by addon, framework, or template.",
 				"        --json                         Print stable version 1 JSON; fields are added only.",
 				"",
-				"  forge add/remove/update options",
+				"  forge info options",
+				"        --json                         Print stable version 1 JSON; fields are added only.",
+				"",
+				"  forge add options",
+				"        --name <value>                 Name the web app that forge add <framework> creates.",
+				"        --client                       Mark the web app that forge add <framework> creates as an API client.",
+				"        --no-install                   Skip the install and reformat when the addon replaces your linter.",
 				"        --keep-user                    Keep your values when resolving conflicts.",
 				"        --accept-forge                 Take Forge's values when resolving conflicts.",
-				"        --yes                          Don't ask which web app you mean, and stop when Forge needs a name.",
+				"        --dry-run                      Print the files this would write, remove, and move, and change nothing.",
+				"        --yes                          Never ask for a web app name. Stop when --name is missing.",
 				"",
-				"  forge add <framework> options",
-				"        --name <value>                 Name the secondary web app to add.",
-				"        --client                       Mark the new secondary web app as an API client.",
+				"  forge remove options",
+				"        --keep-user                    Keep your values when resolving conflicts.",
+				"        --accept-forge                 Take Forge's values when resolving conflicts.",
+				"        --dry-run                      Print the files this would write, remove, and move, and change nothing.",
+				"        --yes                          Never ask which one you mean. Take the web app over an addon of the same name, and stop when several web apps match.",
+				"",
+				"  forge update options",
+				"        --keep-user                    Keep your values when resolving conflicts.",
+				"        --accept-forge                 Take Forge's values when resolving conflicts.",
+				"        --dry-run                      Print the files this would write, remove, and move, and change nothing.",
+				"        --check                        Exit 2 when an update would change your files, and change nothing.",
 				"",
 				"  Examples",
 				"    forge list auth",
@@ -98,10 +113,8 @@ describe("printHelp", () => {
 
 	it("documents every option as a long flag", () => {
 		const output = captureHelp().join("\n");
-		for (const key of Object.keys(options).filter((key) => key !== "dry-run"))
+		for (const key of Object.keys(options))
 			expect(output).toContain(`--${key}`);
-
-		expect(output).not.toContain("--dry-run");
 	});
 
 	it("aligns the description column across commands and flags", () => {
@@ -126,26 +139,37 @@ describe("printHelp", () => {
 		expect(new Set(columns).size).toBe(1);
 	});
 
-	it("documents --name and --client only for forge add", () => {
+	it("states --name and --yes under each command that takes them", () => {
 		const lines = captureHelp();
-		const sectionOf = (flag: string) =>
-			lines
-				.slice(
-					0,
-					lines.findIndex((line) => line.includes(flag)),
-				)
-				.findLast((line) => line.trim().endsWith("options"))
-				?.trim();
+		const meaningUnder = (section: string, flag: string) => {
+			const start = lines.findIndex(
+				(line) => line.trim() === `│    ${section}`,
+			);
 
-		expect(lines.filter((line) => line.includes("--client"))).toHaveLength(1);
-		expect(sectionOf("--client")).toBe("│    forge add <framework> options");
-		expect(sectionOf("Name the secondary web app")).toBe(
-			"│    forge add <framework> options",
+			const end = lines.findIndex(
+				(line, index) => index > start && line.trim() === "│",
+			);
+
+			return lines
+				.slice(start, end)
+				.find((line) => line.includes(`--${flag} `))
+				?.replace(/^│\s+--\S+(?: <value>)?\s+/, "");
+		};
+
+		expect(meaningUnder("forge [create] options", "name")).toBe(
+			"A name for the project.",
 		);
 
-		expect(lines.join("\n")).not.toContain(
-			"forge add/remove/update options\n│          --name",
+		expect(meaningUnder("forge add options", "name")).toBe(
+			"Name the web app that forge add <framework> creates.",
 		);
+
+		expect(meaningUnder("forge add options", "yes")).toContain("--name");
+		expect(meaningUnder("forge remove options", "yes")).toContain(
+			"several web apps",
+		);
+
+		expect(meaningUnder("forge update options", "yes")).toBeUndefined();
 	});
 
 	it("derives choice hints with availability markers", () => {

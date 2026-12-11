@@ -229,7 +229,7 @@ describe("web app renames", () => {
 
 					const output = await tryRunForge(
 						workspace.projectRoot,
-						[command, "vitest", "--no-install"],
+						[command, "vitest"],
 						{ workspaceRoot: workspace.workspaceRoot },
 					);
 

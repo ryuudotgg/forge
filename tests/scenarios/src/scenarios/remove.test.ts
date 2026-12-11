@@ -286,7 +286,7 @@ describe("remove", () => {
 					{ workspaceRoot: workspace.workspaceRoot },
 				);
 
-				expect(forced.exitCode).toBe(1);
+				expect(forced.exitCode).toBe(2);
 				expect(forced.stdout + forced.stderr).toContain(
 					"pnpm-workspace.yaml sits outside the app you're removing, so --accept-forge leaves it alone.",
 				);
@@ -300,7 +300,7 @@ describe("remove", () => {
 
 				const update = await tryRunForge(
 					workspace.projectRoot,
-					["update", "--keep-user", "--no-install"],
+					["update", "--keep-user"],
 					{ workspaceRoot: workspace.workspaceRoot },
 				);
 
@@ -448,11 +448,9 @@ describe("remove", () => {
 			await rm(adminRoot, { force: true, recursive: true });
 			await removeAddon(workspace.projectRoot, "admin");
 
-			const update = await tryRunForge(
-				workspace.projectRoot,
-				["update", "--no-install"],
-				{ workspaceRoot: workspace.workspaceRoot },
-			);
+			const update = await tryRunForge(workspace.projectRoot, ["update"], {
+				workspaceRoot: workspace.workspaceRoot,
+			});
 
 			expect(update.exitCode, update.stdout + update.stderr).toBe(0);
 			expect(await pathExists(adminRoot)).toBe(false);
@@ -511,11 +509,9 @@ describe("remove", () => {
 				),
 			).toBe(false);
 
-			const update = await tryRunForge(
-				workspace.projectRoot,
-				["update", "--no-install"],
-				{ workspaceRoot: workspace.workspaceRoot },
-			);
+			const update = await tryRunForge(workspace.projectRoot, ["update"], {
+				workspaceRoot: workspace.workspaceRoot,
+			});
 
 			expect(update.exitCode, update.stdout + update.stderr).toBe(0);
 			expect(await readFile(page, "utf-8")).toBe(edited);
@@ -593,11 +589,9 @@ describe("remove", () => {
 			await writeFile(webTree, generated);
 			await writeFile(siteTree, generated);
 
-			const update = await tryRunForge(
-				workspace.projectRoot,
-				["update", "--no-install"],
-				{ workspaceRoot: workspace.workspaceRoot },
-			);
+			const update = await tryRunForge(workspace.projectRoot, ["update"], {
+				workspaceRoot: workspace.workspaceRoot,
+			});
 
 			expect(update.exitCode, update.stdout + update.stderr).toBe(0);
 			expect(await readFile(webTree, "utf-8")).toBe(generated);
@@ -709,7 +703,7 @@ describe("remove", () => {
 
 			const update = await tryRunForge(
 				workspace.projectRoot,
-				["update", "--keep-user", "--no-install"],
+				["update", "--keep-user"],
 				{ workspaceRoot: workspace.workspaceRoot },
 			);
 
@@ -737,7 +731,7 @@ describe("remove", () => {
 
 				const primary = await tryRunForge(
 					workspace.projectRoot,
-					["remove", "web", "--yes", "--no-install"],
+					["remove", "web", "--yes"],
 					{ workspaceRoot: workspace.workspaceRoot },
 				);
 
@@ -747,7 +741,7 @@ describe("remove", () => {
 
 				const update = await tryRunForge(
 					workspace.projectRoot,
-					["update", "--keep-user", "--no-install"],
+					["update", "--keep-user"],
 					{ workspaceRoot: workspace.workspaceRoot },
 				);
 

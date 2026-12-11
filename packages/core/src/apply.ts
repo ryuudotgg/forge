@@ -109,6 +109,23 @@ export interface ApplyResult {
 	readonly mergedByLine: ReadonlyArray<string>;
 }
 
+export interface PlannedMove {
+	readonly from: string;
+	readonly to: string;
+}
+
+export interface ApplyPreview {
+	readonly written: ReadonlyArray<string>;
+	readonly removed: ReadonlyArray<string>;
+	readonly moved: ReadonlyArray<PlannedMove>;
+	readonly result: ApplyResult;
+}
+
+interface RunIdentity {
+	readonly command: ReadonlyArray<string> | undefined;
+	readonly target: string;
+}
+
 export interface StarterRelease {
 	readonly paths: ReadonlyArray<string>;
 	readonly heldBy: ReadonlyArray<string>;
@@ -465,10 +482,7 @@ const resolutionFlags: ReadonlyArray<ResolutionFlag> = [
 	"accept-forge",
 ];
 
-export function formatApplyError(
-	error: ApplyError,
-	options: FormatApplyErrorOptions = {},
-): string {
+function explainRefusal(error: ApplyError) {
 	let report: string;
 	let classification = error.preflight;
 	if (
@@ -506,14 +520,28 @@ export function formatApplyError(
 		report = preflightMessage([refusal], []);
 	} else report = error.message;
 
-	if (classification === undefined) return report;
-	if (
-		!classification.hasConflicts &&
-		!classification.hasManagedRefusals &&
-		!classification.hasUnmanagedRefusals
-	)
-		return report;
+	return {
+		report,
+		classification:
+			classification !== undefined &&
+			(classification.hasConflicts ||
+				classification.hasManagedRefusals ||
+				classification.hasUnmanagedRefusals)
+				? classification
+				: undefined,
+	};
+}
 
+export function isResolvableApplyError(error: ApplyError): boolean {
+	return explainRefusal(error).classification !== undefined;
+}
+
+export function formatApplyError(
+	error: ApplyError,
+	options: FormatApplyErrorOptions = {},
+): string {
+	const { report, classification } = explainRefusal(error);
+	if (classification === undefined) return report;
 	if (options.includeResolutionGuidance === false) return report;
 
 	const refusals = classification.refusals ?? [];
@@ -647,6 +675,15 @@ function reportResult(
 			diffPath: reportsSaved ? change.diffPath : undefined,
 		})),
 	};
+}
+
+export function commandWithResolution(
+	command: ReadonlyArray<string>,
+	policy: ResolutionPolicy | undefined,
+): ReadonlyArray<string> {
+	return policy === "keep-user" || policy === "accept-forge"
+		? [...command, `--${policy}`]
+		: command;
 }
 
 function sameCommand(
@@ -1363,10 +1400,31 @@ const makeApply = Effect.gen(function* () {
 		};
 	});
 
-	const applyPlan = Effect.fn("Apply.applyPlan")(function* (
+	const identifyRun = Effect.fn("Apply.identifyRun")(function* (
+		plan: ApplyPlan,
+		options: ApplyOptions,
+	) {
+		const requestedPolicy = options.resolutionPolicy ?? "refuse";
+		const target = yield* hashContent(
+			JSON.stringify({
+				config: encodeManifest(plan.manifest).config,
+				installs: plan.manifest.installs,
+			}),
+		);
+
+		const command =
+			options.command === undefined
+				? undefined
+				: commandWithResolution(options.command, requestedPolicy);
+
+		return { command, target } satisfies RunIdentity;
+	});
+
+	const preflight = Effect.fn("Apply.preflight")(function* (
 		projectRoot: string,
 		plan: ApplyPlan,
-		options: ApplyOptions = {},
+		options: ApplyOptions,
+		{ command, target }: RunIdentity,
 	) {
 		const requestedPolicy = options.resolutionPolicy ?? "refuse";
 		const wholeFilePolicy =
@@ -1448,22 +1506,6 @@ const makeApply = Effect.gen(function* () {
 
 			return request.resolution;
 		};
-
-		const target = yield* hashContent(
-			JSON.stringify({
-				config: encodeManifest(plan.manifest).config,
-				installs: plan.manifest.installs,
-			}),
-		);
-
-		const command =
-			options.command === undefined ||
-			(requestedPolicy !== "keep-user" && requestedPolicy !== "accept-forge")
-				? options.command
-				: [...options.command, `--${requestedPolicy}`];
-
-		const resumed = yield* recoverInterruptedRun(projectRoot, command, target);
-		if (resumed !== undefined) return resumed;
 
 		const previousLockfile = yield* State.readLockfile(projectRoot);
 		const previousManifest = yield* State.readManifestOrDefault(projectRoot);
@@ -2806,89 +2848,6 @@ const makeApply = Effect.gen(function* () {
 
 		yield* validateExistingBases();
 
-		const stagingRootRelative = ".forge";
-		const stagingRoot = yield* ensureContained(
-			projectRoot,
-			stagingRootRelative,
-		);
-
-		yield* fs.makeDirectory(stagingRoot, { recursive: true }).pipe(
-			Effect.mapError(
-				(cause) =>
-					new ApplyError({
-						path: stagingRootRelative,
-						reason: "staging-directory-failed",
-						cause,
-					}),
-			),
-		);
-
-		const stagingDirectory = yield* fs
-			.makeTempDirectory({
-				directory: stagingRoot,
-				prefix: `.staging-${process.pid}-`,
-			})
-			.pipe(
-				Effect.mapError(
-					(cause) =>
-						new ApplyError({
-							path: stagingRootRelative,
-							reason: "staging-directory-failed",
-							cause,
-						}),
-				),
-			);
-
-		const stagingRelative = relative(resolve(projectRoot), stagingDirectory);
-		yield* ensureContained(projectRoot, stagingRelative);
-
-		const stageWrite = Effect.fn("Apply.stageWrite")(function* (
-			relativePath: string,
-			content: string,
-		) {
-			const stagedRelative = `${stagingRelative}/${relativePath}`;
-			const stagedPath = yield* ensureContained(projectRoot, stagedRelative);
-
-			yield* fs.makeDirectory(dirname(stagedPath), { recursive: true }).pipe(
-				Effect.mapError(
-					(cause) =>
-						new ApplyError({
-							path: stagedRelative,
-							reason: "staged-directory-write-failed",
-							cause,
-						}),
-				),
-			);
-
-			yield* fs.writeFileString(stagedPath, content).pipe(
-				Effect.mapError(
-					(cause) =>
-						new ApplyError({
-							path: stagedRelative,
-							reason: "staged-file-write-failed",
-							cause,
-						}),
-				),
-			);
-
-			return stagedPath;
-		});
-
-		const currentHashes = new Map(
-			resolvedWrites.map((write) => [write.file.path, write.current?.hash]),
-		);
-
-		const approvedHash = Effect.fn("Apply.approvedHash")(function* (
-			path: string,
-		) {
-			if (currentHashes.has(path)) return currentHashes.get(path);
-
-			const content = observed.get(path);
-			return content === undefined
-				? yield* currentHash(projectRoot, path)
-				: yield* hashContent(content);
-		});
-
 		const report = {
 			released: released.sort((left, right) =>
 				String(left.paths).localeCompare(String(right.paths)),
@@ -2903,149 +2862,288 @@ const makeApply = Effect.gen(function* () {
 			),
 		};
 
-		const commit = Effect.gen(function* () {
-			const stagedRelative = (stagedPath: string) =>
-				relative(resolve(projectRoot), stagedPath);
+		const preview: ApplyPreview = {
+			written: writesToApply
+				.map((write) => relocatePath(write.path, pendingChanges))
+				.sort(),
+			removed: removalsToApply
+				.map((path) => relocatePath(path, pendingChanges))
+				.sort(),
+			moved: pending.map(({ from, to }) => ({ from, to })),
+			result: reportResult(report, false),
+		};
 
-			const writes: Array<Publication["writes"][number]> = [];
-			for (const write of writesToApply) {
-				const before = yield* approvedHash(write.path);
+		const commitPrepared = Effect.gen(function* () {
+			const stagingRootRelative = ".forge";
+			const stagingRoot = yield* ensureContained(
+				projectRoot,
+				stagingRootRelative,
+			);
 
-				writes.push({
-					path: relocatePath(write.path, pendingChanges),
-					staged: stagedRelative(
-						yield* stageWrite(
-							`files/${write.path}`,
-							byteOrderMarked.has(write.path)
-								? `${BYTE_ORDER_MARK}${write.content}`
+			yield* fs.makeDirectory(stagingRoot, { recursive: true }).pipe(
+				Effect.mapError(
+					(cause) =>
+						new ApplyError({
+							path: stagingRootRelative,
+							reason: "staging-directory-failed",
+							cause,
+						}),
+				),
+			);
+
+			const stagingDirectory = yield* fs
+				.makeTempDirectory({
+					directory: stagingRoot,
+					prefix: `.staging-${process.pid}-`,
+				})
+				.pipe(
+					Effect.mapError(
+						(cause) =>
+							new ApplyError({
+								path: stagingRootRelative,
+								reason: "staging-directory-failed",
+								cause,
+							}),
+					),
+				);
+
+			const stagingRelative = relative(resolve(projectRoot), stagingDirectory);
+			yield* ensureContained(projectRoot, stagingRelative);
+
+			const stageWrite = Effect.fn("Apply.stageWrite")(function* (
+				relativePath: string,
+				content: string,
+			) {
+				const stagedRelative = `${stagingRelative}/${relativePath}`;
+				const stagedPath = yield* ensureContained(projectRoot, stagedRelative);
+
+				yield* fs.makeDirectory(dirname(stagedPath), { recursive: true }).pipe(
+					Effect.mapError(
+						(cause) =>
+							new ApplyError({
+								path: stagedRelative,
+								reason: "staged-directory-write-failed",
+								cause,
+							}),
+					),
+				);
+
+				yield* fs.writeFileString(stagedPath, content).pipe(
+					Effect.mapError(
+						(cause) =>
+							new ApplyError({
+								path: stagedRelative,
+								reason: "staged-file-write-failed",
+								cause,
+							}),
+					),
+				);
+
+				return stagedPath;
+			});
+
+			const currentHashes = new Map(
+				resolvedWrites.map((write) => [write.file.path, write.current?.hash]),
+			);
+
+			const approvedHash = Effect.fn("Apply.approvedHash")(function* (
+				path: string,
+			) {
+				if (currentHashes.has(path)) return currentHashes.get(path);
+
+				const content = observed.get(path);
+				return content === undefined
+					? yield* currentHash(projectRoot, path)
+					: yield* hashContent(content);
+			});
+
+			const commit = Effect.gen(function* () {
+				const stagedRelative = (stagedPath: string) =>
+					relative(resolve(projectRoot), stagedPath);
+
+				const writes: Array<Publication["writes"][number]> = [];
+				for (const write of writesToApply) {
+					const before = yield* approvedHash(write.path);
+
+					writes.push({
+						path: relocatePath(write.path, pendingChanges),
+						staged: stagedRelative(
+							yield* stageWrite(
+								`files/${write.path}`,
+								byteOrderMarked.has(write.path)
+									? `${BYTE_ORDER_MARK}${write.content}`
+									: write.content,
+							),
+						),
+						...(before === undefined ? {} : { before }),
+						after: yield* hashContent(
+							write.content.startsWith(BYTE_ORDER_MARK)
+								? write.content.slice(BYTE_ORDER_MARK.length)
 								: write.content,
 						),
-					),
-					...(before === undefined ? {} : { before }),
-					after: yield* hashContent(
-						write.content.startsWith(BYTE_ORDER_MARK)
-							? write.content.slice(BYTE_ORDER_MARK.length)
-							: write.content,
-					),
-				});
-			}
+					});
+				}
 
-			const stagedBases: Array<Publication["bases"][number]> = [];
-			for (const [hash, content] of bases)
-				stagedBases.push({
-					hash,
-					staged: stagedRelative(yield* stageWrite(`bases/${hash}`, content)),
-				});
+				const stagedBases: Array<Publication["bases"][number]> = [];
+				for (const [hash, content] of bases)
+					stagedBases.push({
+						hash,
+						staged: stagedRelative(yield* stageWrite(`bases/${hash}`, content)),
+					});
 
-			for (const change of declined)
-				yield* stageWrite(`declined/${change.path}.diff`, change.diff);
+				for (const change of declined)
+					yield* stageWrite(`declined/${change.path}.diff`, change.diff);
 
-			const removals: Array<Publication["removals"][number]> = [];
-			for (const source of removalsToApply) {
-				const hash = yield* approvedHash(source);
+				const removals: Array<Publication["removals"][number]> = [];
+				for (const source of removalsToApply) {
+					const hash = yield* approvedHash(source);
 
-				removals.push({
-					path: relocatePath(source, pendingChanges),
-					...(hash === undefined ? {} : { hash }),
-				});
-			}
+					removals.push({
+						path: relocatePath(source, pendingChanges),
+						...(hash === undefined ? {} : { hash }),
+					});
+				}
 
-			const manifestContent = formatJson(encodeManifest(committedManifest), {
-				compact: false,
-			});
-
-			const lockfileContent = formatJson(encodeLockfile(committedLockfile), {
-				compact: false,
-			});
-
-			const publication: Publication = {
-				staging: stagingRelative,
-				moves: pending.map((move) => ({
-					from: move.from,
-					to: move.to,
-					moduleId: move.moduleId,
-				})),
-				removals,
-				writes,
-				bases: stagedBases,
-				manifest: stagedRelative(
-					yield* stageWrite("state/manifest.json", manifestContent),
-				),
-				manifestHash: yield* hashContent(manifestContent),
-				lockfile: stagedRelative(
-					yield* stageWrite("state/lock.json", lockfileContent),
-				),
-				lockfileHash: yield* hashContent(lockfileContent),
-				...(declined.length === 0
-					? {}
-					: { declined: `${stagingRelative}/declined` }),
-				...(options.followUp === undefined
-					? {}
-					: { followUp: options.followUp }),
-				report,
-			};
-
-			yield* ensureContained(projectRoot, ".forge/declined");
-			if (publication.declined !== undefined)
-				yield* ensureContained(projectRoot, publication.declined);
-
-			const stagedJournal = yield* stageWrite(
-				"state/previous-state.json",
-				formatJson(encodeStateBundle({ ...previousStateBundle, publication }), {
+				const manifestContent = formatJson(encodeManifest(committedManifest), {
 					compact: false,
-				}),
-			);
+				});
 
-			yield* validateExistingBases();
-			yield* revalidatePolicyInputs();
+				const lockfileContent = formatJson(encodeLockfile(committedLockfile), {
+					compact: false,
+				});
 
-			const reportsSaved = yield* Effect.uninterruptible(
-				Effect.gen(function* () {
-					const journalPath = yield* ensureContained(
-						projectRoot,
-						".forge/state.json",
-					);
-
-					yield* fs.rename(stagedJournal, journalPath).pipe(
-						Effect.mapError(
-							(cause) =>
-								new ApplyError({
-									path: ".forge/state.json",
-									reason: "atomic-state-backup-failed",
-									cause,
-								}),
-						),
-					);
-
-					return yield* publish(projectRoot, publication, command, false);
-				}),
-			);
-
-			yield* finishPublication(projectRoot, publication, committedLockfile);
-			return reportsSaved;
-		}).pipe(
-			Effect.onError(() =>
-				pathExists(
-					join(projectRoot, ".forge/state.json"),
-					".forge/state.json",
-				).pipe(
-					Effect.flatMap((journaled) =>
-						journaled
-							? Effect.void
-							: fs
-									.remove(stagingDirectory, { recursive: true })
-									.pipe(Effect.ignore),
+				const publication: Publication = {
+					staging: stagingRelative,
+					moves: pending.map((move) => ({
+						from: move.from,
+						to: move.to,
+						moduleId: move.moduleId,
+					})),
+					removals,
+					writes,
+					bases: stagedBases,
+					manifest: stagedRelative(
+						yield* stageWrite("state/manifest.json", manifestContent),
 					),
-					Effect.ignore,
-				),
-			),
-		);
+					manifestHash: yield* hashContent(manifestContent),
+					lockfile: stagedRelative(
+						yield* stageWrite("state/lock.json", lockfileContent),
+					),
+					lockfileHash: yield* hashContent(lockfileContent),
+					...(declined.length === 0
+						? {}
+						: { declined: `${stagingRelative}/declined` }),
+					...(options.followUp === undefined
+						? {}
+						: { followUp: options.followUp }),
+					report,
+				};
 
-		const reportsSaved = yield* commit;
-		return reportResult(report, reportsSaved);
+				yield* ensureContained(projectRoot, ".forge/declined");
+				if (publication.declined !== undefined)
+					yield* ensureContained(projectRoot, publication.declined);
+
+				const stagedJournal = yield* stageWrite(
+					"state/previous-state.json",
+					formatJson(
+						encodeStateBundle({ ...previousStateBundle, publication }),
+						{
+							compact: false,
+						},
+					),
+				);
+
+				yield* validateExistingBases();
+				yield* revalidatePolicyInputs();
+
+				const reportsSaved = yield* Effect.uninterruptible(
+					Effect.gen(function* () {
+						const journalPath = yield* ensureContained(
+							projectRoot,
+							".forge/state.json",
+						);
+
+						yield* fs.rename(stagedJournal, journalPath).pipe(
+							Effect.mapError(
+								(cause) =>
+									new ApplyError({
+										path: ".forge/state.json",
+										reason: "atomic-state-backup-failed",
+										cause,
+									}),
+							),
+						);
+
+						return yield* publish(projectRoot, publication, command, false);
+					}),
+				);
+
+				yield* finishPublication(projectRoot, publication, committedLockfile);
+				return reportsSaved;
+			}).pipe(
+				Effect.onError(() =>
+					pathExists(
+						join(projectRoot, ".forge/state.json"),
+						".forge/state.json",
+					).pipe(
+						Effect.flatMap((journaled) =>
+							journaled
+								? Effect.void
+								: fs
+										.remove(stagingDirectory, { recursive: true })
+										.pipe(Effect.ignore),
+						),
+						Effect.ignore,
+					),
+				),
+			);
+
+			const reportsSaved = yield* commit;
+			return reportResult(report, reportsSaved);
+		});
+
+		return { preview, commitPrepared };
 	});
 
-	return { applyPlan, resume };
+	const applyPlan = Effect.fn("Apply.applyPlan")(function* (
+		projectRoot: string,
+		plan: ApplyPlan,
+		options: ApplyOptions = {},
+	) {
+		const run = yield* identifyRun(plan, options);
+		const resumed = yield* recoverInterruptedRun(
+			projectRoot,
+			run.command,
+			run.target,
+		);
+
+		if (resumed !== undefined) return resumed;
+
+		const prepared = yield* preflight(projectRoot, plan, options, run);
+		return yield* prepared.commitPrepared;
+	});
+
+	const previewPlan = Effect.fn("Apply.previewPlan")(function* (
+		projectRoot: string,
+		plan: ApplyPlan,
+		options: ApplyOptions = {},
+	) {
+		const run = yield* identifyRun(plan, options);
+		const journal = yield* State.readStateBundle(projectRoot);
+		if (journal !== undefined)
+			return yield* new StateError({
+				filePath: join(projectRoot, ".forge/state.json"),
+				reason: "command-interrupted",
+				...(journal.command === undefined || journal.publication === undefined
+					? {}
+					: { interruptedCommand: journal.command }),
+			});
+
+		const prepared = yield* preflight(projectRoot, plan, options, run);
+		return prepared.preview;
+	});
+
+	return { applyPlan, previewPlan, resume };
 });
 
 type ApplyService = Effect.Success<typeof makeApply>;
@@ -3055,6 +3153,9 @@ export class Apply extends Context.Service<Apply, ApplyService>()("Apply") {
 	static readonly applyPlan = (
 		...args: Parameters<ApplyService["applyPlan"]>
 	) => Apply.use((service) => service.applyPlan(...args));
+	static readonly previewPlan = (
+		...args: Parameters<ApplyService["previewPlan"]>
+	) => Apply.use((service) => service.previewPlan(...args));
 	static readonly resume = (...args: Parameters<ApplyService["resume"]>) =>
 		Apply.use((service) => service.resume(...args));
 }

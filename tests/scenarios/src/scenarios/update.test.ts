@@ -242,7 +242,7 @@ describe("update", () => {
 				expect(content).not.toContain("<<<<<<<");
 
 				if (flags.length === 0) {
-					expect(add.exitCode, output).toBe(1);
+					expect(add.exitCode, output).toBe(2);
 					expect(content).toBe(edited);
 
 					expect(output).toContain("apps/web/next.config.ts");
@@ -461,9 +461,7 @@ describe("update", () => {
 				return await readFile(manifestPath, "utf-8");
 			};
 
-			expect(
-				await run(["update", "--keep-user", "--no-install"]),
-			).not.toContain('"versions"');
+			expect(await run(["update", "--keep-user"])).not.toContain('"versions"');
 
 			expect(await run(["add", "vitest", "--no-install"])).toContain(
 				'"definitionId": "vitest"',

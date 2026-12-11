@@ -2,6 +2,7 @@ export type {
 	ApplyConflict,
 	ApplyOptions,
 	ApplyPlan,
+	ApplyPreview,
 	ApplyRefusal,
 	ApplyResolution,
 	ApplyResult,
@@ -10,6 +11,7 @@ export type {
 	DepartingAddons,
 	DroppedEdit,
 	FormatApplyErrorOptions,
+	PlannedMove,
 	PlannedWrite,
 	ResolutionFlag,
 	ResolutionPolicy,
@@ -17,8 +19,10 @@ export type {
 } from "./apply";
 export {
 	Apply,
+	commandWithResolution,
 	describeConflictValue,
 	formatApplyError,
+	isResolvableApplyError,
 	isUserOwnedEnv,
 } from "./apply";
 export type {

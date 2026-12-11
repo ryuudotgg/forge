@@ -476,20 +476,28 @@ describe("CLI entry dispatch", () => {
 		expect(runCreate).not.toHaveBeenCalled();
 	});
 
-	it("rejects mutually exclusive resolution flags", async () => {
-		const runCreate = vi.fn(async (): Promise<void> => {});
+	it.each([
+		{
+			args: ["update", "--keep-user", "--accept-forge"],
+			message: "You can't use --keep-user and --accept-forge together.",
+		},
+		{
+			args: ["update", "--check", "--dry-run"],
+			message: "You can't use --check and --dry-run together.",
+		},
+	])("rejects mutually exclusive flags in $args", async ({ args, message }) => {
+		const runUpdate = vi.fn(async (): Promise<void> => {});
 		const testCli = createTestCli({
-			defaultCommand: command(runCreate),
+			defaultCommand: command(vi.fn(async (): Promise<void> => {})),
+			getSubcommand: (name) =>
+				name === "update" ? command(runUpdate) : undefined,
 		});
 
-		await runCli(["--keep-user", "--accept-forge"], testCli.cli);
+		await runCli(args, testCli.cli);
 
-		expect(testCli.error).toHaveBeenCalledWith(
-			"You can't use --keep-user and --accept-forge together.",
-		);
-
+		expect(testCli.error).toHaveBeenCalledWith(message);
 		expect(testCli.setExitCode).toHaveBeenCalledWith(1);
-		expect(runCreate).not.toHaveBeenCalled();
+		expect(runUpdate).not.toHaveBeenCalled();
 	});
 
 	it("does not add surrounding output to JSON commands", async () => {

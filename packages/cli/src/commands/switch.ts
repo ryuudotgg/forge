@@ -15,7 +15,12 @@ import {
 	type ResolvedForgeConfig,
 } from "@ryuugg/generators";
 import { Exit } from "effect";
-import { failureFromCause, runCliEffect } from "../runtime";
+import {
+	endCommand,
+	failureFromCause,
+	runCliEffect,
+	runMode,
+} from "../runtime";
 import { interruptedRunExplains, resumesCommand } from "../utils/interrupted";
 import {
 	applyInstalledPlan,
@@ -87,6 +92,14 @@ export async function runSwitch(
 	request: SwitchRequest,
 ) {
 	const { addon, holder, installs } = request;
+	if (runMode() !== "apply") {
+		log.error(
+			`Switching from ${holder.name} to ${addon.name} also installs dependencies and reformats your files, so Forge can't preview it. Nothing was written.`,
+		);
+
+		endCommand(1);
+	}
+
 	const switching = addon.switching;
 	if (switching === undefined)
 		throw new Error(`Addon Switching Missing: ${addon.id}`);
@@ -96,6 +109,7 @@ export async function runSwitch(
 		request.command,
 		request.resolution[0],
 	);
+
 	const status = await runCliEffect(
 		resuming
 			? workingTreeStatus(project.projectRoot, [".forge"])

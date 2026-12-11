@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import {
+	commandWithResolution,
 	type ResolutionPolicy,
 	type StateBundle,
 	StateError,
@@ -23,11 +24,7 @@ export function resumesCommand(
 	command: ReadonlyArray<string>,
 	options: { readonly resolutionPolicy?: ResolutionPolicy } = {},
 ) {
-	const policy = options.resolutionPolicy;
-	const identity =
-		policy === "keep-user" || policy === "accept-forge"
-			? [...command, `--${policy}`]
-			: command;
+	const identity = commandWithResolution(command, options.resolutionPolicy);
 
 	const recorded = project.journal?.command;
 	return (
