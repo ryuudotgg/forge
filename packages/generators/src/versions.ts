@@ -243,17 +243,17 @@ export const versions = {
 
 	orpcClient: {
 		name: "@orpc/client",
-		version: "1.16.1",
+		version: "1.17.3",
 		group: "Framework",
 	},
 	orpcServer: {
 		name: "@orpc/server",
-		version: "1.16.1",
+		version: "1.17.3",
 		group: "Framework",
 	},
 	orpcTanstackQuery: {
 		name: "@orpc/tanstack-query",
-		version: "1.16.1",
+		version: "1.17.3",
 		group: "Framework",
 	},
 	trpcServer: { name: "@trpc/server", version: "^11.28.6", group: "Framework" },
