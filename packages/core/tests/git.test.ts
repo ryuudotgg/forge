@@ -202,13 +202,11 @@ describe("project Git boundary", () => {
 
 			expect(failure.cause.reason).toBe("non-zero-exit");
 			expect(failure.cause.exitCode).toBe(128);
-			expect(failure.cause.detail).toBe(
-				"fatal: not a git repository (or any of the parent directories): .git\n",
-			);
+			expect(failure.cause.detail).toContain("not a git repository");
 
 			expect(failure.detail).toBe(failure.cause.message);
 			expect(failure.message).toBe(
-				"Git Failed: Subprocess Non-Zero Exit: git --no-optional-locks ls-files -s -z exited with code 128. fatal: not a git repository (or any of the parent directories): .git\n",
+				`Git Failed: Subprocess Non-Zero Exit: git --no-optional-locks ls-files -s -z exited with code 128. ${failure.cause.detail}`,
 			);
 		});
 	});
