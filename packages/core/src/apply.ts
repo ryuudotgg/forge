@@ -978,6 +978,14 @@ const makeApply = Effect.gen(function* () {
 
 			if (moved) continue;
 
+			if (
+				resuming &&
+				((yield* pathExists(to, move.to)) ||
+					(move.moduleId !== undefined &&
+						!(yield* holdsModule(from, move.moduleId))))
+			)
+				return yield* changed(move.from);
+
 			yield* fs.makeDirectory(dirname(to), { recursive: true }).pipe(
 				Effect.andThen(fs.rename(from, to)),
 				Effect.mapError(
@@ -1166,7 +1174,7 @@ const makeApply = Effect.gen(function* () {
 
 		const reportsSaved =
 			publication.declined !== undefined && stagedDeclined === undefined
-				? true
+				? yield* pathExists(declinedDirectory, ".forge/declined")
 				: yield* fs
 						.remove(declinedDirectory, { recursive: true, force: true })
 						.pipe(
@@ -1258,14 +1266,27 @@ const makeApply = Effect.gen(function* () {
 		publication: Publication,
 		command: ReadonlyArray<string> | undefined,
 	) {
-		const reportsSaved = yield* Effect.uninterruptible(
-			publish(projectRoot, publication, command, true),
-		);
+		const stagingRoot = yield* ensureContained(projectRoot, ".forge");
+		const staging = yield* ensureContained(projectRoot, publication.staging);
+		if (
+			dirname(staging) !== stagingRoot ||
+			!basename(staging).startsWith(".staging-")
+		)
+			return yield* new StateError({
+				filePath: join(projectRoot, ".forge/state.json"),
+				reason: "command-interrupted",
+			});
 
-		yield* finishPublication(
-			projectRoot,
-			publication,
-			yield* State.readLockfile(projectRoot),
+		const reportsSaved = yield* Effect.uninterruptible(
+			publish(projectRoot, publication, command, true).pipe(
+				Effect.tap(() =>
+					State.readLockfile(projectRoot).pipe(
+						Effect.flatMap((lockfile) =>
+							finishPublication(projectRoot, publication, lockfile),
+						),
+					),
+				),
+			),
 		);
 
 		yield* State.clearStaging(projectRoot);
@@ -1412,11 +1433,12 @@ const makeApply = Effect.gen(function* () {
 			}),
 		);
 
-		const resumed = yield* recoverInterruptedRun(
-			projectRoot,
-			options.command,
-			target,
-		);
+		const command =
+			options.command === undefined || requestedPolicy === "refuse"
+				? options.command
+				: [...options.command, `--${requestedPolicy}`];
+
+		const resumed = yield* recoverInterruptedRun(projectRoot, command, target);
 
 		if (resumed !== undefined) return resumed;
 
@@ -1456,12 +1478,14 @@ const makeApply = Effect.gen(function* () {
 
 		const writesToApply: PreflightPhaseContract["result"]["writes"] = [];
 		const byteOrderMarked = new Set<string>();
+		const observed = new Map<string, string>();
 		const readCurrent = Effect.fn("Apply.readCurrent")(function* (
 			fullPath: string,
 			path: string,
 		) {
 			const { bom, content } = yield* readText(fullPath, path);
 			if (bom) byteOrderMarked.add(path);
+			observed.set(path, content);
 			return content;
 		});
 
@@ -2544,7 +2568,7 @@ const makeApply = Effect.gen(function* () {
 		} satisfies PreflightPhaseContract["result"]["committedLockfile"];
 
 		const previousStateBundle = {
-			...(options.command === undefined ? {} : { command: options.command }),
+			...(command === undefined ? {} : { command }),
 			lockfile: previousLockfile,
 			manifest: previousManifest,
 			target,
@@ -2691,7 +2715,10 @@ const makeApply = Effect.gen(function* () {
 		);
 
 		const stagingDirectory = yield* fs
-			.makeTempDirectory({ directory: stagingRoot, prefix: ".staging-" })
+			.makeTempDirectory({
+				directory: stagingRoot,
+				prefix: `.staging-${process.pid}-`,
+			})
 			.pipe(
 				Effect.mapError(
 					(cause) =>
@@ -2739,12 +2766,19 @@ const makeApply = Effect.gen(function* () {
 		});
 
 		const currentHashes = new Map(
-			resolvedWrites.flatMap((write) =>
-				write.current === undefined
-					? []
-					: [[write.file.path, write.current.hash]],
-			),
+			resolvedWrites.map((write) => [write.file.path, write.current?.hash]),
 		);
+
+		const approvedHash = Effect.fn("Apply.approvedHash")(function* (
+			path: string,
+		) {
+			if (currentHashes.has(path)) return currentHashes.get(path);
+
+			const content = observed.get(path);
+			return content === undefined
+				? yield* currentHash(projectRoot, path)
+				: yield* hashContent(content);
+		});
 
 		const report = {
 			released: released.sort((left, right) =>
@@ -2765,9 +2799,7 @@ const makeApply = Effect.gen(function* () {
 
 			const writes: Array<Publication["writes"][number]> = [];
 			for (const write of writesToApply) {
-				const before = currentHashes.has(write.path)
-					? currentHashes.get(write.path)
-					: yield* currentHash(projectRoot, write.path);
+				const before = yield* approvedHash(write.path);
 
 				writes.push({
 					path: relocatePath(write.path, pendingChanges),
@@ -2800,12 +2832,7 @@ const makeApply = Effect.gen(function* () {
 
 			const removals: Array<Publication["removals"][number]> = [];
 			for (const source of removalsToApply) {
-				const fullPath = yield* ensureContained(projectRoot, source);
-				const hash = (yield* pathExists(fullPath, source))
-					? yield* readCurrent(fullPath, source).pipe(
-							Effect.flatMap(hashContent),
-						)
-					: undefined;
+				const hash = yield* approvedHash(source);
 
 				removals.push({
 					path: relocatePath(source, pendingChanges),
@@ -2880,12 +2907,7 @@ const makeApply = Effect.gen(function* () {
 						),
 					);
 
-					return yield* publish(
-						projectRoot,
-						publication,
-						options.command,
-						false,
-					);
+					return yield* publish(projectRoot, publication, command, false);
 				}),
 			);
 

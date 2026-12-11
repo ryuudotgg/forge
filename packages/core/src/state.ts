@@ -5,6 +5,7 @@ import { StateError } from "./errors";
 import { formatJson } from "./format/json";
 import { hashContentHex } from "./hash";
 import { formatSchemaIssues } from "./json";
+import { processRunning } from "./project-lock";
 import {
 	decodeLockfile,
 	decodeManifest,
@@ -68,6 +69,13 @@ export function buildArtifactIndex(lockfile: Lockfile): ArtifactIndex {
 	}
 
 	return { byId, byPath };
+}
+
+function ownedElsewhere(entry: string) {
+	const owner = Number(/^\.staging-(\d+)-/.exec(entry)?.[1]);
+	return (
+		Number.isInteger(owner) && owner !== process.pid && processRunning(owner)
+	);
 }
 
 const makeState = Effect.gen(function* () {
@@ -577,7 +585,8 @@ const makeState = Effect.gen(function* () {
 		for (const entry of entries)
 			if (
 				entry.startsWith(".staging-") &&
-				`${PROJECT_STATE_DIR}/${entry}` !== pending
+				`${PROJECT_STATE_DIR}/${entry}` !== pending &&
+				!ownedElsewhere(entry)
 			)
 				yield* fs
 					.remove(join(directory, entry), { recursive: true, force: true })

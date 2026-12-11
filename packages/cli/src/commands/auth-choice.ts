@@ -1,10 +1,11 @@
 import { log } from "@clack/prompts";
-import { packageManagerCommand } from "@ryuugg/core";
+import { type PackageManager, packageManagerCommand } from "@ryuugg/core";
 import {
 	type AuthChoice,
 	authChoiceChangesSchema,
 	authChoiceLabel,
 	configWithAuthChoice,
+	type ForgeConfig,
 	hasAuthChoice,
 	pmRunIn,
 	resolveAuthMethods,
@@ -72,15 +73,27 @@ export async function runAuthChoiceChange(
 		process.exit(1);
 	}
 
+	const packageManager = configuredPackageManager(nextConfig);
+	const schemaFollowUp = schemaChangeLine(
+		choice,
+		direction,
+		label,
+		nextConfig,
+		packageManager,
+	);
+
 	const applied = await applyInstalledPlan(
 		project.projectRoot,
 		nextConfig,
 		project.manifest.installs,
 		undefined,
-		{ ...resolutionArguments(values)[0], command: [direction, choice.id] },
+		{
+			...resolutionArguments(values)[0],
+			command: [direction, choice.id],
+			...(schemaFollowUp === undefined ? {} : { followUp: schemaFollowUp }),
+		},
 	);
 
-	const packageManager = configuredPackageManager(nextConfig);
 	log.success(
 		completionLine(
 			direction === "add" ? `We added ${label}.` : `We removed ${label}.`,
@@ -91,28 +104,39 @@ export async function runAuthChoiceChange(
 
 	reportRetainedFiles(applied.retained);
 
-	if (authChoiceChangesSchema(choice) && nextConfig.orm !== undefined) {
-		const database = {
-			name: `@${resolveForgeConfig(nextConfig).slug}/db`,
-			path: "packages/db",
-		};
+	if (schemaFollowUp !== undefined) log.info(schemaFollowUp);
+}
 
-		const pm = packageManagerCommand(packageManager);
-		const push = pmRunIn(pm, database, "push");
-		const change =
-			direction === "add"
-				? `${label} changes your auth schema`
-				: `Removing ${label} changes your auth schema`;
+function schemaChangeLine(
+	choice: AuthChoice,
+	direction: "add" | "remove",
+	label: string,
+	nextConfig: ForgeConfig,
+	packageManager: PackageManager,
+) {
+	if (!authChoiceChangesSchema(choice) || nextConfig.orm === undefined)
+		return undefined;
 
-		const generate = pmRunIn(pm, database, "generate");
-		const migrate = pmRunIn(pm, database, "migrate");
-		const steps =
-			nextConfig.orm !== "prisma"
-				? `run "${push}" to update your database.`
-				: nextConfig.databaseProvider === "turso"
-					? `run "${migrate}" to create a migration, apply it to Turso with "turso db shell <database-name> < packages/db/prisma/migrations/<migration>/migration.sql", and then run "${generate}".`
-					: `run "${push}" and then "${generate}" to update your database and client.`;
+	const database = {
+		name: `@${resolveForgeConfig(nextConfig).slug}/db`,
+		path: "packages/db",
+	};
 
-		log.info(`${change}, so ${steps}`);
-	}
+	const pm = packageManagerCommand(packageManager);
+	const push = pmRunIn(pm, database, "push");
+	const change =
+		direction === "add"
+			? `${label} changes your auth schema`
+			: `Removing ${label} changes your auth schema`;
+
+	const generate = pmRunIn(pm, database, "generate");
+	const migrate = pmRunIn(pm, database, "migrate");
+	const steps =
+		nextConfig.orm !== "prisma"
+			? `run "${push}" to update your database.`
+			: nextConfig.databaseProvider === "turso"
+				? `run "${migrate}" to create a migration, apply it to Turso with "turso db shell <database-name> < packages/db/prisma/migrations/<migration>/migration.sql", and then run "${generate}".`
+				: `run "${push}" and then "${generate}" to update your database and client.`;
+
+	return `${change}, so ${steps}`;
 }

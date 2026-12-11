@@ -339,7 +339,13 @@ async function addWebApp(
 		nextConfig,
 		project.manifest.installs,
 		undefined,
-		{ ...resolutionArguments(values)[0], command },
+		{
+			...resolutionArguments(values)[0],
+			command,
+			...(values.client === true
+				? { followUp: addedClientEnvMessage(nextConfig, name) }
+				: {}),
+		},
 		{
 			additions: [{ framework, root }],
 			modules: project.modules,

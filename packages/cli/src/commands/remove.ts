@@ -284,6 +284,15 @@ async function removeWebApp(
 	const options = {
 		...resolutionArguments(values)[0],
 		command: ["remove", selectedApp.name],
+		...(selectedApp.client === true
+			? {
+					followUp: removedClientEnvMessage(
+						config,
+						nextConfig,
+						selectedApp.name,
+					),
+				}
+			: {}),
 	};
 
 	if (removal.ids.length === 0) {

@@ -19,10 +19,10 @@ export async function finishInterrupted(
 		completionLine(
 			`We finished ${commandLabel(command)}.`,
 			{
-				dependenciesChanged:
-					journal?.publication?.writes.some((write) =>
-						tracksDependencies(write.path),
-					) ?? false,
+				dependenciesChanged: [
+					...(journal?.publication?.writes ?? []),
+					...(journal?.publication?.removals ?? []),
+				].some((change) => tracksDependencies(change.path)),
 			},
 			configuredPackageManager(manifest.config),
 		),

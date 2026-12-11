@@ -555,7 +555,7 @@ const stateMessages = {
 		if (error.interruptedCommand[0] === "create")
 			return `${command} stopped before it finished. Delete this project's directory and run ${command} again.`;
 
-		return `${command} stopped before it finished, so this project still has its earlier state. Run ${command} again with the same choices to finish it. If it still refuses, restore this project from version control and delete .forge/state.json.`;
+		return `${command} stopped before it finished. Forge still records this project's earlier state, though some files may already have changed. Run ${command} again with the same choices to finish it. If it still refuses, restore this project from version control, remove any files it added, and delete .forge/state.json.`;
 	},
 } satisfies Record<typeof StateErrorReason.Type, (error: StateError) => string>;
 

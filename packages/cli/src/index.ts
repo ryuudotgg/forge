@@ -127,6 +127,8 @@ export async function runCli(
 				...commandArgs,
 				...(typeof values.name === "string" ? ["--name", values.name] : []),
 				...(values.client === true ? ["--client"] : []),
+				...(values["keep-user"] === true ? ["--keep-user"] : []),
+				...(values["accept-forge"] === true ? ["--accept-forge"] : []),
 			];
 
 			const release = command.locksProject

@@ -302,7 +302,10 @@ describe("auth choice lifecycle", () => {
 			base,
 			project.manifest.installs,
 			undefined,
-			{ command: ["remove", "admin"] },
+			{
+				command: ["remove", "admin"],
+				followUp: expect.stringContaining("changes your auth schema"),
+			},
 		);
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith("We removed Admin.");
@@ -395,7 +398,10 @@ describe("auth choice lifecycle", () => {
 				{ ...config, authPlugins: ["two-factor"] },
 				[],
 				undefined,
-				{ command: ["add", "two-factor"] },
+				{
+					command: ["add", "two-factor"],
+					followUp: `Two-factor changes your auth schema, so run ${command}`,
+				},
 			);
 
 			expect(promptMocks.logInfo).toHaveBeenCalledExactlyOnceWith(
@@ -554,7 +560,10 @@ describe("auth choice lifecycle", () => {
 				{ ...base, webApps: config.webApps },
 				project.manifest.installs,
 				undefined,
-				{ command: ["remove", "admin"] },
+				{
+					command: ["remove", "admin"],
+					followUp: expect.stringContaining("changes your auth schema"),
+				},
 			);
 		});
 

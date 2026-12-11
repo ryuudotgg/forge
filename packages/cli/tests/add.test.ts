@@ -342,7 +342,10 @@ describe("add command", () => {
 				},
 				project.manifest.installs,
 				undefined,
-				{ command: ["add", framework, "--name", "site", "--client"] },
+				{
+					command: ["add", framework, "--name", "site", "--client"],
+					followUp: expect.stringContaining("to WEB_URLS in .env so site"),
+				},
 				{
 					additions: [{ framework, root: "apps/site" }],
 					modules: project.modules,
