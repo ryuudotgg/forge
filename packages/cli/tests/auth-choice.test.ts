@@ -74,6 +74,9 @@ beforeEach(() => {
 		dependenciesChanged: false,
 		dropped: [],
 		mergedByLine: [],
+		written: [],
+		removed: [],
+		moved: [],
 		retained: [],
 	});
 });
@@ -268,6 +271,9 @@ describe("auth choice lifecycle", () => {
 			dependenciesChanged: true,
 			dropped: [],
 			mergedByLine: [],
+			written: [],
+			removed: [],
+			moved: [],
 			retained: ["packages/email/src/templates/verification-code.tsx"],
 		});
 

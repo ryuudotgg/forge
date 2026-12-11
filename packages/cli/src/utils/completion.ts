@@ -16,6 +16,15 @@ export function completionLine(
 		: done;
 }
 
+export function completionNext(
+	applied: { readonly dependenciesChanged: boolean },
+	packageManager: PackageManager,
+) {
+	return applied.dependenciesChanged
+		? `${packageManagerCommand(packageManager)} install`
+		: undefined;
+}
+
 export function installLine(packageManager: PackageManager) {
 	return `Run "${packageManagerCommand(packageManager)} install" to update your dependencies.`;
 }

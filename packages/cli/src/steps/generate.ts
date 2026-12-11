@@ -1,4 +1,3 @@
-import { log } from "@clack/prompts";
 import { Apply, ApplyError, formatApplyError, Planner } from "@ryuugg/core";
 import {
 	loadDefinitionRegistry,
@@ -7,7 +6,8 @@ import {
 } from "@ryuugg/generators";
 import { Effect } from "effect";
 import { ormIssue } from "../config/schema";
-import { runCliEffectValue } from "../runtime";
+import { fail, recordChanges } from "../outcome";
+import { CommandEnd, runCliEffectValue } from "../runtime";
 import { refusalMessage } from "../utils/refusal";
 import type { PartialConfig } from "./types";
 import { defineStep, SKIP } from "./types";
@@ -22,10 +22,7 @@ const generateStep = defineStep({
 
 	async execute(config: PartialConfig) {
 		const issue = ormIssue(config);
-		if (issue !== undefined) {
-			log.error(issue);
-			process.exit(1);
-		}
+		if (issue !== undefined) fail(issue);
 
 		const projectRoot = String(config.path ?? ".");
 		const { webApps, webName, ...rest } = config;
@@ -55,7 +52,7 @@ const generateStep = defineStep({
 				}),
 			);
 
-			await runCliEffectValue(
+			const applied = await runCliEffectValue(
 				Apply.applyPlan(
 					projectRoot,
 					{
@@ -71,7 +68,11 @@ const generateStep = defineStep({
 					{ command: ["create"] },
 				),
 			);
+
+			recordChanges(applied);
 		} catch (error) {
+			if (error instanceof CommandEnd) throw error;
+
 			const refusal = refusalMessage(error);
 			if (refusal !== undefined) throw new Error(refusal);
 

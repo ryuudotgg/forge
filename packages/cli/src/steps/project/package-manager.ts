@@ -1,8 +1,8 @@
-import { isCancel, log, select } from "@clack/prompts";
 import { checkPackageManager, packageManagers } from "@ryuugg/core";
 import { Result, Schema } from "effect";
+import { fail } from "../../outcome";
+import { select } from "../../prompt";
 import { runCliEffectValue } from "../../runtime";
-import { cancel } from "../../utils/cancel";
 import { defineStep, type PartialConfig } from "../types";
 
 const packageManagerOptions = Object.values(packageManagers).map(
@@ -30,10 +30,7 @@ async function requirePackageManager(
 	packageManager: typeof packageManagerSchema.Type,
 ) {
 	const check = await runCliEffectValue(checkPackageManager(packageManager));
-	if (!check.ok) {
-		log.error(check.message);
-		process.exit(1);
-	}
+	if (!check.ok) fail(check.message);
 }
 
 const packageManagerStep = defineStep<typeof packageManagerSchema.Type>({
@@ -66,8 +63,6 @@ const packageManagerStep = defineStep<typeof packageManagerSchema.Type>({
 				value: option,
 			})),
 		});
-
-		if (isCancel(packageManager)) cancel();
 
 		await requirePackageManager(packageManager);
 		return packageManager;

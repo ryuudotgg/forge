@@ -6,10 +6,10 @@ import {
 	statSync,
 } from "node:fs";
 import { join, normalize } from "node:path";
-import { isCancel, log, text } from "@clack/prompts";
 import { formatSchemaError } from "@ryuugg/core";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { fail } from "../../outcome";
+import { text } from "../../prompt";
 import { listAnd } from "../../utils/list";
 import { defineStep, SKIP } from "../types";
 
@@ -119,9 +119,7 @@ const pathStep = defineStep<string>({
 	validate(value) {
 		const issue = pathIssue(value);
 		if (issue === undefined) return;
-
-		log.error(issue);
-		process.exit(1);
+		fail(issue);
 	},
 
 	async execute(config, interactive) {
@@ -133,10 +131,7 @@ const pathStep = defineStep<string>({
 			if (Result.isFailure(result)) return SKIP;
 
 			const issue = occupiedTargetIssue(result.success);
-			if (issue !== undefined) {
-				log.error(issue);
-				process.exit(1);
-			}
+			if (issue !== undefined) fail(issue);
 
 			return result.success;
 		}
@@ -149,8 +144,6 @@ const pathStep = defineStep<string>({
 			placeholder: defaultValue,
 			validate: (value) => pathIssue(value || defaultValue),
 		});
-
-		if (isCancel(path)) cancel();
 
 		return path;
 	},

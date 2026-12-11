@@ -1,7 +1,6 @@
-import { isCancel, select } from "@clack/prompts";
 import { databases } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import { defineStep, SKIP } from "../types";
 
 export const databaseSchema = Schema.Literals(databases.ids);
@@ -36,7 +35,6 @@ const databaseStep = defineStep<typeof databaseSchema.Type>({
 			],
 		});
 
-		if (isCancel(database)) cancel();
 		if (database === "none") return SKIP;
 
 		return database;

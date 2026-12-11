@@ -1,4 +1,3 @@
-import { isCancel, multiselect } from "@clack/prompts";
 import {
 	getCatalogEntry,
 	type OptionalAddon,
@@ -6,7 +5,7 @@ import {
 	recommendedAddons,
 } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { multiselect } from "../../prompt";
 import { defineStep, SKIP } from "../types";
 
 export const addonsSchema = Schema.Array(Schema.Literals(optionalAddons.ids));
@@ -57,8 +56,6 @@ const addonsStep = defineStep<typeof addonsSchema.Type>({
 
 			options,
 		});
-
-		if (isCancel(selectedAddons)) cancel();
 
 		const result = Schema.decodeResult(addonsSchema)(selectedAddons);
 		if (Result.isFailure(result)) return SKIP;

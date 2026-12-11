@@ -1,7 +1,7 @@
-import { isCancel, log, select } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import { webFrameworks } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import {
 	availableChoice,
 	choiceOptions,
@@ -27,7 +27,6 @@ export async function selectWebFramework(
 			),
 		});
 
-		if (isCancel(web)) cancel();
 		if (webFrameworks.available(web)) return web;
 
 		log.warn(unsupportedMessage(webFrameworks, [web]));

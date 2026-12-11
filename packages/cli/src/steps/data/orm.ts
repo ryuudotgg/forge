@@ -1,7 +1,6 @@
-import { isCancel, select } from "@clack/prompts";
 import { orms } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import { defineStep, SKIP } from "../types";
 
 export const ormSchema = Schema.Literals(["drizzle", "prisma"]);
@@ -38,7 +37,6 @@ const ormStep = defineStep<typeof ormSchema.Type>({
 			],
 		});
 
-		if (isCancel(orm)) cancel();
 		if (orm === "none") return SKIP;
 
 		return orm;

@@ -10,12 +10,14 @@ export interface SubcommandDef {
 	readonly default?: boolean;
 	readonly locksProject?: boolean;
 	readonly machineOutput?: boolean;
+	readonly result?: boolean;
 	readonly run: (positionals: string[], values: ParsedValues) => Promise<void>;
 }
 
 export const subcommands = {
 	create: {
 		default: true,
+		result: true,
 		description: "Forge a new project from a framework, template, and addons.",
 		async run(_positionals, values) {
 			const { runCreate } = await import("./create");
@@ -26,6 +28,7 @@ export const subcommands = {
 	update: {
 		description: "Reconcile your installed addons and templates.",
 		locksProject: true,
+		result: true,
 		async run(_positionals, values) {
 			const { runUpdate, UpdateCommand } = await import("./update");
 			await runUpdate(values, UpdateCommand.Default);
@@ -61,6 +64,7 @@ export const subcommands = {
 	add: {
 		description: "Add an addon to your project.",
 		locksProject: true,
+		result: true,
 		arg: "[addon-id]",
 		async run(positionals, values) {
 			const { runAdd } = await import("./add");
@@ -71,6 +75,7 @@ export const subcommands = {
 	remove: {
 		description: "Remove an addon from your project.",
 		locksProject: true,
+		result: true,
 		arg: "[addon-id]",
 		async run(positionals, values) {
 			const { runRemove } = await import("./remove");

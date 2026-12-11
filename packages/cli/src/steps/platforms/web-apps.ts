@@ -1,4 +1,3 @@
-import { confirm, isCancel, text } from "@clack/prompts";
 import { formatSchemaError } from "@ryuugg/core";
 import {
 	loadDefinitionRegistry,
@@ -7,7 +6,7 @@ import {
 	webAppNamesIssue,
 } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { confirm, text } from "../../prompt";
 import { defineStep, SKIP } from "../types";
 import { selectWebFramework, webSchema } from "./web";
 
@@ -88,7 +87,6 @@ export default defineStep<typeof webAppsSchema.Type>({
 				initialValue: false,
 			});
 
-			if (isCancel(more)) cancel();
 			if (!more) return apps.length === 0 ? SKIP : apps;
 
 			const name = await text({
@@ -113,8 +111,6 @@ export default defineStep<typeof webAppsSchema.Type>({
 				},
 			});
 
-			if (isCancel(name)) cancel();
-
 			const framework = await selectWebFramework(
 				`Which web framework should ${name} use?`,
 				false,
@@ -124,8 +120,6 @@ export default defineStep<typeof webAppsSchema.Type>({
 				message: `Mark ${name} as an API client?`,
 				initialValue: false,
 			});
-
-			if (isCancel(client)) cancel();
 
 			const result = Schema.decodeUnknownResult(webAppsSchema)([
 				...apps,

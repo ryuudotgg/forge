@@ -1,7 +1,7 @@
-import { isCancel, log, select } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import { projectRuntimes } from "@ryuugg/generators";
 import { Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import {
 	availableChoice,
 	choiceOptions,
@@ -40,7 +40,6 @@ const runtimeStep = defineStep<typeof runtimeSchema.Type>({
 				),
 			});
 
-			if (isCancel(runtime)) cancel();
 			if (projectRuntimes.available(runtime)) return runtime;
 
 			log.warn(unsupportedMessage(projectRuntimes, [runtime]));

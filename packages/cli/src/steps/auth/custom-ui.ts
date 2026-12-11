@@ -1,10 +1,9 @@
-import { confirm, isCancel } from "@clack/prompts";
 import {
 	type AuthenticationProvider,
 	authenticationProviders,
 } from "@ryuugg/generators";
 import { Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { confirm } from "../../prompt";
 import { listAnd } from "../../utils/list";
 import { defineStep, SKIP } from "../types";
 
@@ -47,8 +46,6 @@ const authenticationCustomUIStep = defineStep<boolean>({
 			active: "Yes",
 			inactive: "No",
 		});
-
-		if (isCancel(authenticationCustomUI)) cancel();
 
 		return authenticationCustomUI;
 	},

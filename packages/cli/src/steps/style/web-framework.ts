@@ -1,7 +1,7 @@
-import { isCancel, log, select } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import { desktopFrameworks, styleFrameworks } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import {
 	availableChoice,
 	choiceOptions,
@@ -50,7 +50,6 @@ const styleFrameworkStep = defineStep<typeof styleFrameworkSchema.Type>({
 				],
 			});
 
-			if (isCancel(styleFramework)) cancel();
 			if (styleFramework === "none") return SKIP;
 			if (styleFrameworks.available(styleFramework)) return styleFramework;
 

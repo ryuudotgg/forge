@@ -1,7 +1,6 @@
-import { isCancel, select } from "@clack/prompts";
 import { databaseProviders, postgresProviderIdsFor } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import { defineStep, SKIP } from "../types";
 
 export const databaseProviderSchema = Schema.Literals(databaseProviders.ids);
@@ -65,7 +64,6 @@ const databaseProviderStep = defineStep<DatabaseProvider>({
 			})),
 		});
 
-		if (isCancel(provider)) cancel();
 		if (provider === "none") return SKIP;
 
 		return provider;

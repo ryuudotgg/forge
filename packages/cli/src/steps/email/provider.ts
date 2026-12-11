@@ -1,7 +1,6 @@
-import { isCancel, select } from "@clack/prompts";
 import { builtins, emailProviders, resolveApiHost } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import { choiceOptions } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
 
@@ -40,7 +39,6 @@ const emailProviderStep = defineStep<typeof emailProviderSchema.Type>({
 			],
 		});
 
-		if (isCancel(provider)) cancel();
 		if (provider === "none") return SKIP;
 
 		return emailProviders.normalize(provider) ?? SKIP;

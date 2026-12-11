@@ -1,7 +1,6 @@
-import { isCancel, select } from "@clack/prompts";
 import { desktopFrameworks } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import { defineStep } from "../types";
 
 const desktopOptions = desktopFrameworks.ids;
@@ -37,8 +36,6 @@ const desktopStep = defineStep<typeof desktopSchema.Type>({
 				value: option,
 			})),
 		});
-
-		if (isCancel(desktop)) cancel();
 
 		return desktop;
 	},

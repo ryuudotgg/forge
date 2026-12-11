@@ -1,4 +1,3 @@
-import { confirm, isCancel, log, spinner } from "@clack/prompts";
 import {
 	LONG_RUNNING_TIMEOUT_MS,
 	type PackageManager,
@@ -6,8 +5,10 @@ import {
 	Subprocess,
 } from "@ryuugg/core";
 import { Cause, Exit, Option } from "effect";
+import { warnFailed } from "../../outcome";
+import { confirm } from "../../prompt";
 import { runCliEffect } from "../../runtime";
-import { cancel } from "../../utils/cancel";
+import { progress } from "../../utils/progress";
 import { defineStep, SKIP } from "../types";
 
 function installDeps(
@@ -28,7 +29,7 @@ async function runInstall(
 	cmd: ReturnType<typeof packageManagerCommand>,
 	dir: string,
 ) {
-	const s = spinner();
+	const s = progress();
 	s.start("We're installing your dependencies...");
 
 	const exit = await runCliEffect(installDeps(cmd, dir));
@@ -38,7 +39,7 @@ async function runInstall(
 		if (Option.isNone(Cause.findErrorOption(exit.cause)))
 			console.error(Cause.squash(exit.cause));
 
-		log.warn(
+		warnFailed(
 			`The ${pm} install didn't finish, so run it yourself inside the project when you're ready.`,
 		);
 
@@ -58,27 +59,29 @@ const installDepsStep = defineStep({
 	group: "outro",
 	schema: null,
 	configKey: null,
+	flags: ["--no-install"],
 
 	shouldRun: () => true,
 
-	async execute(config, interactive) {
-		if (config.installDeps === false) return SKIP;
+	async decide(config, interactive) {
+		if (!interactive || config.installDeps !== undefined) return {};
 
-		const pm = config.packageManager ?? "pnpm";
-		const cmd = packageManagerCommand(pm);
-		const dir = String(config.path);
-		if (!interactive) return installed(await runInstall(pm, cmd, dir));
-
-		const shouldInstall = await confirm({
-			message: `Do you want to install dependencies with ${pm}?`,
+		const installDeps = await confirm({
+			message: `Do you want to install dependencies with ${config.packageManager ?? "pnpm"}?`,
 			active: "Yes",
 			inactive: "No",
 		});
 
-		if (isCancel(shouldInstall)) cancel();
-		if (!shouldInstall) return SKIP;
+		return { installDeps };
+	},
 
-		return installed(await runInstall(pm, cmd, dir));
+	async execute(config) {
+		if (config.installDeps === false) return SKIP;
+
+		const pm = config.packageManager ?? "pnpm";
+		return installed(
+			await runInstall(pm, packageManagerCommand(pm), String(config.path)),
+		);
 	},
 });
 

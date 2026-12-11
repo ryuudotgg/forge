@@ -1,7 +1,7 @@
-import { isCancel, log, select } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import { mobileFrameworks } from "@ryuugg/generators";
 import { Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import {
 	availableChoice,
 	choiceOptions,
@@ -40,7 +40,6 @@ const mobileStep = defineStep<typeof mobileSchema.Type>({
 				),
 			});
 
-			if (isCancel(mobile)) cancel();
 			if (mobileFrameworks.available(mobile)) return mobile;
 
 			log.warn(unsupportedMessage(mobileFrameworks, [mobile]));

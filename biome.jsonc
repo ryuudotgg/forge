@@ -28,6 +28,28 @@
 		"enabled": true,
 		"rules": { "preset": "recommended" }
 	},
+	"overrides": [
+		{
+			"includes": ["packages/cli/src/**", "!packages/cli/src/prompt.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"paths": {
+									"@clack/prompts": {
+										"importNames": ["confirm", "multiselect", "select", "text"],
+										"message": "Import prompts from src/prompt.ts, which checks for a terminal before asking."
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	],
 	"assist": {
 		"enabled": true,
 		"actions": {

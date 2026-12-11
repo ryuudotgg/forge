@@ -1,7 +1,6 @@
-import { isCancel, text } from "@clack/prompts";
 import { formatSchemaError } from "@ryuugg/core";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { text } from "../../prompt";
 import { slugify } from "../../utils/slugify";
 import { defineStep, SKIP } from "../types";
 
@@ -79,8 +78,6 @@ const nameStep = defineStep<{ name: string; slug: string }>({
 				}
 			},
 		});
-
-		if (isCancel(name)) cancel();
 
 		const trimmed = name.trim();
 		return { name: trimmed, slug: slugify(trimmed) };

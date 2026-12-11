@@ -1,10 +1,10 @@
-import { isCancel, log, multiselect } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import {
 	type Platform,
 	platforms as platformChoices,
 } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { multiselect } from "../../prompt";
 import { choiceOptions, unsupportedMessage } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
 
@@ -29,6 +29,9 @@ const platformsStep = defineStep<typeof platformsSchema.Type>({
 	group: "platforms",
 	schema: platformsSchema,
 	configKey: "platforms",
+	flags: platformChoices.ids
+		.filter((platform) => platformChoices.available(platform))
+		.map((platform) => `--${platform}`),
 
 	shouldRun: () => true,
 
@@ -56,8 +59,6 @@ const platformsStep = defineStep<typeof platformsSchema.Type>({
 
 				options: choiceOptions(platformChoices),
 			});
-
-			if (isCancel(selectedPlatforms)) cancel();
 
 			const unavailable = selectedPlatforms.filter(
 				(platform) => !platformChoices.available(platform),

@@ -2,8 +2,9 @@ import { dirname } from "node:path";
 import { log } from "@clack/prompts";
 import { Apply, commandLabel, State } from "@ryuugg/core";
 import { configuredPackageManager, reportApplied } from "../commands/lifecycle";
+import { succeed } from "../outcome";
 import { runCliEffectValue } from "../runtime";
-import { completionLine } from "./completion";
+import { completionLine, completionNext } from "./completion";
 import { tracksDependencies } from "./dependencies";
 import { listAnd } from "./list";
 import { reportRetainedFiles } from "./retained";
@@ -32,18 +33,23 @@ export async function finishInterrupted(
 		log.info(
 			`${listAnd.format(retainedRoots)} ${retainedRoots.length === 1 ? "is still a workspace package, so delete the folder" : "are still workspace packages, so delete those folders"} to finish the removal.`,
 		);
+
 	const manifest = await runCliEffectValue(State.readManifest(projectRoot));
-	log.success(
+	const applied = {
+		dependenciesChanged: [
+			...(journal?.publication?.writes ?? []),
+			...(journal?.publication?.removals ?? []),
+		].some((change) => tracksDependencies(change.path)),
+	};
+
+	const packageManager = configuredPackageManager(manifest.config);
+	succeed(
 		completionLine(
 			`We finished ${commandLabel(command)}.`,
-			{
-				dependenciesChanged: [
-					...(journal?.publication?.writes ?? []),
-					...(journal?.publication?.removals ?? []),
-				].some((change) => tracksDependencies(change.path)),
-			},
-			configuredPackageManager(manifest.config),
+			applied,
+			packageManager,
 		),
+		completionNext(applied, packageManager),
 	);
 
 	if (resumed.followUp !== undefined) log.warn(resumed.followUp);

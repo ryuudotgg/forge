@@ -89,6 +89,9 @@ describe("exclusive addon switch", () => {
 			declined: [],
 			dropped: [],
 			mergedByLine: [],
+			written: [],
+			removed: [],
+			moved: [],
 		});
 
 		vi.spyOn(Subprocess, "run").mockReturnValue(
@@ -446,6 +449,9 @@ describe("exclusive addon switch", () => {
 				declined: [],
 				dropped: [{ path: "biome.json", lines: "!**/legacy\n\n  " }],
 				mergedByLine: [],
+				written: [],
+				removed: [],
+				moved: [],
 			});
 
 			await runSwitch(project, { ...request, noInstall });
@@ -473,6 +479,9 @@ describe("exclusive addon switch", () => {
 			declined: [],
 			dropped: [{ path: "biome.json", lines: "\n" }],
 			mergedByLine: [],
+			written: [],
+			removed: [],
+			moved: [],
 		});
 
 		await runSwitch(project, { ...request, noInstall: true });

@@ -28,7 +28,14 @@ const helpOrder: ReadonlyArray<readonly [CommandName, string]> = [
 ];
 
 function isGlobal(key: OptionKey) {
-	return helpOrder.every(([command]) => flagApplies(key, command));
+	const meanings = new Set(
+		helpOrder.map(([command]) => flagMeaning(key, command)),
+	);
+
+	return (
+		meanings.size === 1 &&
+		helpOrder.every(([command]) => flagApplies(key, command))
+	);
 }
 
 export function helpSections(): ReadonlyArray<HelpSection> {

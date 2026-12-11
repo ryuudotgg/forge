@@ -1,7 +1,7 @@
-import { isCancel, log, select } from "@clack/prompts";
+import { log } from "@clack/prompts";
 import { linters } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import {
 	availableChoice,
 	choiceOptions,
@@ -41,7 +41,6 @@ const linterStep = defineStep<typeof linterSchema.Type>({
 				],
 			});
 
-			if (isCancel(linter)) cancel();
 			if (linter === "none") return SKIP;
 			if (linters.available(linter)) return linter;
 

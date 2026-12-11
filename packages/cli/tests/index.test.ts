@@ -318,6 +318,10 @@ function createTestCli({
 			log,
 			printHelp,
 			setExitCode,
+			claimStdout: () => () => {},
+			isTerminal: () => false,
+			onExit: vi.fn(),
+			writeResult: vi.fn(),
 		},
 	};
 }

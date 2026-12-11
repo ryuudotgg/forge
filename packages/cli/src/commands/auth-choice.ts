@@ -12,7 +12,8 @@ import {
 	resolveForgeConfig,
 } from "@ryuugg/generators";
 import { configIssue, malformedConfigIssue, ormIssue } from "../config/schema";
-import { completionLine } from "../utils/completion";
+import { fail, remark, succeed } from "../outcome";
+import { completionLine, completionNext } from "../utils/completion";
 import { reportRetainedFiles } from "../utils/retained";
 import {
 	applyInstalledPlan,
@@ -29,19 +30,14 @@ export async function runAuthChoiceChange(
 ) {
 	const label = authChoiceLabel(choice);
 	const malformed = malformedConfigIssue(project.config);
-	if (malformed !== undefined) {
-		log.error(malformed);
-		process.exit(1);
-	}
+	if (malformed !== undefined) fail(malformed);
 
 	const present = hasAuthChoice(project.config, choice);
-	if (direction === "remove" && !present) {
-		log.error(`We couldn't find ${label} in this project.`);
-		process.exit(1);
-	}
+	if (direction === "remove" && !present)
+		fail(`We couldn't find ${label} in this project.`);
 
 	if (direction === "add" && present) {
-		log.info(`${label} is already set up.`);
+		remark(`${label} is already set up.`);
 		return;
 	}
 
@@ -49,13 +45,8 @@ export async function runAuthChoiceChange(
 		direction === "remove" &&
 		choice.kind === "method" &&
 		new Set(resolveAuthMethods(project.config)).size === 1
-	) {
-		log.error(
-			`We can't remove ${label} because it's your only sign-in method.`,
-		);
-
-		process.exit(1);
-	}
+	)
+		fail(`We can't remove ${label} because it's your only sign-in method.`);
 
 	const nextConfig = configWithAuthChoice(
 		project.config,
@@ -68,10 +59,7 @@ export async function runAuthChoiceChange(
 		configIssue(nextConfig) ??
 		ormIssue(nextConfig);
 
-	if (issue !== undefined) {
-		log.error(issue);
-		process.exit(1);
-	}
+	if (issue !== undefined) fail(issue);
 
 	const packageManager = configuredPackageManager(nextConfig);
 	const schemaFollowUp = schemaChangeLine(
@@ -94,12 +82,13 @@ export async function runAuthChoiceChange(
 		},
 	);
 
-	log.success(
+	succeed(
 		completionLine(
 			direction === "add" ? `We added ${label}.` : `We removed ${label}.`,
 			applied,
 			packageManager,
 		),
+		completionNext(applied, packageManager),
 	);
 
 	reportRetainedFiles(applied.retained);

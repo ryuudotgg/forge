@@ -93,6 +93,8 @@ pnpm dlx @ryuugg/forge --config forge.json
 
 Pass `--no-install` to skip dependency installation and `--no-git` to skip Git initialization.
 
+Flags work too. `forge --name acme --web nextjs --yes` takes the wizard's default for every value you don't pass. Without a terminal and without `--yes`, Forge never prompts: it exits 1 with a sentence naming the flag to pass. A failed install or Git step keeps the project, prints a warning, and exits 1.
+
 Config files accept these top level keys. Unknown keys are rejected. Choice values take an ID or display name unless noted.
 
 | Key | Value |
@@ -133,9 +135,10 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `--keep-user` | Keep your value in each conflicted cell while applying Forge's non-conflicting changes. |
 | `--accept-forge` | Take Forge's value in each conflicted cell and overwrite conflicting files. |
 | `--dry-run` | Print the files the command would write, remove, and move, and any conflict, without writing anything. |
+| `--json` | Print one JSON result on stdout and never prompt, also accepted by `forge create`. |
 | `--check` | `forge update` only. Exit 2 when an update would change your files and 0 when the project is up to date, without writing anything. |
 
-Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. A linter switch can't be previewed, since it also installs dependencies and reformats your files.
+Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. The `--json` result holds `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`; fields are only ever added. A linter switch can't be previewed, since it also installs dependencies and reformats your files.
 
 Without a flag, `forge update` keeps your version of any file you edited that Forge can't merge with its new version, and saves Forge's change as a diff under `.forge/declined`. Conflicting values in a file it can merge still stop the update until you pick a side.
 

@@ -10,7 +10,9 @@ import {
 	uiLibraryIssue,
 } from "../config/schema";
 import { orchestrate } from "../orchestrator";
+import { exitWithError, fail } from "../outcome";
 import { presets } from "../presets";
+import { asks } from "../run";
 import { announcedKeyIssue, steps } from "../steps";
 import { platformsSchema } from "../steps/platforms/select";
 import {
@@ -27,9 +29,20 @@ import { listOr } from "../utils/list";
 function withFlagPlatforms(
 	config: PartialConfig,
 	overrides: PartialConfig,
+	derive: boolean,
 ): PartialConfig {
 	const selected = config.platforms;
-	if (!Schema.is(platformsSchema)(selected)) return config;
+	if (!Schema.is(platformsSchema)(selected)) {
+		const flagged = platforms.ids.filter(
+			(platform) => config[platform] !== undefined,
+		);
+
+		return selected !== undefined ||
+			!derive ||
+			!Schema.is(platformsSchema)(flagged)
+			? config
+			: { ...config, platforms: flagged };
+	}
 
 	const missing = platforms.ids.filter(
 		(platform) =>
@@ -49,27 +62,20 @@ export async function runCreate(
 	let initialConfig: PartialConfig = {};
 	if (values.preset) {
 		const presetName = values.preset;
-		if (typeof presetName !== "string" || !(presetName in presets)) {
-			log.error(
+		if (typeof presetName !== "string" || !(presetName in presets))
+			fail(
 				`We couldn't find this preset. You can use: ${listOr.format(Object.keys(presets))}.`,
 			);
-
-			process.exit(1);
-		}
 
 		initialConfig = { ...presets[presetName] };
 	}
 
-	if (values.config && typeof values.config === "string") {
+	if (typeof values.config === "string") {
 		let parsed: unknown;
 		try {
 			parsed = JSON.parse(readFileSync(values.config, "utf-8"));
 		} catch {
-			log.error(
-				`We couldn't read or parse the config file at "${values.config}".`,
-			);
-
-			process.exit(1);
+			fail(`We couldn't read or parse the config file at "${values.config}".`);
 		}
 
 		const configSchema = Schema.Record(Schema.String, Schema.Unknown);
@@ -85,8 +91,7 @@ export async function runCreate(
 				)
 				.join("\n");
 
-			log.error(`Your config file is invalid.\n${message}`);
-			process.exit(1);
+			fail(`Your config file is invalid.\n${message}`);
 		}
 
 		const acceptedKeys = acceptedConfigKeys(steps);
@@ -94,10 +99,11 @@ export async function runCreate(
 			(key) => !acceptedKeys.includes(key),
 		);
 
+		const keyIssues: string[] = [];
 		for (const key of unknownKeys) {
 			const announced = announcedKeyIssue(key);
 			if (announced !== undefined) {
-				log.error(announced);
+				keyIssues.push(announced);
 				continue;
 			}
 
@@ -116,12 +122,13 @@ export async function runCreate(
 						: closest,
 				);
 
-			log.error(
+			keyIssues.push(
 				`Your config file sets ${JSON.stringify(key)}, which isn't a setting. Did you mean ${JSON.stringify(suggestion)}?`,
 			);
 		}
 
-		if (unknownKeys.length !== 0) process.exit(1);
+		for (const issue of keyIssues) log.error(issue);
+		if (keyIssues.length !== 0) exitWithError(keyIssues.join(" "));
 
 		const config = { ...configResult.success };
 		for (const option of Object.values(options)) {
@@ -153,9 +160,11 @@ export async function runCreate(
 		initialConfig = { ...initialConfig, ...config };
 	}
 
+	const interactive = values.config === undefined || values.yes === true;
 	initialConfig = withFlagPlatforms(
 		{ ...initialConfig, ...overrides },
 		overrides,
+		interactive && !asks(),
 	);
 
 	if (typeof initialConfig.webName === "string") {
@@ -163,28 +172,20 @@ export async function runCreate(
 			webAppNameRuleIssue(initialConfig.webName) ??
 			webAppNameIssue(initialConfig.webName, firstPartyAddonIds());
 
-		if (issue !== undefined) {
-			log.error(issue);
-			process.exit(1);
-		}
+		if (issue !== undefined) fail(issue);
 	}
 
 	const droppedIssue =
 		droppedValueIssue(initialConfig) ?? uiLibraryIssue(initialConfig);
 
-	if (droppedIssue !== undefined) {
-		log.error(droppedIssue);
-		process.exit(1);
-	}
+	if (droppedIssue !== undefined) fail(droppedIssue);
 
 	const configuredApps = Schema.decodeUnknownResult(webAppsSchema)(
 		initialConfig.webApps ?? [],
 	);
 
-	if (Result.isFailure(configuredApps)) {
-		log.error(webAppsIssueMessage(configuredApps.failure));
-		process.exit(1);
-	}
+	if (Result.isFailure(configuredApps))
+		fail(webAppsIssueMessage(configuredApps.failure));
 
 	if (Result.isSuccess(configuredApps)) {
 		const addonIds = firstPartyAddonIds();
@@ -194,15 +195,11 @@ export async function runCreate(
 				.map((app) => webAppNameIssue(app.name, addonIds))
 				.find((entry) => entry !== undefined);
 
-		if (issue !== undefined) {
-			log.error(issue);
-			process.exit(1);
-		}
+		if (issue !== undefined) fail(issue);
 	}
 
 	if (values["no-install"] === true) initialConfig.installDeps = false;
 	if (values["no-git"] === true) initialConfig.gitInit = false;
 
-	const interactive = !values.config;
 	await orchestrate(steps, { initialConfig, interactive });
 }

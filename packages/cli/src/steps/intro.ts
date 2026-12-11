@@ -1,6 +1,7 @@
 import { intro } from "@clack/prompts";
 import color from "picocolors";
 import { version } from "../../package.json" with { type: "json" };
+import { asks } from "../run";
 import { defineStep, SKIP } from "./types";
 
 // We use this function to dynamically insert the version number into the banner
@@ -50,7 +51,7 @@ const introStep = defineStep({
 	shouldRun: () => true,
 
 	async execute(_config, interactive) {
-		if (!interactive) return SKIP;
+		if (!interactive || !asks()) return SKIP;
 		banner();
 		intro(color.inverse(" START THE FORGE "));
 	},

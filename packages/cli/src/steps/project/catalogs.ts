@@ -1,7 +1,6 @@
-import { isCancel, select } from "@clack/prompts";
 import { catalogs as catalogChoices } from "@ryuugg/generators";
 import { Schema } from "effect";
-import { cancel } from "../../utils/cancel";
+import { select } from "../../prompt";
 import { defineStep, SKIP, type Skip } from "../types";
 
 export const catalogsSchema = Schema.Literals(catalogChoices.ids);
@@ -42,8 +41,6 @@ export default defineStep<Catalogs>({
 				},
 			],
 		});
-
-		if (isCancel(catalogs)) cancel();
 
 		return catalogs;
 	},

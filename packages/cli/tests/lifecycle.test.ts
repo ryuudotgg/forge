@@ -1056,6 +1056,9 @@ describe("applyLifecyclePlan", () => {
 				declined,
 				dropped: [],
 				mergedByLine: [],
+				written: [],
+				removed: [],
+				moved: [],
 			}),
 		);
 
@@ -1127,6 +1130,9 @@ describe("applyLifecyclePlan", () => {
 					declined: [],
 					dropped: [],
 					mergedByLine: [],
+					written: [],
+					removed: [],
+					moved: [],
 				}),
 			);
 

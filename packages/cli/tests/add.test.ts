@@ -138,6 +138,23 @@ vi.mock("@ryuugg/generators", async (importOriginal) => {
 	};
 });
 
+async function onTerminal<A>(run: () => Promise<A>): Promise<A> {
+	const stdin = process.stdin.isTTY;
+	const stdout = process.stdout.isTTY;
+	const ci = process.env.CI;
+	process.stdin.isTTY = true;
+	process.stdout.isTTY = true;
+	delete process.env.CI;
+	try {
+		return await run();
+	} finally {
+		process.stdin.isTTY = stdin;
+		process.stdout.isTTY = stdout;
+		if (ci === undefined) delete process.env.CI;
+		else process.env.CI = ci;
+	}
+}
+
 describe("add command", () => {
 	it.each([
 		["@tanstack/react-query", { yes: true }],
@@ -642,6 +659,9 @@ describe("add command", () => {
 			declined: [],
 			dropped: [],
 			mergedByLine: [],
+			written: [],
+			removed: [],
+			moved: [],
 			retained: [],
 		});
 
@@ -775,7 +795,7 @@ describe("add command", () => {
 		lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
 		promptMocks.text.mockResolvedValue("tailwind");
 
-		await runAdd(undefined, {});
+		await onTerminal(() => runAdd(undefined, {}));
 
 		expect(promptMocks.text).toHaveBeenCalledWith({
 			message: "Search for an addon (leave blank to browse).",
@@ -799,7 +819,7 @@ describe("add command", () => {
 		promptMocks.text.mockResolvedValue("");
 		promptMocks.select.mockResolvedValue("tailwind");
 
-		await runAdd(undefined, {});
+		await onTerminal(() => runAdd(undefined, {}));
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "Which addon do you want to add?",
@@ -828,7 +848,9 @@ describe("add command", () => {
 			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
 			promptMocks.text.mockResolvedValue("root");
 
-			await expect(runAdd(undefined, {})).rejects.toThrow("exit:1");
+			await expect(onTerminal(() => runAdd(undefined, {}))).rejects.toThrow(
+				"exit:1",
+			);
 
 			expect(promptMocks.logError).toHaveBeenCalledWith(
 				"We couldn't find an addon matching that search.",
@@ -849,7 +871,9 @@ describe("add command", () => {
 			lifecycleMocks.loadManagedProject.mockResolvedValue(managedProject());
 			promptMocks.text.mockResolvedValue("authjs");
 
-			await expect(runAdd(undefined, {})).rejects.toThrow("exit:1");
+			await expect(onTerminal(() => runAdd(undefined, {}))).rejects.toThrow(
+				"exit:1",
+			);
 
 			expect(promptMocks.logError).toHaveBeenCalledWith(
 				"We couldn't find an addon matching that search.",
@@ -875,7 +899,9 @@ describe("add command", () => {
 				(value: unknown) => value === cancelSentinel,
 			);
 
-			await expect(runAdd(undefined, {})).rejects.toThrow("exit:1");
+			await expect(onTerminal(() => runAdd(undefined, {}))).rejects.toThrow(
+				"exit:1",
+			);
 
 			expect(promptMocks.cancel).toHaveBeenCalledWith(
 				"You've extinguished the forge.",

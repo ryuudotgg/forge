@@ -120,6 +120,9 @@ export function decodeChoice<Id extends string>(
 
 export type OptionKey = keyof typeof options;
 
+const resultJson =
+	"Print one version 1 result envelope and never ask; fields are added only.";
+
 export const options = {
 	help: {
 		type: "boolean",
@@ -136,14 +139,6 @@ export const options = {
 		type: "string",
 		appliesTo: {
 			list: "Filter the catalog by addon, framework, or template.",
-		},
-	},
-
-	json: {
-		type: "boolean",
-		appliesTo: {
-			list: "Print stable version 1 JSON; fields are added only.",
-			info: "Print stable version 1 JSON; fields are added only.",
 		},
 	},
 
@@ -345,9 +340,22 @@ export const options = {
 	yes: {
 		type: "boolean",
 		appliesTo: {
+			create: "Never ask. Take the default for every value you don't pass.",
 			add: "Never ask for a web app name. Stop when --name is missing.",
 			remove:
 				"Never ask which one you mean. Take the web app over an addon of the same name, and stop when several web apps match.",
+		},
+	},
+
+	json: {
+		type: "boolean",
+		appliesTo: {
+			create: resultJson,
+			add: resultJson,
+			remove: resultJson,
+			update: resultJson,
+			list: "Print stable version 1 JSON; fields are added only.",
+			info: "Print stable version 1 JSON; fields are added only.",
 		},
 	},
 } as const satisfies Record<string, CLIOption>;
@@ -466,6 +474,29 @@ export function findOptionMissingValue(
 	}
 
 	return undefined;
+}
+
+export function looseInvocation(args: readonly string[]): {
+	readonly command: string | undefined;
+	readonly json: boolean;
+} {
+	const { tokens } = parseArgs({
+		options: getParseArgsOptions(),
+		allowPositionals: true,
+		args,
+		strict: false,
+		tokens: true,
+	});
+
+	const terminator = args.indexOf("--");
+	return {
+		command: tokens.find((token) => token.kind === "positional")?.value,
+		json:
+			args
+				.slice(0, terminator === -1 ? undefined : terminator)
+				.includes("--json") ||
+			tokens.some((token) => token.kind === "option" && token.name === "json"),
+	};
 }
 
 const exclusiveFlags = [

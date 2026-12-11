@@ -1,4 +1,5 @@
 export type {
+	ApplyChanges,
 	ApplyConflict,
 	ApplyOptions,
 	ApplyPlan,

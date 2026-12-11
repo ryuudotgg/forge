@@ -110,6 +110,10 @@ describe("choice flags", () => {
 				setExitCode,
 				exit: vi.fn(),
 				printHelp: vi.fn(),
+				claimStdout: () => () => {},
+				isTerminal: () => false,
+				onExit: vi.fn(),
+				writeResult: vi.fn(),
 			});
 
 			expect(setExitCode).toHaveBeenCalledWith(1);
@@ -142,6 +146,10 @@ describe("announced runtimes", () => {
 			setExitCode,
 			exit: vi.fn(),
 			printHelp: vi.fn(),
+			claimStdout: () => () => {},
+			isTerminal: () => false,
+			onExit: vi.fn(),
+			writeResult: vi.fn(),
 		});
 
 		return { errors: error.mock.calls, setExitCode };

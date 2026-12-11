@@ -1,5 +1,7 @@
-import { log, outro } from "@clack/prompts";
+import { outro } from "@clack/prompts";
 import { firstCommands, resolveForgeConfig } from "@ryuugg/generators";
+import { succeed } from "../outcome";
+import { asks } from "../run";
 import { shellArgument } from "../utils/completion";
 import { listAnd } from "../utils/list";
 import { rainbow } from "../utils/rainbow";
@@ -17,16 +19,21 @@ const outroStep = defineStep({
 		const path = String(config.path);
 		const commands = firstCommands(resolveForgeConfig(config), {
 			dependenciesInstalled: config.dependenciesInstalled === true,
-		}).map(({ command }) => `"${command}"`);
+		});
 
-		const next = `Run "cd ${shellArgument(path)}", then ${listAnd.format(commands)}, in that order. README.md explains each one.`;
-		if (interactive) {
-			log.success(next);
+		const next = `Run "cd ${shellArgument(path)}", then ${listAnd.format(commands.map(({ command }) => `"${command}"`))}, in that order. README.md explains each one.`;
+		const nextCommand = [
+			`cd ${shellArgument(path)}`,
+			...commands.map(({ command }) => command),
+		].join(" && ");
+
+		if (interactive && asks()) {
+			succeed(next, nextCommand);
 			outro(`You've forged a ${rainbow("MYTHIC")} grade project!`);
 			return;
 		}
 
-		log.success(`We created ${config.name} in ${path}. ${next}`);
+		succeed(`We created ${config.name} in ${path}. ${next}`, nextCommand);
 		return SKIP;
 	},
 });
