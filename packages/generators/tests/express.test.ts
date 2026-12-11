@@ -34,6 +34,9 @@ describe("Express backend", () => {
 		expect(standaloneApiOrigin({ backend: "express" })).toBe(
 			"http://localhost:3001",
 		);
+
+		expect(standaloneApiOrigin({ backend: "self" })).toBeUndefined();
+		expect(standaloneApiOrigin({ backend: "convex" })).toBeUndefined();
 	});
 
 	it("keeps the standalone server contract configless", () => {

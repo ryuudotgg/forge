@@ -71,10 +71,14 @@ describe("frameworksInPlay", () => {
 		expect(frameworksInPlay({ backend: "hono" }, [web, hono])).toEqual([hono]);
 	});
 
-	it("selects the configured mobile framework", () => {
+	it("selects the configured mobile framework only when Forge builds it", () => {
 		expect(frameworksInPlay({ mobile: "expo" }, [expoFramework])).toEqual([
 			expoFramework,
 		]);
+
+		expect(
+			frameworksInPlay({ mobile: "react-native" }, [expoFramework]),
+		).toEqual([]);
 	});
 
 	it("reports a missing configured framework from one shared location", () => {

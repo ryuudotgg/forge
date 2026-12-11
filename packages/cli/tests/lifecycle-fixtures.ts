@@ -102,7 +102,7 @@ export const multiTargetAddon = defineAddon<ForgeConfig, "mock-multi">({
 	category: "ui",
 	exclusive: false,
 	targetMode: "multiple",
-	compatibility: { app: { frameworks: ["nextjs"] } },
+	compatibility: { app: { frameworks: ["nextjs", "react-router"] } },
 	when: () => false,
 	contribute: () => [],
 });
@@ -127,32 +127,6 @@ export const adminModule: DiscoveredModule = {
 	id: "fghij",
 	packageName: "@acme/admin",
 	root: "apps/admin",
-};
-
-export const reactRouterModule: DiscoveredModule = {
-	framework: "react-router",
-	id: "klmno",
-	packageName: "@acme/legacy",
-	root: "apps/legacy",
-	slots: {
-		api: "app/routes/api",
-		auth: "app/routes/api.auth.$.ts",
-		layout: "app/layout.tsx",
-		trpc: "app/routes/api.trpc.$.ts",
-	},
-	template: { id: "react-router/base", version: 1 },
-	type: "app",
-};
-
-export const packageModule: DiscoveredModule = {
-	capabilities: ["react"],
-	id: "pqrst",
-	packageName: "@acme/ui",
-	packageType: "library",
-	root: "packages/ui",
-	slots: { utils: "src/lib/utils.ts" },
-	template: { id: "ui", version: 1 },
-	type: "package",
 };
 
 export function managedProject(options?: {
