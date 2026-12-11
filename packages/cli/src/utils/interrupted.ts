@@ -1,5 +1,9 @@
 import { resolve } from "node:path";
-import { type StateBundle, StateError } from "@ryuugg/core";
+import {
+	type ResolutionPolicy,
+	type StateBundle,
+	StateError,
+} from "@ryuugg/core";
 import { Effect, FileSystem } from "effect";
 import type { ManagedProject } from "../commands/lifecycle";
 import { runCliEffectValue } from "../runtime";
@@ -17,12 +21,16 @@ export function interruptedMessage(projectRoot: string, journal: StateBundle) {
 export function resumesCommand(
 	project: Pick<ManagedProject, "journal">,
 	command: ReadonlyArray<string>,
+	options: { readonly resolutionPolicy?: ResolutionPolicy } = {},
 ) {
+	const policy = options.resolutionPolicy ?? "refuse";
+	const identity = policy === "refuse" ? command : [...command, `--${policy}`];
+
 	const recorded = project.journal?.command;
 	return (
 		recorded !== undefined &&
-		recorded.length === command.length &&
-		recorded.every((token, index) => token === command[index])
+		recorded.length === identity.length &&
+		recorded.every((token, index) => token === identity[index])
 	);
 }
 

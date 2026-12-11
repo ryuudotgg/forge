@@ -326,7 +326,7 @@ async function addWebApp(
 	];
 
 	if (
-		!resumesCommand(project, command) &&
+		!resumesCommand(project, command, resolutionArguments(values)[0]) &&
 		(exists || project.modules.some((module) => module.root === root))
 	) {
 		log.error(`We can't add "${name}" because ${root} already exists.`);

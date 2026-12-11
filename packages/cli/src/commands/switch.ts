@@ -91,7 +91,11 @@ export async function runSwitch(
 	if (switching === undefined)
 		throw new Error(`Addon Switching Missing: ${addon.id}`);
 
-	const resuming = resumesCommand(project, request.command);
+	const resuming = resumesCommand(
+		project,
+		request.command,
+		request.resolution[0],
+	);
 	const status = await runCliEffect(
 		resuming
 			? workingTreeStatus(project.projectRoot, [".forge"])
