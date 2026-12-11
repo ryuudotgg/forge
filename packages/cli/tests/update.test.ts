@@ -299,7 +299,7 @@ it.effect(
 				project.config,
 				project.manifest.installs,
 				undefined,
-				{ resolutionPolicy: "keep-user-files" },
+				{ command: ["update"], resolutionPolicy: "keep-user-files" },
 				{
 					modules: project.modules,
 					records: project.manifest.modules,
@@ -376,11 +376,14 @@ it.each(planningFailures)(
 		});
 
 		fixture.applyInstalledPlan.mockImplementation(
-			(projectRoot, config, installs) =>
-				applyInstalledPlan(projectRoot, config, installs, {
-					node: "22.11.0",
-					pnpm: "10.12.1",
-				}),
+			(projectRoot, config, installs, _versions, options) =>
+				applyInstalledPlan(
+					projectRoot,
+					config,
+					installs,
+					{ node: "22.11.0", pnpm: "10.12.1" },
+					options,
+				),
 		);
 
 		try {
@@ -440,7 +443,7 @@ it.effect("re-applies the plan with the manifest installs", () => {
 				},
 			],
 			undefined,
-			{ resolutionPolicy: "keep-user-files" },
+			{ command: ["update"], resolutionPolicy: "keep-user-files" },
 
 			undefined,
 		);
@@ -532,7 +535,7 @@ it.effect("forwards the selected conflict resolution policy", () => {
 			{ slug: "acme", web: "nextjs" },
 			[],
 			undefined,
-			{ resolutionPolicy: "keep-user" },
+			{ command: ["update"], resolutionPolicy: "keep-user" },
 
 			undefined,
 		);

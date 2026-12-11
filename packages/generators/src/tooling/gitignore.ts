@@ -58,7 +58,12 @@ const gitignore = defineAddon<ResolvedForgeConfig, "gitignore">({
 			surfaceLines(
 				projectTarget(),
 				"gitignore",
-				[".forge/state.json", ".forge/.staging-*", ".forge/declined/"],
+				[
+					".forge/state.json",
+					".forge/.staging-*",
+					".forge/declined/",
+					".forge/command.lock*",
+				],
 				{ section: "Forge" },
 			),
 		];

@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { Effect, FileSystem, Schema } from "effect";
+import { PROJECT_LOCK_PATH } from "./project-lock";
 import { type DirectoryMove, relocatePath } from "./relocation";
 import { PROBE_TIMEOUT_MS, Subprocess } from "./subprocess";
 
@@ -65,7 +66,9 @@ export function workingTreeStatus(
 			"--untracked-files=normal",
 			"--",
 			".",
-			...(excludedPaths ?? []).map((path) => `:(exclude)${path}`),
+			...[...(excludedPaths ?? []), `${PROJECT_LOCK_PATH}*`].map(
+				(path) => `:(exclude)${path}`,
+			),
 		]);
 
 		if (changes.output.length > 0) {

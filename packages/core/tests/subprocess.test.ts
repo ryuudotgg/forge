@@ -1,4 +1,5 @@
-import { realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
+import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Cause, Effect, Exit, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
@@ -32,6 +33,21 @@ async function failure(input: SubprocessInput) {
 		throw new Error("Expected Typed Subprocess Failure");
 
 	return error.value;
+}
+
+async function groupEnded(group: number) {
+	for (let attempt = 0; attempt < 50; attempt++) {
+		try {
+			process.kill(-group, 0);
+		} catch (error) {
+			if (error instanceof Error && "code" in error && error.code !== "EPERM")
+				return true;
+		}
+
+		await new Promise((resolve) => setTimeout(resolve, 100));
+	}
+
+	return false;
 }
 
 describe("Subprocess", () => {
@@ -113,19 +129,33 @@ describe("Subprocess", () => {
 		expect(error.message).toContain("ENOENT");
 	});
 
-	it("fails a synthetic sleeping command through the typed timeout path", async () => {
-		const error = await failure({
-			command: process.execPath,
-			args: ["-e", "setTimeout(() => {}, 10_000)"],
-			timeoutMs: 25,
-			outputMode: "capture",
-		});
+	it("ends a timed out command's process group even when it ignores SIGTERM", async () => {
+		await withTempDir("subprocess-timeout", async (directory) => {
+			const pidPath = join(directory, "pid");
+			const error = await failure({
+				command: process.execPath,
+				args: [
+					"-e",
+					[
+						"process.on('SIGTERM', () => {});",
+						"require('node:child_process').spawn(process.execPath, ['-e', 'process.on(\"SIGTERM\", () => {}); setTimeout(() => {}, 60_000)'], { stdio: 'ignore' });",
+						`require('node:fs').writeFileSync(${JSON.stringify(pidPath)}, String(process.pid));`,
+						"setTimeout(() => {}, 60_000);",
+					].join("\n"),
+				],
+				timeoutMs: 500,
+				outputMode: "capture",
+			});
 
-		expect(error.reason).toBe("timeout-error");
-		expect(error.timeoutMs).toBe(25);
-		expect(error.elapsedMs).toBeGreaterThanOrEqual(20);
-		expect(error.message).toContain(`exceeded ${error.elapsedMs ?? 0}ms`);
-	});
+			expect(error.reason).toBe("timeout-error");
+			expect(error.timeoutMs).toBe(500);
+			expect(error.elapsedMs).toBeLessThan(10_000);
+			expect(error.message).toContain(`exceeded ${error.elapsedMs ?? 0}ms`);
+
+			const group = Number(await readFile(pidPath, "utf8"));
+			expect(await groupEnded(group)).toBe(true);
+		});
+	}, 20_000);
 
 	it("fails while streaming when captured output exceeds its byte cap", async () => {
 		const error = await failure({

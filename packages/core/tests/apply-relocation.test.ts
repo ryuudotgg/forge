@@ -8,7 +8,7 @@ import {
 } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { NodeServices } from "@effect/platform-node";
-import { Effect, Layer } from "effect";
+import { Effect, Exit, FileSystem, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	Apply,
@@ -30,7 +30,6 @@ import {
 	surfaceJson,
 	surfaceText,
 } from "../src/index";
-import { encodeStateBundle } from "../src/state-format";
 import { withTempDir, writeJson, writeText } from "./harness";
 
 type RenameConfig = {
@@ -133,9 +132,34 @@ function installed(
 	);
 }
 
+function killedAfterMove(destination: string) {
+	const fileSystem = Layer.effect(
+		FileSystem.FileSystem,
+		Effect.map(FileSystem.FileSystem, (inner) => ({
+			...inner,
+			rename: (from: string, to: string) =>
+				inner
+					.rename(from, to)
+					.pipe(
+						Effect.andThen(
+							to.endsWith(destination) ? Effect.die("killed") : Effect.void,
+						),
+					),
+		})),
+	).pipe(Layer.provide(NodeServices.layer));
+
+	return CoreLive.pipe(
+		Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
+		Layer.provide(fileSystem),
+		Layer.provideMerge(NodeServices.layer),
+	);
+}
+
 function apply(root: string, plan: ProjectPlan) {
 	return Effect.runPromise(
-		Apply.applyPlan(root, plan).pipe(Effect.provide(layer)),
+		Apply.applyPlan(root, plan, { command: ["update"] }).pipe(
+			Effect.provide(layer),
+		),
 	);
 }
 
@@ -371,28 +395,19 @@ describe("directory publication", () => {
 		async (mode) => {
 			await withTempDir(`relocation-${mode}`, async (root) => {
 				const { move } = await fixture(root);
-				const beforeLock = await Effect.runPromise(
-					State.readLockfile(root).pipe(Effect.provide(layer)),
-				);
-
-				const manifest = await Effect.runPromise(
-					State.readManifest(root).pipe(Effect.provide(layer)),
-				);
-
-				if (mode !== "forge")
+				if (mode === "hand")
 					await rename(join(root, move.from), join(root, move.to));
 
-				if (mode === "crash")
-					await writeJson(
-						join(root, ".forge/state.json"),
-						encodeStateBundle({
-							manifest: {
-								...manifest,
-								config: { web: "nextjs", webName: "vault" },
-							},
-							lockfile: beforeLock,
-						}),
+				if (mode === "crash") {
+					const killed = await Effect.runPromiseExit(
+						Apply.applyPlan(root, await installed(root, [move]), {
+							command: ["update"],
+						}).pipe(Effect.provide(killedAfterMove(move.to))),
 					);
+
+					expect(Exit.isFailure(killed)).toBe(true);
+					expect(await readdir(join(root, ".forge"))).toContain("state.json");
+				}
 
 				const plan = await installed(
 					root,

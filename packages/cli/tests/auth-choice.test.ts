@@ -246,7 +246,7 @@ describe("auth choice lifecycle", () => {
 			{ ...base, authMethods: ["email-password", "google"] },
 			project.manifest.installs,
 			undefined,
-			{ resolutionPolicy: "keep-user" },
+			{ command: ["add", "google"], resolutionPolicy: "keep-user" },
 		);
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith("We added Google.");
@@ -276,7 +276,7 @@ describe("auth choice lifecycle", () => {
 			{ ...base, emailProvider: "resend" },
 			project.manifest.installs,
 			undefined,
-			{ resolutionPolicy: "accept-forge" },
+			{ command: ["remove", "email-otp"], resolutionPolicy: "accept-forge" },
 		);
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
@@ -302,6 +302,10 @@ describe("auth choice lifecycle", () => {
 			base,
 			project.manifest.installs,
 			undefined,
+			{
+				command: ["remove", "admin"],
+				followUp: expect.stringContaining("changes your auth schema"),
+			},
 		);
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith("We removed Admin.");
@@ -326,6 +330,7 @@ describe("auth choice lifecycle", () => {
 			{ ...base, authPlugins: ["two-factor"], emailProvider: "resend" },
 			[],
 			undefined,
+			{ command: ["remove", "magic-link"] },
 		);
 	});
 
@@ -393,6 +398,10 @@ describe("auth choice lifecycle", () => {
 				{ ...config, authPlugins: ["two-factor"] },
 				[],
 				undefined,
+				{
+					command: ["add", "two-factor"],
+					followUp: `Two-factor changes your auth schema, so run ${command}`,
+				},
 			);
 
 			expect(promptMocks.logInfo).toHaveBeenCalledExactlyOnceWith(
@@ -455,6 +464,7 @@ describe("auth choice lifecycle", () => {
 			project.config,
 			[{ definitionId: "admin", targets: [{ kind: "project" }] }],
 			undefined,
+			{ command: ["add", "admin"] },
 		);
 
 		lifecycleMocks.applyInstalledPlan.mockClear();
@@ -472,6 +482,7 @@ describe("auth choice lifecycle", () => {
 			project.config,
 			[],
 			undefined,
+			{ command: ["remove", "admin"] },
 		);
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith(
@@ -549,6 +560,10 @@ describe("auth choice lifecycle", () => {
 				{ ...base, webApps: config.webApps },
 				project.manifest.installs,
 				undefined,
+				{
+					command: ["remove", "admin"],
+					followUp: expect.stringContaining("changes your auth schema"),
+				},
 			);
 		});
 
@@ -566,7 +581,7 @@ describe("auth choice lifecycle", () => {
 					{ ...base, authPlugins: ["admin"], webApps: [] },
 					project.manifest.installs,
 					undefined,
-					{},
+					{ command: ["remove", "admin"] },
 					{ modules: [], records: {}, removedRoots: [] },
 				);
 

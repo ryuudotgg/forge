@@ -177,6 +177,7 @@ export {
 	ApplyErrors,
 	ApplyRefusalReason,
 	CommandProbeError,
+	commandLabel,
 	DiscoveryError,
 	DuplicateModuleIdError,
 	GeneratorError,
@@ -184,6 +185,7 @@ export {
 	ModuleIdGenerationError,
 	PlannerError,
 	PlannerErrors,
+	ProjectLockError,
 	Refusal,
 	RegistryError,
 	RegistryErrors,
@@ -247,6 +249,8 @@ export type {
 	ProjectPlan,
 } from "./planner";
 export { Planner } from "./planner";
+export type { LockAcquisition, LockHolder } from "./project-lock";
+export { PROJECT_LOCK_PATH, ProjectLock } from "./project-lock";
 export type { DirectoryMove } from "./relocation";
 export { moveModules, sourcePath } from "./relocation";
 export type {

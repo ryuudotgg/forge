@@ -477,18 +477,82 @@ export const ManifestSchema = ManifestFileSchema.pipe(
 	),
 );
 
+const PublicationSchema = Schema.Struct({
+	staging: Schema.String,
+	moves: Schema.Array(
+		Schema.Struct({
+			from: Schema.String,
+			to: Schema.String,
+			moduleId: Schema.optional(Schema.String),
+		}),
+	),
+	removals: Schema.Array(
+		Schema.Struct({
+			path: Schema.String,
+			hash: Schema.optional(Schema.String),
+		}),
+	),
+	writes: Schema.Array(
+		Schema.Struct({
+			path: Schema.String,
+			staged: Schema.String,
+			before: Schema.optional(Schema.String),
+			after: Schema.String,
+		}),
+	),
+	bases: Schema.Array(
+		Schema.Struct({ hash: Schema.String, staged: Schema.String }),
+	),
+	manifest: Schema.String,
+	manifestHash: Schema.String,
+	lockfile: Schema.String,
+	lockfileHash: Schema.String,
+	declined: Schema.optional(Schema.String),
+	followUp: Schema.optional(Schema.String),
+	report: Schema.Struct({
+		released: Schema.Array(
+			Schema.Struct({
+				paths: Schema.Array(Schema.String),
+				heldBy: Schema.Array(Schema.String),
+			}),
+		),
+		retained: Schema.Array(Schema.String),
+		dropped: Schema.Array(
+			Schema.Struct({ path: Schema.String, lines: Schema.String }),
+		),
+		declined: Schema.Array(
+			Schema.Struct({
+				path: Schema.String,
+				diff: Schema.String,
+				added: Schema.Number,
+				removed: Schema.Number,
+				diffPath: Schema.optional(Schema.String),
+			}),
+		),
+	}),
+});
+
+export type Publication = typeof PublicationSchema.Type;
+
 export interface StateBundle {
+	readonly command?: ReadonlyArray<string>;
 	readonly lockfile: Lockfile;
 	readonly manifest: Manifest;
+	readonly publication?: Publication;
+	readonly target?: string;
 }
 
 const StateBundleSchema = Schema.Struct({
+	command: Schema.optional(Schema.Array(Schema.String)),
 	lockfile: LockfileSchema,
 	manifest: ManifestSchema,
+	publication: Schema.optional(PublicationSchema),
+	target: Schema.optional(Schema.String),
 });
 
 export function encodeStateBundle(bundle: StateBundle) {
 	return {
+		...bundle,
 		lockfile: encodeLockfile(bundle.lockfile),
 		manifest: encodeManifest(bundle.manifest),
 	};

@@ -1,3 +1,4 @@
+import { constants } from "node:os";
 import { log } from "@clack/prompts";
 import { NodeServices } from "@effect/platform-node";
 import { CliVersion, CoreLive } from "@ryuugg/core";
@@ -5,6 +6,7 @@ import {
 	Cause,
 	type Effect,
 	Exit,
+	Fiber,
 	Layer,
 	ManagedRuntime,
 	Option,
@@ -21,9 +23,31 @@ type CliRuntime = ManagedRuntime.ManagedRuntime<CliServices, never>;
 
 let activeRuntime: CliRuntime | undefined;
 let processRuntime: CliRuntime | undefined;
+let runningFiber: Fiber.Fiber<unknown, unknown> | undefined;
+let stopSignal: NodeJS.Signals | undefined;
+
+const stopSignals: ReadonlyArray<NodeJS.Signals> = ["SIGINT", "SIGTERM"];
+
+function exitForSignal(signal: NodeJS.Signals): never {
+	log.warn("Forge stopped before it finished.");
+	process.exit(128 + constants.signals[signal]);
+}
+
+function stop(signal: NodeJS.Signals) {
+	if (stopSignal !== undefined || runningFiber === undefined)
+		exitForSignal(signal);
+
+	stopSignal = signal;
+	runningFiber.interruptUnsafe();
+}
 
 export function makeCliRuntime(): CliRuntime {
 	return ManagedRuntime.make(cliLayer);
+}
+
+function sharedProcessRuntime(): CliRuntime {
+	processRuntime ??= makeCliRuntime();
+	return processRuntime;
 }
 
 export async function withCliRuntime<A>(
@@ -34,9 +58,11 @@ export async function withCliRuntime<A>(
 		throw new Error("CLI Runtime Already Active: nested command execution.");
 
 	activeRuntime = runtime;
+	for (const signal of stopSignals) process.on(signal, stop);
 	try {
 		return await run();
 	} finally {
+		for (const signal of stopSignals) process.off(signal, stop);
 		activeRuntime = undefined;
 		await runtime.dispose();
 	}
@@ -45,9 +71,15 @@ export async function withCliRuntime<A>(
 export async function runCliEffect<A, E>(
 	effect: Effect.Effect<A, E, CliServices>,
 ): Promise<Exit.Exit<A, E>> {
-	if (activeRuntime !== undefined) return activeRuntime.runPromiseExit(effect);
-	processRuntime ??= makeCliRuntime();
-	return processRuntime.runPromiseExit(effect);
+	const runtime = activeRuntime ?? sharedProcessRuntime();
+	const fiber = runtime.runFork(effect);
+	runningFiber = fiber;
+	const exit = await runtime.runPromise(Fiber.await(fiber));
+	runningFiber = undefined;
+
+	if (stopSignal !== undefined) exitForSignal(stopSignal);
+
+	return exit;
 }
 
 export async function runCliEffectValue<A, E>(

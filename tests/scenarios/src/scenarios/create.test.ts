@@ -563,6 +563,7 @@ describe("create", () => {
 					".forge/state.json",
 					".forge/.staging-*",
 					".forge/declined/",
+					".forge/command.lock*",
 				]),
 			);
 

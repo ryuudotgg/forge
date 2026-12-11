@@ -33,6 +33,7 @@ import {
 } from "../steps/platforms/web-apps";
 import { cancel } from "../utils/cancel";
 import { completionLine } from "../utils/completion";
+import { resumesCommand } from "../utils/interrupted";
 import { addedClientEnvMessage } from "../utils/web-apps";
 import { runAuthChoiceChange } from "./auth-choice";
 import { isInteractiveLifecycleSession } from "./interactive-resolution";
@@ -316,7 +317,18 @@ async function addWebApp(
 		}),
 	);
 
-	if (exists || project.modules.some((module) => module.root === root)) {
+	const command = [
+		"add",
+		framework,
+		"--name",
+		name,
+		...(values.client === true ? ["--client"] : []),
+	];
+
+	if (
+		!resumesCommand(project, command, resolutionArguments(values)[0]) &&
+		(exists || project.modules.some((module) => module.root === root))
+	) {
 		log.error(`We can't add "${name}" because ${root} already exists.`);
 		process.exit(1);
 	}
@@ -327,7 +339,13 @@ async function addWebApp(
 		nextConfig,
 		project.manifest.installs,
 		undefined,
-		resolutionArguments(values)[0] ?? {},
+		{
+			...resolutionArguments(values)[0],
+			command,
+			...(values.client === true
+				? { followUp: addedClientEnvMessage(nextConfig, name) }
+				: {}),
+		},
 		{
 			additions: [{ framework, root }],
 			modules: project.modules,
@@ -462,6 +480,7 @@ export async function runAdd(
 				record,
 				addon.targetMode,
 			),
+			command: ["add", resolvedAddonId],
 			noInstall: values["no-install"] === true,
 			resolution,
 		});
@@ -481,7 +500,7 @@ export async function runAdd(
 		nextConfig,
 		nextInstalls,
 		undefined,
-		...resolution,
+		{ ...resolution[0], command: ["add", resolvedAddonId] },
 	);
 
 	log.success(

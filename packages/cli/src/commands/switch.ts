@@ -16,6 +16,7 @@ import {
 } from "@ryuugg/generators";
 import { Exit } from "effect";
 import { failureFromCause, runCliEffect } from "../runtime";
+import { interruptedRunExplains, resumesCommand } from "../utils/interrupted";
 import {
 	applyInstalledPlan,
 	configuredPackageManager,
@@ -27,6 +28,7 @@ interface SwitchRequest {
 	readonly addon: AddonDefinition<ResolvedForgeConfig>;
 	readonly holder: AddonDefinition<ResolvedForgeConfig>;
 	readonly installs: ReadonlyArray<InstallRecord>;
+	readonly command: ReadonlyArray<string>;
 	readonly noInstall: boolean;
 	readonly resolution: ResolutionArguments;
 }
@@ -89,7 +91,17 @@ export async function runSwitch(
 	if (switching === undefined)
 		throw new Error(`Addon Switching Missing: ${addon.id}`);
 
-	const status = await runCliEffect(workingTreeStatus(project.projectRoot));
+	const resuming = resumesCommand(
+		project,
+		request.command,
+		request.resolution[0],
+	);
+	const status = await runCliEffect(
+		resuming
+			? workingTreeStatus(project.projectRoot, [".forge"])
+			: workingTreeStatus(project.projectRoot),
+	);
+
 	if (Exit.isFailure(status)) {
 		log.error(
 			"We couldn't check this project's Git status. Nothing was changed.",
@@ -98,7 +110,14 @@ export async function runSwitch(
 		process.exit(1);
 	}
 
-	if (status.value._tag !== "Clean") {
+	if (
+		status.value._tag !== "Clean" &&
+		!(
+			status.value._tag === "Dirty" &&
+			resuming &&
+			(await interruptedRunExplains(project, status.value.paths ?? []))
+		)
+	) {
 		log.error(
 			status.value._tag === "Dirty"
 				? `We can't switch from ${holder.name} to ${addon.name} while you have uncommitted changes. Commit or stash them first.`
@@ -142,7 +161,12 @@ export async function runSwitch(
 		config,
 		installs,
 		undefined,
-		{ ...request.resolution[0], departing },
+		{
+			...request.resolution[0],
+			command: request.command,
+			departing,
+			followUp: remaining,
+		},
 	);
 
 	for (const { path, lines } of applied.dropped) {
@@ -212,6 +236,7 @@ export async function runSwitch(
 	progress.stop("Reformatted this project's tracked files.");
 
 	await applyInstalledPlan(project.projectRoot, config, installs, undefined, {
+		command: ["update"],
 		resolutionPolicy: "keep-user",
 		departing,
 	});

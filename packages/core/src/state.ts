@@ -1,10 +1,11 @@
-import { join } from "node:path";
-import { Context, Effect, FileSystem, Layer, Schema } from "effect";
+import { join, sep } from "node:path";
+import { Context, Effect, FileSystem, Layer, Result, Schema } from "effect";
 import { CliVersion, compareCliVersions } from "./cli-version";
 import { StateError } from "./errors";
 import { formatJson } from "./format/json";
 import { hashContentHex } from "./hash";
 import { formatSchemaIssues } from "./json";
+import { processRunning } from "./project-lock";
 import {
 	decodeLockfile,
 	decodeManifest,
@@ -68,6 +69,13 @@ export function buildArtifactIndex(lockfile: Lockfile): ArtifactIndex {
 	}
 
 	return { byId, byPath };
+}
+
+function ownedElsewhere(entry: string) {
+	const owner = Number(/^\.staging-(\d+)-/.exec(entry)?.[1]);
+	return (
+		Number.isInteger(owner) && owner !== process.pid && processRunning(owner)
+	);
 }
 
 const makeState = Effect.gen(function* () {
@@ -186,7 +194,7 @@ const makeState = Effect.gen(function* () {
 		);
 
 		return {
-			lockfile: bundle.lockfile,
+			...bundle,
 			manifest: yield* supportedManifest(projectRoot, path, bundle.manifest),
 		} satisfies StateBundle;
 	});
@@ -552,6 +560,48 @@ const makeState = Effect.gen(function* () {
 		}
 	});
 
+	const clearStaging = Effect.fn("State.clearStaging")(function* (
+		projectRoot: string,
+	) {
+		const directory = join(projectRoot, PROJECT_STATE_DIR);
+		const contained = yield* Effect.all([
+			fs.realPath(projectRoot),
+			fs.realPath(directory),
+		]).pipe(
+			Effect.map(([root, state]) => state.startsWith(`${root}${sep}`)),
+			Effect.orElseSucceed(() => false),
+		);
+
+		if (!contained) return;
+
+		const journal = yield* Effect.result(readStateBundle(projectRoot));
+		if (Result.isFailure(journal)) return;
+
+		const pending = journal.success?.publication?.staging;
+		const entries = yield* fs
+			.readDirectory(directory)
+			.pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+
+		for (const entry of entries)
+			if (
+				entry.startsWith(".staging-") &&
+				`${PROJECT_STATE_DIR}/${entry}` !== pending &&
+				!ownedElsewhere(entry)
+			)
+				yield* fs
+					.remove(join(directory, entry), { recursive: true, force: true })
+					.pipe(
+						Effect.mapError(
+							(cause) =>
+								new StateError({
+									filePath: join(directory, entry),
+									reason: "staging-remove-failed",
+									cause,
+								}),
+						),
+					);
+	});
+
 	const isManagedProject = Effect.fn("State.isManagedProject")(function* (
 		projectRoot: string,
 	) {
@@ -597,6 +647,7 @@ const makeState = Effect.gen(function* () {
 	});
 
 	return {
+		clearStaging,
 		garbageCollectBases,
 		isManagedProject,
 		readBase,
@@ -615,6 +666,9 @@ type StateService = Effect.Success<typeof makeState>;
 
 export class State extends Context.Service<State, StateService>()("State") {
 	static readonly Default = Layer.effect(State, makeState);
+	static readonly clearStaging = (
+		...args: Parameters<StateService["clearStaging"]>
+	) => State.use((service) => service.clearStaging(...args));
 	static readonly garbageCollectBases = (
 		...args: Parameters<StateService["garbageCollectBases"]>
 	) => State.use((service) => service.garbageCollectBases(...args));

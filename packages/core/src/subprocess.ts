@@ -15,6 +15,7 @@ export const LONG_RUNNING_TIMEOUT_MS = 600_000;
 export const PROBE_MAX_OUTPUT_BYTES = 8_192;
 
 const STDERR_TAIL_BYTES = 2_048;
+const FORCE_KILL_AFTER = "2 seconds";
 
 export type SubprocessOutputMode = "capture" | "pipe";
 
@@ -37,6 +38,7 @@ function configureCommand(input: SubprocessInput) {
 	return ChildProcess.make(input.command, input.args, {
 		...(input.cwd === undefined ? {} : { cwd: input.cwd }),
 		...(input.env === undefined ? {} : { env: input.env, extendEnv: true }),
+		forceKillAfter: FORCE_KILL_AFTER,
 		stdout: "pipe",
 		stderr: "pipe",
 	});
@@ -68,6 +70,26 @@ function platformErrorDetail(cause: PlatformError.PlatformError) {
 	return `${reason.message}: ${detail}`;
 }
 
+// In a terminal, clack's spinner reads Ctrl C as a key and calls process.exit(0), which skips every finalizer.
+function killGroupsOnExit() {
+	const groups = new Set<number>();
+	const kill = () => {
+		for (const group of groups)
+			try {
+				globalThis.process.kill(-group, "SIGKILL");
+				globalThis.process.exitCode = 130;
+			} catch {}
+	};
+
+	return Effect.acquireRelease(
+		Effect.sync(() => {
+			globalThis.process.on("exit", kill);
+			return groups;
+		}),
+		() => Effect.sync(() => globalThis.process.off("exit", kill)),
+	);
+}
+
 function collectOutput(
 	input: SubprocessInput,
 	command: ChildProcess.Command,
@@ -75,7 +97,9 @@ function collectOutput(
 ) {
 	return Effect.scoped(
 		Effect.gen(function* () {
+			const groups = yield* killGroupsOnExit();
 			const process = yield* spawner.spawn(command);
+			groups.add(process.pid);
 			const maxOutputBytes = input.maxOutputBytes;
 			const decoder = new TextDecoder();
 
@@ -138,7 +162,9 @@ function drainOutput(
 ) {
 	return Effect.scoped(
 		Effect.gen(function* () {
+			const groups = yield* killGroupsOnExit();
 			const process = yield* spawner.spawn(command);
+			groups.add(process.pid);
 			const [, stderrTail, exitCode] = yield* Effect.all(
 				[
 					Stream.runDrain(process.stdout),

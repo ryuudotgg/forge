@@ -80,10 +80,13 @@ describe("remove command", () => {
 
 			lifecycleMocks.applyInstalledPlan.mockImplementation(
 				(...args: Parameters<typeof lifecycle.applyInstalledPlan>) =>
-					lifecycle.applyInstalledPlan(args[0], args[1], args[2], {
-						node: "22.11.0",
-						pnpm: "10.12.1",
-					}),
+					lifecycle.applyInstalledPlan(
+						args[0],
+						args[1],
+						args[2],
+						{ node: "22.11.0", pnpm: "10.12.1" },
+						args[4],
+					),
 			);
 
 			try {
@@ -162,7 +165,7 @@ describe("remove command", () => {
 					{ definitionId: "biome", targets: [{ kind: "project" }] },
 				],
 				undefined,
-				{ resolutionPolicy: "keep-user" },
+				{ command: ["remove", "admin"], resolutionPolicy: "keep-user" },
 				{
 					modules: [appModule],
 					records: project.manifest.modules,
@@ -219,7 +222,7 @@ describe("remove command", () => {
 				{ web: "nextjs", webApps: [] },
 				[],
 				undefined,
-				{},
+				{ command: ["remove", "admin"] },
 				{
 					modules: [appModule],
 					records: project.manifest.modules,
@@ -284,7 +287,7 @@ describe("remove command", () => {
 				{ web: "nextjs", webApps: [] },
 				[],
 				undefined,
-				{},
+				{ command: ["remove", "admin"] },
 				{
 					generatedRemovals: [
 						`${recordedRoot}/src/routeTree.gen.ts`,
@@ -362,7 +365,7 @@ describe("remove command", () => {
 				{ slug: "acme", web: "nextjs", webApps: [] },
 				[],
 				undefined,
-				{},
+				{ command: ["remove", "admin"] },
 				{
 					modules: [appModule, unrelatedModule],
 					records: project.manifest.modules,
@@ -404,7 +407,7 @@ describe("remove command", () => {
 				{ slug: "acme", web: "nextjs", webApps: [] },
 				[],
 				undefined,
-				{},
+				{ command: ["remove", "legacy-console"] },
 				{
 					modules: [appModule],
 					records: project.manifest.modules,
@@ -501,7 +504,7 @@ describe("remove command", () => {
 				},
 			],
 			undefined,
-			{},
+			{ command: ["remove", "admin"] },
 			{
 				modules: [appModule],
 				records: project.manifest.modules,
@@ -528,7 +531,7 @@ describe("remove command", () => {
 			{ web: "nextjs", webApps: [] },
 			project.manifest.installs,
 			undefined,
-			{ resolutionPolicy: "accept-forge" },
+			{ command: ["remove", "admin"], resolutionPolicy: "accept-forge" },
 			{
 				modules: project.modules,
 				records: project.manifest.modules,
@@ -637,6 +640,7 @@ describe("remove command", () => {
 				},
 				[],
 				undefined,
+				{ command: ["remove", "biome"] },
 			);
 		});
 
@@ -652,7 +656,7 @@ describe("remove command", () => {
 				{ linter: "biome", web: "nextjs", webApps: [] },
 				project.manifest.installs,
 				undefined,
-				{},
+				{ command: ["remove", "biome"] },
 				{
 					modules: [appModule],
 					records: project.manifest.modules,
@@ -719,7 +723,7 @@ describe("remove command", () => {
 			{ linter: "biome", web: "nextjs", webApps: [] },
 			project.manifest.installs,
 			undefined,
-			{},
+			{ command: ["remove", "biome"] },
 			{
 				modules: [appModule],
 				records: project.manifest.modules,
@@ -1030,7 +1034,7 @@ describe("remove command", () => {
 			{ web: "nextjs", webApps: [] },
 			[],
 			undefined,
-			{},
+			{ command: ["remove", "primary"] },
 			{
 				modules: [appModule],
 				records: project.manifest.modules,
@@ -1138,7 +1142,7 @@ describe("remove command", () => {
 			{ web: "nextjs", webName: "vault", webApps: [] },
 			[],
 			undefined,
-			{},
+			{ command: ["remove", "web"] },
 			{
 				modules: [primary],
 				records: project.manifest.modules,
@@ -1248,6 +1252,7 @@ describe("remove command", () => {
 			{ slug: "acme", web: "nextjs" },
 			[],
 			undefined,
+			{ command: ["remove", "tailwind"] },
 		);
 	});
 
@@ -1267,7 +1272,7 @@ describe("remove command", () => {
 			{ slug: "acme", web: "nextjs" },
 			[],
 			undefined,
-			{ resolutionPolicy: "accept-forge" },
+			{ command: ["remove", "tailwind"], resolutionPolicy: "accept-forge" },
 		);
 	});
 
@@ -1289,6 +1294,7 @@ describe("remove command", () => {
 			{ slug: "acme", web: "nextjs" },
 			[],
 			undefined,
+			{ command: ["remove", "tailwind"] },
 		);
 	});
 
@@ -1340,6 +1346,7 @@ describe("remove command", () => {
 			{ addons: ["lefthook"], slug: "acme" },
 			[{ definitionId: "lefthook", targets: [{ kind: "project" }] }],
 			undefined,
+			{ command: ["remove", "commitlint"] },
 		);
 	});
 
@@ -1383,6 +1390,7 @@ describe("remove command", () => {
 				},
 			],
 			undefined,
+			{ command: ["remove", "tailwind"] },
 		);
 	});
 
@@ -1401,6 +1409,7 @@ describe("remove command", () => {
 			{ slug: "acme", web: "nextjs" },
 			[],
 			undefined,
+			{ command: ["remove", "drizzle"] },
 		);
 	});
 
@@ -1526,6 +1535,7 @@ describe("remove command", () => {
 			},
 			[],
 			undefined,
+			{ command: ["remove", "email"] },
 		);
 	});
 
@@ -1602,6 +1612,7 @@ describe("remove command", () => {
 			{ orm: "prisma", slug: "acme", web: "nextjs" },
 			[{ definitionId: "prisma", targets: [{ kind: "project" }] }],
 			undefined,
+			{ command: ["remove", "better-auth"] },
 		);
 	});
 

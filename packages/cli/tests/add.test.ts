@@ -185,7 +185,7 @@ describe("add command", () => {
 			},
 			project.manifest.installs,
 			undefined,
-			{},
+			{ command: ["add", "nextjs", "--name", "web"] },
 			{
 				additions: [{ framework: "nextjs", root: "apps/web" }],
 				modules: project.modules,
@@ -253,7 +253,7 @@ describe("add command", () => {
 						},
 						[],
 						undefined,
-						{},
+						{ command: ["add", "nextjs", "--name", "site"] },
 						{
 							additions: [{ framework: "nextjs", root: "apps/site" }],
 							modules: project.modules,
@@ -342,7 +342,10 @@ describe("add command", () => {
 				},
 				project.manifest.installs,
 				undefined,
-				{},
+				{
+					command: ["add", framework, "--name", "site", "--client"],
+					followUp: expect.stringContaining("to WEB_URLS in .env so site"),
+				},
 				{
 					additions: [{ framework, root: "apps/site" }],
 					modules: project.modules,
@@ -610,10 +613,13 @@ describe("add command", () => {
 
 			lifecycleMocks.applyInstalledPlan.mockImplementation(
 				(...args: Parameters<typeof lifecycle.applyInstalledPlan>) =>
-					lifecycle.applyInstalledPlan(args[0], args[1], args[2], {
-						node: "22.11.0",
-						pnpm: "10.12.1",
-					}),
+					lifecycle.applyInstalledPlan(
+						args[0],
+						args[1],
+						args[2],
+						{ node: "22.11.0", pnpm: "10.12.1" },
+						args[4],
+					),
 			);
 
 			try {
@@ -725,6 +731,7 @@ describe("add command", () => {
 				},
 			],
 			undefined,
+			{ command: ["add", "orpc"] },
 		);
 	});
 
@@ -759,6 +766,7 @@ describe("add command", () => {
 				},
 			],
 			undefined,
+			{ command: ["add", "orpc"] },
 		);
 	});
 
@@ -781,6 +789,7 @@ describe("add command", () => {
 			{ slug: "acme", style: "tailwind", web: "nextjs" },
 			[{ definitionId: "tailwind", targets: [{ kind: "project" }] }],
 			undefined,
+			{ command: ["add", "tailwind"] },
 		);
 	});
 
@@ -805,6 +814,7 @@ describe("add command", () => {
 			{ slug: "acme", style: "tailwind", web: "nextjs" },
 			[{ definitionId: "tailwind", targets: [{ kind: "project" }] }],
 			undefined,
+			{ command: ["add", "tailwind"] },
 		);
 	});
 
@@ -890,6 +900,7 @@ describe("add command", () => {
 			{ slug: "acme", style: "tailwind", web: "nextjs" },
 			[{ definitionId: "tailwind", targets: [{ kind: "project" }] }],
 			undefined,
+			{ command: ["add", "tailwind"] },
 		);
 	});
 
@@ -903,6 +914,7 @@ describe("add command", () => {
 			{ orm: "prisma", slug: "acme", web: "nextjs" },
 			[{ definitionId: "prisma", targets: [{ kind: "project" }] }],
 			undefined,
+			{ command: ["add", "prisma"] },
 		);
 	});
 
@@ -924,6 +936,7 @@ describe("add command", () => {
 			expect(switchMocks.runSwitch).toHaveBeenCalledExactlyOnceWith(project, {
 				addon: expect.objectContaining({ id: "oxc" }),
 				holder: expect.objectContaining({ id: "biome" }),
+				command: ["add", "oxc"],
 				installs: [
 					{ definitionId: "prisma", targets: [{ kind: "project" }] },
 					{ definitionId: "oxc", targets: [{ kind: "project" }] },
@@ -1050,6 +1063,7 @@ describe("add command", () => {
 				},
 			],
 			undefined,
+			{ command: ["add", "better-auth"] },
 		);
 	});
 
@@ -1065,6 +1079,7 @@ describe("add command", () => {
 			{ addons: ["lefthook", "commitlint"], slug: "acme" },
 			[{ definitionId: "commitlint", targets: [{ kind: "project" }] }],
 			undefined,
+			{ command: ["add", "commitlint"] },
 		);
 	});
 
@@ -1085,6 +1100,7 @@ describe("add command", () => {
 				},
 			],
 			undefined,
+			{ command: ["add", "mock-single"] },
 		);
 	});
 
@@ -1107,6 +1123,7 @@ describe("add command", () => {
 				},
 			],
 			undefined,
+			{ command: ["add", "mock-single"] },
 		);
 	});
 
@@ -1127,6 +1144,7 @@ describe("add command", () => {
 				},
 			],
 			undefined,
+			{ command: ["add", "trpc"] },
 		);
 	});
 
@@ -1157,6 +1175,7 @@ describe("add command", () => {
 				},
 			],
 			undefined,
+			{ command: ["add", "mock-single"] },
 		);
 	});
 
@@ -1182,6 +1201,7 @@ describe("add command", () => {
 				},
 			],
 			undefined,
+			{ command: ["add", "mock-multi"] },
 		);
 	});
 
@@ -1217,6 +1237,7 @@ describe("add command", () => {
 				},
 			],
 			undefined,
+			{ command: ["add", "mock-multi"] },
 		);
 	});
 
@@ -1404,6 +1425,7 @@ describe("add command", () => {
 				},
 			],
 			undefined,
+			{ command: ["add", "admin-only"] },
 		);
 	});
 
@@ -1460,6 +1482,7 @@ describe("add command", () => {
 				},
 			],
 			undefined,
+			{ command: ["add", "trpc"] },
 		);
 	});
 

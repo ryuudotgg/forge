@@ -1,4 +1,10 @@
-import { existsSync, lstatSync, readdirSync, statSync } from "node:fs";
+import {
+	existsSync,
+	lstatSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+} from "node:fs";
 import { join, normalize } from "node:path";
 import { isCancel, log, text } from "@clack/prompts";
 import { formatSchemaError } from "@ryuugg/core";
@@ -39,6 +45,24 @@ function readEntries(path: string) {
 	}
 }
 
+function interruptedCreate(path: string) {
+	try {
+		const journal: unknown = JSON.parse(
+			readFileSync(join(path, ".forge", "state.json"), "utf8"),
+		);
+
+		return (
+			typeof journal === "object" &&
+			journal !== null &&
+			"command" in journal &&
+			Array.isArray(journal.command) &&
+			journal.command[0] === "create"
+		);
+	} catch {
+		return false;
+	}
+}
+
 export function occupiedTargetIssue(path: string): string | undefined {
 	const entries = readEntries(path);
 	if (entries === "missing") return;
@@ -53,6 +77,9 @@ export function occupiedTargetIssue(path: string): string | undefined {
 		return `${target} can't be read, so we can't create your project there. Pick another path.`;
 
 	if (entries.length === 0) return;
+
+	if (interruptedCreate(path))
+		return `forge create stopped before it finished in ${target === "The current directory" ? "the current directory" : target}. Delete it and run forge create again.`;
 
 	if (existsSync(join(path, ".forge", "manifest.json")))
 		return `${target} already holds a Forge project. Run forge add or forge update inside it instead.`;

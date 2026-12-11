@@ -55,6 +55,7 @@ const installs: ReadonlyArray<InstallRecord> = [
 const request: Parameters<typeof runSwitch>[1] = {
 	addon: loadAddonDefinition("oxc").addon,
 	holder: loadAddonDefinition("biome").addon,
+	command: ["add", "oxc"],
 	installs,
 	noInstall: false,
 	resolution: [{ resolutionPolicy: "accept-forge" }],
@@ -167,6 +168,8 @@ describe("exclusive addon switch", () => {
 			installs,
 			undefined,
 			{
+				command: ["add", "oxc"],
+				followUp: remaining,
 				resolutionPolicy: "accept-forge",
 				departing: { definitionIds: ["biome"], committedPaths: ["a.ts"] },
 			},
@@ -323,6 +326,8 @@ describe("exclusive addon switch", () => {
 			installs,
 			undefined,
 			{
+				command: ["add", "oxc"],
+				followUp: remaining,
 				resolutionPolicy: "accept-forge",
 				departing: { definitionIds: ["biome"], committedPaths: ["a.ts"] },
 			},
@@ -335,6 +340,7 @@ describe("exclusive addon switch", () => {
 			installs,
 			undefined,
 			{
+				command: ["update"],
 				resolutionPolicy: "keep-user",
 				departing: { definitionIds: ["biome"], committedPaths: ["a.ts"] },
 			},
@@ -419,7 +425,11 @@ describe("exclusive addon switch", () => {
 			{ slug: "acme", web: "nextjs", linter: "oxc" },
 			installs,
 			undefined,
-			{ departing: { definitionIds: ["biome"], committedPaths: [] } },
+			{
+				command: ["add", "oxc"],
+				followUp: remaining,
+				departing: { definitionIds: ["biome"], committedPaths: [] },
+			},
 		);
 
 		expect(boundaryMocks.applyInstalledPlan).toHaveBeenCalledTimes(2);

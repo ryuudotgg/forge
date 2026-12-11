@@ -281,7 +281,20 @@ async function removeWebApp(
 	}
 
 	const nextConfig = removeWebAppConfig(config, selectedApp.name);
-	const options = resolutionArguments(values)[0] ?? {};
+	const options = {
+		...resolutionArguments(values)[0],
+		command: ["remove", selectedApp.name],
+		...(selectedApp.client === true
+			? {
+					followUp: removedClientEnvMessage(
+						config,
+						nextConfig,
+						selectedApp.name,
+					),
+				}
+			: {}),
+	};
+
 	if (removal.ids.length === 0) {
 		const { retained } = await applyInstalledPlan(
 			project.projectRoot,
@@ -609,7 +622,7 @@ export async function runRemove(
 		nextConfig,
 		nextInstalls,
 		undefined,
-		...resolution,
+		{ ...resolution[0], command: ["remove", resolvedAddonId] },
 	);
 
 	log.success(
