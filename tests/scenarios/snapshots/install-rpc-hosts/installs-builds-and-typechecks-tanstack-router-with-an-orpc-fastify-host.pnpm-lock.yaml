@@ -190,8 +190,8 @@ catalogs:
       specifier: 2.6.4
       version: 2.6.4
     '@fastify/cors':
-      specifier: 11.3.1
-      version: 11.3.1
+      specifier: 11.4.3
+      version: 11.4.3
     '@libsql/client':
       specifier: ^0.18.0
       version: 0.18.0
@@ -256,8 +256,8 @@ catalogs:
       specifier: ^1.0.0-beta.12
       version: 1.0.0-beta.9-e89174b
     fastify:
-      specifier: 5.12.7
-      version: 5.12.7
+      specifier: 5.12.8
+      version: 5.12.8
     input-otp:
       specifier: ^1.4.2
       version: 1.5.0
@@ -337,13 +337,13 @@ importers:
         version: link:../../packages/orpc
       '@fastify/cors':
         specifier: 'catalog:'
-        version: 11.3.1
+        version: 11.4.3
       '@libsql/client':
         specifier: 'catalog:'
         version: 0.18.0
       '@orpc/server':
         specifier: 'catalog:'
-        version: 1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.7)(ws@8.23.1)
+        version: 1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.8)(ws@8.23.1)
       '@t3-oss/env-core':
         specifier: 'catalog:'
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
@@ -355,7 +355,7 @@ importers:
         version: 11.1.0
       fastify:
         specifier: 'catalog:'
-        version: 5.12.7
+        version: 5.12.8
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -392,7 +392,7 @@ importers:
         version: 1.16.1(@opentelemetry/api@1.9.1)
       '@orpc/server':
         specifier: 'catalog:'
-        version: 1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.7)(ws@8.23.1)
+        version: 1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.8)(ws@8.23.1)
       '@orpc/tanstack-query':
         specifier: 'catalog:'
         version: 1.16.1(@opentelemetry/api@1.9.1)(@orpc/client@1.16.1(@opentelemetry/api@1.9.1))(@tanstack/query-core@5.108.7)
@@ -524,7 +524,7 @@ importers:
         version: link:../db
       '@orpc/server':
         specifier: 'catalog:'
-        version: 1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.7)(ws@8.23.1)
+        version: 1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.8)(ws@8.23.1)
     devDependencies:
       '@acme/tsconfig':
         specifier: workspace:*
@@ -1233,8 +1233,8 @@ packages:
   '@fastify/ajv-compiler@4.0.9':
     resolution: {integrity: sha512-r7l+tGli5qCwRda9RUxpm97PweKFAQQtSNjqSPaArN6Jhz0iEm1K1Gd+e07WeccEqZtR3UpYS3sQ4kA4U0UBrQ==}
 
-  '@fastify/cors@11.3.1':
-    resolution: {integrity: sha512-gZXNzd6FLHzOIfvoK4+Az3Wko2V6Y0MIsLxpyo4AEYl7a9q1JBPwPaxLea4nkr++8FCiJiPpYYo6E02uZW0dqw==}
+  '@fastify/cors@11.4.3':
+    resolution: {integrity: sha512-6NNFNR1i9t1oG1WlQftwc2ugElFm4cG75ylYyGNiKKiyxlVGueneup9MQ9Nd3eI4lT6kVOJaxV1Jqa727/E4jg==}
 
   '@fastify/deepmerge@3.2.4':
     resolution: {integrity: sha512-kc8GQq5gX9RRhw0rov3DMrN8wS8yRlxJRdDzsYwwdBV/wazuVgc/1K7CKL90tlvu3RlHan6Y0R0aE3nJtBz2eQ==}
@@ -2638,8 +2638,8 @@ packages:
   fastify-plugin@6.0.1:
     resolution: {integrity: sha512-4wW4RxSmvPXLrh5mgQEiu43qU3bw44N2ss4FTkTkQIbprUhE+/s43QX0j/ttcztdWK7PEkHqVthdc5GdEGDvjA==}
 
-  fastify@5.12.7:
-    resolution: {integrity: sha512-v4pEPsTRPuqlDIYiQFB+BHjVN4SdHX9u0ABk0ZDUKbbdY1vsNryUd1j4Z+jQEZajvYIVk047Kimva9/AJ79GYw==}
+  fastify@5.12.8:
+    resolution: {integrity: sha512-moP8exb2sCHLUbJkwp+I6C0padhy4D8lp0SdmzY7HhSdZuqm7O/u3o2aq7u8okaQ//33QDzj3G/u+FsSdB8Qzw==}
 
   fastq@1.20.3:
     resolution: {integrity: sha512-XKv5nnLs6nLF71NgiKJLIZFLkPyIEuOselLG7ujZnGrRfQK8HpvY+WqKhAJUAdLomwVHErVS4LfxFlPq0/FTAw==}
@@ -4235,7 +4235,7 @@ snapshots:
       ajv-formats: 3.0.1
       fast-uri: 4.2.4
 
-  '@fastify/cors@11.3.1':
+  '@fastify/cors@11.4.3':
     dependencies:
       fastify-plugin: 6.0.1
       toad-cache: 3.7.4
@@ -4416,7 +4416,7 @@ snapshots:
 
   '@orpc/interop@1.16.1': {}
 
-  '@orpc/server@1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.7)(ws@8.23.1)':
+  '@orpc/server@1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.8)(ws@8.23.1)':
     dependencies:
       '@orpc/client': 1.16.1(@opentelemetry/api@1.9.1)
       '@orpc/contract': 1.16.1(@opentelemetry/api@1.9.1)
@@ -4424,7 +4424,7 @@ snapshots:
       '@orpc/shared': 1.16.1(@opentelemetry/api@1.9.1)
       '@orpc/standard-server': 1.16.1(@opentelemetry/api@1.9.1)
       '@orpc/standard-server-aws-lambda': 1.16.1(@opentelemetry/api@1.9.1)
-      '@orpc/standard-server-fastify': 1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.7)
+      '@orpc/standard-server-fastify': 1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.8)
       '@orpc/standard-server-fetch': 1.16.1(@opentelemetry/api@1.9.1)
       '@orpc/standard-server-node': 1.16.1(@opentelemetry/api@1.9.1)
       '@orpc/standard-server-peer': 1.16.1(@opentelemetry/api@1.9.1)
@@ -4451,13 +4451,13 @@ snapshots:
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-fastify@1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.7)':
+  '@orpc/standard-server-fastify@1.16.1(@opentelemetry/api@1.9.1)(fastify@5.12.8)':
     dependencies:
       '@orpc/shared': 1.16.1(@opentelemetry/api@1.9.1)
       '@orpc/standard-server': 1.16.1(@opentelemetry/api@1.9.1)
       '@orpc/standard-server-node': 1.16.1(@opentelemetry/api@1.9.1)
     optionalDependencies:
-      fastify: 5.12.7
+      fastify: 5.12.8
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -5329,7 +5329,7 @@ snapshots:
 
   fastify-plugin@6.0.1: {}
 
-  fastify@5.12.7:
+  fastify@5.12.8:
     dependencies:
       '@fastify/ajv-compiler': 4.0.9
       '@fastify/error': 4.3.0

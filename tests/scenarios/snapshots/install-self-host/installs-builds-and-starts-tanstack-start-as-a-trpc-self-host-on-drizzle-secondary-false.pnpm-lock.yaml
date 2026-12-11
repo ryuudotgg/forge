@@ -274,8 +274,8 @@ catalogs:
       specifier: ^2.0.7
       version: 2.0.8
     srvx:
-      specifier: 1.0.8
-      version: 1.0.8
+      specifier: 1.0.9
+      version: 1.0.9
     superjson:
       specifier: ^2.2.5
       version: 2.2.7
@@ -373,7 +373,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       srvx:
         specifier: 'catalog:'
-        version: 1.0.8
+        version: 1.0.9
       superjson:
         specifier: 'catalog:'
         version: 2.2.7
@@ -2967,8 +2967,8 @@ packages:
     resolution: {integrity: sha512-i5uvt8C3ikiWeNZSVZNWcfZPItFQOsYTUAOkcUPGd8DqDy1uOUikjt5dG+uRlwyvR108Fb9DOd4GvXfT0N2/uQ==}
     engines: {node: '>= 12'}
 
-  srvx@1.0.8:
-    resolution: {integrity: sha512-ngFS/J6St4PJfHRHGjr78xkPPtbyXtdMOLNE4x/XZunEK3OhV7aGUWMHf9WTUEy6wm1U0W4okkd82ZFFWRVQTw==}
+  srvx@1.0.9:
+    resolution: {integrity: sha512-F3Wi32GRJltb2BV7lhLlja8ppkQAFjFLWDCyDvQsRv2kmirPZv92Zju5llHtpN8hroj+9DFkY+5vyHc6lnHMDQ==}
     engines: {node: '>=20.16.0'}
     hasBin: true
 
@@ -4233,7 +4233,7 @@ snapshots:
       picomatch: 4.0.7
       seroval: 1.9.1
       source-map: 0.7.6
-      srvx: 1.0.8
+      srvx: 1.0.9
       tinyglobby: 0.2.17
       ufo: 1.6.4
       vitefu: 1.1.4(vite@8.3.5(@types/node@26.6.11)(esbuild@0.25.12)(jiti@2.7.0))
@@ -5306,7 +5306,7 @@ snapshots:
 
   source-map@0.7.6: {}
 
-  srvx@1.0.8: {}
+  srvx@1.0.9: {}
 
   stdin-discarder@0.2.2: {}
 

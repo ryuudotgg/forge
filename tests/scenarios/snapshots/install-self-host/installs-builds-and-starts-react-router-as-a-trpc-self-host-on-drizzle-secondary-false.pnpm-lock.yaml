@@ -274,8 +274,8 @@ catalogs:
       specifier: ^2.0.7
       version: 2.0.8
     srvx:
-      specifier: 1.0.8
-      version: 1.0.8
+      specifier: 1.0.9
+      version: 1.0.9
     superjson:
       specifier: ^2.2.5
       version: 2.2.7
@@ -376,7 +376,7 @@ importers:
         version: 8.5.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       srvx:
         specifier: 'catalog:'
-        version: 1.0.8
+        version: 1.0.9
       superjson:
         specifier: 'catalog:'
         version: 2.2.7
@@ -2825,8 +2825,8 @@ packages:
     resolution: {integrity: sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g==}
     engines: {node: '>=0.10.0'}
 
-  srvx@1.0.8:
-    resolution: {integrity: sha512-ngFS/J6St4PJfHRHGjr78xkPPtbyXtdMOLNE4x/XZunEK3OhV7aGUWMHf9WTUEy6wm1U0W4okkd82ZFFWRVQTw==}
+  srvx@1.0.9:
+    resolution: {integrity: sha512-F3Wi32GRJltb2BV7lhLlja8ppkQAFjFLWDCyDvQsRv2kmirPZv92Zju5llHtpN8hroj+9DFkY+5vyHc6lnHMDQ==}
     engines: {node: '>=20.16.0'}
     hasBin: true
 
@@ -4823,7 +4823,7 @@ snapshots:
 
   source-map@0.6.1: {}
 
-  srvx@1.0.8: {}
+  srvx@1.0.9: {}
 
   stdin-discarder@0.2.2: {}
 
