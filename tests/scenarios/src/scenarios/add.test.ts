@@ -193,7 +193,7 @@ describe("add", () => {
 				{ workspaceRoot: workspace.workspaceRoot },
 			);
 
-			expect(refused.exitCode).toBe(1);
+			expect(refused.exitCode).toBe(2);
 			expect(refused.stdout + refused.stderr).toContain("biome.json");
 
 			await runForge(workspace.projectRoot, ["add", "biome", "--keep-user"], {
@@ -218,7 +218,7 @@ describe("add", () => {
 				workspaceRoot: workspace.workspaceRoot,
 			});
 
-			expect(updated.exitCode).toBe(1);
+			expect(updated.exitCode).toBe(2);
 			expect(updated.stdout + updated.stderr).toContain("biome.json");
 			expect(await readFile(biomePath, "utf-8")).toBe(userBiome);
 		});
@@ -397,7 +397,7 @@ describe("add", () => {
 			);
 
 			const output = result.stdout + result.stderr;
-			expect(result.exitCode).toBe(1);
+			expect(result.exitCode).toBe(2);
 			expect(output).toContain("Semantic merge conflicts were found:");
 			expect(output).toContain(
 				'apps/web/package.json -> scripts["db:generate"]:',

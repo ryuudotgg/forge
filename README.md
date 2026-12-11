@@ -126,12 +126,16 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `installDeps` | Boolean to install dependencies. |
 | `gitInit` | Boolean to initialize Git. |
 
-Lifecycle commands support explicit conflict resolution:
+`forge add`, `forge remove`, and `forge update` take these flags:
 
 | Flag | What it does |
 | --- | --- |
 | `--keep-user` | Keep your value in each conflicted cell while applying Forge's non-conflicting changes. |
 | `--accept-forge` | Take Forge's value in each conflicted cell and overwrite conflicting files. |
+| `--dry-run` | Print the files the command would write, remove, and move, and any conflict, without writing anything. |
+| `--check` | `forge update` only. Exit 2 when an update would change your files and 0 when the project is up to date, without writing anything. |
+
+Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. A linter switch can't be previewed, since it also installs dependencies and reformats your files.
 
 Without a flag, `forge update` keeps your version of any file you edited that Forge can't merge with its new version, and saves Forge's change as a diff under `.forge/declined`. Conflicting values in a file it can merge still stop the update until you pick a side.
 

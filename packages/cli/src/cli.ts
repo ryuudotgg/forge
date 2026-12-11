@@ -21,7 +21,11 @@ import {
 	webFrameworks,
 } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
-import type { ParsedValues, SubcommandDef } from "./commands/registry";
+import {
+	type ParsedValues,
+	type SubcommandDef,
+	subcommands,
+} from "./commands/registry";
 import {
 	firstPartyAddonIds,
 	webAppNameIssue,
@@ -33,15 +37,33 @@ import type { PartialConfig } from "./steps/types";
 import type { Choices } from "./utils/choices";
 import { listAnd, listOr } from "./utils/list";
 
+export type CommandName = keyof typeof subcommands;
+
+export type RunMode = "apply" | "preview" | "check";
+
 interface CLIOption {
 	type: "string" | "boolean";
-	description?: string;
+	appliesTo: Partial<Record<CommandName, string | true>>;
 	choices?: Choices<string>;
 
 	short?: string;
 	configKey?: string;
 	platform?: Platform;
 	multiple?: boolean;
+}
+
+const commandNames = Object.keys(subcommands).filter(
+	(name): name is CommandName => Object.hasOwn(subcommands, name),
+);
+
+function everyCommand(description: string) {
+	return Object.fromEntries(
+		commandNames.map((command) => [command, description]),
+	);
+}
+
+function lifecycle(description: string) {
+	return { add: description, remove: description, update: description };
 }
 
 function environmentChoices(
@@ -98,95 +120,109 @@ export function decodeChoice<Id extends string>(
 
 export type OptionKey = keyof typeof options;
 
-interface CLISection {
-	title: string;
-	keys: OptionKey[];
-	descriptions?: Partial<Record<OptionKey, string>>;
-}
-
 export const options = {
-	help: { type: "boolean", short: "h", description: "You're looking at it!" },
+	help: {
+		type: "boolean",
+		short: "h",
+		appliesTo: everyCommand("You're looking at it!"),
+	},
 	version: {
 		type: "boolean",
 		short: "v",
-		description: "Returns the current version of Forge.",
+		appliesTo: everyCommand("Returns the current version of Forge."),
 	},
 
 	kind: {
 		type: "string",
-		description: "Filter the catalog by addon, framework, or template.",
+		appliesTo: {
+			list: "Filter the catalog by addon, framework, or template.",
+		},
 	},
 
 	json: {
 		type: "boolean",
-		description: "Print stable version 1 JSON; fields are added only.",
+		appliesTo: {
+			list: "Print stable version 1 JSON; fields are added only.",
+			info: "Print stable version 1 JSON; fields are added only.",
+		},
 	},
 
 	config: {
 		type: "string",
 		short: "c",
-		description: "Use a JSON Config File.",
+		appliesTo: { create: "Use a JSON Config File." },
 	},
 
 	preset: {
 		type: "string",
 		short: "p",
-		description: "Start from a named preset configuration.",
+		appliesTo: { create: "Start from a named preset configuration." },
 	},
 
 	name: {
 		type: "string",
-		description: "A name for the project.",
 		configKey: "name",
+		appliesTo: {
+			create: "A name for the project.",
+			add: "Name the web app that forge add <framework> creates.",
+		},
 	},
 	client: {
 		type: "boolean",
-		description: "Mark the new secondary web app as an API client.",
+		appliesTo: {
+			add: "Mark the web app that forge add <framework> creates as an API client.",
+		},
 	},
 
 	path: {
 		type: "string",
-		description: "Where you want the project to be created.",
 		configKey: "path",
+		appliesTo: { create: "Where you want the project to be created." },
 	},
 
 	runtime: {
 		type: "string",
 		choices: projectRuntimes,
 		configKey: "runtime",
+		appliesTo: { create: true },
 	},
 
 	"package-manager": {
 		type: "string",
 		choices: environmentChoices(packageManagers),
 		configKey: "packageManager",
+		appliesTo: { create: true },
 	},
 
 	catalogs: {
 		type: "string",
 		choices: catalogs,
 		configKey: "catalogs",
+		appliesTo: { create: true },
 	},
 
 	linter: {
 		type: "string",
 		choices: linters,
 		configKey: "linter",
+		appliesTo: { create: true },
 	},
 
 	web: {
 		type: "string",
 		multiple: true,
-		description:
-			"Repeat per app: framework, name=framework, or name=framework+client.",
 		choices: webFrameworks,
 		configKey: "web",
+		appliesTo: {
+			create:
+				"Repeat per app: framework, name=framework, or name=framework+client.",
+		},
 	},
 
 	"web-name": {
 		type: "string",
-		description: "Name the primary web app. Defaults to web.",
 		configKey: "webName",
+		appliesTo: { create: "Name the primary web app. Defaults to web." },
 	},
 
 	desktop: {
@@ -194,6 +230,7 @@ export const options = {
 		choices: desktopFrameworks,
 		configKey: "desktop",
 		platform: "desktop",
+		appliesTo: { create: true },
 	},
 
 	mobile: {
@@ -201,53 +238,62 @@ export const options = {
 		choices: mobileFrameworks,
 		configKey: "mobile",
 		platform: "mobile",
+		appliesTo: { create: true },
 	},
 
 	backend: {
 		type: "string",
 		choices: backends,
 		configKey: "backend",
+		appliesTo: { create: true },
 	},
 
 	rpc: {
 		type: "string",
 		choices: rpcProviders,
 		configKey: "rpc",
+		appliesTo: { create: true },
 	},
 
 	database: {
 		type: "string",
 		choices: databases,
 		configKey: "database",
+		appliesTo: { create: true },
 	},
 
 	orm: {
 		type: "string",
 		choices: orms,
 		configKey: "orm",
+		appliesTo: { create: true },
 	},
 
 	auth: {
 		type: "string",
 		choices: authenticationProviders,
 		configKey: "authentication",
+		appliesTo: { create: true },
 	},
 	email: {
 		type: "string",
 		choices: emailProviders,
 		configKey: "emailProvider",
+		appliesTo: { create: true },
 	},
 
 	"database-provider": {
 		type: "string",
 		choices: databaseProviders,
 		configKey: "databaseProvider",
+		appliesTo: { create: true },
 	},
 
 	style: {
 		type: "string",
 		choices: styleFrameworks,
 		configKey: "style",
+		appliesTo: { create: true },
 	},
 
 	"native-style": {
@@ -255,89 +301,73 @@ export const options = {
 		choices: nativeStyleFrameworks,
 		configKey: "nativeStyleFramework",
 		platform: "mobile",
+		appliesTo: { create: true },
 	},
 
 	"no-install": {
 		type: "boolean",
-		description: "Do not install dependencies.",
+		appliesTo: {
+			create: "Do not install dependencies.",
+			add: "Skip the install and reformat when the addon replaces your linter.",
+		},
 	},
 
 	"no-git": {
 		type: "boolean",
-		description: "Do not initialize a Git repository.",
+		appliesTo: { create: "Do not initialize a Git repository." },
 	},
 
 	"keep-user": {
 		type: "boolean",
-		description: "Keep your values when resolving conflicts.",
+		appliesTo: lifecycle("Keep your values when resolving conflicts."),
 	},
 
 	"accept-forge": {
 		type: "boolean",
-		description: "Take Forge's values when resolving conflicts.",
+		appliesTo: lifecycle("Take Forge's values when resolving conflicts."),
 	},
 
 	"dry-run": {
 		type: "boolean",
-		description: "Preview the change without writing files.",
+		appliesTo: lifecycle(
+			"Print the files this would write, remove, and move, and change nothing.",
+		),
+	},
+
+	check: {
+		type: "boolean",
+		appliesTo: {
+			update:
+				"Exit 2 when an update would change your files, and change nothing.",
+		},
 	},
 
 	yes: {
 		type: "boolean",
-		description:
-			"Don't ask which web app you mean, and stop when Forge needs a name.",
+		appliesTo: {
+			add: "Never ask for a web app name. Stop when --name is missing.",
+			remove:
+				"Never ask which one you mean. Take the web app over an addon of the same name, and stop when several web apps match.",
+		},
 	},
 } as const satisfies Record<string, CLIOption>;
 
-export const sections: CLISection[] = [
-	{
-		title: "Global options",
-		keys: ["help", "version"],
-	},
-	{
-		title: "forge [create] options",
-		keys: [
-			"config",
-			"preset",
-			"no-install",
-			"no-git",
-			"name",
-			"path",
-			"runtime",
-			"package-manager",
-			"catalogs",
-			"linter",
-			"web",
-			"web-name",
-			"desktop",
-			"mobile",
-			"backend",
-			"rpc",
-			"database",
-			"orm",
-			"auth",
-			"email",
-			"database-provider",
-			"style",
-			"native-style",
-		],
-	},
-	{
-		title: "forge list/info options",
-		keys: ["kind", "json"],
-	},
-	{
-		title: "forge add/remove/update options",
-		keys: ["keep-user", "accept-forge", "yes"],
-	},
-	{
-		title: "forge add <framework> options",
-		keys: ["name", "client"],
-		descriptions: {
-			name: "Name the secondary web app to add.",
-		},
-	},
-];
+export const optionKeys = Object.keys(options).filter((key): key is OptionKey =>
+	Object.hasOwn(options, key),
+);
+
+export function flagApplies(key: OptionKey, command: CommandName): boolean {
+	return Object.hasOwn(options[key].appliesTo, command);
+}
+
+export function flagMeaning(
+	key: OptionKey,
+	command: CommandName,
+): string | undefined {
+	const uses: CLIOption["appliesTo"] = options[key].appliesTo;
+	const use = uses[command];
+	return typeof use === "string" ? use : undefined;
+}
 
 export function getParseArgsOptions(): Record<
 	string,
@@ -436,6 +466,52 @@ export function findOptionMissingValue(
 	}
 
 	return undefined;
+}
+
+const exclusiveFlags = [
+	["keep-user", "accept-forge"],
+	["check", "dry-run"],
+] as const satisfies ReadonlyArray<readonly [OptionKey, OptionKey]>;
+
+export function isCommandName(name: string): name is CommandName {
+	return commandNames.some((command) => command === name);
+}
+
+function givenFlags(values: ParsedValues): ReadonlyArray<OptionKey> {
+	return optionKeys.filter((key) => values[key] !== undefined);
+}
+
+export function flagIssue(
+	command: CommandName,
+	values: ParsedValues,
+): string | undefined {
+	const given = givenFlags(values);
+	const stray = given.filter((key) => !flagApplies(key, command));
+	const [only] = stray;
+	if (only !== undefined) {
+		const refusal = `forge ${command} doesn't take ${listOr.format(stray.map((key) => `--${key}`))}.`;
+		if (stray.length > 1)
+			return `${refusal} Run forge --help to see each command's flags.`;
+
+		const owners = commandNames
+			.filter((owner) => flagApplies(only, owner))
+			.map((owner) => `forge ${owner}`);
+
+		return `${refusal} That flag is for ${listAnd.format(owners)}.`;
+	}
+
+	const clash = exclusiveFlags.find(
+		([left, right]) => given.includes(left) && given.includes(right),
+	);
+
+	return clash === undefined
+		? undefined
+		: `You can't use --${clash[0]} and --${clash[1]} together.`;
+}
+
+export function runModeOf(values: ParsedValues): RunMode {
+	if (values.check === true) return "check";
+	return values["dry-run"] === true ? "preview" : "apply";
 }
 
 export function isUnknownCommand(

@@ -1,9 +1,52 @@
 import { log } from "@clack/prompts";
 import { platforms } from "@ryuugg/generators";
 import color from "picocolors";
-import { type OptionKey, options, sections } from "../cli";
+import {
+	type CommandName,
+	flagApplies,
+	flagMeaning,
+	type OptionKey,
+	optionKeys,
+	options,
+} from "../cli";
 import { type SubcommandDef, subcommands } from "../commands/registry";
 import type { Choices } from "./choices";
+
+interface HelpSection {
+	readonly title: string;
+	readonly command: CommandName;
+	readonly keys: ReadonlyArray<OptionKey>;
+}
+
+const helpOrder: ReadonlyArray<readonly [CommandName, string]> = [
+	["create", "forge [create] options"],
+	["list", "forge list options"],
+	["info", "forge info options"],
+	["add", "forge add options"],
+	["remove", "forge remove options"],
+	["update", "forge update options"],
+];
+
+function isGlobal(key: OptionKey) {
+	return helpOrder.every(([command]) => flagApplies(key, command));
+}
+
+export function helpSections(): ReadonlyArray<HelpSection> {
+	return [
+		{
+			title: "Global options",
+			command: "create",
+			keys: optionKeys.filter(isGlobal),
+		},
+		...helpOrder.map(([command, title]) => ({
+			title,
+			command,
+			keys: optionKeys.filter(
+				(key) => !isGlobal(key) && flagApplies(key, command),
+			),
+		})),
+	];
+}
 
 interface HelpEntry {
 	label: string;
@@ -87,7 +130,8 @@ function formatChoices(key: OptionKey, unavailable: boolean): string {
 
 export function printHelp() {
 	const commandEntries = buildCommandEntries();
-	const allKeys = sections.flatMap((s) => s.keys);
+	const sections = helpSections();
+	const allKeys = sections.flatMap((section) => section.keys);
 
 	const maxLen = Math.max(
 		...allKeys.map(flagLength),
@@ -116,9 +160,7 @@ export function printHelp() {
 			const len = flagLength(key);
 			const padding = " ".repeat(maxLen - len + 4);
 
-			const description =
-				section.descriptions?.[key] ??
-				("description" in opt ? opt.description : undefined);
+			const description = flagMeaning(key, section.command);
 
 			const choices = "choices" in opt ? formatChoices(key, unavailable) : "";
 			const [summary, detail] =

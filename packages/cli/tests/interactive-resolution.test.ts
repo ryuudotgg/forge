@@ -562,9 +562,9 @@ describe("interactive resolution", () => {
 					})
 					.mockResolvedValueOnce("forge");
 
-				await expect(applyLifecyclePlan(directory, plan, {})).rejects.toThrow(
-					"exit:1",
-				);
+				await expect(
+					applyLifecyclePlan(directory, plan, {}),
+				).rejects.toMatchObject({ _tag: "CommandEnd", status: 2 });
 
 				expect(await readFile(join(directory, "package.json"), "utf-8")).toBe(
 					drifted,
@@ -731,9 +731,9 @@ describe("interactive resolution", () => {
 		try {
 			await withTempDir("interactive-nontty", async (directory) => {
 				const { plan } = await semanticFixture(directory);
-				await expect(applyLifecyclePlan(directory, plan, {})).rejects.toThrow(
-					"exit:1",
-				);
+				await expect(
+					applyLifecyclePlan(directory, plan, {}),
+				).rejects.toMatchObject({ _tag: "CommandEnd", status: 2 });
 
 				expect(promptMocks.select).not.toHaveBeenCalled();
 				expect(promptMocks.logError).toHaveBeenCalledWith(

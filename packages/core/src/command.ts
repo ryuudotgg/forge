@@ -30,6 +30,8 @@ const makeCommandProbe = Effect.gen(function* () {
 			.run({
 				command,
 				args: ["--version"],
+				// A Corepack shim otherwise pins packageManager into package.json, and a preview must not write.
+				env: { COREPACK_ENABLE_AUTO_PIN: "0" },
 				timeoutMs: PROBE_TIMEOUT_MS,
 				maxOutputBytes: PROBE_MAX_OUTPUT_BYTES,
 				outputMode: "capture",

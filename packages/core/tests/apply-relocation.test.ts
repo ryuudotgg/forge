@@ -592,6 +592,29 @@ describe("directory publication", () => {
 		});
 	});
 
+	it("previews a move at its destination paths without touching the tree", async () => {
+		await withTempDir("relocation-preview", async (root) => {
+			const { move } = await fixture(root);
+			const plan = await installed(root, [move], true);
+			const before = await tree(root);
+
+			const preview = await Effect.runPromise(
+				Apply.previewPlan(root, plan, { command: ["update"] }).pipe(
+					Effect.provide(layer),
+				),
+			);
+
+			expect(preview.moved).toEqual([{ from: "apps/web", to: "apps/vault" }]);
+			expect(preview.removed).toEqual(["apps/vault/generated.txt"]);
+			expect(preview.written).toContain("apps/vault/package.json");
+			expect(
+				preview.written.filter((path) => path.startsWith("apps/web/")),
+			).toEqual([]);
+
+			expect(await tree(root)).toEqual(before);
+		});
+	});
+
 	it("rejects a planner move that cannot reach the requested root", async () => {
 		await withTempDir("relocation-planner-mismatch", async (root) => {
 			const { move } = await fixture(root);

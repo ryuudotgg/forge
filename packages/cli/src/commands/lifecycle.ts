@@ -5,14 +5,18 @@ import {
 	ApplyError,
 	type ApplyOptions,
 	type ApplyPlan,
+	type ApplyPreview,
 	type ApplyResult,
 	ConfigStore,
+	commandLabel,
+	commandWithResolution,
 	type DeclinedChange,
 	type DiscoveredModule,
 	formatApplyError,
 	type InstalledPlanningSeed,
 	type InstallRecord,
 	isPackageManager,
+	isResolvableApplyError,
 	type Manifest,
 	type PackageManager,
 	Planner,
@@ -34,15 +38,18 @@ import {
 	recordsUnstyledUi,
 } from "@ryuugg/generators";
 import { Effect, Exit, FileSystem, Result, Schema } from "effect";
+import type { RunMode } from "../cli";
 import {
 	webAppConfigShapeIssue,
 	withFrameworkPlatforms,
 } from "../config/schema";
 import {
 	type CliServices,
+	endCommand,
 	failureFromCause,
 	runCliEffect,
 	runCliEffectValue,
+	runMode,
 } from "../runtime";
 import {
 	dependencyFingerprint,
@@ -143,6 +150,9 @@ function reportLifecycleFailure(
 		`${failureMessage} ${detail.endsWith(".") ? detail.slice(0, -1) : detail}.`,
 	);
 
+	if (failure instanceof ApplyError && isResolvableApplyError(failure))
+		endCommand(2);
+
 	process.exit(1);
 }
 
@@ -181,6 +191,72 @@ export function reportApplied(result: ApplyResult): ApplyResult {
 	);
 
 	return result;
+}
+
+function fileList(heading: string, paths: ReadonlyArray<string>) {
+	return paths.length === 0
+		? []
+		: [heading, ...paths.map((path) => `  ${path}`)];
+}
+
+function changeCount(preview: ApplyPreview) {
+	return preview.written.length + preview.removed.length + preview.moved.length;
+}
+
+function pendingCount(preview: ApplyPreview) {
+	return changeCount(preview) + preview.result.declined.length;
+}
+
+export function previewLines(
+	command: ReadonlyArray<string>,
+	preview: ApplyPreview,
+	mode: Exclude<RunMode, "apply">,
+): ReadonlyArray<string> {
+	const changes = changeCount(preview);
+	const pending = pendingCount(preview);
+	const label = commandLabel(command);
+	const summary =
+		changes > 0
+			? `${label} would make ${changes} ${changes === 1 ? "change" : "changes"}.`
+			: mode === "check" && pending === 0
+				? "This project is up to date."
+				: `${label} wouldn't change any of your files.`;
+
+	return [
+		summary,
+		...fileList("It would write:", preview.written),
+		...fileList("It would remove:", preview.removed),
+		...fileList(
+			"It would move:",
+			preview.moved.map(({ from, to }) => `${from} to ${to}`),
+		),
+		...preview.result.declined.map(
+			(change) =>
+				`It would keep your version of ${change.path} and save Forge's change as a diff.`,
+		),
+		...preview.result.released.map(releasedLine),
+		mode !== "check" || pending === 0
+			? "Nothing was written."
+			: changes > 0
+				? `Run ${label} to apply ${changes === 1 ? "it" : "them"}.`
+				: `Run ${label} to save Forge's ${pending === 1 ? "change as a diff" : "changes as diffs"}.`,
+	];
+}
+
+export function previewExitStatus(
+	preview: ApplyPreview,
+	mode: Exclude<RunMode, "apply">,
+): 0 | 2 {
+	return mode === "check" && pendingCount(preview) > 0 ? 2 : 0;
+}
+
+function endWithPreview(
+	command: ReadonlyArray<string>,
+	preview: ApplyPreview,
+	mode: Exclude<RunMode, "apply">,
+): never {
+	log.info(previewLines(command, preview, mode).join("\n"));
+	return endCommand(previewExitStatus(preview, mode));
 }
 
 export async function applyLifecyclePlan(
@@ -454,6 +530,50 @@ export async function applyInstalledPlan(
 		seed,
 	);
 
+	const applyPlan: ApplyPlan = {
+		...(plan.directoryMoves === undefined
+			? {}
+			: { directoryMoves: plan.directoryMoves }),
+		...(plan.generatedRemovals === undefined
+			? {}
+			: { generatedRemovals: plan.generatedRemovals }),
+		lockfile: plan.lockfile,
+		manifest: plan.manifest,
+		...(plan.removalRootRelocations === undefined
+			? {}
+			: { removalRootRelocations: plan.removalRootRelocations }),
+		removals: plan.removals,
+		...(plan.removedRoots === undefined
+			? {}
+			: { removedRoots: plan.removedRoots }),
+		writes: plan.writes.map((write) => ({
+			artifactId: write.artifactId,
+			content: write.content,
+			path: write.path,
+			...(write.update === undefined ? {} : { update: write.update }),
+			...(write.group === undefined ? {} : { group: write.group }),
+		})),
+	};
+
+	const mode = runMode();
+	if (mode !== "apply") {
+		const previewed = await runCliEffect(
+			Apply.previewPlan(projectRoot, applyPlan, options),
+		);
+
+		if (Exit.isSuccess(previewed))
+			return endWithPreview(
+				commandWithResolution(options.command, options.resolutionPolicy),
+				previewed.value,
+				mode,
+			);
+
+		return reportLifecycleFailure(
+			failureFromCause(previewed.cause),
+			"Forge would stop without changing anything.",
+		);
+	}
+
 	const dependencyPaths = [
 		...plan.writes.map((write) => write.path),
 		...plan.removals,
@@ -477,34 +597,7 @@ export async function applyInstalledPlan(
 		),
 	);
 
-	const result = await applyLifecyclePlan(
-		projectRoot,
-		{
-			...(plan.directoryMoves === undefined
-				? {}
-				: { directoryMoves: plan.directoryMoves }),
-			...(plan.generatedRemovals === undefined
-				? {}
-				: { generatedRemovals: plan.generatedRemovals }),
-			lockfile: plan.lockfile,
-			manifest: plan.manifest,
-			...(plan.removalRootRelocations === undefined
-				? {}
-				: { removalRootRelocations: plan.removalRootRelocations }),
-			removals: plan.removals,
-			...(plan.removedRoots === undefined
-				? {}
-				: { removedRoots: plan.removedRoots }),
-			writes: plan.writes.map((write) => ({
-				artifactId: write.artifactId,
-				content: write.content,
-				path: write.path,
-				...(write.update === undefined ? {} : { update: write.update }),
-				...(write.group === undefined ? {} : { group: write.group }),
-			})),
-		},
-		options,
-	);
+	const result = await applyLifecyclePlan(projectRoot, applyPlan, options);
 
 	const after = await runCliEffectValue(
 		dependencySnapshot(projectRoot, dependencyPaths),

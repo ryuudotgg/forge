@@ -107,11 +107,11 @@ describe("state journal", () => {
 			await expectRun(workspace, "git", ["init", "-q"]);
 			await commitFixture(workspace);
 
-			const refused = await tryRunForge(root, ["update", "--no-install"], {
+			const refused = await tryRunForge(root, ["update"], {
 				workspaceRoot: workspace.workspaceRoot,
 			});
 
-			expect(refused.exitCode, refused.stdout + refused.stderr).toBe(1);
+			expect(refused.exitCode, refused.stdout + refused.stderr).toBe(2);
 			expect(refused.stdout + refused.stderr).toContain("--keep-user");
 			const afterRefusal = await expectRun(workspace, "git", [
 				"status",
@@ -120,11 +120,9 @@ describe("state journal", () => {
 
 			expect(afterRefusal.stdout).toBe("");
 
-			const kept = await tryRunForge(
-				root,
-				["update", "--keep-user", "--no-install"],
-				{ workspaceRoot: workspace.workspaceRoot },
-			);
+			const kept = await tryRunForge(root, ["update", "--keep-user"], {
+				workspaceRoot: workspace.workspaceRoot,
+			});
 
 			expect(kept.exitCode, kept.stdout + kept.stderr).toBe(0);
 			expect(await readFile(packagePath, "utf-8")).toBe(user);
@@ -191,7 +189,7 @@ describe("state journal", () => {
 			await expectRun(workspace, "git", ["init", "-q"]);
 			await commitFixture(workspace);
 
-			const update = await tryRunForge(root, ["update", "--no-install"], {
+			const update = await tryRunForge(root, ["update"], {
 				workspaceRoot: workspace.workspaceRoot,
 			});
 

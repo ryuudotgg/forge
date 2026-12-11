@@ -1,15 +1,27 @@
 #!/usr/bin/env node
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { checkRuntime, type EnvironmentCheck } from "@ryuugg/core";
+import {
+	checkRuntime,
+	commandWithResolution,
+	type EnvironmentCheck,
+} from "@ryuugg/core";
 import { version } from "../package.json" with { type: "json" };
-import { findOptionMissingValue, isUnknownCommand, parseCliArgs } from "./cli";
+import {
+	findOptionMissingValue,
+	flagIssue,
+	isCommandName,
+	isUnknownCommand,
+	parseCliArgs,
+	runModeOf,
+} from "./cli";
 import {
 	defaultCommand,
 	getSubcommand,
 	type SubcommandDef,
 } from "./commands/registry";
-import { withCliRuntime } from "./runtime";
+import { resolutionArguments } from "./commands/resolution";
+import { CommandEnd, withCliRuntime } from "./runtime";
 import { printHelp } from "./utils/help";
 import { holdProjectLock, refuseUnfinishedJournal } from "./utils/project-lock";
 
@@ -91,12 +103,6 @@ export async function runCli(
 		return;
 	}
 
-	if (values["keep-user"] === true && values["accept-forge"] === true) {
-		cli.error("You can't use --keep-user and --accept-forge together.");
-		cli.setExitCode(1);
-		return;
-	}
-
 	const subcommand = positionals[0];
 	const cmd = subcommand ? cli.getSubcommand(subcommand) : undefined;
 	try {
@@ -105,6 +111,18 @@ export async function runCli(
 				"We don't recognize that command. Run forge --help to see what forge can do.",
 			);
 
+			cli.setExitCode(1);
+			return;
+		}
+
+		const name = cmd === undefined ? cli.defaultCommand[0] : subcommand;
+		const issue =
+			name !== undefined && isCommandName(name)
+				? flagIssue(name, values)
+				: undefined;
+
+		if (issue !== undefined) {
+			cli.error(issue);
 			cli.setExitCode(1);
 			return;
 		}
@@ -121,38 +139,50 @@ export async function runCli(
 			return;
 		}
 
-		await withCliRuntime(async () => {
-			const identity = [
-				subcommand ?? "",
-				...commandArgs,
-				...(typeof values.name === "string" ? ["--name", values.name] : []),
-				...(values.client === true ? ["--client"] : []),
-				...(values["keep-user"] === true ? ["--keep-user"] : []),
-				...(values["accept-forge"] === true ? ["--accept-forge"] : []),
-			];
+		const mode = runModeOf(values);
+		const locksProject = command.locksProject === true && mode === "apply";
+		await withCliRuntime(
+			async () => {
+				const identity = commandWithResolution(
+					[
+						subcommand ?? "",
+						...commandArgs,
+						...(typeof values.name === "string" ? ["--name", values.name] : []),
+						...(values.client === true ? ["--client"] : []),
+					],
+					resolutionArguments(values)[0]?.resolutionPolicy,
+				);
 
-			const release = command.locksProject
-				? await holdProjectLock(".", identity)
-				: undefined;
+				const release = locksProject
+					? await holdProjectLock(".", identity)
+					: undefined;
 
-			try {
-				if (
-					command.locksProject &&
-					(await (
-						await import("./utils/resume")
-					).finishInterrupted(".", identity))
-				)
-					return;
+				try {
+					if (
+						locksProject &&
+						(await (
+							await import("./utils/resume")
+						).finishInterrupted(".", identity))
+					)
+						return;
 
-				await command.run(commandArgs, values);
-				if (command.locksProject) await refuseUnfinishedJournal(".");
-			} finally {
-				release?.();
-			}
-		});
+					await command.run(commandArgs, values);
+					if (locksProject) await refuseUnfinishedJournal(".");
+				} finally {
+					release?.();
+				}
+			},
+			undefined,
+			mode,
+		);
 
 		if (!machineOutput) cli.log();
 	} catch (error) {
+		if (error instanceof CommandEnd) {
+			cli.setExitCode(error.status);
+			return;
+		}
+
 		cli.error(error instanceof Error ? error.message : error);
 		cli.setExitCode(1);
 	}

@@ -1,7 +1,8 @@
+import { chmod } from "node:fs/promises";
 import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CommandProbe, readPersistedCommandVersions } from "../src/command";
 import { Subprocess } from "../src/subprocess";
 import { withTempDir, writeJson, writeText } from "./harness";
@@ -25,6 +26,29 @@ describe("CommandProbe", () => {
 		expect(error.command).toBe("forge-test-missing-binary-4242");
 		expect(error.message).toContain("Command Probe Failed");
 		expect(error.detail.length).toBeGreaterThan(0);
+	});
+
+	it("probes with Corepack auto-pin off so a version read never edits package.json", async () => {
+		await withTempDir("command-probe-corepack", async (root) => {
+			const shim = join(root, "pm");
+			await writeText(
+				shim,
+				'#!/bin/sh\necho "1.${COREPACK_ENABLE_AUTO_PIN:-unset}.0"\n',
+			);
+
+			await chmod(shim, 0o755);
+			vi.stubEnv("COREPACK_ENABLE_AUTO_PIN", "1");
+
+			try {
+				const version = await Effect.runPromise(
+					CommandProbe.readVersion(shim).pipe(Effect.provide(commandLayer)),
+				);
+
+				expect(version).toBe("1.0.0");
+			} finally {
+				vi.unstubAllEnvs();
+			}
+		});
 	});
 
 	it("reads and normalizes a command version asynchronously", async () => {

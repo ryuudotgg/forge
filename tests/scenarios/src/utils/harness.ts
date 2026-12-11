@@ -5,13 +5,21 @@ import {
 	appendFile,
 	mkdir,
 	mkdtemp,
+	readdir,
 	readFile,
 	rename,
 	rm,
 	writeFile,
 } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { basename, delimiter, dirname, join, resolve } from "node:path";
+import {
+	basename,
+	delimiter,
+	dirname,
+	join,
+	relative,
+	resolve,
+} from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { LockfileSchema, ManifestSchema } from "@ryuugg/core";
 import { Schema } from "effect";
@@ -142,6 +150,28 @@ export async function pathExists(path: string) {
 	} catch {
 		return false;
 	}
+}
+
+export async function projectTree(projectRoot: string) {
+	const entries = await readdir(projectRoot, {
+		recursive: true,
+		withFileTypes: true,
+	});
+
+	const tree: Record<string, string> = {};
+	for (const entry of entries) {
+		const path = relative(projectRoot, join(entry.parentPath, entry.name));
+		const [top] = path.split("/");
+		if (top === ".git" || path.split("/").includes("node_modules")) continue;
+
+		tree[path] = entry.isFile()
+			? createHash("sha256")
+					.update(await readFile(join(projectRoot, path)))
+					.digest("hex")
+			: "directory";
+	}
+
+	return tree;
 }
 
 export async function runCommand(

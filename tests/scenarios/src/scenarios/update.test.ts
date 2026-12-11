@@ -461,9 +461,7 @@ describe("update", () => {
 				return await readFile(manifestPath, "utf-8");
 			};
 
-			expect(
-				await run(["update", "--keep-user", "--no-install"]),
-			).not.toContain('"versions"');
+			expect(await run(["update", "--keep-user"])).not.toContain('"versions"');
 
 			expect(await run(["add", "vitest", "--no-install"])).toContain(
 				'"definitionId": "vitest"',
