@@ -45,16 +45,28 @@ export function webAppNameRuleIssue(name: string): string | undefined {
 
 export const webAppNameSchema = Schema.String.check(
 	Schema.makeFilter(webAppNameRuleIssue, {
-		toJsonSchema: () => [{}, true] as const,
+		toJsonSchema: () => ({
+			pattern: `^(?!(?:${reservedWebAppNames.join("|")})$)[a-z][a-z0-9-]*$`,
+		}),
 	}),
 );
+
+const portMessage = "A web app port must be a whole number from 1 to 65535.";
 
 export const webAppsSchema = Schema.Array(
 	Schema.Struct({
 		name: webAppNameSchema,
 		framework: Schema.Literals(webFrameworks.ids),
 		client: Schema.optionalKey(Schema.Boolean),
-		port: Schema.optionalKey(Schema.Number),
+		port: Schema.optionalKey(
+			Schema.Number.check(
+				Schema.isInt({ message: portMessage }),
+				Schema.isBetween(
+					{ minimum: 1, maximum: 65535 },
+					{ message: portMessage },
+				),
+			),
+		),
 	}),
 ).check(
 	Schema.makeFilter((apps) => {
@@ -64,9 +76,6 @@ export const webAppsSchema = Schema.Array(
 		const portOwners = new Map<number, string>();
 		for (const app of apps) {
 			if (app.port === undefined) continue;
-
-			if (!Number.isInteger(app.port) || app.port < 1 || app.port > 65535)
-				return `${app.name} needs a port between 1 and 65535.`;
 
 			const owner = portOwners.get(app.port);
 			if (owner !== undefined)

@@ -14,6 +14,7 @@ import {
 	createCanonicalProject,
 	createProject,
 	expectInstallBuildAndTypecheck,
+	expectRun,
 	pathExists,
 	withScenarioWorkspace,
 } from "../utils/harness";
@@ -26,6 +27,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 	it("installs, checks, builds, and typechecks the canonical default", async () => {
 		await withScenarioWorkspace("smoke-canonical", async (workspace) => {
 			await createCanonicalProject(workspace);
+			await expectRun(workspace, "git", ["init", "-q"]);
 			await expectInstallBuildAndTypecheck(workspace, "pnpm");
 		});
 	}, 600_000);

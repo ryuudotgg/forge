@@ -5,9 +5,12 @@ import { asks } from "../../run";
 import { slugify } from "../../utils/slugify";
 import { defineStep } from "../types";
 
-function nameIssue(name: string): string | undefined {
+function nameIssue(
+	name: string,
+	givenSlug: string | undefined,
+): string | undefined {
 	const issue = projectNameIssue(name.trim());
-	if (issue !== undefined) return issue;
+	if (issue !== undefined || givenSlug !== undefined) return issue;
 
 	const slug = slugify(name);
 	if (slug === "")
@@ -39,7 +42,7 @@ const nameStep = defineStep<{ name: string; slug: string }>({
 		const name = await text({
 			message: "What is the name of your project?",
 			placeholder: "eg. Acme",
-			validate: (value) => nameIssue(value ?? ""),
+			validate: (value) => nameIssue(value ?? "", config.slug),
 		});
 
 		const trimmed = name.trim();

@@ -189,11 +189,11 @@ describe("configSchema", () => {
 	it.each([
 		{
 			webApps: [{ name: "admin", framework: "nextjs", port: 70000 }],
-			message: "admin needs a port between 1 and 65535.",
+			message: "A web app port must be a whole number from 1 to 65535.",
 		},
 		{
 			webApps: [{ name: "admin", framework: "nextjs", port: 3002.5 }],
-			message: "admin needs a port between 1 and 65535.",
+			message: "A web app port must be a whole number from 1 to 65535.",
 		},
 		{
 			webApps: [
