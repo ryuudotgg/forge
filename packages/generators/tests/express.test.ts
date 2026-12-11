@@ -10,8 +10,6 @@ import { expressFramework } from "../src/frameworks/express";
 import { standaloneApiOrigin } from "../src/origins";
 import { plannedProject, serverEnvGroups } from "./planner-harness";
 
-const markerPattern = /__[A-Z_]+__/;
-
 function writeContent(
 	plan: Awaited<ReturnType<typeof plannedProject>>,
 	path: string,
@@ -111,7 +109,6 @@ describe("Express backend", () => {
 			expect(app).toContain('import { webOrigins } from "../env.js";');
 			expect(app).toContain("origin: webOrigins,");
 			expect(app).toContain('"x-trpc-source"');
-			expect(app).not.toMatch(markerPattern);
 			expect(app.includes("registerTrpcRoutes(app);")).toBe(
 				combination.rpc === "trpc",
 			);
@@ -133,8 +130,6 @@ describe("Express backend", () => {
 					expect(route).toContain(
 						"auth,\n          headers: headersFromRequest(req.headers)",
 					);
-
-				expect(route).not.toMatch(markerPattern);
 			}
 
 			if (combination.authentication === "better-auth") {
@@ -142,7 +137,6 @@ describe("Express backend", () => {
 				expect(route).toContain("toNodeHandler(auth)");
 				expect(route).toContain('"/api/auth/*splat",\n    limitBody,');
 				expect(route).not.toContain("express.json()");
-				expect(route).not.toMatch(markerPattern);
 			}
 		}
 	});

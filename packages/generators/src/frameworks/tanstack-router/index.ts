@@ -1,16 +1,10 @@
 import { leafTextFile } from "@ryuugg/core";
 import { deps } from "../../deps";
-import { interpolate } from "../../template";
+import { templates } from "../../template";
+import { webRootMarkers } from "../../ui/web";
 import { tanstackScripts, tanstackShared } from "../tanstack";
-import {
-	defineViteWebFramework,
-	tailwindMarkers,
-	type ViteApp,
-} from "../vite-web";
-
-function tanstackRouterMarkers(app: ViteApp) {
-	return { ...app.vars, ...tailwindMarkers(app.config, "line") };
-}
+import { frameworkRecipes } from "../templates";
+import { defineViteWebFramework, tailwindMarkers } from "../vite-web";
 
 export const tanstackRouter = defineViteWebFramework({
 	...tanstackShared,
@@ -44,22 +38,51 @@ export const tanstackRouter = defineViteWebFramework({
 		{ ref: deps.viteReact, type: "devDependencies" },
 		{ ref: deps.dotenvCli, type: "devDependencies" },
 	],
-	surfaceMarkers: tanstackRouterMarkers,
+	recipes: {
+		providers: frameworkRecipes["tanstack-router/src/providers.tsx"],
+		env: frameworkRecipes["tanstack-router/env.ts"],
+	},
+	layout: (app) =>
+		templates.render(
+			frameworkRecipes["tanstack-router/src/routes/__root.tsx"],
+			webRootMarkers(app.config)["tanstack-router"],
+		),
+	page: () =>
+		templates.render(
+			frameworkRecipes["tanstack-router/src/routes/index.tsx"],
+			{},
+		),
 	scripts: tanstackScripts,
-	frameworkConfig: (app, template) =>
-		interpolate(template, tanstackRouterMarkers(app)),
+	frameworkConfig: (app) =>
+		templates.render(
+			frameworkRecipes["tanstack-router/vite.config.ts"],
+			tailwindMarkers(app.config, "line"),
+		),
 	files: (app) => [
 		leafTextFile(
 			app.target,
 			"index.html",
-			interpolate(app.read("index.html"), tanstackRouterMarkers(app)),
+			templates.render(frameworkRecipes["tanstack-router/index.html"], {
+				PROJECT_NAME: app.config.name,
+			}),
 		),
-		leafTextFile(app.target, "src/main.tsx", app.read("src/main.tsx")),
-		leafTextFile(app.target, "src/router.tsx", app.read("src/router.tsx")),
+		leafTextFile(
+			app.target,
+			"src/main.tsx",
+			templates.render(frameworkRecipes["tanstack-router/src/main.tsx"], {}),
+		),
+		leafTextFile(
+			app.target,
+			"src/router.tsx",
+			templates.render(frameworkRecipes["tanstack-router/src/router.tsx"], {}),
+		),
 		leafTextFile(
 			app.target,
 			"src/routeTree.gen.ts",
-			app.read("src/routeTree.gen.ts"),
+			templates.render(
+				frameworkRecipes["tanstack-router/src/routeTree.gen.ts"],
+				{},
+			),
 			{ update: "write-once", generated: true },
 		),
 	],

@@ -1,41 +1,19 @@
 import { describe, it } from "vitest";
+import { multiPmCases, multiPmConfig } from "../smoke-configs";
 import {
 	createProject,
 	expectInstallAndTypecheck,
 	withScenarioWorkspace,
 } from "../utils/harness";
 
-type SmokeCase = readonly [
-	article: "a" | "an",
-	pm: "bun" | "yarn" | "npm",
-	packageManager: "Bun" | "Yarn" | "npm",
-];
-
-const smokeCases: ReadonlyArray<SmokeCase> = [
-	["a", "bun", "Bun"],
-	["a", "yarn", "Yarn"],
-	["an", "npm", "npm"],
-];
-
 describe.runIf(process.env.FORGE_SMOKE === "1")("multi-pm smoke", () => {
-	it.each(smokeCases)(
+	it.each(multiPmCases)(
 		"installs and typechecks %s %s project",
 		async (_article, pm, packageManager) => {
 			await withScenarioWorkspace(`smoke-${pm}`, async (workspace) => {
-				await createProject(
-					workspace,
-					{
-						authentication: "better-auth",
-						database: "postgresql",
-						linter: "biome",
-						orm: "drizzle",
-						packageManager,
-						rpc: "trpc",
-						style: "tailwind",
-						web: "nextjs",
-					},
-					{ install: true },
-				);
+				await createProject(workspace, multiPmConfig(packageManager), {
+					install: true,
+				});
 
 				await expectInstallAndTypecheck(workspace, pm);
 			});

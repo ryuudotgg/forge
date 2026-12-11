@@ -52,7 +52,7 @@ jobs:
               packages/cli/tests/* | packages/core/tests/* | packages/generators/tests/*)
                 continue
                 ;;
-              .depot/workflows/smoke.yml | .depot/workflows/install-smoke.yml | tests/scenarios/snapshots/* | package.json | .nvmrc | tooling/github/setup/* | packages/cli/* | packages/core/* | packages/generators/* | pnpm-lock.yaml | pnpm-workspace.yaml | tests/scenarios/package.json | tests/scenarios/turbo.json | tests/scenarios/vitest.config.ts | tests/scenarios/src/scenarios/*.smoke.test.ts | tests/scenarios/src/utils/* | tests/scenarios/scripts/*)
+              .depot/workflows/smoke.yml | .depot/workflows/install-smoke.yml | tests/scenarios/snapshots/* | package.json | .nvmrc | tooling/github/setup/* | packages/cli/* | packages/core/* | packages/generators/* | pnpm-lock.yaml | pnpm-workspace.yaml | tests/scenarios/package.json | tests/scenarios/turbo.json | tests/scenarios/vitest.config.ts | tests/scenarios/src/scenarios/*.smoke.test.ts | tests/scenarios/src/smoke-configs.ts | tests/scenarios/src/utils/* | tests/scenarios/scripts/*)
                 relevant=true
                 break
                 ;;

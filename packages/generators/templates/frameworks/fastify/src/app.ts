@@ -7,7 +7,7 @@ import { webOrigins } from "../env.js";
 export const app = Fastify();
 
 app.register(cors, {
-  allowedHeaders: ["Content-Type", "Authorization", "x-trpc-source"],
+  allowedHeaders: __ALLOWED_HEADERS__,
   credentials: true,
   exposedHeaders: ["Content-Length"],
   maxAge: 600,

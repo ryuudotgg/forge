@@ -89,18 +89,6 @@ async function withPortLock<T>(run: () => Promise<T>): Promise<T> {
 	}
 }
 
-export const postgresProviderCells = [
-	{ provider: "planetscale", transaction: "supported", client: "pg" },
-	{ provider: "neon", transaction: "unsupported", client: "pg" },
-	{ provider: "nile", transaction: "supported", client: "pg" },
-	{ provider: "supabase", transaction: "supported", client: "postgres" },
-	{ provider: "prisma-postgres", transaction: "supported", client: "pg" },
-] as const satisfies ReadonlyArray<{
-	readonly provider: string;
-	readonly transaction: "supported" | "unsupported";
-	readonly client: "pg" | "postgres";
-}>;
-
 export const transactionProbeSource = `import { db } from "@acme/db/client";
 import { sql } from "drizzle-orm";
 import { integer, pgTable, text } from "drizzle-orm/pg-core";
@@ -398,11 +386,6 @@ export async function webAppsOf(projectRoot: string): Promise<WebApp[]> {
 
 	return apps;
 }
-
-export const authPluginConfig = {
-	authMethods: ["email-password", "google", "passkey"],
-	authPlugins: ["two-factor", "username", "admin", "organization"],
-};
 
 export function smokeMysqlUrl() {
 	const url = process.env.FORGE_SMOKE_MYSQL_URL;

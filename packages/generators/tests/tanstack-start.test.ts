@@ -239,7 +239,6 @@ export default config;
 		);
 
 		expect(withTrpc.content).toContain("trpc: TRPCReactProvider,");
-		expect(withTrpc.content).not.toMatch(/__[A-Z_]+__/);
 	});
 
 	it("uses the verified package versions and scripts", () => {

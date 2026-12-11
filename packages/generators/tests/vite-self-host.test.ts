@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ForgeConfig } from "../src/config";
-import { readTemplate } from "../src/template";
+import { frameworkRecipes } from "../src/frameworks/templates";
+import { templates } from "../src/template";
 import { plannedProject } from "./planner-harness";
 
 type Plan = Awaited<ReturnType<typeof plannedProject>>;
@@ -198,7 +199,7 @@ describe("self hosted Vite production start", () => {
 			);
 
 			expect(writeContent(plan, "apps/web/server.mjs")).toBe(
-				readTemplate(`frameworks/${web}/server.mjs`),
+				templates.render(frameworkRecipes[`${web}/server.mjs`], {}),
 			);
 
 			expect(productionPort(plan, "web")).toBe(
@@ -225,8 +226,9 @@ describe("secondary Vite production start", () => {
 
 			expect(scripts?.start).toBe(startScript);
 			expect(writeContent(plan, "apps/admin/server.mjs")).toBe(
-				readTemplate(`frameworks/${framework}/server.mjs`),
+				templates.render(frameworkRecipes[`${framework}/server.mjs`], {}),
 			);
+
 			expect(productionPort(plan, "admin")).toBe(Number(devPort));
 		},
 	);

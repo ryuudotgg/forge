@@ -54,6 +54,8 @@ interface AuthPluginImport {
 	readonly call?: string;
 }
 
+export type AuthPluginFile = "src/passkey.ts" | "src/polar.ts";
+
 export interface AuthPluginDefinition {
 	readonly server:
 		| ReadonlyArray<AuthPluginImport>
@@ -61,7 +63,7 @@ export interface AuthPluginDefinition {
 	readonly client: ReadonlyArray<AuthPluginImport>;
 	readonly expo?: ReadonlyArray<AuthPluginImport>;
 	readonly tables?: ReadonlyArray<AuthTable>;
-	readonly files?: ReadonlyArray<string>;
+	readonly files?: ReadonlyArray<AuthPluginFile>;
 	readonly constants?: ReadonlyArray<string>;
 	readonly requires?: AuthMethod;
 	readonly fields?: Partial<Record<AuthModel, AuthFieldGroup>>;
@@ -234,7 +236,9 @@ export function authPluginTables(
 	});
 }
 
-export function authPluginFiles(config: ForgeConfig): ReadonlyArray<string> {
+export function authPluginFiles(
+	config: ForgeConfig,
+): ReadonlyArray<AuthPluginFile> {
 	return activeAuthExtensions(config).flatMap((extension) => {
 		const definition: AuthPluginDefinition = authPluginDefinitions[extension];
 		return definition.files ?? [];

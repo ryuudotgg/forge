@@ -4,6 +4,12 @@ import type { CommandProbe } from "./command";
 import type { AppConfig, ModuleId, PackageConfig, Slots } from "./config";
 import { GeneratorError, RegistryError } from "./errors";
 import type { Dependency } from "./operations";
+import type {
+	AnyRecipe,
+	RecipeValues,
+	TemplateSource,
+	VerifiedRecipes,
+} from "./recipe";
 import type { ImportOrder } from "./sort/imports";
 
 export const packageSlotNames = {
@@ -621,41 +627,6 @@ export interface FrameworkDefinition<
 	};
 }
 
-export interface RequiredMarker {
-	readonly _tag: "RequiredMarker";
-}
-
-export interface ToggleLineMarker<Carrier extends string = string> {
-	readonly _tag: "ToggleLineMarker";
-	readonly carrier: Carrier;
-}
-
-export interface ToggleInlineMarker<Carrier extends string = string> {
-	readonly _tag: "ToggleInlineMarker";
-	readonly carrier: Carrier;
-}
-
-export type TemplateMarker =
-	| RequiredMarker
-	| ToggleLineMarker
-	| ToggleInlineMarker;
-
-const requiredMarker: RequiredMarker = { _tag: "RequiredMarker" };
-
-export const marker = {
-	required: requiredMarker,
-	toggleLine<const Carrier extends string>(
-		carrier: Carrier,
-	): ToggleLineMarker<Carrier> {
-		return { _tag: "ToggleLineMarker", carrier };
-	},
-	toggleInline<const Carrier extends string>(
-		carrier: Carrier,
-	): ToggleInlineMarker<Carrier> {
-		return { _tag: "ToggleInlineMarker", carrier };
-	},
-};
-
 export interface SourceRootDestination<Path extends string = string> {
 	readonly _tag: "SourceRootDestination";
 	readonly relativePath: Path;
@@ -682,23 +653,23 @@ export function inModule<const Path extends string>(
 	return { _tag: "ModuleDestination", relativePath };
 }
 
+export type RecipeVariants = Readonly<Record<string, AnyRecipe>>;
+
 export interface SharedAssetDefinition<
 	Name extends string = string,
-	Template extends string = string,
+	Recipe extends AnyRecipe = AnyRecipe,
 	Destination extends TemplateAssetDestination = TemplateAssetDestination,
 > {
 	readonly _tag: "SharedAssetDefinition";
 	readonly name: Name;
-	readonly template: Template;
+	readonly recipe: Recipe;
 	readonly destination: Destination;
 }
 
 export interface VariantAssetDefinition<
 	Name extends string = string,
 	Destination extends TemplateAssetDestination = TemplateAssetDestination,
-	Variants extends Readonly<Record<string, string>> = Readonly<
-		Record<string, string>
-	>,
+	Variants extends RecipeVariants = RecipeVariants,
 > {
 	readonly _tag: "VariantAssetDefinition";
 	readonly name: Name;
@@ -708,9 +679,7 @@ export interface VariantAssetDefinition<
 
 export interface SlotAssetDefinition<
 	Slot extends string = string,
-	Variants extends Readonly<Record<string, string>> = Readonly<
-		Record<string, string>
-	>,
+	Variants extends RecipeVariants = RecipeVariants,
 > {
 	readonly _tag: "SlotAssetDefinition";
 	readonly name: Slot;
@@ -725,22 +694,22 @@ export type TemplateAssetDefinition =
 
 export function sharedAsset<
 	const Name extends string,
-	const Template extends string,
+	const Recipe extends AnyRecipe,
 	const Destination extends TemplateAssetDestination,
 >(
 	name: Name,
 	asset: {
-		readonly template: Template;
+		readonly recipe: Recipe;
 		readonly destination: Destination;
 	},
-): SharedAssetDefinition<Name, Template, Destination> {
+): SharedAssetDefinition<Name, Recipe, Destination> {
 	return { _tag: "SharedAssetDefinition", name, ...asset };
 }
 
 export function variantAsset<
 	const Name extends string,
 	const Destination extends TemplateAssetDestination,
-	const Variants extends Readonly<Record<string, string>>,
+	const Variants extends RecipeVariants,
 >(
 	name: Name,
 	asset: {
@@ -753,7 +722,7 @@ export function variantAsset<
 
 export function slotAsset<
 	const Slot extends string,
-	const Variants extends Readonly<Record<string, string>>,
+	const Variants extends RecipeVariants,
 >(
 	slot: Slot,
 	asset: { readonly variants: Variants },
@@ -761,96 +730,55 @@ export function slotAsset<
 	return { _tag: "SlotAssetDefinition", name: slot, slot, ...asset };
 }
 
-export interface TemplateRecipeDefinition<
+export interface AddonAssetsDefinition<
 	Addon extends AddonId = AddonId,
-	Markers extends Readonly<Record<string, TemplateMarker>> = Readonly<
-		Record<string, TemplateMarker>
-	>,
 	Assets extends
 		ReadonlyArray<TemplateAssetDefinition> = ReadonlyArray<TemplateAssetDefinition>,
 > {
-	readonly _tag: "TemplateRecipeDefinition";
+	readonly _tag: "AddonAssetsDefinition";
 	readonly addon: Addon;
-	readonly markers: Markers;
 	readonly assets: Assets;
 }
 
-export function defineTemplateRecipe<
+export function defineAddonAssets<
 	const Addon extends AddonId,
-	const Markers extends Readonly<Record<string, TemplateMarker>>,
 	const Assets extends ReadonlyArray<TemplateAssetDefinition>,
->(recipe: {
+>(declared: {
 	readonly addon: Addon;
-	readonly markers: Markers;
 	readonly assets: Assets;
-}): TemplateRecipeDefinition<Addon, Markers, Assets> {
-	return { _tag: "TemplateRecipeDefinition", ...recipe };
+}): AddonAssetsDefinition<Addon, Assets> {
+	return { _tag: "AddonAssetsDefinition", ...declared };
 }
 
-export type ReadTemplate = (path: string) => string;
+export type AssetRecipe<Asset extends TemplateAssetDefinition> =
+	Asset extends SharedAssetDefinition
+		? Asset["recipe"]
+		: Asset extends VariantAssetDefinition | SlotAssetDefinition
+			? Asset["variants"][keyof Asset["variants"]]
+			: never;
 
-export type RecipeMarkerValues<
-	Markers extends Readonly<Record<string, TemplateMarker>>,
-> = {
-	readonly [Name in keyof Markers]: string;
-};
-
-export interface RenderRecipeValues<
-	Markers extends Readonly<Record<string, TemplateMarker>> = Readonly<
-		Record<string, TemplateMarker>
-	>,
-> {
-	readonly markers: RecipeMarkerValues<Markers>;
-	readonly readTemplate: ReadTemplate;
-	readonly slots: Readonly<Record<string, string>>;
-}
+export type AssetValues<Assets extends ReadonlyArray<TemplateAssetDefinition>> =
+	RecipeValues<AssetRecipe<Assets[number]>>;
 
 export interface RenderedRecipeAsset {
 	readonly destination: string;
 	readonly content: string;
 }
 
-const recipeMarkerPattern = /__[A-Z_]+?__/g;
-const recipeMarkerNamePattern = /^[A-Z]+(?:_[A-Z]+)*$/;
-
-function markerPattern(name: string): string {
-	return `__${name}__`;
-}
-
-function markerReplacementKey(
-	name: string,
-	declaration: TemplateMarker,
-): string {
-	return declaration._tag === "RequiredMarker"
-		? markerPattern(name)
-		: declaration.carrier;
-}
-
-export function interpolate(
-	template: string,
-	values: Record<string, string>,
-): string {
-	return Object.entries(values).reduce(
-		(result, [key, value]) =>
-			result.replaceAll(key.includes("__") ? key : `__${key}__`, value),
-		template,
-	);
-}
-
-function variantTemplate(
-	variants: Readonly<Record<string, string>>,
+function variantRecipe(
+	variants: RecipeVariants,
 	frameworkId: string,
-): string | undefined {
+): AnyRecipe | undefined {
 	return Object.entries(variants).find(([id]) => id === frameworkId)?.[1];
 }
 
-function templatePathForAsset(
+function recipeForAsset(
 	asset: TemplateAssetDefinition,
 	frameworkId: string,
-): string | undefined {
+): AnyRecipe | undefined {
 	return asset._tag === "SharedAssetDefinition"
-		? asset.template
-		: variantTemplate(asset.variants, frameworkId);
+		? asset.recipe
+		: variantRecipe(asset.variants, frameworkId);
 }
 
 function destinationForAsset(
@@ -869,109 +797,16 @@ function destinationForAsset(
 		: `${framework.sourceRoot}/${asset.destination.relativePath}`;
 }
 
-function recipeReplacements(
-	markers: Readonly<Record<string, TemplateMarker>>,
-	values: Readonly<Record<string, string>>,
-): Record<string, string> {
-	const replacements: Record<string, string> = {};
-	for (const [name, declaration] of Object.entries(markers))
-		replacements[markerReplacementKey(name, declaration)] = values[name] ?? "";
-
-	return replacements;
-}
-
-function recipeProbeValues(
-	markers: Readonly<Record<string, TemplateMarker>>,
-	disabledToggle?: string,
-): Record<string, string> {
-	const values: Record<string, string> = {};
-	for (const [name, declaration] of Object.entries(markers)) {
-		if (declaration._tag === "RequiredMarker") {
-			values[name] = `probe-${name}`;
-			continue;
-		}
-
-		values[declaration.carrier] =
-			name === disabledToggle
-				? ""
-				: declaration._tag === "ToggleLineMarker"
-					? `probe-${name}\n`
-					: `probe-${name} `;
-	}
-
-	return values;
-}
-
-function throwRecipeMarkerError(
-	reason:
-		| "recipe-marker-missing"
-		| "recipe-marker-undeclared"
-		| "recipe-toggle-residue",
-	recipe: TemplateRecipeDefinition,
-	markerName: string,
-	template?: string,
-): never {
-	throw new RegistryError({
-		reason,
-		registryId: recipe.addon,
-		subject: `${markerName}:${template ?? ""}:${recipe.addon}`,
-		addon: recipe.addon,
-		marker: markerName,
-		template,
-	});
-}
-
-function throwRecipeMarkerInvalidError(
-	recipe: TemplateRecipeDefinition,
-	marker: string,
-	detail: string,
-): never {
-	throw new RegistryError({
-		reason: "recipe-marker-invalid",
-		registryId: recipe.addon,
-		subject: `${marker}:${recipe.addon}`,
-		addon: recipe.addon,
-		marker,
-		detail,
-	});
-}
-
-function validateRecipeMarkers(recipe: TemplateRecipeDefinition): void {
-	const replacementKeys = new Map<string, string>();
-	for (const [name, declaration] of Object.entries(recipe.markers)) {
-		if (!recipeMarkerNamePattern.test(name))
-			throwRecipeMarkerInvalidError(
-				recipe,
-				name,
-				"name does not match the marker-name format",
-			);
-
-		const pattern = markerPattern(name);
-		if (
-			declaration._tag !== "RequiredMarker" &&
-			!declaration.carrier.includes(pattern)
-		)
-			throwRecipeMarkerInvalidError(
-				recipe,
-				name,
-				`carrier does not contain ${pattern}`,
-			);
-
-		const replacementKey = markerReplacementKey(name, declaration);
-		const duplicate = replacementKeys.get(replacementKey);
-		if (duplicate !== undefined)
-			throwRecipeMarkerInvalidError(
-				recipe,
-				name,
-				`replacement key duplicates ${duplicate}`,
-			);
-
-		replacementKeys.set(replacementKey, name);
-	}
+function assetRecipes(
+	asset: TemplateAssetDefinition,
+): ReadonlyArray<AnyRecipe> {
+	return asset._tag === "SharedAssetDefinition"
+		? [asset.recipe]
+		: Object.values(asset.variants);
 }
 
 function validateAssetVariants(
-	recipe: TemplateRecipeDefinition,
+	group: AddonAssetsDefinition,
 	asset: TemplateAssetDefinition,
 	frameworks: ReadonlyArray<FrameworkDefinition>,
 ): void {
@@ -982,9 +817,9 @@ function validateAssetVariants(
 		if (framework === undefined)
 			throw new RegistryError({
 				reason: "recipe-framework-unknown",
-				registryId: recipe.addon,
-				subject: `${frameworkId}:${recipe.addon}`,
-				addon: recipe.addon,
+				registryId: group.addon,
+				subject: `${frameworkId}:${group.addon}`,
+				addon: group.addon,
 				framework: frameworkId,
 			});
 
@@ -994,9 +829,9 @@ function validateAssetVariants(
 		)
 			throw new RegistryError({
 				reason: "recipe-slot-unknown",
-				registryId: recipe.addon,
-				subject: `${asset.slot}:${frameworkId}:${recipe.addon}`,
-				addon: recipe.addon,
+				registryId: group.addon,
+				subject: `${asset.slot}:${frameworkId}:${group.addon}`,
+				addon: group.addon,
 				framework: frameworkId,
 				slot: asset.slot,
 			});
@@ -1013,32 +848,32 @@ function destinationClaimKey(
 		: `${framework.id}:${destination}`;
 }
 
-export function validateTemplateRecipes(
-	recipes: ReadonlyArray<TemplateRecipeDefinition>,
+export function validateAssetPlacement(
+	groups: ReadonlyArray<AddonAssetsDefinition>,
 	frameworks: ReadonlyArray<FrameworkDefinition>,
-	readTemplate: ReadTemplate,
+	verified: VerifiedRecipes,
 ): void {
+	const known = new Set(verified.recipes);
 	const destinations = new Set<string>();
+	for (const group of groups)
+		for (const asset of group.assets) {
+			validateAssetVariants(group, asset, frameworks);
 
-	for (const recipe of recipes) {
-		validateRecipeMarkers(recipe);
+			const unverified = assetRecipes(asset).find(
+				(recipe) => !known.has(recipe),
+			);
 
-		for (const asset of recipe.assets)
-			validateAssetVariants(recipe, asset, frameworks);
-	}
-
-	for (const recipe of recipes) {
-		const templatePaths = new Set<string>();
-		for (const asset of recipe.assets) {
-			if (asset._tag === "SharedAssetDefinition")
-				templatePaths.add(asset.template);
-			else
-				for (const templatePath of Object.values(asset.variants))
-					templatePaths.add(templatePath);
+			if (unverified !== undefined)
+				throw new RegistryError({
+					reason: "recipe-unverified",
+					registryId: group.addon,
+					subject: `${unverified.path}:${group.addon}`,
+					addon: group.addon,
+					template: unverified.path,
+				});
 
 			for (const framework of frameworks) {
-				const templatePath = templatePathForAsset(asset, framework.id);
-				if (templatePath === undefined) continue;
+				if (recipeForAsset(asset, framework.id) === undefined) continue;
 
 				const destination = destinationForAsset(asset, framework);
 				if (destination === undefined) continue;
@@ -1052,9 +887,9 @@ export function validateTemplateRecipes(
 				if (destinations.has(destinationKey))
 					throw new RegistryError({
 						reason: "recipe-destination-collision",
-						registryId: recipe.addon,
+						registryId: group.addon,
 						subject: destinationKey,
-						addon: recipe.addon,
+						addon: group.addon,
 						framework: framework.id,
 						destination,
 					});
@@ -1062,95 +897,38 @@ export function validateTemplateRecipes(
 				destinations.add(destinationKey);
 			}
 		}
-
-		const templates = [...templatePaths].map((templatePath) => ({
-			templatePath,
-			template: readTemplate(templatePath),
-		}));
-
-		for (const [name, declaration] of Object.entries(recipe.markers)) {
-			const pattern =
-				declaration._tag === "RequiredMarker"
-					? markerPattern(name)
-					: declaration.carrier;
-
-			if (!templates.some(({ template }) => template.includes(pattern)))
-				throwRecipeMarkerError(
-					"recipe-marker-missing",
-					recipe,
-					markerPattern(name),
-				);
-		}
-
-		for (const { templatePath, template } of templates) {
-			const declaredMarkers = new Set(
-				Object.keys(recipe.markers).map(markerPattern),
-			);
-
-			for (const occurrence of template.matchAll(recipeMarkerPattern)) {
-				const found = occurrence[0];
-				if (!declaredMarkers.has(found))
-					throwRecipeMarkerError(
-						"recipe-marker-undeclared",
-						recipe,
-						found,
-						templatePath,
-					);
-			}
-
-			for (const [name, declaration] of Object.entries(recipe.markers)) {
-				if (declaration._tag === "RequiredMarker") continue;
-
-				for (const disabledToggle of [undefined, name]) {
-					const rendered = interpolate(
-						template,
-						recipeProbeValues(recipe.markers, disabledToggle),
-					);
-
-					const residue = rendered.match(recipeMarkerPattern)?.[0];
-					if (residue !== undefined)
-						throwRecipeMarkerError(
-							"recipe-toggle-residue",
-							recipe,
-							residue,
-							templatePath,
-						);
-				}
-			}
-		}
-	}
 }
 
-export function renderRecipeAsset<
+export function renderAsset<
 	const Addon extends AddonId,
-	const Markers extends Readonly<Record<string, TemplateMarker>>,
 	const Assets extends ReadonlyArray<TemplateAssetDefinition>,
 >(
-	recipe: TemplateRecipeDefinition<Addon, Markers, Assets>,
+	group: AddonAssetsDefinition<Addon, Assets>,
 	asset: Assets[number],
 	framework: FrameworkDefinition,
-	values: RenderRecipeValues<Markers>,
+	rendering: {
+		readonly source: TemplateSource;
+		readonly values: AssetValues<Assets> & Readonly<Record<string, string>>;
+		readonly slots: Readonly<Record<string, string>>;
+	},
 ): RenderedRecipeAsset {
-	const templatePath = templatePathForAsset(asset, framework.id);
-	if (templatePath === undefined)
+	const recipe = recipeForAsset(asset, framework.id);
+	if (recipe === undefined)
 		throw new Error(
-			`Recipe Variant Missing: ${asset.name} for ${framework.id} (${recipe.addon})`,
+			`Recipe Variant Missing: ${asset.name} for ${framework.id} (${group.addon})`,
 		);
 
-	const destination = destinationForAsset(asset, framework, values.slots);
+	const destination = destinationForAsset(asset, framework, rendering.slots);
 	if (destination === undefined) {
 		const slot = asset._tag === "SlotAssetDefinition" ? asset.slot : "unknown";
 		throw new Error(
-			`Recipe Slot Missing: ${slot} for ${asset.name} (${recipe.addon})`,
+			`Recipe Slot Missing: ${slot} for ${asset.name} (${group.addon})`,
 		);
 	}
 
 	return {
 		destination,
-		content: interpolate(
-			values.readTemplate(templatePath),
-			recipeReplacements(recipe.markers, values.markers),
-		),
+		content: rendering.source.renderLoose(recipe, rendering.values),
 	};
 }
 
@@ -1223,7 +1001,8 @@ export interface DefinitionRegistry<Config, Input = Config> {
 	readonly frameworks: ReadonlyArray<FrameworkDefinition>;
 	readonly templates: ReadonlyArray<TemplateDefinition<Config>>;
 	readonly addons: ReadonlyArray<AddonDefinition<Config>>;
-	readonly recipes: ReadonlyArray<TemplateRecipeDefinition>;
+	readonly recipes: VerifiedRecipes;
+	readonly assets: ReadonlyArray<AddonAssetsDefinition>;
 	readonly resolveConfig: (input: Input) => Config;
 }
 
@@ -1327,11 +1106,13 @@ type RegistryDefinitionInput<Config> = {
 } & (
 	| {
 			readonly recipes?: undefined;
-			readonly readTemplate?: undefined;
+			readonly assets?: undefined;
+			readonly templateSource?: undefined;
 	  }
 	| {
-			readonly recipes: ReadonlyArray<TemplateRecipeDefinition>;
-			readonly readTemplate: ReadTemplate;
+			readonly recipes: ReadonlyArray<AnyRecipe>;
+			readonly assets: ReadonlyArray<AddonAssetsDefinition>;
+			readonly templateSource: TemplateSource;
 	  }
 );
 
@@ -1339,7 +1120,6 @@ export function defineRegistry<Config>(
 	registry: RegistryDefinitionInput<Config>,
 ): DefinitionRegistry<Config> {
 	const adapters = registry.adapters ?? [];
-	const recipes = registry.recipes ?? [];
 
 	const validateUniqueIds = (
 		kind: "Addon" | "Framework" | "Template",
@@ -1425,12 +1205,13 @@ export function defineRegistry<Config>(
 		adapterKeys.add(key);
 	}
 
-	if (registry.recipes !== undefined)
-		validateTemplateRecipes(
-			registry.recipes,
-			registry.frameworks,
-			registry.readTemplate,
-		);
+	const recipes: VerifiedRecipes =
+		registry.recipes === undefined
+			? { recipes: [], literals: new Set() }
+			: registry.templateSource.verify(registry.recipes);
+
+	const assets = registry.assets ?? [];
+	validateAssetPlacement(assets, registry.frameworks, recipes);
 
 	return {
 		adapters,
@@ -1438,6 +1219,7 @@ export function defineRegistry<Config>(
 		templates: registry.templates,
 		addons: registry.addons,
 		recipes,
+		assets,
 		resolveConfig: (input) => input,
 	};
 }

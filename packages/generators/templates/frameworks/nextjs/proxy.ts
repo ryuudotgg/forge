@@ -7,4 +7,4 @@ export function proxy(request: NextRequest) {
   return withCors(request, NextResponse.next());
 }
 
-export const config = { matcher: ["/api/auth/:path*", "/api/trpc/:path*"] };
+export const config = { matcher: ["/api/auth/:path*", "/api/__RPC_ID__/:path*"] };

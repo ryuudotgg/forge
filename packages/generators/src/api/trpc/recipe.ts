@@ -1,18 +1,16 @@
 import type { AdapterContext } from "@ryuugg/core";
 import {
-	defineTemplateRecipe,
+	defineAddonAssets,
 	ensuredModuleTarget,
 	inSourceRoot,
 	leafTextFile,
-	marker,
 	moduleTarget,
-	renderRecipeAsset,
+	renderAsset,
 	sharedAsset,
 	slotAsset,
 	surfaceDependencies,
 	variantAsset,
 } from "@ryuugg/core";
-import { selfHostedCorsRoute } from "../../client-cors";
 import type { ForgeConfig } from "../../config";
 import { deps } from "../../deps";
 import { expoFramework } from "../../frameworks/expo";
@@ -20,54 +18,48 @@ import { nextjsFramework } from "../../frameworks/nextjs";
 import { reactRouterFramework } from "../../frameworks/react-router";
 import { tanstackRouterFramework } from "../../frameworks/tanstack-router";
 import { tanstackStartFramework } from "../../frameworks/tanstack-start";
-import { deriveRecipeAdapters } from "../../registry/recipe-adapters";
+import { deriveAssetAdapters } from "../../registry/asset-adapters";
 import type { ResolvedForgeConfig } from "../../resolved-config";
-import { readTemplate, renderHeadersFromRequest } from "../../template";
+import { templates } from "../../template";
 import { primaryWebAppName, webAppInstances } from "../../web-apps";
+import { renderHeadersFromRequest } from "../headers";
+import { apiRecipes } from "../templates";
 import {
 	trpcRecipeMarkers,
-	trpcTemplateVars,
+	trpcRouteMarkers,
 	trpcWebDependencies,
 } from "./shared";
 
-export const trpcRecipe = defineTemplateRecipe({
+export const trpcAssets = defineAddonAssets({
 	addon: "trpc",
-	markers: {
-		SLUG: marker.required,
-		AUTH_IMPORT: marker.toggleLine("// __AUTH_IMPORT__\n"),
-		AUTH_ARG: marker.toggleInline("/* __AUTH_ARG__ */ "),
-		ENV_IMPORT: marker.toggleLine("// __ENV_IMPORT__\n"),
-		API_URL: marker.required,
-		CREDENTIAL_FETCH: marker.toggleLine("          // __CREDENTIAL_FETCH__\n"),
-	},
 	assets: [
 		sharedAsset("query-client", {
-			template: "api/trpc/web/query-client.ts",
+			recipe: apiRecipes["trpc/web/query-client.ts"],
 			destination: inSourceRoot("trpc/query-client.ts"),
 		}),
 		variantAsset("server", {
 			destination: inSourceRoot("trpc/server.ts"),
 			variants: {
-				nextjs: "api/trpc/rsc/server.ts",
-				"react-router": "api/trpc/request/server.ts",
-				"tanstack-router": "api/trpc/request/server.ts",
-				"tanstack-start": "api/trpc/request/server.ts",
+				nextjs: apiRecipes["trpc/rsc/server.ts"],
+				"react-router": apiRecipes["trpc/request/server.ts"],
+				"tanstack-router": apiRecipes["trpc/request/server.ts"],
+				"tanstack-start": apiRecipes["trpc/request/server.ts"],
 			},
 		}),
 		variantAsset("react", {
 			destination: inSourceRoot("trpc/react.tsx"),
 			variants: {
-				nextjs: "api/trpc/rsc/react.tsx",
-				"react-router": "api/trpc/vite/react.tsx",
-				"tanstack-router": "api/trpc/vite/react.tsx",
-				"tanstack-start": "api/trpc/vite/react.tsx",
+				nextjs: apiRecipes["trpc/rsc/react.tsx"],
+				"react-router": apiRecipes["trpc/vite/react.tsx"],
+				"tanstack-router": apiRecipes["trpc/vite/react.tsx"],
+				"tanstack-start": apiRecipes["trpc/vite/react.tsx"],
 			},
 		}),
 		slotAsset("trpc", {
 			variants: {
-				nextjs: "api/trpc/routes/nextjs/route.ts",
-				"react-router": "api/trpc/routes/react-router/api.trpc.$.ts",
-				"tanstack-start": "api/trpc/routes/tanstack-start/$.ts",
+				nextjs: apiRecipes["trpc/routes/nextjs/route.ts"],
+				"react-router": apiRecipes["trpc/routes/react-router/api.trpc.$.ts"],
+				"tanstack-start": apiRecipes["trpc/routes/tanstack-start/$.ts"],
 			},
 		}),
 	],
@@ -86,17 +78,12 @@ function trpcWebFramework(config: ForgeConfig) {
 	return trpcWebFrameworks.find((framework) => framework.id === config.web);
 }
 
-export const trpcAdapters = deriveRecipeAdapters({
-	recipe: trpcRecipe,
+export const trpcAdapters = deriveAssetAdapters({
+	assets: trpcAssets,
 	frameworks: [nextjsFramework, reactRouterFramework, tanstackStartFramework],
-	readTemplate,
 	requiredSlots: ["trpc"],
-	markers: (context: AdapterContext<ResolvedForgeConfig>) =>
+	values: (context: AdapterContext<ResolvedForgeConfig>) =>
 		trpcRecipeMarkers(context.config, context.framework, false),
-	content: (asset, content, { config, framework }) =>
-		asset._tag === "SlotAssetDefinition"
-			? selfHostedCorsRoute(config, framework.id, content)
-			: content,
 	target: (_asset, context) => moduleTarget(context.module),
 	after: ({ config, module }) => [
 		surfaceDependencies(
@@ -110,32 +97,20 @@ export const trpcAdapters = deriveRecipeAdapters({
 	],
 });
 
-export const trpcHonoRecipe = defineTemplateRecipe({
+export const trpcHonoAssets = defineAddonAssets({
 	addon: "trpc",
-	markers: {
-		SLUG: marker.required,
-		AUTH_IMPORT: marker.toggleLine("// __AUTH_IMPORT__\n"),
-		AUTH_ARG: marker.toggleInline("/* __AUTH_ARG__ */ "),
-	},
 	assets: [
 		slotAsset("trpc", {
-			variants: { hono: "api/trpc/routes/hono/trpc.ts" },
+			variants: { hono: apiRecipes["trpc/routes/hono/trpc.ts"] },
 		}),
 	],
 });
 
-export const trpcHonoAdapters = deriveRecipeAdapters({
-	recipe: trpcHonoRecipe,
-	readTemplate,
+export const trpcHonoAdapters = deriveAssetAdapters({
+	assets: trpcHonoAssets,
 	requiredSlots: ["trpc"],
-	markers: ({ config }: AdapterContext<ResolvedForgeConfig>) => {
-		const values = trpcTemplateVars(config);
-		return {
-			SLUG: values.SLUG,
-			AUTH_IMPORT: values["// __AUTH_IMPORT__\n"],
-			AUTH_ARG: values["/* __AUTH_ARG__ */ "],
-		};
-	},
+	values: ({ config }: AdapterContext<ResolvedForgeConfig>) =>
+		trpcRouteMarkers(config),
 	target: (_asset, context) => moduleTarget(context.module),
 	before: ({ config }) => standaloneTrpcClient(config),
 	after: ({ config, module }) => {
@@ -151,35 +126,24 @@ export const trpcHonoAdapters = deriveRecipeAdapters({
 	},
 });
 
-export const trpcFastifyRecipe = defineTemplateRecipe({
+export const trpcFastifyAssets = defineAddonAssets({
 	addon: "trpc",
-	markers: {
-		SLUG: marker.required,
-		AUTH_IMPORT: marker.toggleLine("// __AUTH_IMPORT__\n"),
-		AUTH_ARG: marker.toggleLine("          /* __AUTH_ARG__ */\n"),
-		HEADERS_FROM_REQUEST: marker.required,
-	},
 	assets: [
 		slotAsset("trpc", {
-			variants: { fastify: "api/trpc/routes/fastify/trpc.ts" },
+			variants: { fastify: apiRecipes["trpc/routes/fastify/trpc.ts"] },
 		}),
 	],
 });
 
-export const trpcFastifyAdapters = deriveRecipeAdapters({
-	recipe: trpcFastifyRecipe,
-	readTemplate,
+export const trpcFastifyAdapters = deriveAssetAdapters({
+	assets: trpcFastifyAssets,
 	requiredSlots: ["trpc"],
-	markers: ({ config }: AdapterContext<ResolvedForgeConfig>) => {
-		const values = trpcTemplateVars(config);
-		return {
-			SLUG: values.SLUG,
-			AUTH_IMPORT: values["// __AUTH_IMPORT__\n"],
-			AUTH_ARG:
-				config.authentication === "better-auth" ? "          auth,\n" : "",
-			HEADERS_FROM_REQUEST: renderHeadersFromRequest("FastifyRequest"),
-		};
-	},
+	values: ({ config }: AdapterContext<ResolvedForgeConfig>) => ({
+		...trpcRouteMarkers(config),
+		AUTH_ARG:
+			config.authentication === "better-auth" ? "          auth,\n" : "",
+		HEADERS_FROM_REQUEST: renderHeadersFromRequest("FastifyRequest"),
+	}),
 	target: (_asset, context) => moduleTarget(context.module),
 	before: ({ config }) => standaloneTrpcClient(config),
 	after: ({ config, module }) => {
@@ -194,35 +158,24 @@ export const trpcFastifyAdapters = deriveRecipeAdapters({
 	},
 });
 
-export const trpcExpressRecipe = defineTemplateRecipe({
+export const trpcExpressAssets = defineAddonAssets({
 	addon: "trpc",
-	markers: {
-		SLUG: marker.required,
-		AUTH_IMPORT: marker.toggleLine("// __AUTH_IMPORT__\n"),
-		AUTH_ARG: marker.toggleLine("          /* __AUTH_ARG__ */\n"),
-		HEADERS_FROM_REQUEST: marker.required,
-	},
 	assets: [
 		slotAsset("trpc", {
-			variants: { express: "api/trpc/routes/express/trpc.ts" },
+			variants: { express: apiRecipes["trpc/routes/express/trpc.ts"] },
 		}),
 	],
 });
 
-export const trpcExpressAdapters = deriveRecipeAdapters({
-	recipe: trpcExpressRecipe,
-	readTemplate,
+export const trpcExpressAdapters = deriveAssetAdapters({
+	assets: trpcExpressAssets,
 	requiredSlots: ["trpc"],
-	markers: ({ config }: AdapterContext<ResolvedForgeConfig>) => {
-		const values = trpcTemplateVars(config);
-		return {
-			SLUG: values.SLUG,
-			AUTH_IMPORT: values["// __AUTH_IMPORT__\n"],
-			AUTH_ARG:
-				config.authentication === "better-auth" ? "          auth,\n" : "",
-			HEADERS_FROM_REQUEST: renderHeadersFromRequest("Request"),
-		};
-	},
+	values: ({ config }: AdapterContext<ResolvedForgeConfig>) => ({
+		...trpcRouteMarkers(config),
+		AUTH_ARG:
+			config.authentication === "better-auth" ? "          auth,\n" : "",
+		HEADERS_FROM_REQUEST: renderHeadersFromRequest("Request"),
+	}),
 	target: (_asset, context) => moduleTarget(context.module),
 	before: ({ config }) => standaloneTrpcClient(config),
 	after: ({ config, module }) => {
@@ -237,16 +190,11 @@ export const trpcExpressAdapters = deriveRecipeAdapters({
 	},
 });
 
-export const trpcExpoRecipe = defineTemplateRecipe({
+export const trpcExpoAssets = defineAddonAssets({
 	addon: "trpc",
-	markers: {
-		SLUG: marker.required,
-		AUTH_IMPORT: marker.toggleLine("// __AUTH_IMPORT__\n"),
-		AUTH_HEADERS: marker.toggleLine("      // __AUTH_HEADERS__\n"),
-	},
 	assets: [
 		sharedAsset("expo-client", {
-			template: "api/trpc/expo/client.ts",
+			recipe: apiRecipes["trpc/expo/client.ts"],
 			destination: inSourceRoot("lib/trpc.ts"),
 		}),
 	],
@@ -267,10 +215,10 @@ export function expoTrpcClientContributions(config: ResolvedForgeConfig) {
 				: "",
 	};
 
-	const asset = trpcExpoRecipe.assets[0];
-	const rendered = renderRecipeAsset(trpcExpoRecipe, asset, expoFramework, {
-		markers,
-		readTemplate,
+	const asset = trpcExpoAssets.assets[0];
+	const rendered = renderAsset(trpcExpoAssets, asset, expoFramework, {
+		source: templates,
+		values: markers,
 		slots: {},
 	});
 
@@ -302,15 +250,15 @@ function standaloneTrpcClient(config: ResolvedForgeConfig) {
 	const markers = trpcRecipeMarkers(config, webFramework, true);
 
 	return [
-		...trpcRecipe.assets
+		...trpcAssets.assets
 			.filter(
 				(asset) =>
 					asset._tag !== "SlotAssetDefinition" && asset.name !== "server",
 			)
 			.map((asset) => {
-				const rendered = renderRecipeAsset(trpcRecipe, asset, webFramework, {
-					markers,
-					readTemplate,
+				const rendered = renderAsset(trpcAssets, asset, webFramework, {
+					source: templates,
+					values: markers,
 					slots: {},
 				});
 
@@ -350,15 +298,15 @@ function secondaryTrpcClients(config: ResolvedForgeConfig) {
 			if (framework === undefined) return [];
 
 			const markers = trpcRecipeMarkers(config, framework, true);
-			return trpcRecipe.assets
+			return trpcAssets.assets
 				.filter(
 					(asset) =>
 						asset._tag !== "SlotAssetDefinition" && asset.name !== "server",
 				)
 				.map((asset) => {
-					const rendered = renderRecipeAsset(trpcRecipe, asset, framework, {
-						markers,
-						readTemplate,
+					const rendered = renderAsset(trpcAssets, asset, framework, {
+						source: templates,
+						values: markers,
 						slots: {},
 					});
 

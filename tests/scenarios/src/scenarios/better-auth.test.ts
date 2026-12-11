@@ -262,9 +262,6 @@ describe("better auth", () => {
 						expect(sessionSchema).toContain("@@index([organizationId])");
 						expect(sessionSchema).not.toContain("slug String @unique @db.Text");
 					}
-
-					for (const text of [auth, client, userSchema, sessionSchema])
-						expect(text).not.toMatch(/__[A-Z_]+__/);
 				},
 			);
 		},

@@ -26,12 +26,13 @@ import { deps } from "../../deps";
 import { installHook, pmRun, pmRunIn } from "../../pm";
 import { catalogued } from "../../registry/types";
 import type { ResolvedForgeConfig } from "../../resolved-config";
-import { interpolate, readTemplate } from "../../template";
+import { templates } from "../../template";
 import { catalogRef, typesNodeRef } from "../../versions";
 import {
 	databaseHostContributions,
 	hostDriverDependencies,
 } from "../host-drivers";
+import { ormRecipes } from "../templates";
 import { prismaUserRelations, renderPrismaAuthTables } from "./auth-schema";
 
 const authFieldTypes: Record<AuthField["type"], string> = {
@@ -40,12 +41,32 @@ const authFieldTypes: Record<AuthField["type"], string> = {
 	date: "DateTime?",
 };
 
+interface PrismaNativeTypes {
+	readonly text: string;
+	readonly timestamptz: string;
+}
+
+type PrismaRecipe = (typeof ormRecipes)[Extract<
+	keyof typeof ormRecipes,
+	`prisma/${string}`
+>];
+
+function prismaNativeTypes(
+	datasource: PrismaDatasourceProvider,
+): PrismaNativeTypes {
+	return {
+		text: datasource === "mysql" ? " @db.Text" : "",
+		timestamptz: datasource === "postgresql" ? " @db.Timestamptz" : "",
+	};
+}
+
 function prismaAuthFields(
 	groups: ReadonlyArray<AuthFieldGroup>,
 	datasource: PrismaDatasourceProvider,
 ): string {
 	if (groups.length === 0) return "";
 
+	const native = prismaNativeTypes(datasource);
 	const fields = groups.flat();
 	const nameWidth = Math.max(...fields.map(({ name }) => name.length));
 	const typeWidth = Math.max(
@@ -80,9 +101,9 @@ function prismaAuthFields(
 
 				const nativeType =
 					field.type === "date"
-						? "__TIMESTAMPTZ__"
+						? native.timestamptz
 						: field.type === "string" && !field.unique
-							? "__TEXT__"
+							? native.text
 							: "";
 
 				return `  ${field.name.padEnd(nameWidth)} ${definition}${nativeType}\n`;
@@ -113,10 +134,11 @@ const prisma = defineAddon<ResolvedForgeConfig, "prisma", "nextjs">({
 		const emulatesRelations = provider.prisma.relationMode !== undefined;
 		const localFile = provider.prisma.configTemplate === "local-file";
 		const tables = authPluginTables(config);
+		const native = prismaNativeTypes(provider.prisma.datasourceProvider);
 		const vars = {
 			SLUG: slug,
-			"__AUTH_USER_RELATIONS__\n": prismaUserRelations(tables),
-			"__AUTH_TABLES__\n": renderPrismaAuthTables(
+			AUTH_USER_RELATIONS: prismaUserRelations(tables),
+			AUTH_TABLES: renderPrismaAuthTables(
 				tables,
 				provider.prisma.datasourceProvider,
 			),
@@ -126,24 +148,19 @@ const prisma = defineAddon<ResolvedForgeConfig, "prisma", "nextjs">({
 			RELATION_MODE: emulatesRelations
 				? `\n  relationMode = "${provider.prisma.relationMode}"`
 				: "",
-			"  // __USER_PLUGIN_FIELDS__\n": prismaAuthFields(
+			USER_PLUGIN_FIELDS: prismaAuthFields(
 				authPluginFields(config, "user"),
 				provider.prisma.datasourceProvider,
 			),
-			"  // __SESSION_PLUGIN_FIELDS__\n": prismaAuthFields(
+			SESSION_PLUGIN_FIELDS: prismaAuthFields(
 				authPluginFields(config, "session"),
 				provider.prisma.datasourceProvider,
 			),
-			TEXT: provider.prisma.datasourceProvider === "mysql" ? " @db.Text" : "",
-			TIMESTAMPTZ:
-				provider.prisma.datasourceProvider === "postgresql"
-					? " @db.Timestamptz"
-					: "",
+			TEXT: native.text,
+			TIMESTAMPTZ: native.timestamptz,
 		};
 
-		const render = (path: string) =>
-			interpolate(readTemplate(`orm/prisma/${path}`), vars);
-
+		const render = (recipe: PrismaRecipe) => templates.render(recipe, vars);
 		return [
 			ensurePackageModule("db", "packages/db", {
 				packageType: "library",
@@ -206,13 +223,15 @@ const prisma = defineAddon<ResolvedForgeConfig, "prisma", "nextjs">({
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"env.ts",
-				render("packages/db/env.ts"),
+				render(ormRecipes["prisma/packages/db/env.ts"]),
 			),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"prisma.config.ts",
 				render(
-					`packages/db/prisma.config.${provider.prisma.configTemplate}.ts`,
+					ormRecipes[
+						`prisma/packages/db/prisma.config.${provider.prisma.configTemplate}.ts`
+					],
 				),
 			),
 			...(localFile
@@ -220,7 +239,7 @@ const prisma = defineAddon<ResolvedForgeConfig, "prisma", "nextjs">({
 						leafTextFile(
 							ensuredModuleTarget("db"),
 							"sqlite.ts",
-							readTemplate("orm/sqlite.ts"),
+							templates.render(ormRecipes["sqlite.ts"], {}),
 						),
 					]
 				: []),
@@ -229,19 +248,23 @@ const prisma = defineAddon<ResolvedForgeConfig, "prisma", "nextjs">({
 				"prisma/schema.prisma",
 				render(
 					usesAuth
-						? "packages/db/prisma/schema.prisma"
-						: "packages/db/prisma/schema.base.prisma",
+						? ormRecipes["prisma/packages/db/prisma/schema.prisma"]
+						: ormRecipes["prisma/packages/db/prisma/schema.base.prisma"],
 				),
 			),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"src/client.ts",
-				render(`packages/db/src/client.${provider.prisma.clientTemplate}.ts`),
+				render(
+					ormRecipes[
+						`prisma/packages/db/src/client.${provider.prisma.clientTemplate}.ts`
+					],
+				),
 			),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"src/index.ts",
-				render("packages/db/src/index.ts"),
+				render(ormRecipes["prisma/packages/db/src/index.ts"]),
 			),
 
 			...databaseHostContributions(config),

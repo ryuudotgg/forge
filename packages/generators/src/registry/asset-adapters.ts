@@ -1,45 +1,42 @@
 import type {
 	AdapterContext,
 	AdapterDefinition,
+	AddonAssetsDefinition,
 	AddonId,
+	AssetValues,
 	Contribution,
 	EnsuredModuleTarget,
 	FrameworkId,
-	ReadTemplate,
-	RecipeMarkerValues,
 	RenderedRecipeAsset,
 	ResolvedModuleTarget,
 	SlotPath,
 	TemplateAssetDefinition,
-	TemplateMarker,
-	TemplateRecipeDefinition,
 } from "@ryuugg/core";
 import {
 	defineAdapter,
 	leafTextFile,
-	renderRecipeAsset,
+	renderAsset,
 	slotPath,
 } from "@ryuugg/core";
+import { templates } from "../template";
 
-type RecipeModuleTarget = EnsuredModuleTarget | ResolvedModuleTarget;
+type AssetModuleTarget = EnsuredModuleTarget | ResolvedModuleTarget;
 
-interface RecipeAdapterOptions<
+interface AssetAdapterOptions<
 	Config,
 	Addon extends AddonId,
-	Markers extends Readonly<Record<string, TemplateMarker>>,
 	Assets extends ReadonlyArray<TemplateAssetDefinition>,
 > {
-	readonly recipe: TemplateRecipeDefinition<Addon, Markers, Assets>;
+	readonly assets: AddonAssetsDefinition<Addon, Assets>;
 	readonly frameworks?: ReadonlyArray<{ readonly id: FrameworkId }>;
-	readonly readTemplate: ReadTemplate;
 	readonly requiredSlots?: ReadonlyArray<string>;
-	readonly markers: (
+	readonly values: (
 		context: AdapterContext<Config>,
-	) => RecipeMarkerValues<Markers>;
+	) => AssetValues<Assets> & Readonly<Record<string, string>>;
 	readonly target: (
 		asset: Assets[number],
 		context: AdapterContext<Config>,
-	) => RecipeModuleTarget;
+	) => AssetModuleTarget;
 	readonly include?: (
 		asset: Assets[number],
 		context: AdapterContext<Config>,
@@ -49,11 +46,6 @@ interface RecipeAdapterOptions<
 		rendered: RenderedRecipeAsset,
 		context: AdapterContext<Config>,
 	) => string | SlotPath;
-	readonly content?: (
-		asset: Assets[number],
-		content: string,
-		context: AdapterContext<Config>,
-	) => string;
 	readonly before?: (
 		context: AdapterContext<Config>,
 	) => ReadonlyArray<Contribution>;
@@ -63,57 +55,52 @@ interface RecipeAdapterOptions<
 }
 
 function variantHosts(
-	recipe: TemplateRecipeDefinition,
+	group: AddonAssetsDefinition,
 ): ReadonlyArray<FrameworkId> {
-	const hostSets = recipe.assets.flatMap((asset) =>
+	const hostSets = group.assets.flatMap((asset) =>
 		asset._tag === "SlotAssetDefinition" ? [Object.keys(asset.variants)] : [],
 	);
 
 	const [hosts, ...others] = hostSets;
 	if (hosts === undefined || hosts.length === 0)
-		throw new Error(`Recipe Hosts Missing: ${recipe.addon}`);
+		throw new Error(`Recipe Hosts Missing: ${group.addon}`);
 
 	const sameHosts = (other: ReadonlyArray<string>) =>
 		other.length === hosts.length &&
 		other.every((host) => hosts.includes(host));
 
 	if (!others.every(sameHosts))
-		throw new Error(`Recipe Hosts Ambiguous: ${recipe.addon}`);
+		throw new Error(`Recipe Hosts Ambiguous: ${group.addon}`);
 
 	return hosts;
 }
 
-export function deriveRecipeAdapters<
+export function deriveAssetAdapters<
 	Config,
 	const Addon extends AddonId,
-	const Markers extends Readonly<Record<string, TemplateMarker>>,
 	const Assets extends ReadonlyArray<TemplateAssetDefinition>,
 >(
-	options: RecipeAdapterOptions<Config, Addon, Markers, Assets>,
+	options: AssetAdapterOptions<Config, Addon, Assets>,
 ): ReadonlyArray<AdapterDefinition<Config, Addon>> {
 	const frameworks =
 		options.frameworks?.map((framework) => framework.id) ??
-		variantHosts(options.recipe);
+		variantHosts(options.assets);
 
 	return frameworks.map((framework) =>
 		defineAdapter<Config, Addon>({
-			addon: options.recipe.addon,
+			addon: options.assets.addon,
 			framework,
 			requiredSlots: options.requiredSlots,
 			contribute: (context) => {
-				const markers = options.markers(context);
-				const recipeContributions = options.recipe.assets
+				const values = options.values(context);
+				const assetContributions = options.assets.assets
 					.filter((asset) => options.include?.(asset, context) ?? true)
 					.map((asset) => {
-						const rendered = renderRecipeAsset(
-							options.recipe,
+						const rendered = renderAsset(
+							options.assets,
 							asset,
 							context.framework,
-							{
-								markers,
-								readTemplate: options.readTemplate,
-								slots: context.slots,
-							},
+							{ source: templates, values, slots: context.slots },
 						);
 
 						const target = options.target(asset, context);
@@ -123,17 +110,12 @@ export function deriveRecipeAdapters<
 								? slotPath(target, asset.slot)
 								: rendered.destination);
 
-						return leafTextFile(
-							target,
-							path,
-							options.content?.(asset, rendered.content, context) ??
-								rendered.content,
-						);
+						return leafTextFile(target, path, rendered.content);
 					});
 
 				return [
 					...(options.before?.(context) ?? []),
-					...recipeContributions,
+					...assetContributions,
 					...(options.after?.(context) ?? []),
 				];
 			},

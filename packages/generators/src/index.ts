@@ -163,6 +163,7 @@ export { type RpcDescriptor, rpcDescriptor, rpcDescriptors } from "./rpc";
 export { default as shared } from "./shared";
 export { default as nativewind } from "./style/nativewind";
 export { default as tailwind } from "./style/tailwind";
+export { templates } from "./template";
 export { default as gitignore } from "./tooling/gitignore";
 export { default as typescript } from "./tooling/typescript";
 export { default as ui } from "./ui";

@@ -1,5 +1,15 @@
 import { describe, it } from "vitest";
 import {
+	honoReactRouterConfig,
+	honoReactRouterRpcs,
+	orpcHonoClientConfig,
+	orpcHonoClientWebs,
+	orpcHonoHostConfig,
+	orpcHonoHostWebs,
+	orpcStandaloneCases,
+	orpcStandaloneConfig,
+} from "../smoke-configs";
+import {
 	createProject,
 	expectInstallBuildAndTypecheck,
 	withScenarioWorkspace,
@@ -13,23 +23,13 @@ import {
 } from "../utils/install-smoke";
 
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
-	it.each(["tanstack-router", "react-router"])(
+	it.each(orpcHonoHostWebs)(
 		"installs, builds, and typechecks %s with an oRPC Hono host",
 		async (web) => {
 			await withScenarioWorkspace(
 				`smoke-orpc-hono-${web}`,
 				async (workspace) => {
-					await createProject(workspace, {
-						authentication: "better-auth",
-						backend: "hono",
-						database: "sqlite",
-						linter: "biome",
-						orm: "drizzle",
-						packageManager: "pnpm",
-						rpc: "orpc",
-						style: "tailwind",
-						web,
-					});
+					await createProject(workspace, orpcHonoHostConfig(web));
 
 					await expectInstallBuildAndTypecheck(workspace, "pnpm");
 					await expectCredentialedGeneratedServer(workspace.projectRoot, {
@@ -48,23 +48,13 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		600_000,
 	);
 
-	it.each(["trpc", undefined] as const)(
+	it.each(honoReactRouterRpcs)(
 		"installs, builds, and typechecks react-router beside Hono with rpc %s",
 		async (rpc) => {
 			await withScenarioWorkspace(
 				`smoke-hono-react-router-${rpc ?? "auth"}`,
 				async (workspace) => {
-					await createProject(workspace, {
-						authentication: "better-auth",
-						backend: "hono",
-						database: "sqlite",
-						linter: "biome",
-						orm: "drizzle",
-						packageManager: "pnpm",
-						rpc,
-						style: "tailwind",
-						web: "react-router",
-					});
+					await createProject(workspace, honoReactRouterConfig(rpc));
 
 					await expectInstallBuildAndTypecheck(workspace, "pnpm");
 
@@ -78,26 +68,13 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		600_000,
 	);
 
-	it.each([
-		{ backend: "express", contextProbe: false },
-		{ backend: "fastify", contextProbe: true },
-	])(
+	it.each(orpcStandaloneCases)(
 		"installs, builds, and typechecks TanStack Router with an oRPC $backend host",
 		async ({ backend, contextProbe }) => {
 			await withScenarioWorkspace(
 				`smoke-orpc-${backend}-spa`,
 				async (workspace) => {
-					await createProject(workspace, {
-						authentication: "better-auth",
-						backend,
-						database: "sqlite",
-						linter: "biome",
-						orm: "drizzle",
-						packageManager: "pnpm",
-						rpc: "orpc",
-						style: "tailwind",
-						web: "tanstack-router",
-					});
+					await createProject(workspace, orpcStandaloneConfig(backend));
 
 					if (contextProbe) await injectOrpcContextProbe(workspace.projectRoot);
 
@@ -114,22 +91,13 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		600_000,
 	);
 
-	it.each(["nextjs", "tanstack-start"])(
+	it.each(orpcHonoClientWebs)(
 		"installs, builds, and typechecks %s as an oRPC Hono client",
 		async (web) => {
 			await withScenarioWorkspace(
 				`smoke-orpc-hono-${web}`,
 				async (workspace) => {
-					await createProject(workspace, {
-						authentication: "better-auth",
-						backend: "hono",
-						database: "sqlite",
-						orm: "drizzle",
-						packageManager: "pnpm",
-						rpc: "orpc",
-						style: "tailwind",
-						web,
-					});
+					await createProject(workspace, orpcHonoClientConfig(web));
 
 					await expectInstallBuildAndTypecheck(workspace, "pnpm");
 					await expectCredentialedGeneratedServer(workspace.projectRoot, {

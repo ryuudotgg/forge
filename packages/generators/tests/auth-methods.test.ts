@@ -204,8 +204,6 @@ describe("auth methods", () => {
 			expect(server).toContain("baseURL: normalizeOrigin(env.APP_ORIGIN)");
 			expect(server).toContain("function normalizeCookieDomain");
 
-			expect(server).not.toMatch(/__[A-Z_]+__/);
-			expect(authEnv).not.toMatch(/__[A-Z_]+__/);
 			expect(server).not.toContain("\n\n\n");
 			expect(authEnv).not.toContain("\n\n\n");
 

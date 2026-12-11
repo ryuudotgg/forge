@@ -74,9 +74,14 @@ type _RecipeRegistryReasonsAreComplete = Assert<
 	Equal<
 		Extract<RegistryError["reason"], `recipe-${string}`>,
 		| "recipe-marker-missing"
+		| "recipe-marker-count"
 		| "recipe-marker-invalid"
 		| "recipe-marker-undeclared"
-		| "recipe-toggle-residue"
+		| "recipe-literal-missing"
+		| "recipe-duplicate"
+		| "recipe-template-missing"
+		| "recipe-template-unclaimed"
+		| "recipe-unverified"
 		| "recipe-destination-collision"
 		| "recipe-framework-unknown"
 		| "recipe-slot-unknown"

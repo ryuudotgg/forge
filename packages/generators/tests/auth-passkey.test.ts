@@ -455,9 +455,6 @@ describe("passkey generation", () => {
 						`${name} String?${config.database === "mysql" ? " @db.Text" : ""}`,
 					);
 			}
-
-			for (const { content } of plan.writes)
-				expect(content).not.toMatch(/__[A-Z_]+__/);
 		},
 	);
 

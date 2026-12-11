@@ -11,7 +11,8 @@ import { toolingFor } from "../linters/tooling";
 import { installHook, pmExec } from "../pm";
 import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { interpolate, readTemplate } from "../template";
+import { templates } from "../template";
+import { toolingRecipes } from "./templates";
 
 const lefthook = defineAddon<ResolvedForgeConfig, "lefthook">({
 	id: "lefthook",
@@ -27,15 +28,15 @@ const lefthook = defineAddon<ResolvedForgeConfig, "lefthook">({
 		const lines = toolingFor(config)?.preCommit(pm) ?? [];
 		const preCommit =
 			lines.length > 0
-				? interpolate(readTemplate("tooling/lefthook/lefthook.yml"), {
+				? templates.render(toolingRecipes["lefthook/lefthook.yml"], {
 						PRE_COMMIT_JOBS: [...lines, "git update-index --again"]
 							.map((line) => `    - run: ${line}`)
 							.join("\n"),
 					})
 				: "";
 
-		const commitMsg = interpolate(
-			readTemplate("tooling/lefthook/commit-msg.yml"),
+		const commitMsg = templates.render(
+			toolingRecipes["lefthook/commit-msg.yml"],
 			{ COMMITLINT_COMMAND: pmExec(pm, "commitlint") },
 		);
 

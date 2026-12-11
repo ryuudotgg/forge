@@ -2,7 +2,6 @@ import {
 	defineAddon,
 	ensuredModuleTarget,
 	ensurePackageModule,
-	interpolate,
 	leafTextFile,
 	projectTarget,
 	starterGroup,
@@ -18,9 +17,10 @@ import { deps } from "../deps";
 import { emailPreviewPort } from "../origins";
 import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { readTemplate } from "../template";
+import { templates } from "../template";
 import vitest from "../tooling/vitest";
 import { catalogRef, typesNodeRef } from "../versions";
+import { emailRecipes } from "./templates";
 
 const providers: Record<
 	EmailProvider,
@@ -130,20 +130,20 @@ export function emailTemplates(config: ForgeConfig) {
 }
 
 function messagesSource(config: ForgeConfig): string {
-	const templates = emailTemplates(config);
-	const imports = templates.map(
+	const messages = emailTemplates(config);
+	const imports = messages.map(
 		(template) =>
 			`import * as ${template.name} from "./templates/${template.file}";\n`,
 	);
 
-	const entries = ["...customTemplates", ...templates.map(({ name }) => name)];
-	const props = templates.flatMap((template) => [
+	const entries = ["...customTemplates", ...messages.map(({ name }) => name)];
+	const props = messages.flatMap((template) => [
 		`  ${template.name}: {`,
 		...template.props.map((line) => `    ${line}`),
 		"  };",
 	]);
 
-	return interpolate(readTemplate("email/packages/email/src/messages.ts"), {
+	return templates.render(emailRecipes["packages/email/src/messages.ts"], {
 		IMPORTS: imports.join(""),
 		MODULES: `{\n${entries.map((entry) => `  ${entry},`).join("\n")}\n}`,
 		PROPS:
@@ -165,7 +165,7 @@ function testSource(config: ForgeConfig, provider: EmailProvider): string {
 		"  },",
 	]);
 
-	return interpolate(readTemplate("email/packages/email/src/index.test.ts"), {
+	return templates.render(emailRecipes["packages/email/src/index.test.ts"], {
 		MOCK: providers[provider].mock.join("\n"),
 		KEY: providers[provider].keyVar,
 		CASES: cases.join("\n"),
@@ -229,15 +229,16 @@ const email = defineAddon<ResolvedForgeConfig, "email">({
 			leafTextFile(
 				ensuredModuleTarget("email"),
 				"env.ts",
-				interpolate(readTemplate("email/packages/email/env.ts"), {
+				templates.render(emailRecipes["packages/email/env.ts"], {
 					KEY: provider.keyVar,
 				}),
 			),
 			leafTextFile(
 				ensuredModuleTarget("email"),
 				"src/index.ts",
-				readTemplate(
-					`email/packages/email/src/index.${config.emailProvider}.ts`,
+				templates.render(
+					emailRecipes[`packages/email/src/index.${config.emailProvider}.ts`],
+					{},
 				),
 			),
 			leafTextFile(
@@ -248,7 +249,7 @@ const email = defineAddon<ResolvedForgeConfig, "email">({
 			leafTextFile(
 				ensuredModuleTarget("email"),
 				"src/custom.ts",
-				readTemplate("email/packages/email/src/custom.ts"),
+				templates.render(emailRecipes["packages/email/src/custom.ts"], {}),
 				{ update: "write-once" },
 			),
 			...starterGroup("email-design", {
@@ -256,14 +257,17 @@ const email = defineAddon<ResolvedForgeConfig, "email">({
 					leafTextFile(
 						ensuredModuleTarget("email"),
 						"src/layout.tsx",
-						readTemplate("email/packages/email/src/layout.tsx"),
+						templates.render(emailRecipes["packages/email/src/layout.tsx"], {}),
 					),
 					...emailTemplates(config).map((template) =>
 						leafTextFile(
 							ensuredModuleTarget("email"),
 							`src/templates/${template.file}.tsx`,
-							readTemplate(
-								`email/packages/email/src/templates/${template.file}.tsx`,
+							templates.render(
+								emailRecipes[
+									`packages/email/src/templates/${template.file}.tsx`
+								],
+								{},
 							),
 						),
 					),
@@ -277,8 +281,11 @@ const email = defineAddon<ResolvedForgeConfig, "email">({
 								leafTextFile(
 									ensuredModuleTarget("email"),
 									"src/verification-code.test.ts",
-									readTemplate(
-										"email/packages/email/src/verification-code.test.ts",
+									templates.render(
+										emailRecipes[
+											"packages/email/src/verification-code.test.ts"
+										],
+										{},
 									),
 								),
 							]

@@ -2,6 +2,19 @@ import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	expressNextjsConfig,
+	expressSpaConfig,
+	fastifyNextjsConfig,
+	fastifySpaConfig,
+	honoNextjsConfig,
+	honoServerUrlConfig,
+	honoSpaConfig,
+	originsBackends,
+	originsConfig,
+	prismaSqliteServerCases,
+	prismaSqliteServerConfig,
+} from "../smoke-configs";
+import {
 	createProject,
 	expectInstallBuildAndTypecheck,
 	forgeEnvironment,
@@ -33,15 +46,7 @@ async function pointTursoAtLocalFile(projectRoot: string) {
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 	it("requires production server URLs outside CI without bundling localhost defaults", async () => {
 		await withScenarioWorkspace("smoke-hono-server-url", async (workspace) => {
-			await createProject(workspace, {
-				backend: "hono",
-				linter: "biome",
-				packageManager: "pnpm",
-				rpc: "trpc",
-				style: "tailwind",
-				web: "tanstack-router",
-				webApps: [{ name: "admin", framework: "nextjs", client: true }],
-			});
+			await createProject(workspace, honoServerUrlConfig);
 
 			const install = await runCommand("pnpm", ["install"], {
 				cwd: workspace.projectRoot,
@@ -130,27 +135,15 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		});
 	}, 600_000);
 
-	it.each([
-		{ backend: "hono", databaseProvider: undefined },
-		{ backend: "express", databaseProvider: "turso" },
-	] as const)(
+	it.each(prismaSqliteServerCases)(
 		"starts a built $backend server on Prisma with SQLite ($databaseProvider)",
-		async ({ backend, databaseProvider }) => {
+		async (row) => {
+			const { backend, databaseProvider } = row;
+
 			await withScenarioWorkspace(
 				`smoke-prisma-sqlite-${backend}`,
 				async (workspace) => {
-					await createProject(workspace, {
-						authentication: "better-auth",
-						backend,
-						database: "sqlite",
-						databaseProvider,
-						linter: "biome",
-						orm: "prisma",
-						packageManager: "pnpm",
-						rpc: "trpc",
-						style: "tailwind",
-						web: "tanstack-router",
-					});
+					await createProject(workspace, prismaSqliteServerConfig(row));
 
 					if (databaseProvider === "turso")
 						await pointTursoAtLocalFile(workspace.projectRoot);
@@ -165,21 +158,13 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		600_000,
 	);
 
-	it.each(["hono", "express", "fastify"])(
+	it.each(originsBackends)(
 		"refuses a production %s start without auth until WEB_URL is set",
 		async (backend) => {
 			await withScenarioWorkspace(
 				`smoke-origins-${backend}`,
 				async (workspace) => {
-					await createProject(workspace, {
-						backend,
-						linter: "biome",
-						packageManager: "pnpm",
-						rpc: "trpc",
-						style: "tailwind",
-						web: "tanstack-router",
-					});
-
+					await createProject(workspace, originsConfig(backend));
 					await expectInstallBuildAndTypecheck(workspace, "pnpm");
 					await expectProductionOriginsRequired(workspace.projectRoot);
 				},
@@ -190,26 +175,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("installs, builds, and typechecks Next.js with a Hono API host", async () => {
 		await withScenarioWorkspace("smoke-hono-nextjs", async (workspace) => {
-			await createProject(workspace, {
-				authentication: "better-auth",
-				authMethods: [
-					"email-password",
-					"email-otp",
-					"google",
-					"apple",
-					"passkey",
-				],
-				authPlugins: ["username", "admin", "polar"],
-				backend: "hono",
-				database: "sqlite",
-				emailProvider: "smtp",
-				linter: "biome",
-				orm: "drizzle",
-				packageManager: "pnpm",
-				rpc: "trpc",
-				style: "tailwind",
-				web: "nextjs",
-			});
+			await createProject(workspace, honoNextjsConfig);
 
 			await expectInstallBuildAndTypecheck(workspace, "pnpm");
 			await expectCredentialedGeneratedServer(workspace.projectRoot, {
@@ -225,38 +191,14 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("installs, builds, and typechecks TanStack Router with Hono", async () => {
 		await withScenarioWorkspace("smoke-hono-spa", async (workspace) => {
-			await createProject(workspace, {
-				authentication: "better-auth",
-				backend: "hono",
-				database: "postgresql",
-				emailProvider: "resend",
-				linter: "biome",
-				orm: "drizzle",
-				packageManager: "pnpm",
-				rpc: "trpc",
-				style: "tailwind",
-				web: "tanstack-router",
-			});
-
+			await createProject(workspace, honoSpaConfig);
 			await expectInstallBuildAndTypecheck(workspace, "pnpm");
 		});
 	}, 600_000);
 
 	it("installs, builds, and typechecks Next.js with a Fastify API host", async () => {
 		await withScenarioWorkspace("smoke-fastify-nextjs", async (workspace) => {
-			await createProject(workspace, {
-				authentication: "better-auth",
-				authPlugins: ["polar"],
-				backend: "fastify",
-				database: "sqlite",
-				emailProvider: "postmark",
-				linter: "biome",
-				orm: "drizzle",
-				packageManager: "pnpm",
-				rpc: "trpc",
-				style: "tailwind",
-				web: "nextjs",
-			});
+			await createProject(workspace, fastifyNextjsConfig);
 
 			await expectInstallBuildAndTypecheck(workspace, "pnpm");
 			await expectCredentialedGeneratedServer(workspace.projectRoot, {
@@ -267,18 +209,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("installs, builds, and typechecks TanStack Router with Fastify", async () => {
 		await withScenarioWorkspace("smoke-fastify-spa", async (workspace) => {
-			await createProject(workspace, {
-				authentication: "better-auth",
-				backend: "fastify",
-				database: "sqlite",
-				linter: "biome",
-				orm: "drizzle",
-				packageManager: "pnpm",
-				rpc: "trpc",
-				style: "tailwind",
-				web: "tanstack-router",
-			});
-
+			await createProject(workspace, fastifySpaConfig);
 			await expectInstallBuildAndTypecheck(workspace, "pnpm");
 			await expectCredentialedGeneratedServer(workspace.projectRoot);
 		});
@@ -286,18 +217,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("installs, builds, and typechecks Next.js with an Express API host", async () => {
 		await withScenarioWorkspace("smoke-express-nextjs", async (workspace) => {
-			await createProject(workspace, {
-				authentication: "better-auth",
-				authPlugins: ["polar"],
-				backend: "express",
-				database: "sqlite",
-				linter: "biome",
-				orm: "drizzle",
-				packageManager: "pnpm",
-				rpc: "trpc",
-				style: "tailwind",
-				web: "nextjs",
-			});
+			await createProject(workspace, expressNextjsConfig);
 
 			await expectInstallBuildAndTypecheck(workspace, "pnpm");
 			await expectCredentialedGeneratedServer(workspace.projectRoot, {
@@ -308,18 +228,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("installs, builds, and typechecks TanStack Router with Express", async () => {
 		await withScenarioWorkspace("smoke-express-spa", async (workspace) => {
-			await createProject(workspace, {
-				authentication: "better-auth",
-				backend: "express",
-				database: "sqlite",
-				linter: "biome",
-				orm: "drizzle",
-				packageManager: "pnpm",
-				rpc: "trpc",
-				style: "tailwind",
-				web: "tanstack-router",
-			});
-
+			await createProject(workspace, expressSpaConfig);
 			await expectInstallBuildAndTypecheck(workspace, "pnpm");
 			await expectCredentialedGeneratedServer(workspace.projectRoot);
 		});

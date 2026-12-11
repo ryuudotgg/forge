@@ -24,9 +24,9 @@ import {
 	type FrameworkCell,
 } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { rpcDescriptor, rpcProviderTemplate } from "../rpc";
-import { interpolate, readTemplate } from "../template";
-import { webRootMarkers, webUiDependencies, webUiPaths } from "../ui/web";
+import { rpcDescriptor } from "../rpc";
+import { templates } from "../template";
+import { webUiDependencies, webUiPaths } from "../ui/web";
 import { catalogRef, typesNodeRef } from "../versions";
 import {
 	type WebAppInstance,
@@ -35,8 +35,20 @@ import {
 	webAppRenderConfig,
 } from "../web-apps";
 import { homeScreenContributions } from "./home-screen";
+import { type FrameworkRecipe, frameworkRecipes } from "./templates";
 
 type PackageRef = ReturnType<typeof catalogRef>;
+
+export interface ViteRecipes {
+	readonly providers: FrameworkRecipe<
+		| "react-router/app/providers.tsx"
+		| "tanstack-router/src/providers.tsx"
+		| "tanstack-start/src/providers.tsx"
+	>;
+	readonly env: FrameworkRecipe<
+		"react-router/env.ts" | "tanstack-router/env.ts" | "tanstack-start/env.ts"
+	>;
+}
 
 export interface ViteDependency {
 	readonly ref: PackageRef;
@@ -53,8 +65,6 @@ export interface ViteApp {
 	readonly renderConfig: ResolvedForgeConfig;
 	readonly instance: WebAppInstance;
 	readonly target: EnsuredModuleTarget;
-	readonly vars: Readonly<Record<string, string>>;
-	readonly read: (path: string) => string;
 }
 
 export interface ViteWebFrameworkSpec<Id extends WebFramework> {
@@ -76,9 +86,11 @@ export interface ViteWebFrameworkSpec<Id extends WebFramework> {
 		readonly exclude?: ReadonlyArray<string>;
 	};
 	readonly dependencies: ReadonlyArray<ViteDependency>;
-	readonly surfaceMarkers: (app: ViteApp) => Readonly<Record<string, string>>;
+	readonly recipes: ViteRecipes;
+	readonly layout: (app: ViteApp) => string;
+	readonly page: (app: ViteApp) => string;
 	readonly scripts: (app: ViteApp) => Readonly<Record<string, string>>;
-	readonly frameworkConfig: (app: ViteApp, template: string) => string;
+	readonly frameworkConfig: (app: ViteApp) => string;
 	readonly files: (app: ViteApp) => ReadonlyArray<Contribution>;
 }
 
@@ -90,32 +102,36 @@ export interface ViteWebFramework<Id extends WebFramework = WebFramework>
 	>;
 }
 
-export function nodeServerFiles(app: ViteApp): ReadonlyArray<Contribution> {
+export function nodeServerFiles(
+	app: ViteApp,
+	server: FrameworkRecipe<
+		"react-router/server.mjs" | "tanstack-start/server.mjs"
+	>,
+): ReadonlyArray<Contribution> {
 	return [
 		leafTextFile(app.target, ".env.production", `PORT=${app.instance.port}\n`),
-		leafTextFile(app.target, "server.mjs", app.read("server.mjs")),
+		leafTextFile(app.target, "server.mjs", templates.render(server, {})),
 	];
 }
 
 export const nodeServerStartScript =
 	"dotenv -e .env.production -e ../../.env -v NODE_ENV=production -- node server.mjs";
 
-const tailwindPluginMarkers = {
-	line: ["    __TAILWIND_PLUGIN__\n", "    tailwindcss(),\n"],
-	inline: ["/* __TAILWIND_PLUGIN__ */ ", "tailwindcss(), "],
-} as const;
+const tailwindPlugins = {
+	line: "    tailwindcss(),\n",
+	inline: "tailwindcss(), ",
+};
 
 export function tailwindMarkers(
 	config: ResolvedForgeConfig,
-	plugin: keyof typeof tailwindPluginMarkers,
-): Readonly<Record<string, string>> {
+	plugin: keyof typeof tailwindPlugins,
+) {
 	const useTailwind = config.style === "tailwind";
-	const [marker, value] = tailwindPluginMarkers[plugin];
 	return {
-		"// __TAILWIND_IMPORT__\n": useTailwind
+		TAILWIND_IMPORT: useTailwind
 			? 'import tailwindcss from "@tailwindcss/vite";\n'
 			: "",
-		[marker]: useTailwind ? value : "",
+		TAILWIND_PLUGIN: useTailwind ? tailwindPlugins[plugin] : "",
 	};
 }
 
@@ -187,32 +203,19 @@ function contributions<Id extends WebFramework>(
 ): ReadonlyArray<Contribution> {
 	const renderConfig = webAppRenderConfig(config, instance);
 	const target = ensuredModuleTarget(instance.key);
-	const read = (path: string) => readTemplate(`frameworks/${spec.id}/${path}`);
-	const vars = {
-		PROJECT_NAME: config.name,
-		SLUG: config.slug,
-		...webRootMarkers(config, spec.id),
-	};
-
-	const app: ViteApp = { config, renderConfig, instance, target, vars, read };
-	const surfaceMarkers = spec.surfaceMarkers(app);
+	const app: ViteApp = { config, renderConfig, instance, target };
 
 	const rpc = rpcDescriptor(renderConfig);
 	const providersPath = `${spec.sourceRoot}/providers.tsx`;
-	const providersTemplate = read(providersPath);
-	const providers = interpolate(
-		renderConfig.rpc === undefined
-			? providersTemplate
-			: rpcProviderTemplate(providersTemplate, renderConfig.rpc),
-		{
-			"// __TRPC_IMPORT__\n":
-				rpc !== undefined
-					? `import { ${rpc.client.component} } from "${rpc.client.module}";\n`
-					: "",
-			"  // __TRPC_ENTRY__\n":
-				rpc !== undefined ? `  ${config.rpc}: ${rpc.client.component},\n` : "",
-		},
-	);
+	const providers = templates.render(spec.recipes.providers, {
+		RPC_ID: renderConfig.rpc ?? "trpc",
+		TRPC_IMPORT:
+			rpc !== undefined
+				? `import { ${rpc.client.component} } from "${rpc.client.module}";\n`
+				: "",
+		TRPC_ENTRY:
+			rpc !== undefined ? `  ${config.rpc}: ${rpc.client.component},\n` : "",
+	});
 
 	const primarySlots =
 		spec.orpcSlot !== undefined && renderConfig.rpc === "orpc"
@@ -228,28 +231,14 @@ function contributions<Id extends WebFramework>(
 				: { layout: spec.slots.layout, page: spec.slots.page },
 			...(instance.role === undefined ? {} : { role: instance.role }),
 		}),
-		surfaceText(
-			target,
-			"layout",
-			interpolate(read(spec.slots.layout), surfaceMarkers),
-			{
-				priority: 0,
-			},
-		),
-		surfaceText(
-			target,
-			"page",
-			interpolate(read(spec.slots.page), surfaceMarkers),
-			{
-				priority: 0,
-			},
-		),
+		surfaceText(target, "layout", spec.layout(app), {
+			priority: 0,
+		}),
+		surfaceText(target, "page", spec.page(app), {
+			priority: 0,
+		}),
 		...homeScreenContributions(config, instance, spec.sourceRoot),
-		surfaceText(
-			target,
-			"frameworkConfig",
-			spec.frameworkConfig(app, read(spec.configFile)),
-		),
+		surfaceText(target, "frameworkConfig", spec.frameworkConfig(app)),
 		surfaceJson(target, "tsconfig", {
 			extends: `@${config.slug}/tsconfig/${spec.id}.json`,
 			compilerOptions: {
@@ -297,13 +286,16 @@ function contributions<Id extends WebFramework>(
 		leafTextFile(
 			target,
 			"env.ts",
-			interpolate(read("env.ts"), viteServerEnvMarkers(config, instance)),
+			templates.render(
+				spec.recipes.env,
+				viteServerEnvMarkers(config, instance),
+			),
 		),
 		leafTextFile(target, providersPath, providers),
 		leafTextFile(
 			target,
 			"public/favicon.svg",
-			readTemplate("frameworks/favicon.svg"),
+			templates.render(frameworkRecipes["favicon.svg"], {}),
 			{ update: "starter" },
 		),
 		...spec.files(app),

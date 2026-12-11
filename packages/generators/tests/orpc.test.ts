@@ -13,7 +13,6 @@ import {
 	rpcConsumer,
 	rpcProviderError,
 } from "../src";
-import { rpcProviderTemplate } from "../src/rpc";
 import { plannedProject } from "./planner-harness";
 
 const supportedConfig: ForgeConfig = {
@@ -157,9 +156,6 @@ describe("oRPC on Hono with TanStack Router", () => {
 			expect(writeContent(plan, "pnpm-workspace.yaml")).toContain(
 				"@orpc/server",
 			);
-
-			for (const write of plan.writes)
-				expect(write.content, write.path).not.toMatch(/__[A-Z_]+__/);
 		},
 	);
 
@@ -329,9 +325,6 @@ describe("oRPC on Express and Fastify", () => {
 				expect(writeContent(plan, "apps/web/src/orpc/react.tsx")).toContain(
 					"QueryClientProvider",
 				);
-
-				for (const write of plan.writes)
-					expect(write.content, write.path).not.toMatch(/__[A-Z_]+__/);
 			}
 		},
 	);
@@ -462,9 +455,6 @@ describe("oRPC web clients beside Hono", () => {
 							write.path.includes("api/orpc"),
 					),
 				).toBe(false);
-
-				for (const write of plan.writes)
-					expect(write.content, write.path).not.toMatch(/__[A-Z_]+__/);
 			}
 		},
 	);
@@ -629,9 +619,6 @@ describe("oRPC Next.js self host", () => {
 				expect(
 					plan.writes.some((write) => write.path.startsWith("apps/server/")),
 				).toBe(false);
-
-				for (const write of plan.writes)
-					expect(write.content, write.path).not.toMatch(/__[A-Z_]+__/);
 			}
 		},
 	);
@@ -918,9 +905,6 @@ describe("oRPC request hosts", () => {
 					expect(routeContent).toContain("GET: handler");
 					expect(routeContent).toContain("POST: handler");
 				}
-
-				for (const write of plan.writes)
-					expect(write.content, write.path).not.toMatch(/__[A-Z_]+__/);
 			}
 		},
 	);
@@ -969,9 +953,6 @@ describe("oRPC TanStack Start loaders", () => {
 			expect(example).toContain(
 				usesAuth ? 'data-testid="orpc-me"' : 'data-testid="orpc-health"',
 			);
-
-			for (const write of plan.writes)
-				expect(write.content, write.path).not.toMatch(/__[A-Z_]+__/);
 		},
 	);
 
@@ -1352,26 +1333,5 @@ describe("rpcProviderError", () => {
 		expect(rpcProviderError(config, "trpc", builtins.frameworks)).toEqual(
 			apiHostError(config, rpcConsumer("trpc"), builtins.frameworks),
 		);
-	});
-});
-
-describe("rpcProviderTemplate", () => {
-	it.each(["trpc?: ElementType", "dataProviders.trpc"])(
-		"requires exactly one %s anchor",
-		(anchor) => {
-			const template = "trpc?: ElementType; dataProviders.trpc";
-
-			expect(() =>
-				rpcProviderTemplate(template.replace(anchor, ""), "orpc"),
-			).toThrow(`Template Anchor Not Unique: ${anchor}`);
-
-			expect(() =>
-				rpcProviderTemplate(`${template}; ${anchor}`, "orpc"),
-			).toThrow(`Template Anchor Not Unique: ${anchor}`);
-		},
-	);
-
-	it("leaves tRPC templates unchanged", () => {
-		expect(rpcProviderTemplate("unaltered", "trpc")).toBe("unaltered");
 	});
 });

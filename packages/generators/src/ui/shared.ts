@@ -1,21 +1,10 @@
 import type { ForgeConfig } from "../config";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { interpolate, readTemplate } from "../template";
 
 export function uiStyle(config: ForgeConfig) {
 	return (config.uiLibrary ?? "base-ui") === "base-ui"
 		? "base-vega"
 		: "radix-vega";
-}
-
-export function renderUiTemplate(
-	config: ResolvedForgeConfig,
-	path: string,
-): string {
-	return interpolate(readTemplate(`ui/${path}`), {
-		SHADCN_STYLE: uiStyle(config),
-		SLUG: config.slug,
-	});
 }
 
 export function uiComponentsJson(config: ResolvedForgeConfig) {

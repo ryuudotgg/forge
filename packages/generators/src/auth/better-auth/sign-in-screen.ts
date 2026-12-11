@@ -14,11 +14,12 @@ import { tanstackRouterFramework } from "../../frameworks/tanstack-router";
 import { tanstackStartFramework } from "../../frameworks/tanstack-start";
 import { standaloneApiOrigin } from "../../origins";
 import type { ResolvedForgeConfig } from "../../resolved-config";
-import { interpolate, readTemplate, replaceAnchor } from "../../template";
+import { templates } from "../../template";
 import { hasUiPackage } from "../../ui/web";
 import { primaryWebAppName } from "../../web-apps";
 import { resolveAuthMethods } from "../methods";
 import { resolveAuthPlugins } from "../plugins";
+import { authRecipes } from "../templates";
 
 interface SignInMethodView {
 	readonly component: string;
@@ -67,7 +68,7 @@ const signInFrameworks: {
 	readonly [Framework in WebFramework]: {
 		readonly definition: FrameworkDefinition;
 		readonly route: string;
-		readonly routeTemplate: string;
+		readonly routeTemplate: "nextjs" | "react-router" | "tanstack";
 	};
 } = {
 	nextjs: {
@@ -174,16 +175,26 @@ function renderShell(
 		return action === undefined ? [] : [`<${action} />`];
 	});
 
-	return interpolate(readTemplate("auth/better-auth/web/sign-in/sign-in.tsx"), {
+	return templates.render(authRecipes["better-auth/web/sign-in/sign-in.tsx"], {
 		SLUG: config.slug,
-		"__IMPORTS__\n": `${shellImports(methods, lines)}\n`,
-		__SIGNED_IN__: signedInActions.map((line) => `        ${line}\n`).join(""),
-		__METHODS__: lines.map((line) => `      ${line}\n`).join(""),
+		IMPORTS: `${shellImports(methods, lines)}\n`,
+		SIGNED_IN: signedInActions.map((line) => `        ${line}\n`).join(""),
+		METHODS: lines.map((line) => `      ${line}\n`).join(""),
 	});
 }
 
-function signInTemplate(config: ResolvedForgeConfig, file: string) {
-	return interpolate(readTemplate(`auth/better-auth/web/sign-in/${file}`), {
+type SignInComponentFile =
+	| `${Exclude<AuthMethod, "email-password">}.tsx`
+	| "controls.plain.tsx"
+	| "controls.ui.tsx"
+	| "signed-in.tsx"
+	| "two-factor.tsx";
+
+function signInTemplate(
+	config: ResolvedForgeConfig,
+	file: SignInComponentFile,
+) {
+	return templates.render(authRecipes[`better-auth/web/sign-in/${file}`], {
 		SLUG: config.slug,
 	});
 }
@@ -192,25 +203,25 @@ function emailPasswordTemplate(
 	config: ResolvedForgeConfig,
 	twoFactor: boolean,
 ) {
-	const template = signInTemplate(config, "email-password.tsx");
-	const source = twoFactor
-		? replaceAnchor(template, "const { error } =", "const { data, error } =")
-		: template;
-
-	return interpolate(source, {
-		"__TWO_FACTOR_IMPORT__\n": twoFactor
-			? 'import { TwoFactorStep } from "./two-factor";\n'
-			: "",
-		"__TWO_FACTOR_STATE__\n": twoFactor
-			? "  const [challenged, setChallenged] = useState(false);\n"
-			: "",
-		"__TWO_FACTOR_BRANCH__\n": twoFactor
-			? '      else if (data && "twoFactorRedirect" in data) setChallenged(true);\n'
-			: "",
-		"__TWO_FACTOR_STEP__\n": twoFactor
-			? "  if (challenged) return <TwoFactorStep onSignedIn={onSignedIn} />;\n\n"
-			: "",
-	});
+	return templates.render(
+		authRecipes["better-auth/web/sign-in/email-password.tsx"],
+		{
+			SLUG: config.slug,
+			SIGN_IN_RESULT: twoFactor ? "data, error" : "error",
+			TWO_FACTOR_IMPORT: twoFactor
+				? 'import { TwoFactorStep } from "./two-factor";\n'
+				: "",
+			TWO_FACTOR_STATE: twoFactor
+				? "  const [challenged, setChallenged] = useState(false);\n"
+				: "",
+			TWO_FACTOR_BRANCH: twoFactor
+				? '      else if (data && "twoFactorRedirect" in data) setChallenged(true);\n'
+				: "",
+			TWO_FACTOR_STEP: twoFactor
+				? "  if (challenged) return <TwoFactorStep onSignedIn={onSignedIn} />;\n\n"
+				: "",
+		},
+	);
 }
 
 function webAuthDependency(config: ResolvedForgeConfig) {
@@ -252,8 +263,11 @@ export function signInScreenContributions(config: ResolvedForgeConfig) {
 		leafTextFile(
 			target,
 			layout.route,
-			readTemplate(
-				`auth/better-auth/web/sign-in/routes/${layout.routeTemplate}.tsx`,
+			templates.render(
+				authRecipes[
+					`better-auth/web/sign-in/routes/${layout.routeTemplate}.tsx`
+				],
+				{},
 			),
 		),
 		...starterGroup("sign-in", {

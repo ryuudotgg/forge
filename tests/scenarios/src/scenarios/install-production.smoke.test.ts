@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+	productionHonoConfig,
+	productionNextWorkerConfig,
+	productionWebAppsConfig,
+} from "../smoke-configs";
+import {
 	createProject,
 	expectInstallAndBuild,
 	expectProductionInstall,
@@ -16,26 +21,10 @@ import {
 	withWebApp,
 } from "../utils/install-smoke";
 
-const productionConfig = {
-	authentication: "better-auth",
-	authMethods: ["email-password"],
-	database: "sqlite",
-	linter: "biome",
-	packageManager: "pnpm",
-	rpc: "trpc",
-	style: "tailwind",
-};
-
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 	it("starts Hono after a production install with routes and Lefthook", async () => {
 		await withScenarioWorkspace("smoke-production-hono", async (workspace) => {
-			await createProject(workspace, {
-				...productionConfig,
-				web: "tanstack-router",
-				backend: "hono",
-				addons: ["lefthook"],
-				orm: "drizzle",
-			});
+			await createProject(workspace, productionHonoConfig);
 
 			const git = await runCommand("git", ["init", "-q"], {
 				cwd: workspace.projectRoot,
@@ -69,13 +58,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		await withScenarioWorkspace(
 			"smoke-production-web-apps",
 			async (workspace) => {
-				await createProject(workspace, {
-					...productionConfig,
-					web: "tanstack-start",
-					backend: "self",
-					webApps: [{ name: "admin", framework: "react-router" }],
-					orm: "drizzle",
-				});
+				await createProject(workspace, productionWebAppsConfig);
 
 				await expectInstallAndBuild(workspace, "pnpm");
 				await expectProductionInstall(workspace);
@@ -108,13 +91,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		await withScenarioWorkspace(
 			"smoke-production-next-worker",
 			async (workspace) => {
-				await createProject(workspace, {
-					...productionConfig,
-					web: "nextjs",
-					backend: "self",
-					orm: "prisma",
-					addons: ["worker"],
-				});
+				await createProject(workspace, productionNextWorkerConfig);
 
 				await expectInstallAndBuild(workspace, "pnpm");
 				await expectSchemaPush(workspace.projectRoot);

@@ -1,8 +1,10 @@
 import { ensuredModuleTarget, leafTextFile } from "@ryuugg/core";
+import { apiRecipes } from "../api/templates";
 import type { ForgeConfig } from "../config";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { interpolate, readTemplate, replaceAnchor } from "../template";
+import { templates } from "../template";
 import type { WebAppInstance } from "../web-apps";
+import { frameworkRecipes } from "./templates";
 
 function homeRpc(config: ForgeConfig, instance: WebAppInstance) {
 	return instance.primary ? config.rpc : undefined;
@@ -26,16 +28,17 @@ function renderHome(
 			: []),
 	];
 
-	const home = interpolate(readTemplate("frameworks/home/home.tsx"), {
+	const home = templates.render(frameworkRecipes["home/home.tsx"], {
 		PROJECT_NAME: config.name,
-		"__HOME_IMPORTS__\n":
+		HOME_IMPORTS:
 			rpc === undefined
 				? ""
 				: `import { ApiStatus } from "${shape.components}/api-status";\n\n`,
-		__HOME_SECTIONS__: sections.join(""),
+		HOME_SECTIONS: sections.join(""),
+		HOME_DECLARATION: shape.declaration,
 	});
 
-	return replaceAnchor(home, "export function Home", shape.declaration);
+	return home;
 }
 
 export function nextjsHomePage(
@@ -76,7 +79,7 @@ export function homeScreenContributions(
 					leafTextFile(
 						target,
 						`${root}/api-status.tsx`,
-						readTemplate(`api/${rpc}/web/api-status.tsx`),
+						templates.render(apiRecipes[`${rpc}/web/api-status.tsx`], {}),
 						{ update: "starter" },
 					),
 				]),

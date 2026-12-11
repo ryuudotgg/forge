@@ -1,20 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-	defineTemplateRecipe,
-	inSourceRoot,
-	marker,
-	renderRecipeAsset,
-	sharedAsset,
-} from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
 import {
 	nextjsFramework,
 	reactRouterFramework,
 	tanstackStartFramework,
 } from "../src/index";
-import { interpolate, readTemplate } from "../src/template";
 
 const TEMPLATE_DIR = join(
 	dirname(fileURLToPath(import.meta.url)),
@@ -48,65 +40,6 @@ const readActionPins = (path: string) => {
 	return actions;
 };
 
-describe("interpolate", () => {
-	it("replaces every occurrence of every placeholder", () => {
-		expect(
-			interpolate("__SLUG__/__SLUG__-__NAME__", { SLUG: "acme", NAME: "App" }),
-		).toBe("acme/acme-App");
-	});
-
-	it("leaves unknown placeholders intact", () => {
-		expect(interpolate("__UNKNOWN__", { SLUG: "acme" })).toBe("__UNKNOWN__");
-	});
-
-	it("replaces comment-position placeholders without leaving whitespace", () => {
-		expect(
-			interpolate("// __AUTH_IMPORT__\n{ /* __AUTH_ARG__ */ headers }\n", {
-				"// __AUTH_IMPORT__\n": 'import { auth } from "@acme/auth";\n',
-				"/* __AUTH_ARG__ */ ": "auth, ",
-			}),
-		).toBe('import { auth } from "@acme/auth";\n{ auth, headers }\n');
-	});
-
-	it("matches recipe rendering byte-for-byte", () => {
-		const template =
-			"// __AUTH_IMPORT__\nexport const __SLUG__ = call(/* __AUTH_ARG__ */ input);\n";
-
-		const asset = sharedAsset("query-client", {
-			template: "api/trpc/web/query-client.ts",
-			destination: inSourceRoot("trpc/query-client.ts"),
-		});
-
-		const recipe = defineTemplateRecipe({
-			addon: "trpc",
-			markers: {
-				SLUG: marker.required,
-				AUTH_IMPORT: marker.toggleLine("// __AUTH_IMPORT__\n"),
-				AUTH_ARG: marker.toggleInline("/* __AUTH_ARG__ */ "),
-			},
-			assets: [asset],
-		});
-
-		const legacyValues = {
-			SLUG: "acme",
-			"// __AUTH_IMPORT__\n": 'import { auth } from "@acme/auth";\n',
-			"/* __AUTH_ARG__ */ ": "auth, ",
-		};
-
-		const rendered = renderRecipeAsset(recipe, asset, nextjsFramework, {
-			markers: {
-				SLUG: legacyValues.SLUG,
-				AUTH_IMPORT: legacyValues["// __AUTH_IMPORT__\n"],
-				AUTH_ARG: legacyValues["/* __AUTH_ARG__ */ "],
-			},
-			readTemplate: () => template,
-			slots: {},
-		});
-
-		expect(rendered.content).toBe(interpolate(template, legacyValues));
-	});
-});
-
 describe("framework source roots", () => {
 	it("exposes the expected root for every web framework", () => {
 		expect({
@@ -118,18 +51,6 @@ describe("framework source roots", () => {
 			"tanstack-start": "src",
 			"react-router": "app",
 		});
-	});
-});
-
-describe("readTemplate", () => {
-	it("reads a template relative to the templates directory", () => {
-		expect(readTemplate("shared/packages/shared/src/index.ts")).toBe(
-			'export * from "./id";\nexport * from "./types";\n',
-		);
-	});
-
-	it("throws when the template does not exist", () => {
-		expect(() => readTemplate("does/not/exist.ts")).toThrow(/ENOENT/);
 	});
 });
 

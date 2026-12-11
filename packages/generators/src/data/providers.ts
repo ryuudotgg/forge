@@ -26,13 +26,27 @@ export type DrizzleClientTemplate = DrizzleDriver | "turso";
 
 export type DrizzleKitDialect = "mysql" | "postgresql" | "sqlite" | "turso";
 
+export type DrizzleUsersSchemaTemplate =
+	| "users"
+	| "users.mysql"
+	| "users.sqlite";
+
+export type DrizzleAuthSchemaTemplate =
+	| "auth"
+	| "auth.mysql"
+	| "auth.planetscale"
+	| "auth.sqlite";
+
 export interface DrizzleSupport {
 	readonly clientTemplate: DrizzleClientTemplate;
 	readonly driver: DrizzleDriver;
 	readonly databaseType: string;
 	readonly kitDialect: DrizzleKitDialect;
 	readonly kitCredentials: ReadonlyArray<readonly [string, string]>;
-	readonly schemaTemplates: { readonly users: string; readonly auth: string };
+	readonly schemaTemplates: {
+		readonly users: DrizzleUsersSchemaTemplate;
+		readonly auth: DrizzleAuthSchemaTemplate;
+	};
 	readonly runtimeDeps: ReadonlyArray<VersionKey>;
 	readonly devDeps: ReadonlyArray<VersionKey>;
 }

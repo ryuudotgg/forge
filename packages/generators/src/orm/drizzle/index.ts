@@ -16,6 +16,7 @@ import {
 } from "../../auth/plugins";
 import type { Database } from "../../config";
 import {
+	type DrizzleAuthSchemaTemplate,
 	drizzleForeignKeys,
 	drizzleKitCredentials,
 	envFileLine,
@@ -27,16 +28,17 @@ import { deps } from "../../deps";
 import { pmRun } from "../../pm";
 import { catalogued } from "../../registry/types";
 import type { ResolvedForgeConfig } from "../../resolved-config";
-import { interpolate, readTemplate } from "../../template";
+import { templates } from "../../template";
 import { catalogRef, typesNodeRef } from "../../versions";
 import {
 	databaseHostContributions,
 	hostDriverDependencies,
 } from "../host-drivers";
+import { ormRecipes } from "../templates";
 import {
+	drizzleAuthSchemaValues,
 	drizzleTableRelations,
 	drizzleUserRelations,
-	renderDrizzleAuthTables,
 } from "./auth-schema";
 
 const authColumnTypes: Record<Database, Record<AuthField["type"], string>> = {
@@ -56,6 +58,18 @@ const authColumnTypes: Record<Database, Record<AuthField["type"], string>> = {
 		date: 'integer({ mode: "timestamp_ms" })',
 	},
 };
+
+const sessionFieldIndent: Record<DrizzleAuthSchemaTemplate, string> = {
+	auth: "    ",
+	"auth.mysql": "  ",
+	"auth.planetscale": "    ",
+	"auth.sqlite": "    ",
+};
+
+type DrizzleRecipe = (typeof ormRecipes)[Extract<
+	keyof typeof ormRecipes,
+	`drizzle/${string}`
+>];
 
 function drizzleAuthFields(
 	groups: ReadonlyArray<AuthFieldGroup>,
@@ -104,33 +118,29 @@ const drizzle = defineAddon<ResolvedForgeConfig, "drizzle", "nextjs">({
 			SLUG: slug,
 			AUTH_EXPORT: usesAuth ? 'export * from "./auth";\n' : "",
 			SQLITE_IMPORT: localFile ? 'import { sqliteUrl } from "./sqlite";\n' : "",
-			"__AUTH_USER_RELATIONS__\n": drizzleUserRelations(tables),
-			"__AUTH_TABLE_RELATIONS__\n": drizzleTableRelations(tables),
+			AUTH_USER_RELATIONS: drizzleUserRelations(tables),
+			AUTH_TABLE_RELATIONS: drizzleTableRelations(tables),
 			DATABASE_TYPE: provider.drizzle.databaseType,
 			DRIZZLE_DRIVER: provider.drizzle.driver,
 			ENV_RUNTIME: envRuntimeLines(provider.envVars),
 			ENV_SERVER: envServerLines(provider.envVars),
 			KIT_CREDENTIALS: drizzleKitCredentials(provider.drizzle),
 			KIT_DIALECT: provider.drizzle.kitDialect,
-			"  // __USER_PLUGIN_FIELDS__\n": drizzleAuthFields(
-				userFields,
+			USER_PLUGIN_FIELDS: drizzleAuthFields(userFields, provider.dialect, "  "),
+			SESSION_PLUGIN_FIELDS: `\n${drizzleAuthFields(
+				sessionFields,
 				provider.dialect,
-				"  ",
+				sessionFieldIndent[provider.drizzle.schemaTemplates.auth],
+			)}`,
+			...drizzleAuthSchemaValues(
+				provider.drizzle.schemaTemplates.auth,
+				tables,
+				provider.dialect,
+				drizzleForeignKeys(provider),
 			),
-			"\n    // __SESSION_PLUGIN_FIELDS__\n": `\n${drizzleAuthFields(
-				sessionFields,
-				provider.dialect,
-				"    ",
-			)}`,
-			"\n  // __SESSION_PLUGIN_FIELDS__\n": `\n${drizzleAuthFields(
-				sessionFields,
-				provider.dialect,
-				"  ",
-			)}`,
 		};
 
-		const render = (path: string) =>
-			interpolate(readTemplate(`orm/drizzle/${path}`), vars);
+		const render = (recipe: DrizzleRecipe) => templates.render(recipe, vars);
 
 		return [
 			ensurePackageModule("db", "packages/db", {
@@ -197,56 +207,62 @@ const drizzle = defineAddon<ResolvedForgeConfig, "drizzle", "nextjs">({
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"env.ts",
-				render("packages/db/env.ts"),
+				render(ormRecipes["drizzle/packages/db/env.ts"]),
 			),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"drizzle.config.ts",
-				render("packages/db/drizzle.config.ts"),
+				render(ormRecipes["drizzle/packages/db/drizzle.config.ts"]),
 			),
 			...(localFile
 				? [
 						leafTextFile(
 							ensuredModuleTarget("db"),
 							"sqlite.ts",
-							readTemplate("orm/sqlite.ts"),
+							templates.render(ormRecipes["sqlite.ts"], {}),
 						),
 					]
 				: []),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"src/client.ts",
-				render(`packages/db/src/client.${provider.drizzle.clientTemplate}.ts`),
+				render(
+					ormRecipes[
+						`drizzle/packages/db/src/client.${provider.drizzle.clientTemplate}.ts`
+					],
+				),
 			),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"src/index.ts",
-				render("packages/db/src/index.ts"),
+				render(ormRecipes["drizzle/packages/db/src/index.ts"]),
 			),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"src/schema/index.ts",
-				render("packages/db/src/schema/index.ts"),
+				render(ormRecipes["drizzle/packages/db/src/schema/index.ts"]),
 			),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"src/schema/relations.ts",
 				render(
 					usesAuth
-						? "packages/db/src/schema/relations.ts"
-						: "packages/db/src/schema/relations.base.ts",
+						? ormRecipes["drizzle/packages/db/src/schema/relations.ts"]
+						: ormRecipes["drizzle/packages/db/src/schema/relations.base.ts"],
 				),
 			),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"src/schema/users/index.ts",
-				render("packages/db/src/schema/users/index.ts"),
+				render(ormRecipes["drizzle/packages/db/src/schema/users/index.ts"]),
 			),
 			leafTextFile(
 				ensuredModuleTarget("db"),
 				"src/schema/users/users.ts",
 				render(
-					`packages/db/src/schema/users/${provider.drizzle.schemaTemplates.users}.ts`,
+					ormRecipes[
+						`drizzle/packages/db/src/schema/users/${provider.drizzle.schemaTemplates.users}.ts`
+					],
 				),
 			),
 			...(usesAuth
@@ -254,13 +270,10 @@ const drizzle = defineAddon<ResolvedForgeConfig, "drizzle", "nextjs">({
 						leafTextFile(
 							ensuredModuleTarget("db"),
 							"src/schema/auth.ts",
-							renderDrizzleAuthTables(
-								render(
-									`packages/db/src/schema/${provider.drizzle.schemaTemplates.auth}.ts`,
-								),
-								tables,
-								provider.dialect,
-								drizzleForeignKeys(provider),
+							render(
+								ormRecipes[
+									`drizzle/packages/db/src/schema/${provider.drizzle.schemaTemplates.auth}.ts`
+								],
 							),
 						),
 					]

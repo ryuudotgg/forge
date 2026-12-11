@@ -1,4 +1,6 @@
-import { defineRegistry } from "../src/index";
+import { defineRegistry, templateSource } from "../src/index";
+
+const source = templateSource({ read: () => "", list: () => [] });
 
 defineRegistry({
 	frameworks: [],
@@ -11,21 +13,23 @@ defineRegistry({
 	templates: [],
 	addons: [],
 	recipes: [],
-	readTemplate: () => "",
+	assets: [],
+	templateSource: source,
 });
 
-// @ts-expect-error recipes require readTemplate
+// @ts-expect-error recipes require a template source
 defineRegistry({
 	frameworks: [],
 	templates: [],
 	addons: [],
 	recipes: [],
+	assets: [],
 });
 
-// @ts-expect-error readTemplate requires recipes
+// @ts-expect-error a template source requires recipes
 defineRegistry({
 	frameworks: [],
 	templates: [],
 	addons: [],
-	readTemplate: () => "",
+	templateSource: source,
 });

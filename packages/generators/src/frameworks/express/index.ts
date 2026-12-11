@@ -2,8 +2,8 @@ import { deps } from "../../deps";
 import {
 	defineStandaloneBackend,
 	registeredRoutes,
-	templatesIn,
 } from "../standalone-backend";
+import { frameworkRecipes } from "../templates";
 
 export const express = defineStandaloneBackend({
 	id: "express",
@@ -11,8 +11,13 @@ export const express = defineStandaloneBackend({
 	dependencies: [deps.express, deps.expressCors],
 	devDependencies: [deps.typesCors, deps.typesExpress],
 	routes: registeredRoutes,
-	rewritesCorsHeaders: true,
-	templates: templatesIn("frameworks/express"),
+	allowedHeadersIndent: "    ",
+	recipes: {
+		app: frameworkRecipes["express/src/app.ts"],
+		index: frameworkRecipes["express/src/index.ts"],
+		env: frameworkRecipes["express/env.ts"],
+		tsdownConfig: frameworkRecipes["express/tsdown.config.ts"],
+	},
 });
 
 export const expressFramework = express.framework;

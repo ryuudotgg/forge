@@ -2,8 +2,8 @@ import { deps } from "../../deps";
 import {
 	defineStandaloneBackend,
 	registeredRoutes,
-	templatesIn,
 } from "../standalone-backend";
+import { frameworkRecipes } from "../templates";
 
 export const fastify = defineStandaloneBackend({
 	id: "fastify",
@@ -11,8 +11,13 @@ export const fastify = defineStandaloneBackend({
 	dependencies: [deps.fastify, deps.fastifyCors],
 	devDependencies: [],
 	routes: registeredRoutes,
-	rewritesCorsHeaders: true,
-	templates: templatesIn("frameworks/fastify"),
+	allowedHeadersIndent: "  ",
+	recipes: {
+		app: frameworkRecipes["fastify/src/app.ts"],
+		index: frameworkRecipes["fastify/src/index.ts"],
+		env: frameworkRecipes["fastify/env.ts"],
+		tsdownConfig: frameworkRecipes["fastify/tsdown.config.ts"],
+	},
 });
 
 export const fastifyFramework = fastify.framework;

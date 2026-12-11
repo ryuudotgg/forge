@@ -9,6 +9,7 @@ export const env = createEnv({
 
     PORT: z.coerce.number().int().positive().default(3001),
     WEB_URL: z.url(),
+    // __WEB_URLS_SCHEMA__
   },
 
   runtimeEnv: process.env,
@@ -21,3 +22,4 @@ function shouldSkipValidation() {
   const lifecycleEvent = process.env.npm_lifecycle_event;
   return lifecycleEvent === "check" || lifecycleEvent === "typegen";
 }
+// __WEB_ORIGINS__

@@ -4,6 +4,7 @@ import {
 	projectTarget,
 	surfaceLines,
 } from "@ryuugg/core";
+import { apiRecipes } from "./api/templates";
 import type { ForgeConfig, WebFramework } from "./config";
 import { envFileLine } from "./data/providers";
 import {
@@ -13,25 +14,16 @@ import {
 	webDevOrigin,
 } from "./origins";
 import type { ResolvedForgeConfig } from "./resolved-config";
-import { interpolate, readTemplate, replaceAnchor } from "./template";
+import { templates } from "./template";
 import { type WebAppInstance, webAppPlacements } from "./web-apps";
 
-export function selfHostedCorsViteConfig(
-	config: ForgeConfig,
-	instance: WebAppInstance,
-	content: string,
-): string {
-	if (
-		!instance.primary ||
-		(config.backend !== undefined && config.backend !== "self") ||
-		!hasSecondaryClients(config)
-	)
-		return content;
+export function viteCorsValues(config: ForgeConfig, instance: WebAppInstance) {
+	const cors =
+		instance.primary &&
+		(config.backend === undefined || config.backend === "self") &&
+		hasSecondaryClients(config);
 
-	return content.replace(
-		"defineConfig({",
-		"defineConfig({\n  server: { cors: false },",
-	);
+	return { DEV_SERVER_CORS: cors ? "  server: { cors: false },\n" : "" };
 }
 
 export function selfHostedCorsContributions(
@@ -65,7 +57,7 @@ export function selfHostedCorsContributions(
 		leafTextFile(
 			ensuredModuleTarget(instance.key),
 			selfHostedCorsPaths[instance.framework],
-			interpolate(readTemplate("api/client-cors.ts"), {
+			templates.render(apiRecipes["client-cors.ts"], {
 				WEB_ORIGINS: selfHostedOriginsSource(config),
 			}),
 		),
@@ -92,83 +84,31 @@ const selfHostedCorsPaths: Readonly<Record<WebFramework, string>> = {
 	"tanstack-start": "src/lib/api-cors.ts",
 };
 
-export function selfHostedCorsRoute(
-	config: ForgeConfig,
-	framework: string,
-	content: string,
-): string {
-	if (
-		(config.backend !== undefined && config.backend !== "self") ||
-		!hasSecondaryClients(config)
-	)
-		return content;
+const corsImports: Readonly<Record<string, string>> = {
+	"react-router": 'import { preflight, withCors } from "../lib/api-cors";\n',
+	"tanstack-start":
+		'import { preflight, withCors } from "../../../lib/api-cors";\n',
+};
 
-	if (framework === "react-router") {
-		const imported = replaceAnchor(
-			content,
-			'from "react-router";\n',
-			'from "react-router";\nimport { preflight, withCors } from "../lib/api-cors";\n',
-		);
+export function corsRouteValues(config: ForgeConfig, framework: string) {
+	const cors =
+		(config.backend === undefined || config.backend === "self") &&
+		hasSecondaryClients(config);
 
-		if (imported.includes("export const loader ="))
-			return imported
-				.replace(
-					"export const loader = (args: LoaderFunctionArgs) => handler(args);",
-					'export const loader = (args: LoaderFunctionArgs) =>\n  args.request.method === "OPTIONS"\n    ? preflight(args.request)\n    : withCors(args.request, handler(args));',
-				)
-				.replace(
-					"export const action = (args: ActionFunctionArgs) => handler(args);",
-					'export const action = (args: ActionFunctionArgs) =>\n  args.request.method === "OPTIONS"\n    ? preflight(args.request)\n    : withCors(args.request, handler(args));',
-				);
-
-		return imported
-			.replaceAll(
-				"return auth.handler(request);",
-				"return withCors(request, auth.handler(request));",
-			)
-			.replace(
-				"export function loader({ request }: LoaderFunctionArgs) {",
-				'export function loader({ request }: LoaderFunctionArgs) {\n  if (request.method === "OPTIONS") return preflight(request);',
-			)
-			.replace(
-				"export function action({ request }: ActionFunctionArgs) {",
-				'export function action({ request }: ActionFunctionArgs) {\n  if (request.method === "OPTIONS") return preflight(request);',
-			);
-	}
-
-	if (framework === "tanstack-start") {
-		const imported = `import { preflight, withCors } from "../../../lib/api-cors";\n${content}`;
-
-		const wrapped = imported.includes("fetchRequestHandler")
-			? imported
-					.replace(
-						"  return fetchRequestHandler({",
-						"  const response = fetchRequestHandler({",
-					)
-					.replace(
-						"\n  });\n}\n\nexport const Route",
-						"\n  });\n\n  return withCors(request, response);\n}\n\nexport const Route",
-					)
-			: imported.includes("rpcHandler.handle")
-				? imported
-						.replace(
-							"if (matched) return response;",
-							"if (matched) return withCors(request, response);",
-						)
-						.replace(
-							'return new Response("Not Found", { status: 404 });',
-							'return withCors(request, new Response("Not Found", { status: 404 }));',
-						)
-				: imported.replace(
-						"  return auth.handler(request);",
-						"  return withCors(request, auth.handler(request));",
-					);
-
-		return wrapped.replace(
-			"      POST: handler,",
-			"      POST: handler,\n      OPTIONS: ({ request }: { readonly request: Request }) =>\n        preflight(request),",
-		);
-	}
-
-	return content;
+	return {
+		CORS_IMPORT: cors ? (corsImports[framework] ?? "") : "",
+		CORS_HANDLER: cors
+			? '\n  args.request.method === "OPTIONS"\n    ? preflight(args.request)\n    : withCors(args.request, handler(args))'
+			: " handler(args)",
+		CORS_PREFLIGHT: cors
+			? '  if (request.method === "OPTIONS") return preflight(request);\n'
+			: "",
+		CORS_OPEN: cors ? "withCors(request, " : "",
+		CORS_CLOSE: cors ? ")" : "",
+		CORS_BINDING: cors ? "const response = " : "return ",
+		CORS_RETURN: cors ? "\n  return withCors(request, response);\n" : "",
+		CORS_OPTIONS: cors
+			? "      OPTIONS: ({ request }: { readonly request: Request }) =>\n        preflight(request),\n"
+			: "",
+	};
 }

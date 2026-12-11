@@ -10,8 +10,9 @@ import { deps } from "../deps";
 import { pmDlx } from "../pm";
 import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
+import { templates } from "../template";
 import { catalogRef, typesNodeRef } from "../versions";
-import { renderUiTemplate } from "./shared";
+import { uiRecipes } from "./templates";
 import { hasUiPackage } from "./web";
 
 const uiComponents = ["button", "input", "label"] as const;
@@ -110,21 +111,21 @@ const ui = defineAddon<ResolvedForgeConfig, "ui">({
 			leafTextFile(
 				ensuredModuleTarget("ui"),
 				"src/lib/utils.ts",
-				renderUiTemplate(config, "packages/ui/src/lib/utils.ts"),
+				templates.render(uiRecipes["packages/ui/src/lib/utils.ts"], {}),
 			),
 			leafTextFile(
 				ensuredModuleTarget("ui"),
 				"src/styles/globals.css",
-				renderUiTemplate(config, "packages/ui/src/styles/globals.css"),
+				templates.render(uiRecipes["packages/ui/src/styles/globals.css"], {}),
 				{ update: "starter" },
 			),
 			...uiComponents.map((component) =>
 				leafTextFile(
 					ensuredModuleTarget("ui"),
 					`src/components/${component}.tsx`,
-					renderUiTemplate(
-						config,
-						`packages/ui/src/components/${component}.tsx`,
+					templates.render(
+						uiRecipes[`packages/ui/src/components/${component}.tsx`],
+						{},
 					),
 					{ update: "starter" },
 				),

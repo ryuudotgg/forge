@@ -5,6 +5,12 @@ import { LockfileSchema } from "@ryuugg/core";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
+	emailAuthCases,
+	emailAuthConfig,
+	emailBaselineConfig,
+	invitationsConfig,
+} from "../smoke-configs";
+import {
 	commitFixture,
 	createProject,
 	expectInstallBuildAndTypecheck,
@@ -24,23 +30,6 @@ import {
 
 // tsx watch restarts when another worker hardlinks the same pnpm store inode.
 const watchedInstallEnv = { pnpm_config_package_import_method: "copy" };
-
-const baselineConfig = {
-	name: "acme",
-	slug: "acme",
-	platforms: ["web"],
-	web: "tanstack-router",
-	backend: "hono",
-	rpc: "orpc",
-	orm: "drizzle",
-	database: "postgresql",
-	authentication: "better-auth",
-	authMethods: ["passkey", "email-otp", "magic-link"],
-	authPlugins: ["organization"],
-	emailProvider: "resend",
-	addons: ["vitest"],
-	packageManager: "pnpm",
-};
 
 const starterPaths = [
 	"packages/email/src/layout.tsx",
@@ -64,7 +53,10 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 			const baselineCli = baselineCliPath();
 
 			await withScenarioWorkspace("smoke-email-upgrade", async (baseline) => {
-				await createProject(baseline, baselineConfig, { cliPath: baselineCli });
+				await createProject(baseline, emailBaselineConfig, {
+					cliPath: baselineCli,
+				});
+
 				await expectRun(baseline, "git", ["init", "-q"]);
 				await commitFixture(baseline);
 
@@ -86,7 +78,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 				);
 
 				await withScenarioWorkspace("smoke-email-current", async (current) => {
-					await createProject(current, baselineConfig);
+					await createProject(current, emailBaselineConfig);
 
 					for (const path of starterPaths) {
 						expect(
@@ -111,7 +103,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		"upgrades baseline email starters to the current design, holding an edited design whole",
 		async () => {
 			await withScenarioWorkspace("smoke-email-held", async (workspace) => {
-				await createProject(workspace, baselineConfig, {
+				await createProject(workspace, emailBaselineConfig, {
 					cliPath: baselineCliPath(),
 				});
 
@@ -179,30 +171,15 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		600_000,
 	);
 
-	it.each([
-		{ backend: "hono", web: "nextjs", emailProvider: "resend" },
-		{ backend: "fastify", web: "tanstack-router", emailProvider: "postmark" },
-		{ backend: "express", web: "tanstack-router", emailProvider: "smtp" },
-	])(
+	it.each(emailAuthCases)(
 		"installs and authenticates email methods on $backend with $emailProvider",
-		async ({ backend, web, emailProvider }) => {
+		async (row) => {
+			const { backend } = row;
+
 			await withScenarioWorkspace(
 				`smoke-email-auth-${backend}`,
 				async (workspace) => {
-					await createProject(workspace, {
-						addons: ["vitest"],
-						authentication: "better-auth",
-						authMethods: ["email-password", "email-otp", "magic-link"],
-						backend,
-						database: "sqlite",
-						emailProvider,
-						linter: "biome",
-						orm: "drizzle",
-						packageManager: "pnpm",
-						rpc: "trpc",
-						style: "tailwind",
-						web,
-					});
+					await createProject(workspace, emailAuthConfig(row));
 
 					await writeFile(
 						join(workspace.projectRoot, "packages/auth/src/email-probe.ts"),
@@ -282,20 +259,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("invites through the accept page and names the project in authenticators", async () => {
 		await withScenarioWorkspace("smoke-invitations", async (workspace) => {
-			await createProject(workspace, {
-				authentication: "better-auth",
-				authMethods: ["email-password"],
-				authPlugins: ["two-factor", "organization"],
-				backend: "self",
-				database: "sqlite",
-				linter: "biome",
-				name: "Acme Works",
-				orm: "drizzle",
-				packageManager: "pnpm",
-				style: "tailwind",
-				web: "nextjs",
-			});
-
+			await createProject(workspace, invitationsConfig);
 			await expectInstallBuildAndTypecheck(workspace, "pnpm");
 			await expectInvitationFlow(workspace.projectRoot, "Acme Works");
 		});

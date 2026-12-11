@@ -10,7 +10,8 @@ import {
 import { deps } from "../../deps";
 import { catalogued } from "../../registry/types";
 import type { ResolvedForgeConfig } from "../../resolved-config";
-import { readTemplate } from "../../template";
+import { templates } from "../../template";
+import { styleRecipes } from "../templates";
 
 const nativewind = defineAddon<ResolvedForgeConfig, "nativewind", "expo">({
 	id: "nativewind",
@@ -39,22 +40,22 @@ const nativewind = defineAddon<ResolvedForgeConfig, "nativewind", "expo">({
 		leafTextFile(
 			ensuredModuleTarget("mobile"),
 			"global.css",
-			readTemplate("style/nativewind/global.css"),
+			templates.render(styleRecipes["nativewind/global.css"], {}),
 		),
 		leafTextFile(
 			ensuredModuleTarget("mobile"),
 			"metro.config.js",
-			readTemplate("style/nativewind/metro.config.js"),
+			templates.render(styleRecipes["nativewind/metro.config.js"], {}),
 		),
 		leafTextFile(
 			ensuredModuleTarget("mobile"),
 			"postcss.config.mjs",
-			readTemplate("style/nativewind/postcss.config.mjs"),
+			templates.render(styleRecipes["nativewind/postcss.config.mjs"], {}),
 		),
 		leafTextFile(
 			ensuredModuleTarget("mobile"),
 			"nativewind-env.d.ts",
-			readTemplate("style/nativewind/nativewind-env.d.ts"),
+			templates.render(styleRecipes["nativewind/nativewind-env.d.ts"], {}),
 		),
 	],
 });

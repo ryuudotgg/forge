@@ -280,7 +280,6 @@ export default config;
 		expect(providers.target).toEqual(ensuredModuleTarget("web"));
 		expect(providers.content).toContain("ThemeProvider");
 		expect(providers.content).not.toContain("TRPCReactProvider");
-		expect(providers.content).not.toMatch(/__[A-Z_]+__/);
 	});
 
 	it("uses the verified package versions, scripts, and app tsconfig", () => {

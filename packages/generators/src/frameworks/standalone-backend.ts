@@ -16,12 +16,12 @@ import {
 import { envFileLine } from "../data/providers";
 import { deps } from "../deps";
 import {
+	corsAllowedHeaders,
 	secondaryClientOrigins,
-	serverCorsHeaders,
+	serverEnvOriginValues,
 	standaloneApiOrigin,
 	standaloneBackendKey,
 	webDevOrigin,
-	withServerEnvOrigins,
 } from "../origins";
 import { pmRun } from "../pm";
 import {
@@ -31,9 +31,9 @@ import {
 	type FrameworkCell,
 } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { rpcCorsHeaders } from "../rpc";
-import { interpolate, readTemplate } from "../template";
+import { templates } from "../template";
 import { type catalogRef, typesNodeRef } from "../versions";
+import type { FrameworkRecipe, frameworkRecipes } from "./templates";
 
 type PackageRef = ReturnType<typeof catalogRef>;
 
@@ -44,11 +44,17 @@ export interface StandaloneRoutes {
 	readonly mount: (symbol: string) => string;
 }
 
-export interface StandaloneTemplates {
-	readonly app: () => string;
-	readonly index: () => string;
-	readonly env: () => string;
-	readonly tsdownConfig: () => string;
+type StandaloneHost = keyof typeof frameworkRecipes extends infer Path
+	? Path extends `${infer Host}/src/app.ts`
+		? Host
+		: never
+	: never;
+
+export interface StandaloneRecipes {
+	readonly app: FrameworkRecipe<`${StandaloneHost}/src/app.ts`>;
+	readonly index: FrameworkRecipe<`${StandaloneHost}/src/index.ts`>;
+	readonly env: FrameworkRecipe<`${StandaloneHost}/env.ts`>;
+	readonly tsdownConfig: FrameworkRecipe<`${StandaloneHost}/tsdown.config.ts`>;
 }
 
 export interface StandaloneBackendSpec<Id extends string> {
@@ -57,8 +63,8 @@ export interface StandaloneBackendSpec<Id extends string> {
 	readonly dependencies: ReadonlyArray<PackageRef>;
 	readonly devDependencies: ReadonlyArray<PackageRef>;
 	readonly routes: StandaloneRoutes;
-	readonly rewritesCorsHeaders: boolean;
-	readonly templates: StandaloneTemplates;
+	readonly allowedHeadersIndent?: string;
+	readonly recipes: StandaloneRecipes;
 }
 
 export interface StandaloneBackend<Id extends string = string>
@@ -77,15 +83,6 @@ export const registeredRoutes: StandaloneRoutes = {
 	},
 	mount: (symbol) => `${symbol}(app);\n`,
 };
-
-export function templatesIn(directory: string): StandaloneTemplates {
-	return {
-		app: () => readTemplate(`${directory}/src/app.ts`),
-		index: () => readTemplate(`${directory}/src/index.ts`),
-		env: () => readTemplate(`${directory}/env.ts`),
-		tsdownConfig: () => readTemplate(`${directory}/tsdown.config.ts`),
-	};
-}
 
 const slots = {
 	api: "src/routes",
@@ -188,21 +185,22 @@ function contributions<Id extends string>(
 		config.rpc === undefined ? undefined : spec.routes.symbols[config.rpc];
 
 	const authRoute = spec.routes.symbols.auth;
-	const vars = {
-		SLUG: slug,
-		"// __TRPC_IMPORT__\n":
+	const app = templates.render(spec.recipes.app, {
+		TRPC_IMPORT:
 			rpcRoute !== undefined
 				? `import { ${rpcRoute} } from "./routes/${config.rpc}.js";\n`
 				: "",
-		"// __AUTH_IMPORT__\n": usesAuth
+		AUTH_IMPORT: usesAuth
 			? `import { ${authRoute} } from "./routes/auth.js";\n`
 			: "",
-		"// __TRPC_ROUTE__\n":
-			rpcRoute !== undefined ? spec.routes.mount(rpcRoute) : "",
-		"// __AUTH_ROUTE__\n": usesAuth ? spec.routes.mount(authRoute) : "",
-	};
+		TRPC_ROUTE: rpcRoute !== undefined ? spec.routes.mount(rpcRoute) : "",
+		AUTH_ROUTE: usesAuth ? spec.routes.mount(authRoute) : "",
+		ALLOWED_HEADERS: corsAllowedHeaders(
+			config,
+			spec.allowedHeadersIndent ?? "",
+		),
+	});
 
-	const app = interpolate(spec.templates.app(), vars);
 	const target = ensuredModuleTarget(standaloneBackendKey);
 	return [
 		ensureAppModule(standaloneBackendKey, "apps/server", {
@@ -254,23 +252,21 @@ function contributions<Id extends string>(
 		surfaceLines(projectTarget(), "rootEnvExample", envLines, {
 			section: spec.name,
 		}),
+		leafTextFile(target, "src/app.ts", app),
 		leafTextFile(
 			target,
-			"src/app.ts",
-			spec.rewritesCorsHeaders
-				? serverCorsHeaders(config, rpcCorsHeaders(config, app))
-				: app,
+			"src/index.ts",
+			templates.render(spec.recipes.index, {}),
 		),
-		leafTextFile(target, "src/index.ts", spec.templates.index()),
 		leafTextFile(
 			target,
 			"env.ts",
-			withServerEnvOrigins(config, interpolate(spec.templates.env(), vars)),
+			templates.render(spec.recipes.env, serverEnvOriginValues(config)),
 		),
 		leafTextFile(
 			target,
 			"tsdown.config.ts",
-			interpolate(spec.templates.tsdownConfig(), vars),
+			templates.render(spec.recipes.tsdownConfig, { SLUG: slug }),
 		),
 	];
 }

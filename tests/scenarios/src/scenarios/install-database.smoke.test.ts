@@ -2,20 +2,30 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	drizzleConfig,
+	drizzleMysqlConfig,
+	drizzlePlanetscaleMysqlConfig,
+	drizzleSqliteConfig,
+	postgresProviderCells,
+	postgresProviderConfig,
+	prismaConfig,
+	prismaMysqlConfig,
+	prismaPlanetscalePasskeyConfig,
+	prismaSqliteConfig,
+} from "../smoke-configs";
+import {
 	createProject,
 	expectInstallAndTypecheck,
 	pathExists,
 	withScenarioWorkspace,
 } from "../utils/harness";
 import {
-	authPluginConfig,
 	createSmokeDatabase,
 	expectPasskeyInstallAndTypecheck,
 	expectRootRelativeSqlite,
 	expectSchemaPush,
 	mysqlDatabaseEnv,
 	postgresDatabaseEnv,
-	postgresProviderCells,
 	runTransactionProbe,
 	runUserDeleteProbe,
 	smokeDatabaseOn,
@@ -27,20 +37,7 @@ import {
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 	it("installs a prisma project, generates the client, typechecks, and pushes", async () => {
 		await withScenarioWorkspace("smoke-prisma", async (workspace) => {
-			await createProject(
-				workspace,
-				{
-					...authPluginConfig,
-					authentication: "better-auth",
-					database: "postgresql",
-					linter: "biome",
-					orm: "prisma",
-					packageManager: "pnpm",
-					style: "tailwind",
-					web: "nextjs",
-				},
-				{ install: true },
-			);
+			await createProject(workspace, prismaConfig, { install: true });
 
 			expect(
 				await pathExists(
@@ -58,21 +55,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("installs, typechecks, and pushes a drizzle project with trpc and tailwind", async () => {
 		await withScenarioWorkspace("smoke-drizzle", async (workspace) => {
-			await createProject(
-				workspace,
-				{
-					...authPluginConfig,
-					authentication: "better-auth",
-					database: "postgresql",
-					linter: "biome",
-					orm: "drizzle",
-					packageManager: "pnpm",
-					rpc: "trpc",
-					style: "tailwind",
-					web: "nextjs",
-				},
-				{ install: true },
-			);
+			await createProject(workspace, drizzleConfig, { install: true });
 
 			await expectPasskeyInstallAndTypecheck(workspace);
 			await createSmokeDatabase(
@@ -90,21 +73,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("installs, typechecks, and pushes a drizzle mysql project", async () => {
 		await withScenarioWorkspace("smoke-drizzle-mysql", async (workspace) => {
-			await createProject(
-				workspace,
-				{
-					...authPluginConfig,
-					authentication: "better-auth",
-					database: "mysql",
-					linter: "biome",
-					orm: "drizzle",
-					packageManager: "pnpm",
-					rpc: "trpc",
-					style: "tailwind",
-					web: "nextjs",
-				},
-				{ install: true },
-			);
+			await createProject(workspace, drizzleMysqlConfig, { install: true });
 
 			await expectPasskeyInstallAndTypecheck(workspace);
 			await createSmokeDatabase(
@@ -124,21 +93,9 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		await withScenarioWorkspace(
 			"smoke-drizzle-planetscale-mysql",
 			async (workspace) => {
-				await createProject(
-					workspace,
-					{
-						...authPluginConfig,
-						authentication: "better-auth",
-						database: "mysql",
-						databaseProvider: "planetscale",
-						linter: "biome",
-						orm: "drizzle",
-						packageManager: "pnpm",
-						style: "tailwind",
-						web: "nextjs",
-					},
-					{ install: true },
-				);
+				await createProject(workspace, drizzlePlanetscaleMysqlConfig, {
+					install: true,
+				});
 
 				await expectPasskeyInstallAndTypecheck(workspace);
 				await createSmokeDatabase(
@@ -164,20 +121,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("installs, typechecks, and pushes a prisma mysql project", async () => {
 		await withScenarioWorkspace("smoke-prisma-mysql", async (workspace) => {
-			await createProject(
-				workspace,
-				{
-					...authPluginConfig,
-					authentication: "better-auth",
-					database: "mysql",
-					linter: "biome",
-					orm: "prisma",
-					packageManager: "pnpm",
-					style: "tailwind",
-					web: "nextjs",
-				},
-				{ install: true },
-			);
+			await createProject(workspace, prismaMysqlConfig, { install: true });
 
 			await expectPasskeyInstallAndTypecheck(workspace);
 			await expectSchemaPush(
@@ -189,21 +133,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("installs, typechecks, and pushes a prisma sqlite project", async () => {
 		await withScenarioWorkspace("smoke-prisma-sqlite", async (workspace) => {
-			await createProject(
-				workspace,
-				{
-					...authPluginConfig,
-					authentication: "better-auth",
-					database: "sqlite",
-					linter: "biome",
-					orm: "prisma",
-					packageManager: "pnpm",
-					style: "tailwind",
-					web: "nextjs",
-				},
-				{ install: true },
-			);
-
+			await createProject(workspace, prismaSqliteConfig, { install: true });
 			await expectPasskeyInstallAndTypecheck(workspace);
 			await expectRootRelativeSqlite(workspace);
 		});
@@ -211,22 +141,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("installs, typechecks, and pushes a drizzle sqlite project", async () => {
 		await withScenarioWorkspace("smoke-drizzle-sqlite", async (workspace) => {
-			await createProject(
-				workspace,
-				{
-					...authPluginConfig,
-					authentication: "better-auth",
-					database: "sqlite",
-					linter: "biome",
-					orm: "drizzle",
-					packageManager: "pnpm",
-					rpc: "trpc",
-					style: "tailwind",
-					web: "nextjs",
-				},
-				{ install: true },
-			);
-
+			await createProject(workspace, drizzleSqliteConfig, { install: true });
 			await expectPasskeyInstallAndTypecheck(workspace);
 			await expectSchemaPush(workspace.projectRoot);
 		});
@@ -236,20 +151,9 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		await withScenarioWorkspace(
 			"smoke-prisma-planetscale-passkey",
 			async (workspace) => {
-				await createProject(
-					workspace,
-					{
-						...authPluginConfig,
-						authentication: "better-auth",
-						database: "mysql",
-						databaseProvider: "planetscale",
-						linter: "biome",
-						orm: "prisma",
-						packageManager: "pnpm",
-						web: "nextjs",
-					},
-					{ install: true },
-				);
+				await createProject(workspace, prismaPlanetscalePasskeyConfig, {
+					install: true,
+				});
 
 				await expectPasskeyInstallAndTypecheck(workspace);
 				await expectSchemaPush(
@@ -275,17 +179,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 					await createProject(
 						workspace,
-						{
-							authentication: "better-auth",
-							database: "postgresql",
-							databaseProvider: cell.provider,
-							linter: "biome",
-							orm: "drizzle",
-							packageManager: "pnpm",
-							rpc: "trpc",
-							style: "tailwind",
-							web: "nextjs",
-						},
+						postgresProviderConfig(cell.provider),
 						{ install: true },
 					);
 

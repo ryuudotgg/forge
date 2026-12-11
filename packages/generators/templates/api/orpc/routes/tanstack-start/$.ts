@@ -1,3 +1,4 @@
+// __CORS_IMPORT__
 import "@tanstack/react-start";
 
 import { appRouter, reportServerError } from "@__SLUG__/orpc";
@@ -21,9 +22,9 @@ async function handler({ request }: { readonly request: Request }) {
     context: { headers: request.headers },
   });
 
-  if (matched) return response;
+  if (matched) return __CORS_OPEN__response__CORS_CLOSE__;
 
-  return new Response("Not Found", { status: 404 });
+  return __CORS_OPEN__new Response("Not Found", { status: 404 })__CORS_CLOSE__;
 }
 
 export const Route = createFileRoute("/api/orpc/$")({
@@ -31,6 +32,7 @@ export const Route = createFileRoute("/api/orpc/$")({
     handlers: {
       GET: handler,
       POST: handler,
+      // __CORS_OPTIONS__
     },
   },
 });

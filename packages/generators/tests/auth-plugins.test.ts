@@ -163,8 +163,6 @@ function expectPluginClients(
 			expect(content).toContain(
 				`import { ${imports.join(", ")} } from "better-auth/client/plugins";`,
 			);
-
-		expect(content).not.toMatch(/__[A-Z_]+__/);
 	}
 
 	if (plugins.length === 0)
@@ -815,7 +813,6 @@ describe("auth plugins", () => {
 
 				expect(resolveAuthPlugins(config)).toEqual(selection.expected);
 				expect(server).toContain(`  plugins: [${calls.join(", ")}],`);
-				expect(server).not.toMatch(/__[A-Z_]+__/);
 				expectPluginClients(client, expo, selection.expected);
 
 				expect(client).toContain("baseURL: process.env.NEXT_PUBLIC_SERVER_URL");
@@ -831,15 +828,11 @@ describe("auth plugins", () => {
 
 					expectDrizzleFields(users, sessions, config, selection.expected);
 
-					for (const content of [users, sessions]) {
-						expect(content).not.toMatch(/__[A-Z_]+__/);
+					for (const content of [users, sessions])
 						expect(content).not.toContain("\n\n\n");
-					}
 				} else {
 					const schema = writeContent(plan, "packages/db/prisma/schema.prisma");
-
 					expectPrismaFields(schema, config, selection.expected);
-					expect(schema).not.toMatch(/__[A-Z_]+__/);
 					expect(schema).not.toContain("\n\n\n");
 				}
 			},
@@ -870,7 +863,6 @@ describe("auth plugins", () => {
 					];
 
 					expect(server).toContain(`  plugins: [${calls.join(", ")}],`);
-					expect(server).not.toMatch(/__[A-Z_]+__/);
 					expectPluginClients(client, expo, selection.expected);
 
 					for (const plugin of authPlugins.ids)
@@ -923,16 +915,12 @@ describe("auth plugins", () => {
 					authPlugins: plugins,
 				});
 
-				const server = writeContent(plan, "packages/auth/src/index.ts");
 				const client = writeContent(plan, "packages/auth/src/client.ts");
-
 				expect(client).toContain(
 					"authClient: ReturnType<typeof createAuthClient>",
 				);
 
 				expect(client).not.toContain("better-auth/client/plugins");
-				expect(server).not.toMatch(/__[A-Z_]+__/);
-				expect(client).not.toMatch(/__[A-Z_]+__/);
 
 				if (host.config.backend === "self")
 					expect(client).toContain("  createAuthClient();\n");

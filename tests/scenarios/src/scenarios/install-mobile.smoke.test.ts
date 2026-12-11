@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { expoConfig, expoRpcs } from "../smoke-configs";
 import {
 	createProject,
 	expectInstallBuildAndTypecheck,
@@ -15,25 +16,11 @@ import {
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 	// Each framework addition gets one pnpm-only acceptance case; the
 	// package-manager matrix remains Next.js-only to keep smoke cost bounded.
-	it.each(["trpc", "orpc"] satisfies ReadonlyArray<"trpc" | "orpc">)(
+	it.each(expoRpcs)(
 		"installs, builds, and typechecks an Expo project with %s",
 		async (rpc) => {
 			await withScenarioWorkspace(`smoke-expo-${rpc}`, async (workspace) => {
-				await createProject(workspace, {
-					authentication: "better-auth",
-					authPlugins: ["polar"],
-					backend: "hono",
-					database: "sqlite",
-					linter: "biome",
-					mobile: "expo",
-					nativeStyleFramework: "nativewind",
-					orm: "drizzle",
-					packageManager: "pnpm",
-					platforms: ["web", "mobile"],
-					rpc,
-					style: "tailwind",
-					web: "nextjs",
-				});
+				await createProject(workspace, expoConfig(rpc));
 
 				await expectInstallBuildAndTypecheck(workspace, "pnpm");
 				expect(
