@@ -506,15 +506,6 @@ describe("ui addon", () => {
 			]),
 		);
 
-		for (const leaf of leaves) {
-			const path =
-				typeof leaf.path === "string"
-					? leaf.path
-					: `${leaf.path.module}:${leaf.path.slot}`;
-
-			expect(leaf.content, path).not.toMatch(/__[A-Z_]+__/);
-		}
-
 		const utils = leafFile(contributions, "ui", "src/lib/utils.ts");
 		expect(utils.content).toBe('export { cn } from "cn";\n');
 

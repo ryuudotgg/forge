@@ -15,8 +15,9 @@ import { deps } from "../deps";
 import { pmRun } from "../pm";
 import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { interpolate, readTemplate } from "../template";
+import { templates } from "../template";
 import { typesNodeRef } from "../versions";
+import { workerRecipes } from "./templates";
 
 function generateWorkerSecret() {
 	const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -95,27 +96,27 @@ const worker = defineAddon<ResolvedForgeConfig, "worker">({
 			leafTextFile(
 				ensuredModuleTarget("worker"),
 				"env.ts",
-				readTemplate("worker/env.ts"),
+				templates.render(workerRecipes["env.ts"], {}),
 			),
 			leafTextFile(
 				ensuredModuleTarget("worker"),
 				"src/app.ts",
-				readTemplate("worker/src/app.ts"),
+				templates.render(workerRecipes["src/app.ts"], {}),
 			),
 			leafTextFile(
 				ensuredModuleTarget("worker"),
 				"src/index.ts",
-				readTemplate("worker/src/index.ts"),
+				templates.render(workerRecipes["src/index.ts"], {}),
 			),
 			leafTextFile(
 				ensuredModuleTarget("worker"),
 				"src/run.ts",
-				readTemplate("worker/src/run.ts"),
+				templates.render(workerRecipes["src/run.ts"], {}),
 			),
 			leafTextFile(
 				ensuredModuleTarget("worker"),
 				"tsdown.config.ts",
-				interpolate(readTemplate("worker/tsdown.config.ts"), { SLUG: slug }),
+				templates.render(workerRecipes["tsdown.config.ts"], { SLUG: slug }),
 			),
 		];
 	},

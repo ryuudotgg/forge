@@ -1,22 +1,16 @@
 import { leafTextFile } from "@ryuugg/core";
-import {
-	selfHostedCorsContributions,
-	selfHostedCorsViteConfig,
-} from "../../client-cors";
+import { selfHostedCorsContributions, viteCorsValues } from "../../client-cors";
 import { deps } from "../../deps";
-import { interpolate } from "../../template";
+import { templates } from "../../template";
+import { webRootMarkers } from "../../ui/web";
 import { tanstackScripts, tanstackShared } from "../tanstack";
+import { frameworkRecipes } from "../templates";
 import {
 	defineViteWebFramework,
 	nodeServerFiles,
 	nodeServerStartScript,
 	tailwindMarkers,
-	type ViteApp,
 } from "../vite-web";
-
-function tanstackStartMarkers(app: ViteApp) {
-	return { ...app.vars, ...tailwindMarkers(app.config, "inline") };
-}
 
 export const tanstackStart = defineViteWebFramework({
 	...tanstackShared,
@@ -50,24 +44,43 @@ export const tanstackStart = defineViteWebFramework({
 		{ ref: deps.viteReact, type: "devDependencies" },
 		{ ref: deps.dotenvCli, type: "dependencies" },
 	],
-	surfaceMarkers: tanstackStartMarkers,
+	recipes: {
+		providers: frameworkRecipes["tanstack-start/src/providers.tsx"],
+		env: frameworkRecipes["tanstack-start/env.ts"],
+	},
+	layout: (app) =>
+		templates.render(frameworkRecipes["tanstack-start/src/routes/__root.tsx"], {
+			PROJECT_NAME: app.config.name,
+			...webRootMarkers(app.config)["tanstack-start"],
+		}),
+	page: () =>
+		templates.render(
+			frameworkRecipes["tanstack-start/src/routes/index.tsx"],
+			{},
+		),
 	scripts: (app) => ({
 		...tanstackScripts(app),
 		start: nodeServerStartScript,
 	}),
-	frameworkConfig: (app, template) =>
-		selfHostedCorsViteConfig(
-			app.config,
-			app.instance,
-			interpolate(template, tanstackStartMarkers(app)),
-		),
+	frameworkConfig: (app) =>
+		templates.render(frameworkRecipes["tanstack-start/vite.config.ts"], {
+			...tailwindMarkers(app.config, "inline"),
+			...viteCorsValues(app.config, app.instance),
+		}),
 	files: (app) => [
-		...nodeServerFiles(app),
-		leafTextFile(app.target, "src/router.tsx", app.read("src/router.tsx")),
+		...nodeServerFiles(app, frameworkRecipes["tanstack-start/server.mjs"]),
+		leafTextFile(
+			app.target,
+			"src/router.tsx",
+			templates.render(frameworkRecipes["tanstack-start/src/router.tsx"], {}),
+		),
 		leafTextFile(
 			app.target,
 			"src/routeTree.gen.ts",
-			app.read("src/routeTree.gen.ts"),
+			templates.render(
+				frameworkRecipes["tanstack-start/src/routeTree.gen.ts"],
+				{},
+			),
 			{ update: "write-once", generated: true },
 		),
 		...selfHostedCorsContributions(app.config, app.instance),

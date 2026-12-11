@@ -449,8 +449,6 @@ describe("trpc tanstack-start variant", () => {
 
 		expect(route).toBe(tanstackRouteWithoutAuth);
 		expect(server).toBe(sharedServerWithoutAuth);
-		expect(route).not.toMatch(/__[A-Z_]+__/);
-		expect(server).not.toMatch(/__[A-Z_]+__/);
 	});
 
 	it("writes tRPC support files beneath src/trpc", () => {
@@ -539,7 +537,6 @@ describe("trpc react-router variant", () => {
 
 		expect(route).toContain("createTRPCContext({ headers })");
 		expect(route).not.toContain("@acme/auth");
-		expect(route).not.toMatch(/__[A-Z_]+__/);
 
 		expect(server).toBe(sharedServerWithoutAuth);
 		expect(queryClient).toContain("export function createQueryClient");

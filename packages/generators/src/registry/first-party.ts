@@ -2,40 +2,42 @@ import {
 	type DefinitionRegistry,
 	defineRegistry,
 	runtimeCommand,
+	type TemplateSource,
 } from "@ryuugg/core";
 import orpc from "../api/orpc";
 import {
+	orpcExpoAssets,
 	orpcNextjsAdapters,
-	orpcNextjsRecipe,
+	orpcNextjsAssets,
 	orpcRequestAdapters,
-	orpcRequestRecipe,
+	orpcRequestAssets,
 	orpcStandaloneAdapters,
-	orpcStandaloneRecipe,
-	orpcWebRecipe,
+	orpcStandaloneAssets,
+	orpcWebAssets,
 } from "../api/orpc/recipe";
 import trpc from "../api/trpc";
 import {
 	trpcAdapters,
-	trpcExpoRecipe,
+	trpcAssets,
+	trpcExpoAssets,
 	trpcExpressAdapters,
-	trpcExpressRecipe,
+	trpcExpressAssets,
 	trpcFastifyAdapters,
-	trpcFastifyRecipe,
+	trpcFastifyAssets,
 	trpcHonoAdapters,
-	trpcHonoRecipe,
-	trpcRecipe,
+	trpcHonoAssets,
 } from "../api/trpc/recipe";
 import betterAuth from "../auth/better-auth";
 import {
 	betterAuthAdapters,
-	betterAuthExpoRecipe,
+	betterAuthAssets,
+	betterAuthExpoAssets,
 	betterAuthExpressAdapters,
-	betterAuthExpressRecipe,
+	betterAuthExpressAssets,
 	betterAuthFastifyAdapters,
-	betterAuthFastifyRecipe,
+	betterAuthFastifyAssets,
 	betterAuthHonoAdapters,
-	betterAuthHonoRecipe,
-	betterAuthRecipe,
+	betterAuthHonoAssets,
 } from "../auth/better-auth/recipe";
 import {
 	announcedBackends,
@@ -70,7 +72,7 @@ import { resolveForgeConfig } from "../resolved-config";
 import shared from "../shared";
 import nativewind from "../style/nativewind";
 import tailwind from "../style/tailwind";
-import { readTemplate } from "../template";
+import { templates } from "../template";
 import commitlint from "../tooling/commitlint";
 import githubCi from "../tooling/github-ci";
 import gitignore from "../tooling/gitignore";
@@ -79,7 +81,7 @@ import typescript from "../tooling/typescript";
 import vitest from "../tooling/vitest";
 import vscode from "../tooling/vscode";
 import ui from "../ui";
-import { uiAdapters, uiRecipe } from "../ui/recipe";
+import { uiAdapters, uiAssets } from "../ui/recipe";
 import worker from "../worker";
 import bun from "../workspace/bun";
 import pnpm from "../workspace/pnpm";
@@ -91,6 +93,7 @@ import {
 	backendRows,
 	standaloneBackendsOf,
 } from "./backends";
+import { firstPartyRecipes } from "./templates";
 import {
 	addonCatalogEntry,
 	announcedCatalogEntry,
@@ -140,7 +143,10 @@ export interface ForgeRegistry extends LoadedDefinitionRegistry {
 	readonly backends: ReturnType<typeof backendChoices>;
 }
 
-export function forgeRegistry(rows: ReadonlyArray<BackendRow>): ForgeRegistry {
+export function forgeRegistry(
+	rows: ReadonlyArray<BackendRow>,
+	verifiedTemplates: TemplateSource = templates,
+): ForgeRegistry {
 	const standaloneBackends = standaloneBackendsOf(rows);
 	const cells = [...frameworkCells, ...standaloneBackends].sort(
 		(left, right) => (left.framework.id < right.framework.id ? -1 : 1),
@@ -165,24 +171,26 @@ export function forgeRegistry(rows: ReadonlyArray<BackendRow>): ForgeRegistry {
 			frameworks: cells.map((cell) => cell.framework),
 			templates: cells.map((cell) => cell.template),
 			addons,
-			recipes: [
-				orpcNextjsRecipe,
-				orpcStandaloneRecipe,
-				orpcRequestRecipe,
-				orpcWebRecipe,
-				trpcRecipe,
-				trpcExpoRecipe,
-				trpcHonoRecipe,
-				trpcFastifyRecipe,
-				trpcExpressRecipe,
-				betterAuthRecipe,
-				betterAuthExpoRecipe,
-				betterAuthHonoRecipe,
-				betterAuthFastifyRecipe,
-				betterAuthExpressRecipe,
-				uiRecipe,
+			assets: [
+				orpcNextjsAssets,
+				orpcStandaloneAssets,
+				orpcRequestAssets,
+				orpcWebAssets,
+				orpcExpoAssets,
+				trpcAssets,
+				trpcExpoAssets,
+				trpcHonoAssets,
+				trpcFastifyAssets,
+				trpcExpressAssets,
+				betterAuthAssets,
+				betterAuthExpoAssets,
+				betterAuthHonoAssets,
+				betterAuthFastifyAssets,
+				betterAuthExpressAssets,
+				uiAssets,
 			],
-			readTemplate,
+			recipes: firstPartyRecipes,
+			templateSource: verifiedTemplates,
 		}),
 		resolveConfig: resolveForgeConfig,
 	};

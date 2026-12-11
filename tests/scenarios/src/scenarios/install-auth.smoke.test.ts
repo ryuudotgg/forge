@@ -2,6 +2,15 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	addedClientConfig,
+	defaultSelfNextjsConfig,
+	scopeOrderConfig,
+	secondaryClientConfig,
+	secondaryClientRpcs,
+	secondaryClientSelfConfig,
+	webAppsStartedConfig,
+} from "../smoke-configs";
+import {
 	commitFixture,
 	createProject,
 	expectCleanTree,
@@ -28,46 +37,18 @@ import {
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 	it("passes its own check for a workspace scope that sorts after @hono", async () => {
 		await withScenarioWorkspace("smoke-scope-order", async (workspace) => {
-			await createProject(workspace, {
-				authentication: "better-auth",
-				authMethods: ["passkey", "email-otp"],
-				authPlugins: ["polar"],
-				backend: "hono",
-				database: "sqlite",
-				emailProvider: "resend",
-				linter: "biome",
-				name: "meisai",
-				orm: "drizzle",
-				packageManager: "pnpm",
-				rpc: "trpc",
-				slug: "meisai",
-				style: "tailwind",
-				web: "nextjs",
-				webApps: [{ name: "site", framework: "nextjs" }],
-			});
-
+			await createProject(workspace, scopeOrderConfig);
 			await expectInstallBuildAndTypecheck(workspace, "pnpm");
 		});
 	}, 600_000);
 
-	it.each(["trpc", "orpc"] as const)(
+	it.each(secondaryClientRpcs)(
 		"installs secondary %s clients and accepts their credentialed requests",
 		async (rpc) => {
 			await withScenarioWorkspace(
 				`smoke-secondary-client-${rpc}`,
 				async (workspace) => {
-					await createProject(workspace, {
-						authentication: "better-auth",
-						authMethods: ["email-password", "passkey"],
-						backend: "hono",
-						database: "sqlite",
-						orm: "drizzle",
-						packageManager: "pnpm",
-						rpc,
-						web: "tanstack-router",
-						webApps: [{ name: "admin", framework: "nextjs", client: true }],
-						style: "tailwind",
-					});
+					await createProject(workspace, secondaryClientConfig(rpc));
 
 					await expectInstallBuildAndTypecheck(workspace, "pnpm");
 					await expectCredentialedGeneratedServer(workspace.projectRoot, {
@@ -94,19 +75,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("starts TanStack Router and Next.js apps on their ports and accepts sign up from the primary origin on Hono", async () => {
 		await withScenarioWorkspace("smoke-web-apps-started", async (workspace) => {
-			await createProject(workspace, {
-				authentication: "better-auth",
-				authMethods: ["email-password"],
-				backend: "hono",
-				database: "sqlite",
-				orm: "drizzle",
-				packageManager: "pnpm",
-				rpc: "trpc",
-				style: "tailwind",
-				linter: "biome",
-				web: "tanstack-router",
-				webApps: [{ name: "admin", framework: "nextjs" }],
-			});
+			await createProject(workspace, webAppsStartedConfig);
 
 			await expectInstallBuildAndTypecheck(workspace, "pnpm");
 
@@ -217,20 +186,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("accepts a client added later once .env holds the printed WEB_URLS", async () => {
 		await withScenarioWorkspace("smoke-added-client", async (workspace) => {
-			await createProject(workspace, {
-				authentication: "better-auth",
-				authMethods: ["email-password"],
-				backend: "hono",
-				database: "sqlite",
-				orm: "drizzle",
-				packageManager: "pnpm",
-				rpc: "trpc",
-				style: "tailwind",
-				web: "tanstack-router",
-				webApps: [
-					{ name: "admin", framework: "tanstack-router", client: true },
-				],
-			});
+			await createProject(workspace, addedClientConfig);
 
 			const added = await runForge(
 				workspace.projectRoot,
@@ -282,15 +238,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		await withScenarioWorkspace(
 			"smoke-default-self-nextjs",
 			async (workspace) => {
-				await createProject(workspace, {
-					authentication: "better-auth",
-					backend: "self",
-					database: "sqlite",
-					orm: "drizzle",
-					packageManager: "pnpm",
-					style: "tailwind",
-					web: "nextjs",
-				});
+				await createProject(workspace, defaultSelfNextjsConfig);
 
 				await expectInstallBuildAndTypecheck(workspace, "pnpm");
 				await expectSchemaPush(workspace.projectRoot);
@@ -340,19 +288,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 		await withScenarioWorkspace(
 			"smoke-secondary-client-self",
 			async (workspace) => {
-				await createProject(workspace, {
-					authentication: "better-auth",
-					authMethods: ["email-password", "passkey"],
-					backend: "self",
-					database: "sqlite",
-					linter: "biome",
-					orm: "drizzle",
-					packageManager: "pnpm",
-					rpc: "trpc",
-					web: "nextjs",
-					webApps: [{ name: "admin", framework: "nextjs", client: true }],
-					style: "tailwind",
-				});
+				await createProject(workspace, secondaryClientSelfConfig);
 
 				await expectInstallBuildAndTypecheck(workspace, "pnpm");
 				await expectCredentialedGeneratedServer(workspace.projectRoot, {

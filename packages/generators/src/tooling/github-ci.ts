@@ -4,7 +4,8 @@ import { toolingFor } from "../linters/tooling";
 import { pmRun } from "../pm";
 import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { interpolate, readTemplate } from "../template";
+import { templates } from "../template";
+import { toolingRecipes } from "./templates";
 
 const githubCi = defineAddon<ResolvedForgeConfig, "github-ci">({
 	id: "github-ci",
@@ -21,7 +22,7 @@ const githubCi = defineAddon<ResolvedForgeConfig, "github-ci">({
 			leafTextFile(
 				projectTarget(),
 				".github/workflows/ci.yml",
-				interpolate(readTemplate("tooling/github/ci.yml"), {
+				templates.render(toolingRecipes["github/ci.yml"], {
 					CHECK_STEP: toolingFor(config)
 						? `      - name: Format & Lint\n        run: ${pmRun(pm, "check")}\n\n`
 						: "",
@@ -32,7 +33,7 @@ const githubCi = defineAddon<ResolvedForgeConfig, "github-ci">({
 			leafTextFile(
 				projectTarget(),
 				"tooling/github/setup/action.yml",
-				readTemplate(`tooling/github/setup-action.${pm}.yml`),
+				templates.render(toolingRecipes[`github/setup-action.${pm}.yml`], {}),
 			),
 			leafTextFile(
 				projectTarget(),

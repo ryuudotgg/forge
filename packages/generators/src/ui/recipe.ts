@@ -1,11 +1,10 @@
 import type { AdapterContext, Contribution } from "@ryuugg/core";
 import {
-	defineTemplateRecipe,
+	defineAddonAssets,
 	ensuredModuleTarget,
 	ensurePackageModule,
 	inModule,
 	leafTextFile,
-	marker,
 	moduleTarget,
 	sharedAsset,
 	surfaceDependencies,
@@ -16,36 +15,31 @@ import { nextjsFramework } from "../frameworks/nextjs";
 import { reactRouterFramework } from "../frameworks/react-router";
 import { tanstackRouterFramework } from "../frameworks/tanstack-router";
 import { tanstackStartFramework } from "../frameworks/tanstack-start";
-import { deriveRecipeAdapters } from "../registry/recipe-adapters";
+import { deriveAssetAdapters } from "../registry/asset-adapters";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { readTemplate } from "../template";
-import { renderUiTemplate, uiComponentsJson, uiStyle } from "./shared";
+import { templates } from "../template";
+import { uiComponentsJson, uiStyle } from "./shared";
+import { uiRecipes } from "./templates";
 
-export const uiRecipe = defineTemplateRecipe({
+export const uiAssets = defineAddonAssets({
 	addon: "ui",
-	markers: {
-		SHADCN_STYLE: marker.required,
-		SLUG: marker.required,
-		RSC: marker.required,
-	},
 	assets: [
 		sharedAsset("components", {
-			template: "ui/web/components.json",
+			recipe: uiRecipes["web/components.json"],
 			destination: inModule("components.json"),
 		}),
 	],
 });
 
-export const uiAdapters = deriveRecipeAdapters({
-	recipe: uiRecipe,
+export const uiAdapters = deriveAssetAdapters({
+	assets: uiAssets,
 	frameworks: [
 		nextjsFramework,
 		reactRouterFramework,
 		tanstackRouterFramework,
 		tanstackStartFramework,
 	],
-	readTemplate,
-	markers: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) => ({
+	values: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) => ({
 		SHADCN_STYLE: uiStyle(config),
 		SLUG: config.slug,
 		RSC: framework.id === "nextjs" ? "true" : "false",
@@ -92,7 +86,7 @@ export const uiAdapters = deriveRecipeAdapters({
 				leafTextFile(
 					ensuredModuleTarget("ui"),
 					"postcss.config.mjs",
-					renderUiTemplate(context.config, "packages/ui/postcss.config.mjs"),
+					templates.render(uiRecipes["packages/ui/postcss.config.mjs"], {}),
 				),
 			);
 

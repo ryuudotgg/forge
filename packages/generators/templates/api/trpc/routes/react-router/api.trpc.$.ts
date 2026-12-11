@@ -2,6 +2,7 @@
 import { appRouter, createTRPCContext } from "@__SLUG__/trpc";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+// __CORS_IMPORT__
 
 function createContext(request: Request) {
   const headers = new Headers(request.headers);
@@ -26,5 +27,5 @@ function handler({ request }: LoaderFunctionArgs | ActionFunctionArgs) {
   });
 }
 
-export const loader = (args: LoaderFunctionArgs) => handler(args);
-export const action = (args: ActionFunctionArgs) => handler(args);
+export const loader = (args: LoaderFunctionArgs) =>__CORS_HANDLER__;
+export const action = (args: ActionFunctionArgs) =>__CORS_HANDLER__;

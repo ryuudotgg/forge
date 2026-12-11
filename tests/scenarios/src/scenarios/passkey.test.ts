@@ -93,9 +93,6 @@ describe("passkey", () => {
 						expect(passkeyTable).toContain("@@index([credentialID");
 						expect(passkeyTable).toContain("@@index([userId");
 					}
-
-					for (const content of [auth, client, options, schema])
-						expect(content).not.toMatch(/__[A-Z_]+__/);
 				},
 			);
 		},

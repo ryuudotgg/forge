@@ -1,4 +1,5 @@
-import { snakeCase, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+// __SQL_IMPORT__
+__CORE_IMPORT__
 
 import { users } from "./users";
 
@@ -62,3 +63,4 @@ export const verifications = snakeCase.table("verifications", {
     .defaultNow()
     .$onUpdate(() => new Date()),
 });
+// __AUTH_TABLES__

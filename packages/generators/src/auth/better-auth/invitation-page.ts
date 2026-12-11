@@ -1,13 +1,20 @@
 import { ensuredModuleTarget, leafTextFile } from "@ryuugg/core";
 import type { ForgeConfig, WebFramework } from "../../config";
 import type { ResolvedForgeConfig } from "../../resolved-config";
-import { interpolate, readTemplate } from "../../template";
+import { templates } from "../../template";
 import { primaryWebAppName } from "../../web-apps";
 import { acceptInvitationSegment } from "../invitations";
 import { resolveAuthPlugins } from "../plugins";
+import { authRecipes } from "../templates";
 
 const invitationPageLayouts: Readonly<
-	Record<WebFramework, { readonly path: string; readonly head: string }>
+	Record<
+		WebFramework,
+		{
+			readonly path: string;
+			readonly head: "nextjs" | "react-router" | "tanstack";
+		}
+	>
 > = {
 	nextjs: {
 		path: `app/${acceptInvitationSegment}/[id]/page.tsx`,
@@ -39,19 +46,18 @@ export function invitationPageContributions(config: ResolvedForgeConfig) {
 	const framework = invitationPageFramework(config);
 	if (framework === undefined) return [];
 
-	const slug = config.slug;
 	const layout = invitationPageLayouts[framework];
-	const head = interpolate(
-		readTemplate(`auth/better-auth/web/heads/${layout.head}.tsx`),
-		{ SLUG: slug },
+	const head = templates.render(
+		authRecipes[`better-auth/web/heads/${layout.head}.tsx`],
+		{ SLUG: config.slug },
 	);
 
 	return [
 		leafTextFile(
 			ensuredModuleTarget(primaryWebAppName(config)),
 			layout.path,
-			interpolate(readTemplate("auth/better-auth/web/accept-invitation.tsx"), {
-				"__PAGE_HEAD__\n": head,
+			templates.render(authRecipes["better-auth/web/accept-invitation.tsx"], {
+				PAGE_HEAD: head,
 			}),
 		),
 	];

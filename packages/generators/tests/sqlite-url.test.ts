@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readTemplate } from "../src/template";
+import { ormRecipes } from "../src/orm/templates";
+import { templates } from "../src/template";
 
 type Resolver = (url: string) => string;
 
@@ -29,7 +30,10 @@ beforeEach(async () => {
 	scratch = await mkdtemp(join(tmpdir(), "forge-sqlite-url-"));
 
 	const path = join(scratch, "sqlite.mjs");
-	await writeFile(path, stripTypeScriptTypes(readTemplate("orm/sqlite.ts")));
+	await writeFile(
+		path,
+		stripTypeScriptTypes(templates.render(ormRecipes["sqlite.ts"], {})),
+	);
 
 	const module: unknown = await import(pathToFileURL(path).href);
 	sqliteFile = exported(module, "sqliteFile");
@@ -71,7 +75,6 @@ describe("generated sqlite resolver", () => {
 		...(process.platform === "win32" ? [] : [["D:local.db", "D:local.db"]]),
 	])("treats %s as the repository file %s", async (url, name) => {
 		const root = await workingIn("pnpm-lock.yaml");
-
 		expect(sqliteFile(url)).toBe(`file:${join(root, name)}`);
 	});
 

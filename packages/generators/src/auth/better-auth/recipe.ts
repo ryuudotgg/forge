@@ -1,63 +1,35 @@
 import type { AdapterContext } from "@ryuugg/core";
 import {
 	type Dependency,
-	defineTemplateRecipe,
+	defineAddonAssets,
 	ensuredModuleTarget,
 	inModule,
 	inSourceRoot,
 	leafTextFile,
-	marker,
 	moduleTarget,
-	renderRecipeAsset,
+	renderAsset,
 	sharedAsset,
 	slotAsset,
 	slotPath,
 	surfaceDependencies,
 } from "@ryuugg/core";
-import { selfHostedCorsRoute } from "../../client-cors";
+import { corsRouteValues } from "../../client-cors";
 import { deps } from "../../deps";
 import { expoFramework, expoScheme } from "../../frameworks/expo";
 import { nextjsFramework } from "../../frameworks/nextjs";
 import { reactRouterFramework } from "../../frameworks/react-router";
 import { tanstackStartFramework } from "../../frameworks/tanstack-start";
-import { deriveRecipeAdapters } from "../../registry/recipe-adapters";
+import { deriveAssetAdapters } from "../../registry/asset-adapters";
 import type { ResolvedForgeConfig } from "../../resolved-config";
-import { readTemplate } from "../../template";
+import { templates } from "../../template";
 import { catalogRef } from "../../versions";
 import {
 	authPluginBindings,
 	authPluginImports,
 	authPluginPackages,
 } from "../plugins";
+import { authRecipes } from "../templates";
 import { betterAuthRecipeVars } from "./shared";
-
-const betterAuthMarkers = {
-	SLUG: marker.required,
-	APP_NAME: marker.required,
-	AUTH_ENV_NAMES: marker.required,
-	DATASOURCE_PROVIDER: marker.required,
-	DRIZZLE_PROVIDER: marker.required,
-	PLUGIN_IMPORTS: marker.toggleLine("// __PLUGIN_IMPORTS__\n"),
-	PLUGIN_CONSTANTS: marker.toggleLine("__PLUGIN_CONSTANTS__\n"),
-	SCOPED_PLUGIN_IMPORTS: marker.toggleLine("__SCOPED_PLUGIN_IMPORTS__\n"),
-	RELATIVE_PLUGIN_IMPORTS: marker.toggleLine("__RELATIVE_PLUGIN_IMPORTS__\n"),
-	PLUGINS: marker.toggleLine("  // __PLUGINS__\n\n"),
-	CLIENT_PLUGIN_IMPORTS: marker.toggleLine("// __CLIENT_PLUGIN_IMPORTS__\n"),
-	CLIENT_PLUGINS: marker.toggleLine("    // __CLIENT_PLUGINS__\n"),
-	TRUSTED_ORIGINS: marker.toggleLine("  // __TRUSTED_ORIGINS__\n"),
-	EMAIL_PASSWORD: marker.toggleLine("  // __EMAIL_PASSWORD__\n"),
-	HOOKS: marker.toggleLine("  // __HOOKS__\n\n"),
-	DATABASE_HOOKS: marker.toggleLine("  // __DATABASE_HOOKS__\n\n"),
-	SOCIAL_DECLARATION: marker.toggleLine("// __SOCIAL_DECLARATION__\n"),
-	SOCIAL_OPTION: marker.toggleLine("  // __SOCIAL_OPTION__\n\n"),
-	SOCIAL_FUNCTION: marker.toggleLine("// __SOCIAL_FUNCTION__\n\n"),
-	DB_HELPER_IMPORT: marker.toggleLine("__DB_HELPER_IMPORT__\n"),
-	ADAPTER_SCHEMA_IMPORT: marker.toggleLine("__ADAPTER_SCHEMA_IMPORT__\n"),
-	ADAPTER_MODELS: marker.toggleLine("__ADAPTER_MODELS__\n"),
-} as const;
-
-const { CLIENT_PLUGIN_IMPORTS, CLIENT_PLUGINS, ...betterAuthServerMarkers } =
-	betterAuthMarkers;
 
 function betterAuthModuleDependencies(config: ResolvedForgeConfig) {
 	const slug = config.slug;
@@ -71,45 +43,43 @@ function betterAuthModuleDependencies(config: ResolvedForgeConfig) {
 	];
 }
 
-export const betterAuthRecipe = defineTemplateRecipe({
+export const betterAuthAssets = defineAddonAssets({
 	addon: "better-auth",
-	markers: betterAuthServerMarkers,
 	assets: [
 		sharedAsset("index-drizzle", {
-			template: "auth/better-auth/packages/auth/src/index.drizzle.ts",
+			recipe: authRecipes["better-auth/packages/auth/src/index.drizzle.ts"],
 			destination: inModule("src/index.drizzle.ts"),
 		}),
 		sharedAsset("index-prisma", {
-			template: "auth/better-auth/packages/auth/src/index.prisma.ts",
+			recipe: authRecipes["better-auth/packages/auth/src/index.prisma.ts"],
 			destination: inModule("src/index.prisma.ts"),
 		}),
 		slotAsset("auth", {
 			variants: {
-				nextjs: "auth/better-auth/routes/nextjs/route.ts",
-				"react-router": "auth/better-auth/routes/react-router/api.auth.$.ts",
-				"tanstack-start": "auth/better-auth/routes/tanstack-start/$.ts",
+				nextjs: authRecipes["better-auth/routes/nextjs/route.ts"],
+				"react-router":
+					authRecipes["better-auth/routes/react-router/api.auth.$.ts"],
+				"tanstack-start": authRecipes["better-auth/routes/tanstack-start/$.ts"],
 			},
 		}),
 	],
 });
 
-export const betterAuthAdapters = deriveRecipeAdapters({
-	recipe: betterAuthRecipe,
+export const betterAuthAdapters = deriveAssetAdapters({
+	assets: betterAuthAssets,
 	frameworks: [nextjsFramework, reactRouterFramework, tanstackStartFramework],
-	readTemplate,
 	requiredSlots: ["auth"],
-	markers: (context: AdapterContext<ResolvedForgeConfig>) => {
+	values: (context: AdapterContext<ResolvedForgeConfig>) => {
 		if (context.config.orm !== "drizzle" && context.config.orm !== "prisma")
 			throw new Error(
 				`Orm Required: better-auth adapter for ${context.framework.id}`,
 			);
 
-		return betterAuthRecipeVars(context.config, context.framework);
+		return {
+			...betterAuthRecipeVars(context.config, context.framework),
+			...corsRouteValues(context.config, context.framework.id),
+		};
 	},
-	content: (asset, content, { config, framework }) =>
-		asset._tag === "SlotAssetDefinition"
-			? selfHostedCorsRoute(config, framework.id, content)
-			: content,
 	include: (asset, { config }) =>
 		asset._tag === "SlotAssetDefinition" ||
 		asset.name === `index-${config.orm}`,
@@ -133,31 +103,27 @@ export const betterAuthAdapters = deriveRecipeAdapters({
 
 // Recipes claim one destination per framework, so the shared assets need
 // distinct keys here even though `path` below rewrites both to src/index.ts.
-export const betterAuthHonoRecipe = defineTemplateRecipe({
+export const betterAuthHonoAssets = defineAddonAssets({
 	addon: "better-auth",
-	markers: {
-		...betterAuthServerMarkers,
-	},
 	assets: [
 		sharedAsset("index-drizzle", {
-			template: "auth/better-auth/packages/auth/src/index.drizzle.ts",
+			recipe: authRecipes["better-auth/packages/auth/src/index.drizzle.ts"],
 			destination: inModule("src/hono-index.drizzle.ts"),
 		}),
 		sharedAsset("index-prisma", {
-			template: "auth/better-auth/packages/auth/src/index.prisma.ts",
+			recipe: authRecipes["better-auth/packages/auth/src/index.prisma.ts"],
 			destination: inModule("src/hono-index.prisma.ts"),
 		}),
 		slotAsset("auth", {
-			variants: { hono: "auth/better-auth/routes/hono/auth.ts" },
+			variants: { hono: authRecipes["better-auth/routes/hono/auth.ts"] },
 		}),
 	],
 });
 
-export const betterAuthHonoAdapters = deriveRecipeAdapters({
-	recipe: betterAuthHonoRecipe,
-	readTemplate,
+export const betterAuthHonoAdapters = deriveAssetAdapters({
+	assets: betterAuthHonoAssets,
 	requiredSlots: ["auth"],
-	markers: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) => ({
+	values: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) => ({
 		...betterAuthRecipeVars(config, framework),
 	}),
 	include: (asset, { config }) =>
@@ -181,29 +147,27 @@ export const betterAuthHonoAdapters = deriveRecipeAdapters({
 	],
 });
 
-export const betterAuthFastifyRecipe = defineTemplateRecipe({
+export const betterAuthFastifyAssets = defineAddonAssets({
 	addon: "better-auth",
-	markers: betterAuthServerMarkers,
 	assets: [
 		sharedAsset("fastify-index-drizzle", {
-			template: "auth/better-auth/packages/auth/src/index.drizzle.ts",
+			recipe: authRecipes["better-auth/packages/auth/src/index.drizzle.ts"],
 			destination: inModule("src/fastify-index.drizzle.ts"),
 		}),
 		sharedAsset("fastify-index-prisma", {
-			template: "auth/better-auth/packages/auth/src/index.prisma.ts",
+			recipe: authRecipes["better-auth/packages/auth/src/index.prisma.ts"],
 			destination: inModule("src/fastify-index.prisma.ts"),
 		}),
 		slotAsset("auth", {
-			variants: { fastify: "auth/better-auth/routes/fastify/auth.ts" },
+			variants: { fastify: authRecipes["better-auth/routes/fastify/auth.ts"] },
 		}),
 	],
 });
 
-export const betterAuthFastifyAdapters = deriveRecipeAdapters({
-	recipe: betterAuthFastifyRecipe,
-	readTemplate,
+export const betterAuthFastifyAdapters = deriveAssetAdapters({
+	assets: betterAuthFastifyAssets,
 	requiredSlots: ["auth"],
-	markers: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) =>
+	values: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) =>
 		betterAuthRecipeVars(config, framework),
 	include: (asset, { config }) =>
 		asset._tag === "SlotAssetDefinition" ||
@@ -226,29 +190,27 @@ export const betterAuthFastifyAdapters = deriveRecipeAdapters({
 	],
 });
 
-export const betterAuthExpressRecipe = defineTemplateRecipe({
+export const betterAuthExpressAssets = defineAddonAssets({
 	addon: "better-auth",
-	markers: betterAuthServerMarkers,
 	assets: [
 		sharedAsset("express-index-drizzle", {
-			template: "auth/better-auth/packages/auth/src/index.drizzle.ts",
+			recipe: authRecipes["better-auth/packages/auth/src/index.drizzle.ts"],
 			destination: inModule("src/express-index.drizzle.ts"),
 		}),
 		sharedAsset("express-index-prisma", {
-			template: "auth/better-auth/packages/auth/src/index.prisma.ts",
+			recipe: authRecipes["better-auth/packages/auth/src/index.prisma.ts"],
 			destination: inModule("src/express-index.prisma.ts"),
 		}),
 		slotAsset("auth", {
-			variants: { express: "auth/better-auth/routes/express/auth.ts" },
+			variants: { express: authRecipes["better-auth/routes/express/auth.ts"] },
 		}),
 	],
 });
 
-export const betterAuthExpressAdapters = deriveRecipeAdapters({
-	recipe: betterAuthExpressRecipe,
-	readTemplate,
+export const betterAuthExpressAdapters = deriveAssetAdapters({
+	assets: betterAuthExpressAssets,
 	requiredSlots: ["auth"],
-	markers: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) =>
+	values: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) =>
 		betterAuthRecipeVars(config, framework),
 	include: (asset, { config }) =>
 		asset._tag === "SlotAssetDefinition" ||
@@ -271,17 +233,11 @@ export const betterAuthExpressAdapters = deriveRecipeAdapters({
 	],
 });
 
-export const betterAuthExpoRecipe = defineTemplateRecipe({
+export const betterAuthExpoAssets = defineAddonAssets({
 	addon: "better-auth",
-	markers: {
-		SCHEME: marker.required,
-		SLUG: marker.required,
-		CLIENT_PLUGIN_IMPORTS,
-		CLIENT_PLUGINS,
-	},
 	assets: [
 		sharedAsset("expo-client", {
-			template: "auth/better-auth/expo/auth-client.ts",
+			recipe: authRecipes["better-auth/expo/auth-client.ts"],
 			destination: inSourceRoot("lib/auth-client.ts"),
 		}),
 	],
@@ -299,13 +255,12 @@ export function expoAuthClientContributions(config: ResolvedForgeConfig) {
 		CLIENT_PLUGINS: plugins.map(({ name }) => `    ${name}(),\n`).join(""),
 	};
 
-	const asset = betterAuthExpoRecipe.assets[0];
-	const rendered = renderRecipeAsset(
-		betterAuthExpoRecipe,
-		asset,
-		expoFramework,
-		{ markers, readTemplate, slots: {} },
-	);
+	const asset = betterAuthExpoAssets.assets[0];
+	const rendered = renderAsset(betterAuthExpoAssets, asset, expoFramework, {
+		source: templates,
+		values: markers,
+		slots: {},
+	});
 
 	const target = ensuredModuleTarget("mobile");
 	return [

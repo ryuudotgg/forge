@@ -1,5 +1,6 @@
 import { deps } from "../../deps";
-import { defineStandaloneBackend, templatesIn } from "../standalone-backend";
+import { defineStandaloneBackend } from "../standalone-backend";
+import { frameworkRecipes } from "../templates";
 
 export const hono = defineStandaloneBackend({
 	id: "hono",
@@ -10,8 +11,12 @@ export const hono = defineStandaloneBackend({
 		symbols: { auth: "authRoutes", orpc: "orpcRoutes", trpc: "trpcRoutes" },
 		mount: (symbol) => `app.route("/", ${symbol});\n`,
 	},
-	rewritesCorsHeaders: false,
-	templates: templatesIn("frameworks/hono"),
+	recipes: {
+		app: frameworkRecipes["hono/src/app.ts"],
+		index: frameworkRecipes["hono/src/index.ts"],
+		env: frameworkRecipes["hono/env.ts"],
+		tsdownConfig: frameworkRecipes["hono/tsdown.config.ts"],
+	},
 });
 
 export const honoFramework = hono.framework;

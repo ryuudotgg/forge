@@ -2,6 +2,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "vitest";
 import {
+	orpcSelfNextjsConfig,
+	selfHostCases,
+	selfHostConfig,
+	selfHostOtpTiming,
+} from "../smoke-configs";
+import {
 	createProject,
 	expectInstallBuildAndTypecheck,
 	withScenarioWorkspace,
@@ -17,19 +23,7 @@ import {
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 	it("installs, builds, and hydrates Next.js as an oRPC self host", async () => {
 		await withScenarioWorkspace("smoke-orpc-self-nextjs", async (workspace) => {
-			await createProject(workspace, {
-				authentication: "better-auth",
-				authMethods: ["email-password", "email-otp"],
-				backend: "self",
-				database: "sqlite",
-				emailProvider: "smtp",
-				linter: "biome",
-				orm: "drizzle",
-				packageManager: "pnpm",
-				rpc: "orpc",
-				style: "tailwind",
-				web: "nextjs",
-			});
+			await createProject(workspace, orpcSelfNextjsConfig);
 
 			const probeRoot = join(
 				workspace.projectRoot,
@@ -104,58 +98,16 @@ export async function GET() {
 		});
 	}, 600_000);
 
-	it.each([
-		{ web: "tanstack-start", rpc: "orpc", orm: "drizzle", secondary: false },
-		{ web: "react-router", rpc: "orpc", orm: "drizzle", secondary: false },
-		{ web: "tanstack-start", rpc: "orpc", orm: "drizzle", secondary: true },
-		{ web: "react-router", rpc: "orpc", orm: "drizzle", secondary: true },
-		{
-			web: "tanstack-start",
-			rpc: "trpc",
-			orm: "drizzle",
-			secondary: false,
-			injectPort: true,
-		},
-		{
-			web: "react-router",
-			rpc: "trpc",
-			orm: "drizzle",
-			secondary: false,
-			injectPort: true,
-		},
-		{ web: "react-router", rpc: "orpc", orm: "prisma", secondary: false },
-	] as const)(
+	it.each(selfHostCases)(
 		"installs, builds, and starts $web as a $rpc self host on $orm (secondary: $secondary)",
 		async (cell) => {
 			const { web, rpc, orm, secondary } = cell;
-			const otpTiming =
-				web === "tanstack-start" && rpc === "orpc" && !secondary;
+			const otpTiming = selfHostOtpTiming(cell);
 
 			await withScenarioWorkspace(
 				`smoke-${rpc}-self-${web}-${orm}`,
 				async (workspace) => {
-					await createProject(workspace, {
-						authentication: "better-auth",
-						authMethods: otpTiming
-							? ["email-password", "email-otp"]
-							: ["email-password"],
-						backend: "self",
-						database: "sqlite",
-						...(otpTiming ? { emailProvider: "smtp" } : {}),
-						linter: "biome",
-						orm,
-						packageManager: "pnpm",
-						rpc,
-						style: "tailwind",
-						web,
-						...(secondary
-							? {
-									webApps: [
-										{ name: "admin", framework: "nextjs", client: true },
-									],
-								}
-							: {}),
-					});
+					await createProject(workspace, selfHostConfig(cell));
 
 					if (rpc === "orpc") {
 						await writeOrpcCallerProbe(workspace.projectRoot, web);

@@ -31,7 +31,7 @@ __TWO_FACTOR_STATE__
     setPending(true);
 
     try {
-      const { error } =
+      const { __SIGN_IN_RESULT__ } =
         mode === "sign-in"
           ? await authClient.signIn.email({ email, password })
           : await authClient.signUp.email({ email, password, name });

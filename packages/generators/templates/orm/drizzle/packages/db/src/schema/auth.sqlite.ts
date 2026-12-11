@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, snakeCase, text } from "drizzle-orm/sqlite-core";
+__CORE_IMPORT__
 
 import { users } from "./users";
 
@@ -73,3 +73,4 @@ export const verifications = snakeCase.table("verifications", {
     .default(unixepochMs)
     .$onUpdate(() => new Date()),
 });
+// __AUTH_TABLES__

@@ -10,9 +10,10 @@ import {
 import { hasAddon } from "../config";
 import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { readTemplate } from "../template";
+import { templates } from "../template";
 import { catalogRef } from "../versions";
 import { primaryWebAppName } from "../web-apps";
+import { toolingRecipes } from "./templates";
 
 const vitest = defineAddon<ResolvedForgeConfig, "vitest">({
 	id: "vitest",
@@ -29,7 +30,7 @@ const vitest = defineAddon<ResolvedForgeConfig, "vitest">({
 			leafTextFile(
 				ensuredModuleTarget(primaryWebAppName(config)),
 				"vitest.config.ts",
-				readTemplate("tooling/vitest/vitest.config.ts"),
+				templates.render(toolingRecipes["vitest/vitest.config.ts"], {}),
 			),
 			surfaceDependencies(
 				ensuredModuleTarget(primaryWebAppName(config)),
@@ -52,7 +53,7 @@ const vitest = defineAddon<ResolvedForgeConfig, "vitest">({
 			leafTextFile(
 				ensuredModuleTarget(primaryWebAppName(config)),
 				"src/forge.test.ts",
-				readTemplate("tooling/vitest/src/forge.test.ts"),
+				templates.render(toolingRecipes["vitest/src/forge.test.ts"], {}),
 			),
 		];
 	},

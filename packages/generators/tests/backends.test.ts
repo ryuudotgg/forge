@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { announcedBackends } from "../src/config";
 import { defineStandaloneBackend } from "../src/frameworks/standalone-backend";
+import { frameworkRecipes } from "../src/frameworks/templates";
 import { standaloneBackendInPlay } from "../src/origins";
 import { backendRows, standaloneBackendsOf } from "../src/registry/backends";
 
@@ -11,6 +12,7 @@ const standaloneBackendIds = standaloneBackendsOf(backendRows).map(
 );
 
 import { forgeRegistry } from "../src/registry/first-party";
+import { templates } from "../src/template";
 import { plannedProject } from "./planner-harness";
 
 const sourceRoot = join(import.meta.dirname, "../src");
@@ -34,12 +36,11 @@ const fakeBackend = defineStandaloneBackend({
 		symbols: { auth: "authRoutes", orpc: "orpcRoutes", trpc: "trpcRoutes" },
 		mount: (symbol) => `mount(${symbol});\n`,
 	},
-	rewritesCorsHeaders: false,
-	templates: {
-		app: () => 'export const app = "__SLUG__";\n',
-		index: () => 'import "./app.js";\n',
-		env: () => "export const env = {};\n",
-		tsdownConfig: () => "export default {};\n",
+	recipes: {
+		app: frameworkRecipes["hono/src/app.ts"],
+		index: frameworkRecipes["hono/src/index.ts"],
+		env: frameworkRecipes["hono/env.ts"],
+		tsdownConfig: frameworkRecipes["hono/tsdown.config.ts"],
 	},
 });
 
@@ -125,7 +126,14 @@ describe("standalone backend registration", () => {
 		expect(
 			plan.writes.find((write) => write.path === "apps/server/src/app.ts")
 				?.content,
-		).toBe('export const app = "acme";\n');
+		).toBe(
+			templates.render(frameworkRecipes["hono/src/app.ts"], {
+				AUTH_IMPORT: "",
+				AUTH_ROUTE: "",
+				TRPC_IMPORT: "",
+				TRPC_ROUTE: "",
+			}),
+		);
 
 		expect(
 			plan.writes.find((write) => write.path === "apps/server/forge.json")

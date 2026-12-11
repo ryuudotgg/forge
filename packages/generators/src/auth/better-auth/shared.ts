@@ -16,7 +16,7 @@ import {
 	standaloneApiOrigin,
 } from "../../origins";
 import type { ResolvedForgeConfig } from "../../resolved-config";
-import { interpolate, readTemplate } from "../../template";
+import { templates } from "../../template";
 import {
 	authEmailMethods,
 	authSocialProviders,
@@ -24,6 +24,7 @@ import {
 	authUsesPassword,
 } from "../methods";
 import {
+	type AuthPluginFile,
 	authPluginBindings,
 	authPluginConstants,
 	authPluginEnvEntries,
@@ -33,11 +34,7 @@ import {
 	authSendsEmail,
 } from "../plugins";
 import { authModels } from "../tables";
-
-// Only one of the two call shapes fits the generated formatter's line budget,
-// so the whole declaration is the marker rather than just its argument.
-const authClientDeclaration =
-	"export const authClient: ReturnType<typeof createAuthClient> =\n  createAuthClient(__CLIENT_OPTIONS__);\n";
+import { authRecipes } from "../templates";
 
 const webFrameworks = [
 	nextjsFramework,
@@ -100,9 +97,8 @@ function authClientCall(
 	].join("\n");
 }
 
-export function betterAuthTemplateVars(config: ResolvedForgeConfig) {
+function betterAuthTemplateVars(config: ResolvedForgeConfig) {
 	const slug = config.slug;
-	const provider = resolveDatabaseProvider(config);
 	const standalone = standaloneApiOrigin(config) !== undefined;
 	const providers = authSocialProviders(config);
 	const pluginEnv = authPluginEnvEntries(config);
@@ -121,20 +117,18 @@ export function betterAuthTemplateVars(config: ResolvedForgeConfig) {
 			: "relyingParty.hostname",
 		APP_NAME: JSON.stringify(config.name),
 		AUTH_ENV_NAMES: hasSecondaryClients(config) ? "env, webOrigins" : "env",
-		"\n__WEB_ORIGINS__\n": authEnvOrigins(config),
-		DATASOURCE_PROVIDER: provider.prisma.datasourceProvider,
-		DRIZZLE_PROVIDER: drizzleAdapterProvider(provider.dialect),
-		"// __CLIENT_PLUGIN_IMPORTS__\n": authPluginImports(
+		WEB_ORIGINS: authEnvOrigins(config),
+		CLIENT_PLUGIN_IMPORTS: authPluginImports(
 			authPluginBindings(config, "client"),
 		),
-		"// __CLIENT_ENV_TYPES__\n":
+		CLIENT_ENV_TYPES:
 			standalone && config.web !== "nextjs"
 				? `\ndeclare global {\n  interface ImportMetaEnv {\n    readonly ${clientEnvPrefix(config)}SERVER_URL: string;\n  }\n\n  interface ImportMeta {\n    readonly env: ImportMetaEnv;\n  }\n}\n`
 				: "",
-		[authClientDeclaration]: authClientCall(config, standalone),
-		"    // __WEB_URL_SCHEMA__\n": `${standalone ? "    WEB_URL: z.url(),\n" : ""}${hasSecondaryClients(config) ? "    WEB_URLS: z.string().optional(),\n" : ""}${secondaryPasskeys ? "    PASSKEY_RP_ID: z.string().trim().min(1).optional(),\n" : ""}`,
-		"    // __WEB_URL_RUNTIME__\n": `${standalone ? "    WEB_URL: process.env.WEB_URL,\n" : ""}${hasSecondaryClients(config) ? "    WEB_URLS: process.env.WEB_URLS,\n" : ""}${secondaryPasskeys ? "    PASSKEY_RP_ID: process.env.PASSKEY_RP_ID,\n" : ""}`,
-		"\n    // __SOCIAL_SCHEMA__\n": providers
+		CLIENT_OPTIONS: authClientCall(config, standalone),
+		WEB_URL_SCHEMA: `${standalone ? "    WEB_URL: z.url(),\n" : ""}${hasSecondaryClients(config) ? "    WEB_URLS: z.string().optional(),\n" : ""}${secondaryPasskeys ? "    PASSKEY_RP_ID: z.string().trim().min(1).optional(),\n" : ""}`,
+		WEB_URL_RUNTIME: `${standalone ? "    WEB_URL: process.env.WEB_URL,\n" : ""}${hasSecondaryClients(config) ? "    WEB_URLS: process.env.WEB_URLS,\n" : ""}${secondaryPasskeys ? "    PASSKEY_RP_ID: process.env.PASSKEY_RP_ID,\n" : ""}`,
+		SOCIAL_SCHEMA: providers
 			.map(({ envStem }) =>
 				[
 					"",
@@ -144,7 +138,7 @@ export function betterAuthTemplateVars(config: ResolvedForgeConfig) {
 				].join("\n"),
 			)
 			.join(""),
-		"\n    // __SOCIAL_RUNTIME__\n": providers
+		SOCIAL_RUNTIME: providers
 			.map(({ envStem }) =>
 				[
 					"",
@@ -154,11 +148,11 @@ export function betterAuthTemplateVars(config: ResolvedForgeConfig) {
 				].join("\n"),
 			)
 			.join(""),
-		"\n    __PLUGIN_SCHEMA__\n":
+		PLUGIN_SCHEMA:
 			pluginEnv.length > 0
 				? `\n${pluginEnv.map(({ name, schema }) => `    ${name}: ${schema},\n`).join("")}`
 				: "",
-		"\n    __PLUGIN_RUNTIME__\n":
+		PLUGIN_RUNTIME:
 			pluginEnv.length > 0
 				? `\n${pluginEnv.map(({ name, runtime }) => `    ${name}: ${runtime},\n`).join("")}`
 				: "",
@@ -204,13 +198,13 @@ export function betterAuthRecipeVars(
 	framework: FrameworkDefinition,
 ) {
 	const values = betterAuthTemplateVars(config);
+	const provider = resolveDatabaseProvider(config);
 	const isNextjs = framework.id === "nextjs";
 	const isTanstackStart = framework.id === "tanstack-start";
 	const usesMobile = config.mobile === "expo";
 	const usesSocial = authSocialProviders(config).length > 0;
 	const userDeleteTargets =
-		config.orm === "drizzle" &&
-		!drizzleForeignKeys(resolveDatabaseProvider(config))
+		config.orm === "drizzle" && !drizzleForeignKeys(provider)
 			? authPluginTables(config).flatMap(({ model, references }) =>
 					references
 						.filter(
@@ -277,6 +271,8 @@ export function betterAuthRecipeVars(
 
 	return {
 		...values,
+		DATASOURCE_PROVIDER: provider.prisma.datasourceProvider,
+		DRIZZLE_PROVIDER: drizzleAdapterProvider(provider.dialect),
 		ADAPTER_SCHEMA_IMPORT:
 			authPluginTables(config).length === 0
 				? `import { accounts, sessions, users, verifications } from "@${values.SLUG}/db/schema";\n`
@@ -375,10 +371,15 @@ export function betterAuthRecipeVars(
 
 export function renderBetterAuthTemplate(
 	config: ResolvedForgeConfig,
-	path: string,
+	path:
+		| `packages/auth/${AuthPluginFile}`
+		| "packages/auth/env.ts"
+		| "packages/auth/src/background.ts"
+		| "packages/auth/src/client-address.ts"
+		| "packages/auth/src/client.ts",
 ): string {
-	return interpolate(
-		readTemplate(`auth/better-auth/${path}`),
+	return templates.render(
+		authRecipes[`better-auth/${path}`],
 		betterAuthTemplateVars(config),
 	);
 }
@@ -388,14 +389,14 @@ export function renderSecondaryAuthClient(
 	framework: WebFramework,
 ): string {
 	const clientConfig = { ...config, web: framework };
-	return interpolate(
-		readTemplate("auth/better-auth/packages/auth/src/client.ts"),
+	return templates.render(
+		authRecipes["better-auth/packages/auth/src/client.ts"],
 		{
-			"// __CLIENT_PLUGIN_IMPORTS__\n": authPluginImports(
+			CLIENT_PLUGIN_IMPORTS: authPluginImports(
 				authPluginBindings(config, "client"),
 			),
-			"// __CLIENT_ENV_TYPES__\n": `import { env } from "${framework === "nextjs" ? "../env" : "../../env"}";\n`,
-			[authClientDeclaration]: authClientCall(clientConfig, true, true),
+			CLIENT_ENV_TYPES: `import { env } from "${framework === "nextjs" ? "../env" : "../../env"}";\n`,
+			CLIENT_OPTIONS: authClientCall(clientConfig, true, true),
 		},
 	);
 }

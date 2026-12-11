@@ -3,6 +3,7 @@ import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+// __CORS_IMPORT__
 
 const rpcHandler = new RPCHandler(appRouter, {
   plugins: [new SimpleCsrfProtectionHandlerPlugin()],
@@ -24,5 +25,5 @@ async function handler({ request }: LoaderFunctionArgs | ActionFunctionArgs) {
   return new Response("Not Found", { status: 404 });
 }
 
-export const loader = (args: LoaderFunctionArgs) => handler(args);
-export const action = (args: ActionFunctionArgs) => handler(args);
+export const loader = (args: LoaderFunctionArgs) =>__CORS_HANDLER__;
+export const action = (args: ActionFunctionArgs) =>__CORS_HANDLER__;

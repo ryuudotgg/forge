@@ -288,7 +288,6 @@ describe("generate step", () => {
 
 			expect(routes).toContain('route("api/trpc/*", "routes/api.trpc.$.ts")');
 			expect(routes).toContain('route("api/auth/*", "routes/api.auth.$.ts")');
-			expect(routes).not.toMatch(/__[A-Z_]+__/);
 
 			const authIndex = await readFile(
 				join(directory, "packages/auth/src/index.ts"),

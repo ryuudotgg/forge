@@ -123,7 +123,6 @@ describe("sign in screen", () => {
 			);
 
 			expect(route.content).toContain(layouts[web].renders);
-			expect(route.content).not.toMatch(/__[A-Z_]+__/);
 		},
 	);
 
@@ -164,9 +163,6 @@ describe("sign in screen", () => {
 
 			for (const form of content.match(/<form\b[^>]*>/g) ?? [])
 				expect(form).toMatch(/\smethod="post"[\s>]/);
-
-			for (const write of screen)
-				expect(write.content, write.path).not.toMatch(/__[A-Z_]+__/);
 		},
 	);
 

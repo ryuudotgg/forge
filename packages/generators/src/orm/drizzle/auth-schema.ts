@@ -7,6 +7,7 @@ import {
 	mysqlIndexPrefix,
 } from "../../auth/tables";
 import type { Database } from "../../config";
+import type { DrizzleAuthSchemaTemplate } from "../../data/providers";
 
 function drizzleColumn(
 	column: AuthColumn,
@@ -146,8 +147,32 @@ function drizzleTable(
 	].join("\n");
 }
 
-export function renderDrizzleAuthTables(
-	content: string,
+const coreImports: Readonly<
+	Record<
+		DrizzleAuthSchemaTemplate,
+		{ readonly module: string; readonly names: ReadonlyArray<string> }
+	>
+> = {
+	auth: {
+		module: "drizzle-orm/pg-core",
+		names: ["index", "snakeCase", "text", "timestamp"],
+	},
+	"auth.mysql": {
+		module: "drizzle-orm/mysql-core",
+		names: ["snakeCase", "text", "timestamp", "varchar"],
+	},
+	"auth.planetscale": {
+		module: "drizzle-orm/mysql-core",
+		names: ["index", "snakeCase", "text", "timestamp", "varchar"],
+	},
+	"auth.sqlite": {
+		module: "drizzle-orm/sqlite-core",
+		names: ["index", "integer", "snakeCase", "text"],
+	},
+};
+
+function coreImportLine(
+	template: DrizzleAuthSchemaTemplate,
 	tables: ReadonlyArray<AuthTable>,
 	dialect: Database,
 	foreignKeys: boolean,
@@ -166,22 +191,22 @@ export function renderDrizzleAuthTables(
 		}
 	}
 
-	const updated = content.replace(
-		/import \{ ([^}]+) \} from "(drizzle-orm\/(?:pg|mysql|sqlite)-core)";/,
-		(_match, names: string, module: string) => {
-			for (const name of names.split(", ")) imports.add(name);
+	const { module, names } = coreImports[template];
+	for (const name of names) imports.add(name);
 
-			const sorted = [...imports].sort();
-			const line = `import { ${sorted.join(", ")} } from "${module}";`;
-			return line.length <= 80
-				? line
-				: `import {\n${sorted.map((name) => `  ${name},`).join("\n")}\n} from "${module}";`;
-		},
-	);
+	const sorted = [...imports].sort();
+	const line = `import { ${sorted.join(", ")} } from "${module}";`;
+	return line.length <= 80
+		? line
+		: `import {\n${sorted.map((name) => `  ${name},`).join("\n")}\n} from "${module}";`;
+}
 
-	if (tables.length === 0) return updated;
-
-	const sqlImport = 'import { sql } from "drizzle-orm";\n';
+export function drizzleAuthSchemaValues(
+	template: DrizzleAuthSchemaTemplate,
+	tables: ReadonlyArray<AuthTable>,
+	dialect: Database,
+	foreignKeys: boolean,
+) {
 	const prefixesIndexes =
 		dialect === "mysql" &&
 		tables.some((table) =>
@@ -190,12 +215,14 @@ export function renderDrizzleAuthTables(
 			),
 		);
 
-	const header =
-		prefixesIndexes && !updated.includes(sqlImport)
-			? `${sqlImport}${updated}`
-			: updated;
-
-	return `${header}\n${tables.map((table) => drizzleTable(table, dialect, foreignKeys)).join("\n")}`;
+	return {
+		CORE_IMPORT: coreImportLine(template, tables, dialect, foreignKeys),
+		SQL_IMPORT: prefixesIndexes ? 'import { sql } from "drizzle-orm";\n' : "",
+		AUTH_TABLES:
+			tables.length === 0
+				? ""
+				: `\n${tables.map((table) => drizzleTable(table, dialect, foreignKeys)).join("\n")}`,
+	};
 }
 
 export function drizzleUserRelations(tables: ReadonlyArray<AuthTable>): string {

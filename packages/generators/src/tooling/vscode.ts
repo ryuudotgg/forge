@@ -3,7 +3,8 @@ import { hasAddon } from "../config";
 import { toolingFor } from "../linters/tooling";
 import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { interpolate, readTemplate } from "../template";
+import { templates } from "../template";
+import { toolingRecipes } from "./templates";
 
 const vscode = defineAddon<ResolvedForgeConfig, "vscode">({
 	id: "vscode",
@@ -30,7 +31,7 @@ const vscode = defineAddon<ResolvedForgeConfig, "vscode">({
 			leafTextFile(
 				projectTarget(),
 				".vscode/settings.json",
-				interpolate(readTemplate("tooling/vscode/settings.json"), {
+				templates.render(toolingRecipes["vscode/settings.json"], {
 					EDITOR_SETTINGS: editorSettings,
 					FIX_ALL_SETTING: editor
 						? `  "editor.codeActionsOnSave": { "${editor.fixAllAction}": "explicit" },\n`
@@ -40,7 +41,7 @@ const vscode = defineAddon<ResolvedForgeConfig, "vscode">({
 			leafTextFile(
 				projectTarget(),
 				".vscode/extensions.json",
-				interpolate(readTemplate("tooling/vscode/extensions.json"), {
+				templates.render(toolingRecipes["vscode/extensions.json"], {
 					LINTER_EXTENSION: editor ? `    "${editor.extension}",\n` : "",
 				}),
 			),

@@ -1,14 +1,13 @@
 import { leafTextFile } from "@ryuugg/core";
 import { apiHostFramework } from "../../api-host";
 import { reactRouterInvitationRoute } from "../../auth/better-auth/invitation-page";
-import {
-	selfHostedCorsContributions,
-	selfHostedCorsViteConfig,
-} from "../../client-cors";
+import { selfHostedCorsContributions, viteCorsValues } from "../../client-cors";
 import type { RpcProvider } from "../../config";
 import { deps } from "../../deps";
 import { installHook, pmRun } from "../../pm";
-import { interpolate } from "../../template";
+import { templates } from "../../template";
+import { webRootMarkers } from "../../ui/web";
+import { frameworkRecipes } from "../templates";
 import {
 	defineViteWebFramework,
 	nodeServerFiles,
@@ -42,7 +41,7 @@ function routes(app: ViteApp) {
 		authPageRoutes,
 	].join("");
 
-	return interpolate(app.read("app/routes.ts"), {
+	return templates.render(frameworkRecipes["react-router/app/routes.ts"], {
 		ROUTE_IMPORT: extraRoutes === "" ? "" : ", route",
 		ROUTES:
 			extraRoutes === ""
@@ -106,7 +105,19 @@ export const reactRouter = defineViteWebFramework({
 		{ ref: deps.reactRouterDev, type: "devDependencies" },
 		{ ref: deps.dotenvCli, type: "dependencies" },
 	],
-	surfaceMarkers: (app) => app.vars,
+	recipes: {
+		providers: frameworkRecipes["react-router/app/providers.tsx"],
+		env: frameworkRecipes["react-router/env.ts"],
+	},
+	layout: (app) =>
+		templates.render(
+			frameworkRecipes["react-router/app/root.tsx"],
+			webRootMarkers(app.config)["react-router"],
+		),
+	page: (app) =>
+		templates.render(frameworkRecipes["react-router/app/routes/home.tsx"], {
+			PROJECT_NAME: app.config.name,
+		}),
 	scripts: ({ config, instance }) => ({
 		build: pmRun(config.pm, "with-env", "react-router build"),
 		dev: pmRun(
@@ -123,21 +134,21 @@ export const reactRouter = defineViteWebFramework({
 		typegen: pmRun(config.pm, "with-env", "react-router typegen"),
 		"with-env": "dotenv -e ../../.env --",
 	}),
-	frameworkConfig: (_app, template) => template,
+	frameworkConfig: () =>
+		templates.render(
+			frameworkRecipes["react-router/react-router.config.ts"],
+			{},
+		),
 	files: (app) => [
-		...nodeServerFiles(app),
+		...nodeServerFiles(app, frameworkRecipes["react-router/server.mjs"]),
 		leafTextFile(app.target, "app/routes.ts", routes(app)),
 		leafTextFile(
 			app.target,
 			"vite.config.ts",
-			selfHostedCorsViteConfig(
-				app.config,
-				app.instance,
-				interpolate(
-					app.read("vite.config.ts"),
-					tailwindMarkers(app.config, "inline"),
-				),
-			),
+			templates.render(frameworkRecipes["react-router/vite.config.ts"], {
+				...tailwindMarkers(app.config, "inline"),
+				...viteCorsValues(app.config, app.instance),
+			}),
 		),
 		...selfHostedCorsContributions(app.config, app.instance),
 	],

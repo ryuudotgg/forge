@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { runtimes } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
+import { tarballConfig } from "../smoke-configs";
 import {
 	addAddon,
 	createProject,
@@ -85,7 +86,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("tarball release smoke", () => {
 				`The installed bin must run on its own, as npm and npx invoke it\n${directRun.stdout}\n${directRun.stderr}`,
 			).toBe(0);
 
-			await createProject(workspace, { packageManager: "pnpm" }, { cliPath });
+			await createProject(workspace, tarballConfig, { cliPath });
 			const manifestPath = join(
 				workspace.projectRoot,
 				".forge",

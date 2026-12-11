@@ -10,8 +10,9 @@ import { hasAddon } from "../config";
 import { deps } from "../deps";
 import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { readTemplate } from "../template";
+import { templates } from "../template";
 import { typesNodeRef } from "../versions";
+import { sharedRecipes } from "./templates";
 
 const shared = defineAddon<ResolvedForgeConfig, "shared">({
 	id: "shared",
@@ -70,17 +71,17 @@ const shared = defineAddon<ResolvedForgeConfig, "shared">({
 			leafTextFile(
 				ensuredModuleTarget("shared"),
 				"src/index.ts",
-				readTemplate("shared/packages/shared/src/index.ts"),
+				templates.render(sharedRecipes["packages/shared/src/index.ts"], {}),
 			),
 			leafTextFile(
 				ensuredModuleTarget("shared"),
 				"src/id.ts",
-				readTemplate("shared/packages/shared/src/id.ts"),
+				templates.render(sharedRecipes["packages/shared/src/id.ts"], {}),
 			),
 			leafTextFile(
 				ensuredModuleTarget("shared"),
 				"src/types.ts",
-				readTemplate("shared/packages/shared/src/types.ts"),
+				templates.render(sharedRecipes["packages/shared/src/types.ts"], {}),
 			),
 		];
 	},

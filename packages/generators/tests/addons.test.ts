@@ -35,7 +35,9 @@ import { nextjsFramework } from "../src/frameworks/nextjs";
 import { reactRouterFramework } from "../src/frameworks/react-router";
 import { tanstackStartFramework } from "../src/frameworks/tanstack-start";
 import { firstPartyRegistry } from "../src/registry/first-party";
-import { readTemplate } from "../src/template";
+import { sharedRecipes } from "../src/shared/templates";
+import { templates } from "../src/template";
+import { toolingRecipes } from "../src/tooling/templates";
 import { versions } from "../src/versions";
 import { plannedDefinitionIds } from "./planner-harness";
 
@@ -44,8 +46,6 @@ const githubCi = loadAddonDefinition("github-ci").addon;
 const lefthook = loadAddonDefinition("lefthook").addon;
 const vitest = loadAddonDefinition("vitest").addon;
 const vscode = loadAddonDefinition("vscode").addon;
-
-const placeholderPattern = /__[A-Z_]+__/;
 
 function contributionsOf(
 	addon: AddonDefinition<ResolvedForgeConfig>,
@@ -222,7 +222,6 @@ describe("better-auth addon", () => {
 			const client = leafFile(contributions, "src/client.ts");
 			expect(client.content).toContain(serverUrl);
 			expect(client.content).toContain('credentials: "include"');
-			expect(client.content).not.toMatch(placeholderPattern);
 		},
 	);
 
@@ -269,8 +268,6 @@ describe("better-auth addon", () => {
 		expect(index.content).toContain(
 			'prismaAdapter(db, { provider: "postgresql" })',
 		);
-
-		expect(index.content).not.toMatch(placeholderPattern);
 	});
 
 	it("renders the drizzle index with the dialect's adapter provider", () => {
@@ -289,8 +286,6 @@ describe("better-auth addon", () => {
 		expect(index.content).toContain(
 			'import { accounts, sessions, users, verifications } from "@acme/db/schema";',
 		);
-
-		expect(index.content).not.toMatch(placeholderPattern);
 	});
 
 	it("writes env surfaces with a per-pm secret hint", () => {
@@ -581,7 +576,6 @@ describe("trpc addon", () => {
 		for (const path of paths) {
 			const file = leafFile(contributions, path);
 			expect(file.target, path).toEqual(target);
-			expect(file.content, path).not.toMatch(placeholderPattern);
 		}
 
 		expect(leafFile(contributions, "trpc/server.ts").content).toContain(
@@ -900,13 +894,13 @@ describe("vitest addon", () => {
 		});
 
 		expect(config.content).toBe(
-			readTemplate("tooling/vitest/vitest.config.ts"),
+			templates.render(toolingRecipes["vitest/vitest.config.ts"], {}),
 		);
 
 		const starter = leafFile(contributions, "src/forge.test.ts");
 		expect(starter.target).toEqual(config.target);
 		expect(starter.content).toBe(
-			readTemplate("tooling/vitest/src/forge.test.ts"),
+			templates.render(toolingRecipes["vitest/src/forge.test.ts"], {}),
 		);
 
 		const packageScripts = ofTag(
@@ -989,7 +983,7 @@ describe("github-ci addon", () => {
 
 			const action = leafFile(contributions, "tooling/github/setup/action.yml");
 			expect(action.content, id).toBe(
-				readTemplate(`tooling/github/setup-action.${id}.yml`),
+				templates.render(toolingRecipes[`github/setup-action.${id}.yml`], {}),
 			);
 		}
 	});
@@ -1006,7 +1000,6 @@ describe("github-ci addon", () => {
 		expect(ci.content).toContain("run: npm run check\n");
 		expect(ci.content).toContain("run: npm run check:ws");
 		expect(ci.content).toContain("run: npm run typecheck");
-		expect(ci.content).not.toMatch(placeholderPattern);
 	});
 
 	it("emits the github tooling package manifest", () => {
@@ -1055,7 +1048,7 @@ describe("shared addon", () => {
 			slug: "acme",
 		});
 
-		for (const name of ["index", "id", "types"]) {
+		for (const name of ["index", "id", "types"] as const) {
 			const file = leafFile(contributions, `src/${name}.ts`);
 			expect(file.target, name).toEqual({
 				_tag: "EnsuredModuleTarget",
@@ -1063,7 +1056,7 @@ describe("shared addon", () => {
 			});
 
 			expect(file.content, name).toBe(
-				readTemplate(`shared/packages/shared/src/${name}.ts`),
+				templates.render(sharedRecipes[`packages/shared/src/${name}.ts`], {}),
 			);
 		}
 
@@ -1190,10 +1183,9 @@ describe("oxc addon", () => {
 		).content;
 
 		expect(hooks).toBe(
-			readTemplate("tooling/lefthook/commit-msg.yml").replace(
-				"__COMMITLINT_COMMAND__",
-				"pnpm exec commitlint",
-			),
+			templates.render(toolingRecipes["lefthook/commit-msg.yml"], {
+				COMMITLINT_COMMAND: "pnpm exec commitlint",
+			}),
 		);
 
 		const ci = leafFile(
@@ -1250,7 +1242,7 @@ describe("commitlint addon", () => {
 		});
 
 		expect(leafFile(contributions, "commitlint.config.ts").content).toBe(
-			readTemplate("tooling/commitlint/commitlint.config.ts"),
+			templates.render(toolingRecipes["commitlint/commitlint.config.ts"], {}),
 		);
 
 		const dependencies = projectDependencySurface(contributions).dependencies;

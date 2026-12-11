@@ -1,5 +1,4 @@
 import type { ForgeConfig, RpcProvider, WebFramework } from "./config";
-import { replaceAnchor } from "./template";
 
 export type RpcClientFramework = WebFramework | "expo";
 
@@ -39,20 +38,4 @@ export const rpcDescriptors: { readonly [Id in RpcProvider]: RpcDescriptor } = {
 
 export function rpcDescriptor(config: ForgeConfig): RpcDescriptor | undefined {
 	return config.rpc === undefined ? undefined : rpcDescriptors[config.rpc];
-}
-
-export function rpcProviderTemplate(template: string, id: RpcProvider): string {
-	if (id === "trpc") return template;
-
-	return ["trpc?: ElementType", "dataProviders.trpc"].reduce(
-		(rendered, anchor) =>
-			replaceAnchor(rendered, anchor, anchor.replace("trpc", id)),
-		template,
-	);
-}
-
-export function rpcCorsHeaders(config: ForgeConfig, template: string): string {
-	return config.rpc === "orpc"
-		? replaceAnchor(template, '"x-trpc-source"', '"x-csrf-token"')
-		: template;
 }

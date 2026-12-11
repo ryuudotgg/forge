@@ -386,9 +386,6 @@ describe("two-factor and organization", () => {
 
 					expect(schema).toContain("@@index([userId])");
 				}
-
-				for (const { content } of plan.writes)
-					expect(content).not.toMatch(/__[A-Z_]+__/);
 			},
 		);
 

@@ -22,8 +22,9 @@ import {
 	type FrameworkCatalogText,
 } from "../../registry/types";
 import type { ResolvedForgeConfig } from "../../resolved-config";
-import { interpolate, readTemplate } from "../../template";
+import { templates } from "../../template";
 import { catalogRef } from "../../versions";
+import { frameworkRecipes } from "../templates";
 
 export const expoFramework: Catalogued<
 	FrameworkDefinition<"expo">,
@@ -159,7 +160,7 @@ function buildContributions(config: ResolvedForgeConfig) {
 		leafTextFile(
 			ensuredModuleTarget("mobile"),
 			"app.json",
-			interpolate(readTemplate("frameworks/expo/app.json"), {
+			templates.render(frameworkRecipes["expo/app.json"], {
 				SCHEME: expoScheme(slug),
 				SLUG: slug,
 			}),
@@ -167,8 +168,8 @@ function buildContributions(config: ResolvedForgeConfig) {
 		leafTextFile(
 			ensuredModuleTarget("mobile"),
 			"src/app/_layout.tsx",
-			interpolate(readTemplate("frameworks/expo/src/app/_layout.tsx"), {
-				"// __GLOBAL_CSS_IMPORT__\n": useNativewind
+			templates.render(frameworkRecipes["expo/src/app/_layout.tsx"], {
+				GLOBAL_CSS_IMPORT: useNativewind
 					? '\nimport "../../global.css";\n'
 					: "",
 			}),
@@ -176,16 +177,19 @@ function buildContributions(config: ResolvedForgeConfig) {
 		leafTextFile(
 			ensuredModuleTarget("mobile"),
 			"src/app/index.tsx",
-			readTemplate(
-				useNativewind
-					? "frameworks/expo/src/app/index.nativewind.tsx"
-					: "frameworks/expo/src/app/index.tsx",
+			templates.render(
+				frameworkRecipes[
+					useNativewind
+						? "expo/src/app/index.nativewind.tsx"
+						: "expo/src/app/index.tsx"
+				],
+				{},
 			),
 		),
 		leafTextFile(
 			ensuredModuleTarget("mobile"),
 			"env.ts",
-			interpolate(readTemplate("frameworks/expo/env.ts"), {
+			templates.render(frameworkRecipes["expo/env.ts"], {
 				SERVER_ORIGIN: origin,
 			}),
 		),

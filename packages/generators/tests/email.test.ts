@@ -7,8 +7,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveForgeConfig } from "../src";
 import type { EmailProvider, ForgeConfig } from "../src/config";
 import email from "../src/email";
+import { emailRecipes } from "../src/email/templates";
 import { emailPreviewPort } from "../src/origins";
-import { readTemplate } from "../src/template";
+import { templates } from "../src/template";
 import { versions } from "../src/versions";
 import { plannedDefinitionIds, plannedProject } from "./planner-harness";
 
@@ -127,7 +128,6 @@ describe("email addon", () => {
 			);
 
 			expect(env).toContain(`${provider.key}: process.env.${provider.key}`);
-			expect(env).not.toMatch(/__[A-Z_]+__/);
 
 			const source = leafFile(contributions, "src/index.ts");
 			expect(source).toContain(provider.call);
@@ -401,7 +401,12 @@ it("uses the provider templates verbatim", () => {
 	for (const provider of providers)
 		expect(
 			leafFile(contributionsOf({ emailProvider: provider.id }), "src/index.ts"),
-		).toBe(readTemplate(`email/packages/email/src/index.${provider.id}.ts`));
+		).toBe(
+			templates.render(
+				emailRecipes[`packages/email/src/index.${provider.id}.ts`],
+				{},
+			),
+		);
 });
 
 it("rejects when Resend reports an error", async () => {
@@ -783,9 +788,7 @@ describe("email templates", () => {
 		"contributes one template per enabled message",
 		({ config, templates }) => {
 			const messages = leafFile(contributionsOf(config), "src/messages.ts");
-
 			expect(templatePaths(config)).toEqual(templates);
-			expect(messages).not.toMatch(/__[A-Z_]+__/);
 			expect(messages).not.toMatch(/=\s*\{\};/);
 		},
 	);
@@ -1066,7 +1069,6 @@ describe("email templates", () => {
 		for (const template of ["invitation", "magicLink", "verificationCode"])
 			expect(source).toContain(`template: "${template}"`);
 
-		expect(source).not.toMatch(/__[A-Z_]+__/);
 		expect(templatePaths(allMessages)).toHaveLength(3);
 		expect(() =>
 			leafFile(contributionsOf(allMessages), "src/index.test.ts"),

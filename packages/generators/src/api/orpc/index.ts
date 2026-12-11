@@ -12,7 +12,13 @@ import { deps } from "../../deps";
 import { catalogued } from "../../registry/types";
 import type { ResolvedForgeConfig } from "../../resolved-config";
 import { typesNodeRef } from "../../versions";
-import { renderOrpcTemplate } from "./shared";
+import { type OrpcPackageModule, renderOrpcTemplate } from "./shared";
+
+const orpcPackageModules: ReadonlyArray<OrpcPackageModule> = [
+	"index",
+	"orpc",
+	"router",
+];
 
 const orpc = defineAddon<ResolvedForgeConfig, "orpc">({
 	id: "orpc",
@@ -84,7 +90,7 @@ const orpc = defineAddon<ResolvedForgeConfig, "orpc">({
 				{ ...typesNodeRef(commandVersions), type: "devDependencies" },
 				{ ...deps.typescript, type: "devDependencies" },
 			]),
-			...["index", "orpc", "router"].map((name) =>
+			...orpcPackageModules.map((name) =>
 				leafTextFile(
 					target,
 					`src/${name}.ts`,

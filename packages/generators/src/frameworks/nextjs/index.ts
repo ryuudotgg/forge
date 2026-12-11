@@ -22,7 +22,7 @@ import { installHook, pmRun } from "../../pm";
 import { type Catalogued, catalogued } from "../../registry/types";
 import type { ResolvedForgeConfig } from "../../resolved-config";
 import { rpcDescriptor } from "../../rpc";
-import { interpolate, readTemplate, replaceAnchor } from "../../template";
+import { templates } from "../../template";
 import {
 	webRootMarkers,
 	webUiDependencies,
@@ -37,6 +37,7 @@ import {
 	webAppRenderConfig,
 } from "../../web-apps";
 import { homeScreenContributions, nextjsHomePage } from "../home-screen";
+import { frameworkRecipes } from "../templates";
 
 const nextjsSlots = {
 	layout: "app/layout.tsx",
@@ -126,11 +127,6 @@ function buildContributions(
 	const projectName = config.name;
 
 	const pm = config.pm;
-	const vars = {
-		PROJECT_NAME: projectName,
-		SLUG: slug,
-		...webRootMarkers(config, "nextjs"),
-	};
 
 	const ui = webUiPackage(config);
 	const transpilePackages = ui === undefined ? [] : [ui];
@@ -149,8 +145,8 @@ function buildContributions(
 	const transpileNames = transpilePackages.sort().map((name) => `"${name}"`);
 	const transpileInline = `[${transpileNames.join(", ")}]`;
 
-	const nextConfig = interpolate(
-		readTemplate("frameworks/nextjs/next.config.ts"),
+	const nextConfig = templates.render(
+		frameworkRecipes["nextjs/next.config.ts"],
 		{
 			TRANSPILE_PACKAGES:
 				`  transpilePackages: ${transpileInline},`.length <= 80
@@ -159,8 +155,8 @@ function buildContributions(
 		},
 	);
 
-	const webEnv = interpolate(
-		readTemplate("frameworks/nextjs/env.ts"),
+	const webEnv = templates.render(
+		frameworkRecipes["nextjs/env.ts"],
 		nextServerEnvMarkers(config, instance),
 	);
 
@@ -212,8 +208,8 @@ function buildContributions(
 	];
 
 	const rpc = rpcDescriptor(renderConfig);
-	const providers = interpolate(
-		readTemplate("frameworks/nextjs/app/providers.tsx"),
+	const providers = templates.render(
+		frameworkRecipes["nextjs/app/providers.tsx"],
 		{
 			PROVIDER_IMPORTS:
 				rpc !== undefined
@@ -245,7 +241,10 @@ function buildContributions(
 		surfaceText(
 			ensuredModuleTarget(instance.key),
 			"layout",
-			interpolate(readTemplate("frameworks/nextjs/app/layout.tsx"), vars),
+			templates.render(frameworkRecipes["nextjs/app/layout.tsx"], {
+				PROJECT_NAME: projectName,
+				...webRootMarkers(config).nextjs,
+			}),
 			{ priority: 0 },
 		),
 		surfaceText(
@@ -299,7 +298,7 @@ function buildContributions(
 		leafTextFile(
 			ensuredModuleTarget(instance.key),
 			"app/icon.svg",
-			readTemplate("frameworks/favicon.svg"),
+			templates.render(frameworkRecipes["favicon.svg"], {}),
 			{ update: "starter" },
 		),
 		...selfHostedCorsContributions(config, instance),
@@ -310,13 +309,9 @@ function buildContributions(
 					leafTextFile(
 						ensuredModuleTarget(instance.key),
 						"proxy.ts",
-						renderConfig.rpc === "orpc"
-							? replaceAnchor(
-									readTemplate("frameworks/nextjs/proxy.ts"),
-									'"/api/trpc/:path*"',
-									'"/api/orpc/:path*"',
-								)
-							: readTemplate("frameworks/nextjs/proxy.ts"),
+						templates.render(frameworkRecipes["nextjs/proxy.ts"], {
+							RPC_ID: renderConfig.rpc === "orpc" ? "orpc" : "trpc",
+						}),
 					),
 				]
 			: []),

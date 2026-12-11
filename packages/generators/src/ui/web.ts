@@ -39,42 +39,35 @@ function stylesheetImport(ui: string | undefined) {
 		: `import appCss from "${ui}/globals.css?url";\n`;
 }
 
-const rootMarkers: {
-	readonly [Framework in WebFramework]: (
-		ui: string | undefined,
-	) => Record<string, string>;
-} = {
-	nextjs: (ui) => ({
-		"// __UI_IMPORTS__\n":
-			ui === undefined
-				? ""
-				: `import "${ui}/globals.css";\n\nimport { cn } from "${ui}/lib/utils";\n`,
-		HTML_CLASS_NAME:
-			ui === undefined
-				? `\`\${geistMono.variable} \${geistSans.variable}\``
-				: 'cn(\n        geistMono.variable,\n        geistSans.variable,\n        "bg-background font-sans text-foreground antialiased",\n      )',
-	}),
-	"react-router": (ui) => ({
-		"// __UI_IMPORTS__\n": stylesheetImport(ui),
-		"  // __UI_STYLESHEET__\n":
-			ui === undefined ? "" : '  { rel: "stylesheet", href: appCss },\n',
-	}),
-	"tanstack-router": (ui) => ({
-		"// __UI_IMPORTS__\n":
-			ui === undefined ? "" : `import "${ui}/globals.css";\n\n`,
-	}),
-	"tanstack-start": (ui) => ({
-		"// __UI_IMPORTS__\n": stylesheetImport(ui),
-		"    // __HEAD_LINKS__\n":
-			ui === undefined
-				? `    links: [${favicon}],\n`
-				: `    links: [\n      ${favicon},\n      { rel: "stylesheet", href: appCss },\n    ],\n`,
-	}),
-};
-
-export function webRootMarkers(
-	config: ResolvedForgeConfig,
-	framework: WebFramework,
-): Record<string, string> {
-	return rootMarkers[framework](webUiPackage(config));
+export function webRootMarkers(config: ResolvedForgeConfig) {
+	const ui = webUiPackage(config);
+	return {
+		nextjs: {
+			UI_IMPORTS:
+				ui === undefined
+					? ""
+					: `import "${ui}/globals.css";\n\nimport { cn } from "${ui}/lib/utils";\n`,
+			HTML_CLASS_NAME:
+				ui === undefined
+					? `\`\${geistMono.variable} \${geistSans.variable}\``
+					: 'cn(\n        geistMono.variable,\n        geistSans.variable,\n        "bg-background font-sans text-foreground antialiased",\n      )',
+		},
+		"react-router": {
+			UI_IMPORTS: stylesheetImport(ui),
+			UI_STYLESHEET:
+				ui === undefined ? "" : '  { rel: "stylesheet", href: appCss },\n',
+		},
+		"tanstack-router": {
+			UI_IMPORTS: ui === undefined ? "" : `import "${ui}/globals.css";\n\n`,
+		},
+		"tanstack-start": {
+			UI_IMPORTS: stylesheetImport(ui),
+			HEAD_LINKS:
+				ui === undefined
+					? `    links: [${favicon}],\n`
+					: `    links: [\n      ${favicon},\n      { rel: "stylesheet", href: appCss },\n    ],\n`,
+		},
+	} satisfies {
+		readonly [Framework in WebFramework]: Readonly<Record<string, string>>;
+	};
 }

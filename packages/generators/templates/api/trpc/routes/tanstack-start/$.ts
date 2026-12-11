@@ -1,3 +1,4 @@
+// __CORS_IMPORT__
 // Loads the server-route type augmentation for createFileRoute.
 import "@tanstack/react-start";
 
@@ -13,7 +14,7 @@ function createContext(request: Request) {
 }
 
 function handler({ request }: { readonly request: Request }) {
-  return fetchRequestHandler({
+  __CORS_BINDING__fetchRequestHandler({
     req: request,
     router: appRouter,
     endpoint: "/api/trpc",
@@ -27,6 +28,7 @@ function handler({ request }: { readonly request: Request }) {
           }
         : undefined,
   });
+  // __CORS_RETURN__
 }
 
 export const Route = createFileRoute("/api/trpc/$")({
@@ -34,6 +36,7 @@ export const Route = createFileRoute("/api/trpc/$")({
     handlers: {
       GET: handler,
       POST: handler,
+      // __CORS_OPTIONS__
     },
   },
 });

@@ -1,22 +1,30 @@
 import type { FrameworkDefinition } from "@ryuugg/core";
+import { corsRouteValues } from "../../client-cors";
 import { deps } from "../../deps";
 import type { ResolvedForgeConfig } from "../../resolved-config";
-import { interpolate, readTemplate } from "../../template";
+import { templates } from "../../template";
+import { apiRecipes } from "../templates";
 
-export function trpcTemplateVars(config: ResolvedForgeConfig) {
+export function trpcRouteMarkers(config: ResolvedForgeConfig) {
+	const slug = config.slug;
+	const usesAuth = config.authentication === "better-auth";
+	return {
+		SLUG: slug,
+		AUTH_IMPORT: usesAuth ? `import { auth } from "@${slug}/auth";\n` : "",
+		AUTH_ARG: usesAuth ? "auth, " : "",
+	};
+}
+
+function trpcPackageVars(config: ResolvedForgeConfig) {
 	const slug = config.slug;
 	const usesDb = config.orm !== undefined;
 	const usesAuth = config.authentication === "better-auth";
 	return {
-		SLUG: slug,
 		DB_IMPORT: usesDb ? `import { db } from "@${slug}/db/client";\n` : "",
 		DB_CTX_TYPE: usesDb ? "\n  db: typeof db;" : "",
 		DB_CTX_VALUE: usesDb ? " db," : "",
 		AUTH_TYPE_IMPORT: usesAuth
 			? `import type { Auth } from "@${slug}/auth";\n`
-			: "",
-		"// __AUTH_IMPORT__\n": usesAuth
-			? `import { auth } from "@${slug}/auth";\n`
 			: "",
 		SESSION_TYPE: usesAuth
 			? 'Awaited<ReturnType<Auth["api"]["getSession"]>>'
@@ -25,7 +33,6 @@ export function trpcTemplateVars(config: ResolvedForgeConfig) {
 		SESSION_RESOLVE: usesAuth
 			? "const session = await opts.auth.api.getSession({ headers: opts.headers });"
 			: "const session = null;",
-		"/* __AUTH_ARG__ */ ": usesAuth ? "auth, " : "",
 	};
 }
 
@@ -52,12 +59,10 @@ export function trpcRecipeMarkers(
 	framework: FrameworkDefinition,
 	standalone: boolean,
 ) {
-	const values = trpcTemplateVars(config);
 	return {
-		SLUG: values.SLUG,
-		AUTH_IMPORT: values["// __AUTH_IMPORT__\n"],
-		AUTH_ARG: values["/* __AUTH_ARG__ */ "],
+		...trpcRouteMarkers(config),
 		...trpcClientMarkers(framework, standalone),
+		...corsRouteValues(config, framework.id),
 	};
 }
 
@@ -78,10 +83,7 @@ export function trpcWebDependencies(slug: string) {
 
 export function renderTrpcTemplate(
 	config: ResolvedForgeConfig,
-	path: string,
+	path: `packages/trpc/src/${"index" | "root" | "trpc"}.ts`,
 ): string {
-	return interpolate(
-		readTemplate(`api/trpc/${path}`),
-		trpcTemplateVars(config),
-	);
+	return templates.render(apiRecipes[`trpc/${path}`], trpcPackageVars(config));
 }

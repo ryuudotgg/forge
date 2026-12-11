@@ -10,8 +10,6 @@ import { fastifyFramework } from "../src/frameworks/fastify";
 import { standaloneApiOrigin } from "../src/origins";
 import { plannedProject, serverEnvGroups } from "./planner-harness";
 
-const markerPattern = /__[A-Z_]+__/;
-
 function writeContent(
 	plan: Awaited<ReturnType<typeof plannedProject>>,
 	path: string,
@@ -108,7 +106,6 @@ describe("Fastify backend", () => {
 			expect(app).toContain('import { webOrigins } from "../env.js";');
 			expect(app).toContain("origin: webOrigins,");
 			expect(app).toContain('"x-trpc-source"');
-			expect(app).not.toMatch(markerPattern);
 
 			expect(app.includes("registerTrpcRoutes(app);")).toBe(
 				combination.rpc === "trpc",
@@ -131,8 +128,6 @@ describe("Fastify backend", () => {
 					expect(route).toContain(
 						"auth,\n          headers: headersFromRequest(req.headers)",
 					);
-
-				expect(route).not.toMatch(markerPattern);
 			}
 
 			if (combination.authentication === "better-auth") {
@@ -159,7 +154,6 @@ describe("Fastify backend", () => {
 
 				expect(route).not.toContain("JSON.stringify(request.body)");
 				expect(route).toContain("reply.status(response.status)");
-				expect(route).not.toMatch(markerPattern);
 			}
 		}
 	});

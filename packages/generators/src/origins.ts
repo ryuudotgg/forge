@@ -112,12 +112,12 @@ export function authEnvOrigins(config: ForgeConfig): string {
 		: "";
 }
 
-export function withServerEnvOrigins(
-	config: ResolvedForgeConfig,
-	content: string,
-): string {
+export function serverEnvOriginValues(config: ResolvedForgeConfig) {
 	if (webOriginsOwner(config)?.kind === "auth-env")
-		return `${content}\nexport { webOrigins } from "@${config.slug}/auth/env";\n`;
+		return {
+			WEB_URLS_SCHEMA: "",
+			WEB_ORIGINS: `\nexport { webOrigins } from "@${config.slug}/auth/env";\n`,
+		};
 
 	const secondary = hasSecondaryClients(config);
 	const sources: OriginSource[] = secondary
@@ -127,14 +127,10 @@ export function withServerEnvOrigins(
 			]
 		: [["WEB_URL", "env.WEB_URL"]];
 
-	const schema = secondary
-		? content.replace(
-				/( {4}WEB_URL: .*\n)/,
-				"$1    WEB_URLS: z.string().optional(),\n",
-			)
-		: content;
-
-	return `${schema}\n${webOriginsDeclaration("export const", sources)}`;
+	return {
+		WEB_URLS_SCHEMA: secondary ? "    WEB_URLS: z.string().optional(),\n" : "",
+		WEB_ORIGINS: `\n${webOriginsDeclaration("export const", sources)}`,
+	};
 }
 
 export function selfHostedOriginsSource(config: ResolvedForgeConfig): string {
@@ -145,16 +141,6 @@ export function selfHostedOriginsSource(config: ResolvedForgeConfig): string {
 			]).trimEnd();
 }
 
-export function serverCorsHeaders(
-	config: ForgeConfig,
-	content: string,
-): string {
-	return config.rpc === "trpc" ? withTrpcStreamingHeader(content) : content;
-}
-
-const trpcSourceHeaders =
-	/^( *)allowedHeaders: \["Content-Type", "Authorization", "x-trpc-source"\],\n/m;
-
 const trpcStreamingHeaders = [
 	"Content-Type",
 	"Authorization",
@@ -162,12 +148,14 @@ const trpcStreamingHeaders = [
 	"trpc-accept",
 ];
 
-function withTrpcStreamingHeader(content: string): string {
-	return content.replace(
-		trpcSourceHeaders,
-		(_line, indent: string) =>
-			`${indent}allowedHeaders: [\n${trpcStreamingHeaders.map((header) => `${indent}  "${header}",\n`).join("")}${indent}],\n`,
-	);
+export function corsAllowedHeaders(
+	config: ForgeConfig,
+	indent: string,
+): string {
+	if (config.rpc === "trpc")
+		return `[\n${trpcStreamingHeaders.map((header) => `${indent}  "${header}",\n`).join("")}${indent}]`;
+
+	return `["Content-Type", "Authorization", "${config.rpc === "orpc" ? "x-csrf-token" : "x-trpc-source"}"]`;
 }
 
 export function appOrigin(config: ForgeConfig): string {
@@ -188,7 +176,7 @@ export function viteServerEnvMarkers(
 ) {
 	const origin = clientApiOrigin(config, instance);
 	return {
-		"  // __SERVER_ENV__\n  client: {},\n":
+		SERVER_ENV:
 			origin === undefined
 				? "  client: {},\n"
 				: `  client: {\n    VITE_SERVER_URL:\n      import.meta.env?.PROD || processEnv.NODE_ENV === "production"\n        ? z.url()\n        : z.url().default("${origin}"),\n  },\n`,
@@ -201,11 +189,11 @@ export function nextServerEnvMarkers(
 ) {
 	const origin = clientApiOrigin(config, instance);
 	return {
-		"  // __SERVER_ENV__\n":
+		SERVER_ENV:
 			origin === undefined
 				? ""
 				: `  client: {\n    NEXT_PUBLIC_SERVER_URL:\n      process.env.NODE_ENV === "production"\n        ? z.url()\n        : z.url().default("${origin}"),\n  },\n`,
-		"  // __SERVER_RUNTIME__\n  experimental__runtimeEnv: process.env,\n":
+		SERVER_RUNTIME:
 			origin === undefined
 				? "  experimental__runtimeEnv: process.env,\n"
 				: "  experimental__runtimeEnv: {\n    NEXT_PUBLIC_SERVER_URL: process.env.NEXT_PUBLIC_SERVER_URL,\n    NODE_ENV: process.env.NODE_ENV,\n  },\n",

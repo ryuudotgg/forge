@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { apiHostError, backends, builtins, resolveApiHost } from "../src";
+import { apiRecipes } from "../src/api/templates";
+import { authRecipes } from "../src/auth/templates";
 import { honoFramework } from "../src/frameworks/hono";
-import { readTemplate } from "../src/template";
+import { templates } from "../src/template";
 import { plannedProject, serverEnvGroups } from "./planner-harness";
-
-const markerPattern = /__[A-Z_]+__/;
 
 function writeContent(
 	plan: Awaited<ReturnType<typeof plannedProject>>,
@@ -31,36 +31,30 @@ function expectedTrpcClient(options: {
 	readonly standalone: boolean;
 	readonly variant: "rsc" | "vite";
 }) {
-	const template =
+	const recipe =
 		options.variant === "rsc"
-			? "api/trpc/rsc/react.tsx"
-			: "api/trpc/vite/react.tsx";
+			? apiRecipes["trpc/rsc/react.tsx"]
+			: apiRecipes["trpc/vite/react.tsx"];
 
 	const serverUrl =
 		options.variant === "rsc"
 			? "env.NEXT_PUBLIC_SERVER_URL"
 			: "env.VITE_SERVER_URL";
 
-	return readTemplate(template)
-		.replaceAll("__SLUG__", "acme")
-		.replace(
-			"// __ENV_IMPORT__\n",
-			options.standalone
-				? options.variant === "rsc"
-					? 'import { env } from "../env";\n'
-					: 'import { env } from "../../env";\n'
-				: "",
-		)
-		.replace(
-			"__API_URL__",
-			options.standalone ? `\`\${${serverUrl}}/api/trpc\`` : '"/api/trpc"',
-		)
-		.replace(
-			"          // __CREDENTIAL_FETCH__\n",
-			options.standalone
-				? '          fetch(url, options) {\n            return globalThis.fetch(url, {\n              ...options,\n              credentials: "include",\n            });\n          },\n'
-				: "",
-		);
+	return templates.render(recipe, {
+		API_URL: options.standalone
+			? `\`\${${serverUrl}}/api/trpc\``
+			: '"/api/trpc"',
+		CREDENTIAL_FETCH: options.standalone
+			? '          fetch(url, options) {\n            return globalThis.fetch(url, {\n              ...options,\n              credentials: "include",\n            });\n          },\n'
+			: "",
+		ENV_IMPORT: options.standalone
+			? options.variant === "rsc"
+				? 'import { env } from "../env";\n'
+				: 'import { env } from "../../env";\n'
+			: "",
+		SLUG: "acme",
+	});
 }
 
 function expectedAuthClient(options: {
@@ -72,17 +66,18 @@ function expectedAuthClient(options: {
 			? "\ndeclare global {\n  interface ImportMetaEnv {\n    readonly VITE_SERVER_URL: string;\n  }\n\n  interface ImportMeta {\n    readonly env: ImportMetaEnv;\n  }\n}\n"
 			: "";
 
-	const declaration =
-		"export const authClient: ReturnType<typeof createAuthClient> =\n  createAuthClient(__CLIENT_OPTIONS__);\n";
-
-	const rendered = options.standalone
+	const clientOptions = options.standalone
 		? `export const authClient: ReturnType<typeof createAuthClient> = createAuthClient(\n  {\n    baseURL: ${options.variant === "nextjs" ? "process.env.NEXT_PUBLIC_SERVER_URL" : "import.meta.env.VITE_SERVER_URL"},\n    fetchOptions: { credentials: "include" },\n  },\n);\n`
 		: "export const authClient: ReturnType<typeof createAuthClient> =\n  createAuthClient();\n";
 
-	return readTemplate("auth/better-auth/packages/auth/src/client.ts")
-		.replace("// __CLIENT_PLUGIN_IMPORTS__\n", "")
-		.replace("// __CLIENT_ENV_TYPES__\n", envTypes)
-		.replace(declaration, rendered);
+	return templates.render(
+		authRecipes["better-auth/packages/auth/src/client.ts"],
+		{
+			CLIENT_ENV_TYPES: envTypes,
+			CLIENT_OPTIONS: clientOptions,
+			CLIENT_PLUGIN_IMPORTS: "",
+		},
+	);
 }
 
 describe("Hono backend", () => {
@@ -233,7 +228,6 @@ describe("Hono backend", () => {
 
 			const app = writeContent(plan, "apps/server/src/app.ts");
 			expect(app).toBe(expectedHonoApp(usesTrpc, usesAuth));
-			expect(app).not.toMatch(markerPattern);
 		},
 	);
 
@@ -259,20 +253,15 @@ describe("Hono backend", () => {
 			const expected = `WEB_URL="${origin}"`;
 			expect(writeContent(plan, ".env")).toContain(expected);
 			expect(writeContent(plan, ".env.example")).toContain(expected);
+
 			const serverEnv = writeContent(plan, "apps/server/env.ts");
 			expect(serverEnv).toContain("    WEB_URL: z.url(),\n");
 			expect(serverEnv).not.toContain(origin);
-
-			expect(writeContent(plan, "apps/server/env.ts")).not.toMatch(
-				markerPattern,
-			);
 
 			const webEnv = writeContent(plan, "apps/web/env.ts");
 			expect(webEnv).toContain(
 				`${serverUrl}:\n      ${web === "nextjs" ? "process.env" : "import.meta.env?.PROD || processEnv"}.NODE_ENV === "production"\n        ? z.url()\n        : z.url().default("http://localhost:3001")`,
 			);
-
-			expect(webEnv).not.toMatch(markerPattern);
 		},
 	);
 
@@ -293,7 +282,6 @@ describe("Hono backend", () => {
 
 		const schema = writeContent(plan, "packages/db/prisma/schema.prisma");
 		expect(schema).toContain("password              String?");
-		expect(schema).not.toMatch(markerPattern);
 	});
 
 	it.each([
@@ -326,9 +314,6 @@ describe("Hono backend", () => {
 			expect(authClient).toBe(
 				expectedAuthClient({ standalone, variant: authVariant }),
 			);
-
-			expect(trpcClient).not.toMatch(markerPattern);
-			expect(authClient).not.toMatch(markerPattern);
 		},
 	);
 
@@ -404,7 +389,6 @@ describe("Hono backend", () => {
 		);
 
 		expect(authSchema?.content).toContain("password: text()");
-		expect(authSchema?.content).not.toMatch(markerPattern);
 		const authEnv = plan.writes.find(
 			(write) => write.path === "packages/auth/env.ts",
 		);

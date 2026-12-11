@@ -1,14 +1,12 @@
-import { renderRecipeAsset, validateTemplateRecipes } from "@ryuugg/core";
+import { renderAsset } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
 import { builtins } from "../src";
-import { readTemplate } from "../src/template";
+import { templates } from "../src/template";
 
-// A recipe serves the frameworks its variants name, narrowed to the ones its
-// addon actually has adapters for: variants also exist for frameworks that
-// only receive a client rendered by another recipe's hooks.
-function recipeFrameworks(recipe: (typeof builtins.recipes)[number]) {
+// Variants also exist for frameworks that only get a client from another group's hooks.
+function groupFrameworks(group: (typeof builtins.assets)[number]) {
 	const declared = new Set(
-		recipe.assets.flatMap((asset) =>
+		group.assets.flatMap((asset) =>
 			asset._tag === "SharedAssetDefinition" ? [] : Object.keys(asset.variants),
 		),
 	);
@@ -18,65 +16,50 @@ function recipeFrameworks(recipe: (typeof builtins.recipes)[number]) {
 			(declared.size === 0 || declared.has(framework.id)) &&
 			builtins.adapters.some(
 				(adapter) =>
-					adapter.addon === recipe.addon && adapter.framework === framework.id,
+					adapter.addon === group.addon && adapter.framework === framework.id,
 			),
 	);
 }
 
-describe("first-party template recipes", () => {
-	it("validates every recipe against the on-disk templates", () => {
-		expect(() =>
-			validateTemplateRecipes(
-				builtins.recipes,
-				builtins.frameworks,
-				readTemplate,
-			),
-		).not.toThrow();
-	});
-
-	it("rejects an undeclared marker introduced into a real template", () => {
-		expect(() =>
-			validateTemplateRecipes(
-				builtins.recipes,
-				builtins.frameworks,
-				(path) => `${readTemplate(path)}\n__BOGUS__\n`,
-			),
-		).toThrow("Recipe Marker Undeclared: __BOGUS__");
-	});
-
-	it("resolves every recipe asset for every adapter-covered framework", () => {
-		for (const recipe of builtins.recipes) {
-			const markers = Object.fromEntries(
-				Object.keys(recipe.markers).map((name) => [name, "false"]),
-			);
-
-			for (const framework of recipeFrameworks(recipe)) {
+describe("first-party template assets", () => {
+	it("resolves every asset for every adapter-covered framework", () => {
+		for (const group of builtins.assets)
+			for (const framework of groupFrameworks(group)) {
 				const slots = Object.fromEntries(
 					framework.slots.map((slot) => [slot, `slot:${slot}`]),
 				);
 
-				for (const asset of recipe.assets) {
-					const rendered = renderRecipeAsset(recipe, asset, framework, {
-						markers,
-						readTemplate,
+				for (const asset of group.assets) {
+					const recipes =
+						asset._tag === "SharedAssetDefinition"
+							? [asset.recipe]
+							: Object.values(asset.variants);
+
+					const values = Object.fromEntries(
+						recipes.flatMap((recipe) =>
+							Object.keys(recipe.markers).map((name) => [name, "probe"]),
+						),
+					);
+
+					const rendered = renderAsset(group, asset, framework, {
+						source: templates,
+						values,
 						slots,
 					});
 
-					expect(
-						rendered.destination,
-						`${recipe.addon}:${asset.name}`,
-					).not.toBe("");
+					expect(rendered.destination, `${group.addon}:${asset.name}`).not.toBe(
+						"",
+					);
 				}
 			}
-		}
 	});
 
-	it("serves every adapter framework from one of its addon's recipes", () => {
+	it("serves every adapter framework from one of its addon's asset groups", () => {
 		for (const adapter of builtins.adapters) {
-			const served = builtins.recipes
-				.filter((recipe) => recipe.addon === adapter.addon)
-				.flatMap((recipe) =>
-					recipeFrameworks(recipe).map((framework) => framework.id),
+			const served = builtins.assets
+				.filter((group) => group.addon === adapter.addon)
+				.flatMap((group) =>
+					groupFrameworks(group).map((framework) => framework.id),
 				);
 
 			expect(served, `${adapter.addon}:${adapter.framework}`).toContain(

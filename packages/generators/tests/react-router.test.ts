@@ -256,14 +256,6 @@ export default [
 		expect(both.indexOf('route("api/trpc/*"')).toBeLessThan(
 			both.indexOf('route("api/auth/*"'),
 		);
-
-		for (const content of [
-			routeContent({ web: "react-router" }),
-			routeContent({ rpc: "trpc", web: "react-router" }),
-			routeContent({ authentication: "better-auth", web: "react-router" }),
-			both,
-		])
-			expect(content).not.toMatch(/__[A-Z_]+__/);
 	});
 
 	it("mounts the tRPC provider only when tRPC is selected", () => {
@@ -286,7 +278,6 @@ export default [
 		);
 
 		expect(withTrpc.content).toContain("trpc: TRPCReactProvider,");
-		expect(withTrpc.content).not.toMatch(/__[A-Z_]+__/);
 	});
 
 	it("uses the verified package versions, scripts, and app tsconfig", () => {

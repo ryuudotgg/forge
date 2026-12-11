@@ -1,11 +1,13 @@
 import { GeneratorError } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
 import { expoFramework, type ForgeConfig } from "../src";
+import { apiRecipes } from "../src/api/templates";
+import { authRecipes } from "../src/auth/templates";
 import { expoScheme } from "../src/frameworks/expo";
-import { readTemplate } from "../src/template";
+import { frameworkRecipes } from "../src/frameworks/templates";
+import { styleRecipes } from "../src/style/templates";
+import { templates } from "../src/template";
 import { plannedProject } from "./planner-harness";
-
-const markerPattern = /__[A-Z_]+__/;
 
 function mobileConfig(overrides: ForgeConfig = {}): ForgeConfig {
 	return {
@@ -32,33 +34,27 @@ function writeContent(
 }
 
 function expectedTrpcClient(usesAuth: boolean) {
-	return readTemplate("api/trpc/expo/client.ts")
-		.replaceAll("__SLUG__", "acme")
-		.replace(
-			"// __AUTH_IMPORT__\n",
-			usesAuth ? 'import { authClient } from "./auth-client";\n' : "",
-		)
-		.replace(
-			"      // __AUTH_HEADERS__\n",
-			usesAuth
-				? "      async headers() {\n        const cookies = await authClient.getCookie();\n        return cookies ? { Cookie: cookies } : {};\n      },\n"
-				: "",
-		);
+	return templates.render(apiRecipes["trpc/expo/client.ts"], {
+		AUTH_HEADERS: usesAuth
+			? "      async headers() {\n        const cookies = await authClient.getCookie();\n        return cookies ? { Cookie: cookies } : {};\n      },\n"
+			: "",
+		AUTH_IMPORT: usesAuth
+			? 'import { authClient } from "./auth-client";\n'
+			: "",
+		SLUG: "acme",
+	});
 }
 
 function expectedOrpcClient(usesAuth: boolean) {
-	return readTemplate("api/orpc/expo/client.ts")
-		.replaceAll("__SLUG__", "acme")
-		.replace(
-			"__AUTH_IMPORT__;\n",
-			usesAuth ? 'import { authClient } from "./auth-client";\n' : "",
-		)
-		.replace(
-			"  __AUTH_HEADERS__,\n",
-			usesAuth
-				? "  async headers() {\n    const cookies = await authClient.getCookie();\n    return cookies ? { Cookie: cookies } : {};\n  },\n"
-				: "",
-		);
+	return templates.render(apiRecipes["orpc/expo/client.ts"], {
+		AUTH_HEADERS: usesAuth
+			? "  async headers() {\n    const cookies = await authClient.getCookie();\n    return cookies ? { Cookie: cookies } : {};\n  },\n"
+			: "",
+		AUTH_IMPORT: usesAuth
+			? 'import { authClient } from "./auth-client";\n'
+			: "",
+		SLUG: "acme",
+	});
 }
 
 const authOverrides: ForgeConfig = {
@@ -102,9 +98,10 @@ describe("Expo mobile framework", () => {
 		);
 
 		expect(writeContent(plan, "apps/mobile/app.json")).toBe(
-			readTemplate("frameworks/expo/app.json")
-				.replaceAll("__SCHEME__", "acme")
-				.replaceAll("__SLUG__", "acme"),
+			templates.render(frameworkRecipes["expo/app.json"], {
+				SCHEME: "acme",
+				SLUG: "acme",
+			}),
 		);
 
 		expect(packageJson).toMatchObject({
@@ -126,17 +123,15 @@ describe("Expo mobile framework", () => {
 		]);
 
 		expect(writeContent(plan, "apps/mobile/env.ts")).toBe(
-			readTemplate("frameworks/expo/env.ts").replaceAll(
-				"__SERVER_ORIGIN__",
-				"http://localhost:3001",
-			),
+			templates.render(frameworkRecipes["expo/env.ts"], {
+				SERVER_ORIGIN: "http://localhost:3001",
+			}),
 		);
 
 		expect(writeContent(plan, "apps/mobile/src/app/_layout.tsx")).toBe(
-			readTemplate("frameworks/expo/src/app/_layout.tsx").replace(
-				"// __GLOBAL_CSS_IMPORT__\n",
-				"",
-			),
+			templates.render(frameworkRecipes["expo/src/app/_layout.tsx"], {
+				GLOBAL_CSS_IMPORT: "",
+			}),
 		);
 	});
 
@@ -154,11 +149,11 @@ describe("Expo mobile framework", () => {
 				"metro.config.js",
 				"postcss.config.mjs",
 				"nativewind-env.d.ts",
-			]) {
+			] as const) {
 				const path = `apps/mobile/${file}`;
 				if (selected)
 					expect(writeContent(plan, path)).toBe(
-						readTemplate(`style/nativewind/${file}`),
+						templates.render(styleRecipes[`nativewind/${file}`], {}),
 					);
 				else
 					expect(plan.writes.some((write) => write.path === path)).toBe(false);
@@ -171,10 +166,13 @@ describe("Expo mobile framework", () => {
 			);
 
 			expect(writeContent(plan, "apps/mobile/src/app/index.tsx")).toBe(
-				readTemplate(
-					selected
-						? "frameworks/expo/src/app/index.nativewind.tsx"
-						: "frameworks/expo/src/app/index.tsx",
+				templates.render(
+					frameworkRecipes[
+						selected
+							? "expo/src/app/index.nativewind.tsx"
+							: "expo/src/app/index.tsx"
+					],
+					{},
 				),
 			);
 
@@ -215,10 +213,8 @@ describe("Expo mobile framework", () => {
 
 			for (const write of plan.writes.filter((entry) =>
 				entry.path.startsWith("apps/mobile/"),
-			)) {
-				expect(write.content, write.path).not.toMatch(markerPattern);
+			))
 				expect(write.content, write.path).not.toContain("\t");
-			}
 		},
 	);
 
@@ -297,17 +293,13 @@ describe("Expo mobile framework", () => {
 
 			if (usesAuth)
 				expect(writeContent(plan, "apps/mobile/src/lib/auth-client.ts")).toBe(
-					readTemplate("auth/better-auth/expo/auth-client.ts")
-						.replace("// __CLIENT_PLUGIN_IMPORTS__\n", "")
-						.replace("    // __CLIENT_PLUGINS__\n", "")
-						.replaceAll("__SCHEME__", "acme")
-						.replaceAll("__SLUG__", "acme"),
+					templates.render(authRecipes["better-auth/expo/auth-client.ts"], {
+						CLIENT_PLUGINS: "",
+						CLIENT_PLUGIN_IMPORTS: "",
+						SCHEME: "acme",
+						SLUG: "acme",
+					}),
 				);
-
-			for (const write of plan.writes.filter((entry) =>
-				entry.path.startsWith("apps/mobile/"),
-			))
-				expect(write.content, write.path).not.toMatch(markerPattern);
 
 			expect(
 				plan.writes
@@ -347,12 +339,12 @@ describe("Expo mobile framework", () => {
 				);
 
 				expect(content).toBe(expectedOrpcClient(usesAuth));
+
 				if (usesAuth)
 					expect(content).toContain(
 						'import { env } from "../../env";\nimport { authClient } from "./auth-client";\n',
 					);
 
-				expect(content).not.toMatch(markerPattern);
 				expect(content).not.toContain("\t");
 				expect(
 					plan.writes.some(

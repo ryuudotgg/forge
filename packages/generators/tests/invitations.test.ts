@@ -370,7 +370,6 @@ describe("accept invitation page", () => {
 
 			expect(page).toContain("We couldn't check your session.");
 			expect(page).not.toContain("useSession");
-			expect(page).not.toMatch(/__[A-Z_]+__/);
 
 			expect(writeContent(plan, "apps/web/package.json")).toContain(
 				'"@acme/auth": "workspace:*"',

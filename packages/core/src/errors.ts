@@ -114,8 +114,13 @@ const RegistryErrorReason = Schema.Literals([
 	"adapter-slot-missing",
 	"recipe-marker-invalid",
 	"recipe-marker-missing",
+	"recipe-marker-count",
 	"recipe-marker-undeclared",
-	"recipe-toggle-residue",
+	"recipe-literal-missing",
+	"recipe-duplicate",
+	"recipe-template-missing",
+	"recipe-template-unclaimed",
+	"recipe-unverified",
 	"recipe-destination-collision",
 	"recipe-framework-unknown",
 	"recipe-slot-unknown",
@@ -145,10 +150,15 @@ const registryRequiredFields = {
 	"adapter-addon-missing": [],
 	"adapter-framework-missing": [],
 	"adapter-slot-missing": [],
-	"recipe-marker-invalid": ["addon", "marker", "detail"],
-	"recipe-marker-missing": ["addon", "marker"],
-	"recipe-marker-undeclared": ["addon", "marker", "template"],
-	"recipe-toggle-residue": ["addon", "marker", "template"],
+	"recipe-marker-invalid": ["template", "marker", "detail"],
+	"recipe-marker-missing": ["template", "marker"],
+	"recipe-marker-count": ["template", "marker", "detail"],
+	"recipe-marker-undeclared": ["template", "marker"],
+	"recipe-literal-missing": ["template", "marker"],
+	"recipe-duplicate": ["template"],
+	"recipe-template-missing": ["template"],
+	"recipe-template-unclaimed": ["template"],
+	"recipe-unverified": ["addon", "template"],
 	"recipe-destination-collision": ["addon", "framework", "destination"],
 	"recipe-framework-unknown": ["addon", "framework"],
 	"recipe-slot-unknown": ["addon", "framework", "slot"],
@@ -190,13 +200,23 @@ const registryMessages = {
 	"adapter-slot-missing": (error: RegistryError) =>
 		`Adapter Slot Missing: ${error.subject}`,
 	"recipe-marker-invalid": (error: RegistryError) =>
-		`Recipe Marker Invalid: ${error.marker ?? ""} (${error.addon ?? ""}): ${error.detail ?? ""}`,
+		`Recipe Marker Invalid: ${error.marker ?? ""} in ${error.template ?? ""}: ${error.detail ?? ""}`,
 	"recipe-marker-missing": (error: RegistryError) =>
-		`Recipe Marker Missing: ${error.marker ?? ""} declared but present in no referenced template (${error.addon ?? ""})`,
+		`Recipe Marker Missing: ${error.marker ?? ""} in ${error.template ?? ""}`,
+	"recipe-marker-count": (error: RegistryError) =>
+		`Recipe Marker Count: ${error.marker ?? ""} in ${error.template ?? ""}: ${error.detail ?? ""}`,
 	"recipe-marker-undeclared": (error: RegistryError) =>
-		`Recipe Marker Undeclared: ${error.marker ?? ""} in ${error.template ?? ""} (${error.addon ?? ""})`,
-	"recipe-toggle-residue": (error: RegistryError) =>
-		`Recipe Toggle Residue: ${error.marker ?? ""} in ${error.template ?? ""} (${error.addon ?? ""})`,
+		`Recipe Marker Undeclared: ${error.marker ?? ""} in ${error.template ?? ""}`,
+	"recipe-literal-missing": (error: RegistryError) =>
+		`Recipe Literal Missing: ${error.marker ?? ""} in ${error.template ?? ""}`,
+	"recipe-duplicate": (error: RegistryError) =>
+		`Recipe Duplicate: ${error.template ?? ""}`,
+	"recipe-template-missing": (error: RegistryError) =>
+		`Recipe Template Missing: ${error.template ?? ""}`,
+	"recipe-template-unclaimed": (error: RegistryError) =>
+		`Recipe Template Unclaimed: ${error.template ?? ""}`,
+	"recipe-unverified": (error: RegistryError) =>
+		`Recipe Unverified: ${error.template ?? ""} (${error.addon ?? ""})`,
 	"recipe-destination-collision": (error: RegistryError) =>
 		`Recipe Destination Collision: ${error.destination ?? ""} for ${error.framework ?? ""} (${error.addon ?? ""})`,
 	"recipe-framework-unknown": (error: RegistryError) =>

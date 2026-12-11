@@ -8,7 +8,8 @@ import { hasAddon } from "../config";
 import { deps } from "../deps";
 import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { readTemplate } from "../template";
+import { templates } from "../template";
+import { toolingRecipes } from "./templates";
 
 const commitlint = defineAddon<ResolvedForgeConfig, "commitlint">({
 	id: "commitlint",
@@ -22,7 +23,7 @@ const commitlint = defineAddon<ResolvedForgeConfig, "commitlint">({
 		leafTextFile(
 			projectTarget(),
 			"commitlint.config.ts",
-			readTemplate("tooling/commitlint/commitlint.config.ts"),
+			templates.render(toolingRecipes["commitlint/commitlint.config.ts"], {}),
 		),
 		surfaceDependencies(projectTarget(), "rootPackageJson", [
 			{ ...deps.commitlintCli, type: "devDependencies" },
