@@ -280,8 +280,8 @@ catalogs:
       specifier: ^2.0.7
       version: 2.0.8
     srvx:
-      specifier: 1.0.9
-      version: 1.0.9
+      specifier: 1.0.10
+      version: 1.0.10
     tailwindcss:
       specifier: ^4.2.2
       version: 4.3.5
@@ -428,7 +428,7 @@ importers:
         version: 8.5.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       srvx:
         specifier: 'catalog:'
-        version: 1.0.9
+        version: 1.0.10
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -3144,8 +3144,8 @@ packages:
     resolution: {integrity: sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g==}
     engines: {node: '>=0.10.0'}
 
-  srvx@1.0.9:
-    resolution: {integrity: sha512-F3Wi32GRJltb2BV7lhLlja8ppkQAFjFLWDCyDvQsRv2kmirPZv92Zju5llHtpN8hroj+9DFkY+5vyHc6lnHMDQ==}
+  srvx@1.0.10:
+    resolution: {integrity: sha512-3kIzb8RHaNTTuQEy/9hgh/UQudSzqYP6kZzyzBBULm1D4kGbgBU867Q/2kCfWS0X3GZuVEgmOKcY0nAXXBePXg==}
     engines: {node: '>=20.16.0'}
     hasBin: true
 
@@ -5432,7 +5432,7 @@ snapshots:
 
   source-map@0.6.1: {}
 
-  srvx@1.0.9: {}
+  srvx@1.0.10: {}
 
   stdin-discarder@0.2.2: {}
 
