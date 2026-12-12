@@ -1,4 +1,4 @@
-import { cp, readFile, rm } from "node:fs/promises";
+import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
@@ -83,16 +83,12 @@ describe("the README", () => {
 			const url = "https://github.com/ryuudotgg/forge.git";
 			expect(block).toContain(`git clone ${url}\ncd forge\n`);
 
+			const script = join(workspace.workspaceRoot, "install.sh");
+			await writeFile(script, block.replace(url, '"$1" forge'));
+
 			const result = await runCommand(
 				"bash",
-				[
-					"-euo",
-					"pipefail",
-					"-c",
-					block.replace(url, '"$1" forge'),
-					"bash",
-					repoRoot,
-				],
+				["-euo", "pipefail", script, repoRoot],
 				{ cwd: workspace.workspaceRoot },
 			);
 
