@@ -183,6 +183,9 @@ settings:
 
 catalogs:
   build:
+    rolldown:
+      specifier: ^1.5.0
+      version: 1.5.0
     tsdown:
       specifier: ^0.23.10
       version: 0.23.10
@@ -400,6 +403,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: catalog:dev
         version: 5.0.5(vitest@5.0.5)
+      rolldown:
+        specifier: catalog:build
+        version: 1.5.0
       tsdown:
         specifier: catalog:build
         version: 0.23.10(typescript@7.0.2)
