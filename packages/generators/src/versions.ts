@@ -387,13 +387,13 @@ export const versions = {
 	nodemailer: { name: "nodemailer", version: "^10.0.13", group: "Utilities" },
 	reactEmail: {
 		name: "react-email",
-		version: "6.11.6",
+		version: "6.11.20",
 		group: "Utilities",
 		builds: ["esbuild"],
 	},
 	reactEmailUi: {
 		name: "@react-email/ui",
-		version: "6.11.6",
+		version: "6.11.20",
 		group: "Utilities",
 		builds: ["esbuild"],
 	},
