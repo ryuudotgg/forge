@@ -81,7 +81,7 @@ async function createFailure(
 	const directory = await mkdtemp(join(tmpdir(), "forge-planning-failure-"));
 	try {
 		const failure = await generateStep
-			.execute({ path: directory, slug: "acme" }, false)
+			.execute({ path: directory, slug: "acme" })
 			.then(
 				() => undefined,
 				(error: unknown) => error,
