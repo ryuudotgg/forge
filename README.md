@@ -124,7 +124,7 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `platforms` | Platforms to support. Must include the platform of every framework you set. A list of `web` or `mobile`. |
 | `web` | Primary web framework. Takes `nextjs`, `react-router`, `tanstack-router`, or `tanstack-start`. |
 | `webName` | Primary web app name. |
-| `webApps` | Secondary web apps, each an object with a name, a framework, and an optional client boolean and port number. An empty list leaves it out. |
+| `webApps` | Secondary web apps, each an object with a name no other web app uses, a framework, and an optional client boolean and port number. An empty list leaves it out. |
 | `desktop` | Desktop framework, for when the desktop platform arrives. Takes `electron` or `tauri`. |
 | `mobile` | Mobile framework. Takes `expo`. |
 | `backend` | Backend framework, or the same app as the web framework. Takes `self`, `hono`, `fastify`, `express`, or `none`. |

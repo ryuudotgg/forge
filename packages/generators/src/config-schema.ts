@@ -266,7 +266,7 @@ export const createFields = {
 	}),
 	webApps: field(webAppsSchema, {
 		description:
-			"Secondary web apps, each an object with a name, a framework, and an optional client boolean and port number.",
+			"Secondary web apps, each an object with a name no other web app uses, a framework, and an optional client boolean and port number.",
 		none: "empty",
 	}),
 	desktop: choice(desktopFrameworks, {
