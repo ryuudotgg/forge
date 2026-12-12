@@ -28,6 +28,7 @@ const coreLayer = Layer.mergeAll(
 
 interface Scenario {
 	readonly name: string;
+	readonly expected: Partial<Outcome>;
 	readonly attribute: FileAttribute;
 	readonly conventional: string;
 	readonly marked: string;
@@ -101,6 +102,7 @@ async function fileArtifact(path: string, content: string) {
 const scenarios: ReadonlyArray<Scenario> = [
 	{
 		name: "keeps an existing user owned file and drops it from the lock",
+		expected: { refusals: [], locked: false },
 		attribute: "user-owned",
 		conventional: "apps/web/.env",
 		marked: "config/secrets.local",
@@ -120,6 +122,7 @@ const scenarios: ReadonlyArray<Scenario> = [
 	},
 	{
 		name: "never removes a user owned file",
+		expected: { refusals: [] },
 		attribute: "user-owned",
 		conventional: ".env",
 		marked: "config/secrets.local",
@@ -136,6 +139,7 @@ const scenarios: ReadonlyArray<Scenario> = [
 	},
 	{
 		name: "appends missing lines to an unmanaged file",
+		expected: { refusals: [], content: "*.png binary\n\n* text=auto\n" },
 		attribute: "appends-when-unmanaged",
 		conventional: ".gitattributes",
 		marked: "config/attrs",
@@ -166,6 +170,7 @@ const scenarios: ReadonlyArray<Scenario> = [
 	},
 	{
 		name: "refuses to adopt an unmanaged module marker",
+		expected: { content: '{"id":"user"}\n' },
 		attribute: "module-marker",
 		conventional: "apps/web/forge.json",
 		marked: "apps/web/module.json",
@@ -196,6 +201,7 @@ const scenarios: ReadonlyArray<Scenario> = [
 	},
 	{
 		name: "removes an edited module marker with its removed root",
+		expected: { refusals: [], content: undefined },
 		attribute: "module-marker",
 		conventional: "apps/web/forge.json",
 		marked: "apps/web/module.json",
@@ -237,6 +243,7 @@ describe("file attributes", () => {
 		});
 
 		const unmarked = await run(scenario.marked);
+		expect(conventional).toMatchObject(scenario.expected);
 		expect(marked).toEqual(conventional);
 		expect(unmarked).not.toEqual(marked);
 	});

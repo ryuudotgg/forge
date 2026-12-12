@@ -155,7 +155,10 @@ function textMerge(
 	const { current, managed, resolution, observation, file, policy } = settled;
 	if (resolution === "forge") return write(settled);
 	if (lineBase.hash === observation.nextHash)
-		return keep(settled, { lock: set(id, { ...next, hash: managed.hash }) });
+		return keep(settled, {
+			lock: set(id, { ...next, hash: managed.hash }),
+			guarded: true,
+		});
 
 	const stored =
 		observation.base === undefined

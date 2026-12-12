@@ -96,6 +96,10 @@ function decided(
 	const { decision } = outcome.success;
 	return {
 		tag: decision._tag,
+		observed:
+			decision.observed._tag === "Present"
+				? decision.observed.file.hash
+				: decision.observed._tag,
 		guarded: decision.guard?.reason,
 		refused:
 			decision._tag === "Refuse"
@@ -122,7 +126,11 @@ describe("removal decisions", () => {
 			name: "removes a clean managed file and guards its hash",
 			observation: removal({ previous: managed }, file("old\n")),
 			requested: undefined,
-			expected: { tag: "Remove", guarded: "managed-file-modified" },
+			expected: {
+				tag: "Remove",
+				observed: "hash:old\n",
+				guarded: "managed-file-modified",
+			},
 		},
 		{
 			name: "refuses an edited managed file",
@@ -211,7 +219,11 @@ describe("write decisions", () => {
 			name: "writes an absent file and guards its absence",
 			observation: write("new\n", undefined, { next }),
 			requested: undefined,
-			expected: { tag: "Write", guarded: "unmanaged-file-exists" },
+			expected: {
+				tag: "Write",
+				observed: "Absent",
+				guarded: "unmanaged-file-exists",
+			},
 		},
 		{
 			name: "keeps a file that already holds the render",
@@ -223,7 +235,11 @@ describe("write decisions", () => {
 			name: "overwrites a clean managed file and guards its hash",
 			observation: write("new\n", file("old\n"), { managed: rendered, next }),
 			requested: undefined,
-			expected: { tag: "Write", guarded: "managed-file-modified" },
+			expected: {
+				tag: "Write",
+				observed: "hash:old\n",
+				guarded: "managed-file-modified",
+			},
 		},
 		{
 			name: "refuses an edited managed file",
@@ -251,6 +267,25 @@ describe("write decisions", () => {
 			observation: write("new\n", file("mine\n"), { next }),
 			requested: "user",
 			expected: { tag: "Keep", guarded: "managed-file-modified" },
+		},
+		{
+			name: "keeps an edited text file whose stored render is next and guards it",
+			observation: write("new\n", file("edited\n"), {
+				managed: artifact("a.json", "hash:edited\n", {
+					hash: "hash:new\n",
+					mergeKind: "text",
+				}),
+				next: artifact("a.json", "hash:new\n", {
+					hash: "hash:new\n",
+					mergeKind: "text",
+				}),
+			}),
+			requested: undefined,
+			expected: {
+				tag: "Keep",
+				observed: "hash:edited\n",
+				guarded: "managed-file-modified",
+			},
 		},
 		{
 			name: "merges a surface edited on another key and guards it",
