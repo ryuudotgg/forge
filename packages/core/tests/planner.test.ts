@@ -43,7 +43,8 @@ import {
 	surfaceText,
 	templateModuleTarget,
 } from "../src/index";
-import { type ProjectPlan, retargetAdoptedContribution } from "../src/planner";
+import type { ProjectPlan } from "../src/planner";
+import { retargetAdoptedContribution } from "../src/planner/evaluate";
 import type { RenderBucket } from "../src/renderer";
 import type { ModuleRecord } from "../src/state-format";
 import { readJson, withTempDir, writeJson, writeText } from "./harness";

@@ -1,4 +1,5 @@
 import { Effect, Option, Schema, SchemaTransformation } from "effect";
+import { artifactId, artifactIdParts } from "./artifact-id";
 import { ModuleIdSchema } from "./config";
 import { packageManagers, runtimes } from "./environment";
 import {
@@ -183,22 +184,6 @@ const LockfileModelSchema = Schema.toType(
 
 export type Lockfile = typeof LockfileModelSchema.Type;
 
-const ARTIFACT_ID_PATTERN = /^(project|module:[^:]+):(file|surface):(.+)$/s;
-export function artifactIdParts(id: string):
-	| {
-			readonly target: string;
-			readonly kind: LockfileArtifactKind;
-			readonly rest: string;
-	  }
-	| undefined {
-	const [, target, kind, rest] = ARTIFACT_ID_PATTERN.exec(id) ?? [];
-	if (target === undefined || rest === undefined) return undefined;
-
-	return kind === "file" || kind === "surface"
-		? { target, kind, rest }
-		: undefined;
-}
-
 function migratedArtifactId(
 	id: string,
 	artifact: LockfileArtifact,
@@ -207,7 +192,9 @@ function migratedArtifactId(
 	if (parts === undefined) return undefined;
 
 	const migrated =
-		parts.kind === "file" ? `${parts.target}:file:${artifact.path}` : id;
+		parts.kind === "file"
+			? artifactId(parts.target, "file", artifact.path)
+			: id;
 
 	return artifactIdParts(migrated) === undefined ? undefined : migrated;
 }
