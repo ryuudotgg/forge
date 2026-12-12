@@ -11,7 +11,7 @@ catalogs:
     "@better-auth/passkey": 1.7.30
     "@biomejs/biome": 2.6.10
     "@orpc/server": 1.17.3
-    "@polar-sh/better-auth": ^2.2.0
+    "@polar-sh/better-auth": ^3.0.1
     "@polar-sh/sdk": ^1.6.0
     better-auth: 1.7.30
     expo: 58.1.2
