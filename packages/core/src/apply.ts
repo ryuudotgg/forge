@@ -14,10 +14,11 @@ import { CliVersion } from "./cli-version";
 import { ModuleIdSchema } from "./config";
 import { unifiedDiff } from "./diff";
 import {
-	ApplyError,
 	type ApplyRefusalReason,
+	ApplyRefused,
+	CommandInterrupted,
 	commandLabel,
-	StateError,
+	ForgeError,
 } from "./errors";
 import { formatJson } from "./format/json";
 import { hashContentHex } from "./hash";
@@ -147,18 +148,9 @@ export interface DeclinedChange {
 	readonly diffPath: string | undefined;
 }
 
-export type ResolutionPolicy =
-	| "accept-forge"
-	| "keep-user"
-	| "keep-user-files"
-	| "refuse";
-
-export type ResolutionFlag = Extract<
-	ResolutionPolicy,
-	"accept-forge" | "keep-user"
->;
-
 export type ConflictResolution = "forge" | "user";
+
+export type ResolutionPolicy = ConflictResolution | "user-files" | "refuse";
 
 export type ApplyResolution =
 	| { readonly resolution: ConflictResolution }
@@ -183,15 +175,11 @@ export interface ApplyOptions {
 	readonly resolutionPolicy?: ResolutionPolicy;
 }
 
-export interface FormatApplyErrorOptions {
-	readonly includeResolutionGuidance?: boolean;
-}
-
 export interface ApplyConflict {
 	readonly base: unknown;
 	readonly forge: unknown;
 	readonly label: string;
-	readonly resolvedBy: ReadonlyArray<ResolutionFlag>;
+	readonly resolvedBy: ReadonlyArray<ConflictResolution>;
 	readonly user: unknown;
 }
 
@@ -199,7 +187,7 @@ export interface ApplyRefusal {
 	readonly reason: ApplyRefusalReason;
 	readonly operation: "removal" | "write";
 	readonly path: string;
-	readonly resolvedBy: ReadonlyArray<ResolutionFlag>;
+	readonly resolvedBy: ReadonlyArray<ConflictResolution>;
 }
 
 interface PreflightClassification {
@@ -398,7 +386,7 @@ function conflictMessage(conflicts: ReadonlyArray<ApplyConflict>): string {
 }
 
 function isEditedFileReason(
-	reason: ApplyError["reason"],
+	reason: ApplyRefusalReason,
 ): reason is "managed-file-modified" | "managed-file-unreadable" {
 	return (
 		reason === "managed-file-modified" || reason === "managed-file-unreadable"
@@ -440,177 +428,29 @@ function preflightMessage(
 	return sections.join("\n");
 }
 
-const listAnd = new Intl.ListFormat("en", { type: "conjunction" });
-const listOr = new Intl.ListFormat("en", { type: "disjunction" });
-const resolutionFlags: ReadonlyArray<ResolutionFlag> = [
-	"keep-user",
-	"accept-forge",
-];
+const resolutions: ReadonlyArray<ConflictResolution> = ["user", "forge"];
 
-function explainRefusal(error: ApplyError) {
-	let report: string;
-	let classification = error.preflight;
-	if (
-		isEditedFileReason(error.reason) ||
-		error.reason === "managed-base-damaged" ||
-		error.reason === "move-source-missing" ||
-		error.reason === "move-destination-exists" ||
-		error.reason === "unmanaged-file-exists"
-	) {
-		const operation =
-			classification?.hasManagedRemovals === true ||
-			classification?.hasUnmanagedRemovals === true
-				? "removal"
-				: "write";
+class EditedFile extends Schema.TaggedError<EditedFile>()("EditedFile", {
+	path: Schema.String,
+	reason: Schema.Literals(["managed-file-modified", "managed-file-unreadable"]),
+}) {}
 
-		const refusal: ApplyRefusal = classification?.refusals?.find(
-			(candidate) =>
-				candidate.reason === error.reason && candidate.path === error.path,
-		) ?? {
-			reason: error.reason,
-			operation,
-			path: error.path,
-			resolvedBy: error.reason.startsWith("move-")
-				? []
-				: operation === "removal"
-					? ["accept-forge"]
-					: resolutionFlags,
-		};
-
-		classification =
-			classification === undefined
-				? classifyPreflight([refusal], [])
-				: { ...classification, refusals: classification.refusals ?? [refusal] };
-
-		report = preflightMessage([refusal], []);
-	} else report = error.message;
-
-	return {
-		report,
-		classification:
-			classification !== undefined &&
-			(classification.hasConflicts ||
-				classification.hasManagedRefusals ||
-				classification.hasUnmanagedRefusals)
-				? classification
-				: undefined,
+function editedFileRefusal(
+	path: string,
+	reason: "managed-file-modified" | "managed-file-unreadable",
+) {
+	const refusal: ApplyRefusal = {
+		reason,
+		operation: "write",
+		path,
+		resolvedBy: resolutions,
 	};
-}
 
-export function isResolvableApplyError(error: ApplyError): boolean {
-	return explainRefusal(error).classification !== undefined;
-}
-
-export function formatApplyError(
-	error: ApplyError,
-	options: FormatApplyErrorOptions = {},
-): string {
-	const { report, classification } = explainRefusal(error);
-	if (classification === undefined) return report;
-	if (options.includeResolutionGuidance === false) return report;
-
-	const refusals = classification.refusals ?? [];
-	const items = [...refusals, ...(classification.conflicts ?? [])];
-	const overall = resolutionFlags.filter((flag) =>
-		items.every((item) => item.resolvedBy.includes(flag)),
-	);
-
-	const stuck = [
-		...new Set(
-			refusals
-				.filter((refusal) => refusal.resolvedBy.length === 0)
-				.map((refusal) => refusal.path),
-		),
-	];
-
-	const remaining = items.filter((item) => item.resolvedBy.length > 0);
-	const rest = resolutionFlags.filter((flag) =>
-		remaining.every((item) => item.resolvedBy.includes(flag)),
-	);
-
-	const suggested =
-		stuck.length > 0 ? (remaining.length > 0 ? rest : []) : overall;
-
-	const onlyRemovals =
-		(classification.conflicts ?? []).length === 0 &&
-		refusals.length > 0 &&
-		refusals.every((refusal) => refusal.operation === "removal");
-
-	const removed =
-		new Set(refusals.map((refusal) => refusal.path)).size === 1 ? "it" : "them";
-
-	const keepClause = onlyRemovals
-		? `--keep-user to keep ${removed}`
-		: "--keep-user to keep your version wherever you and Forge disagree";
-
-	const acceptClause = onlyRemovals
-		? `--accept-forge to let Forge delete ${removed}`
-		: "--accept-forge to take Forge's version and overwrite yours";
-
-	const outside = classification.outsideRemoval ?? [];
-	const guidance: string[] = [];
-	if (outside.length > 0)
-		guidance.push(
-			`${listAnd.format(outside)} ${outside.length === 1 ? "sits" : "sit"} outside the app you're removing, so --accept-forge leaves ${outside.length === 1 ? "it" : "them"} alone.`,
-		);
-
-	if (stuck.length > 0 || overall.length === 0) {
-		const paths =
-			stuck.length > 0
-				? stuck
-				: [...new Set(refusals.map((refusal) => refusal.path))];
-
-		const rerun =
-			suggested.length > 0
-				? `, then run again with ${listOr.format(suggested.map((flag) => `--${flag}`))}.`
-				: ".";
-
-		const missingSources = refusals
-			.filter((refusal) => refusal.reason === "move-source-missing")
-			.map((refusal) => refusal.path);
-
-		if (missingSources.length > 0)
-			guidance.push(
-				`Restore the expected modules at ${listAnd.format(missingSources)} before retrying.`,
-			);
-
-		const occupiedPaths = paths.filter(
-			(path) => !missingSources.includes(path),
-		);
-
-		if (occupiedPaths.length > 0)
-			guidance.push(
-				`Neither flag resolves ${listAnd.format(occupiedPaths)}, so move ${occupiedPaths.length === 1 ? "it" : "them"} out of the way first${rerun}`,
-			);
-	} else if (overall.length === 2)
-		guidance.push(`Run again with ${keepClause}, or ${acceptClause}.`);
-	else if (overall.includes("keep-user"))
-		guidance.push(`Run again with ${keepClause}.`);
-	else guidance.push(`Run again with ${acceptClause}.`);
-
-	if (
-		suggested.includes("keep-user") &&
-		refusals.some(
-			(refusal) =>
-				refusal.reason === "unmanaged-file-exists" &&
-				refusal.operation === "write" &&
-				refusal.resolvedBy.includes("keep-user"),
-		)
-	)
-		guidance.push(
-			"With --keep-user, Forge keeps the files you already had and manages them from then on.",
-		);
-
-	if (
-		suggested.includes("accept-forge") &&
-		!onlyRemovals &&
-		refusals.some((refusal) => refusal.operation === "removal")
-	)
-		guidance.push(
-			"With --accept-forge, Forge also deletes files it no longer needs, including ones you edited or made yourself.",
-		);
-
-	return `${report}\n${guidance.join("\n")}`;
+	return new ApplyRefused({
+		path,
+		message: preflightMessage([refusal], []),
+		preflight: classifyPreflight([refusal], []),
+	});
 }
 
 function renderMergedJson(
@@ -654,15 +494,6 @@ function reportResult(
 	};
 }
 
-export function commandWithResolution(
-	command: ReadonlyArray<string>,
-	policy: ResolutionPolicy | undefined,
-): ReadonlyArray<string> {
-	return policy === "keep-user" || policy === "accept-forge"
-		? [...command, `--${policy}`]
-		: command;
-}
-
 function sameCommand(
 	recorded: ReadonlyArray<string> | undefined,
 	running: ReadonlyArray<string> | undefined,
@@ -689,9 +520,9 @@ const makeApply = Effect.gen(function* () {
 			isAbsolute(relativePath) ||
 			(fullPath !== rootPath && !fullPath.startsWith(`${rootPath}${sep}`))
 		)
-			return yield* new ApplyError({
+			return yield* new ForgeError({
 				path: relativePath,
-				reason: "path-escapes-project-root",
+				message: "Path Escapes Project Root",
 			});
 
 		const realRoot = yield* fs
@@ -713,9 +544,9 @@ const makeApply = Effect.gen(function* () {
 				)
 					return fullPath;
 
-				return yield* new ApplyError({
+				return yield* new ForgeError({
 					path: relativePath,
-					reason: "path-escapes-project-root",
+					message: "Path Escapes Project Root",
 				});
 			}
 
@@ -731,9 +562,9 @@ const makeApply = Effect.gen(function* () {
 		return yield* hashContentHex(
 			content,
 			(cause) =>
-				new ApplyError({
+				new ForgeError({
 					path: "content",
-					reason: "content-hash-failed",
+					message: "Content Hash Failed",
 					cause,
 				}),
 		);
@@ -743,32 +574,28 @@ const makeApply = Effect.gen(function* () {
 		path: string,
 		label: string,
 	) {
-		return yield* fs.readFileString(path).pipe(
-			Effect.mapError(
-				(cause) =>
-					new ApplyError({
-						path: label,
-						reason: "file-read-failed",
-						cause,
-					}),
-			),
-		);
+		return yield* fs
+			.readFileString(path)
+			.pipe(
+				Effect.mapError(
+					(cause) =>
+						new ForgeError({ path: label, message: "File Read Failed", cause }),
+				),
+			);
 	});
 
 	const readText = Effect.fn("Apply.readText")(function* (
 		path: string,
 		label: string,
 	) {
-		const bytes = yield* fs.readFile(path).pipe(
-			Effect.mapError(
-				(cause) =>
-					new ApplyError({
-						path: label,
-						reason: "file-read-failed",
-						cause,
-					}),
-			),
-		);
+		const bytes = yield* fs
+			.readFile(path)
+			.pipe(
+				Effect.mapError(
+					(cause) =>
+						new ForgeError({ path: label, message: "File Read Failed", cause }),
+				),
+			);
 
 		return {
 			bom: bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf,
@@ -780,16 +607,14 @@ const makeApply = Effect.gen(function* () {
 		path: string,
 		label: string,
 	) {
-		return yield* fs.exists(path).pipe(
-			Effect.mapError(
-				(cause) =>
-					new ApplyError({
-						path: label,
-						reason: "file-read-failed",
-						cause,
-					}),
-			),
-		);
+		return yield* fs
+			.exists(path)
+			.pipe(
+				Effect.mapError(
+					(cause) =>
+						new ForgeError({ path: label, message: "File Read Failed", cause }),
+				),
+			);
 	});
 
 	const parseJson = Effect.fn("Apply.parseJson")(function* (
@@ -800,7 +625,11 @@ const makeApply = Effect.gen(function* () {
 			| "json-parse-failed" = "json-parse-failed",
 	) {
 		const document = parseJsonDocument(content, jsonDialect(path));
-		if (document === undefined) return yield* new ApplyError({ path, reason });
+		if (document === undefined)
+			return yield* reason === "managed-file-unreadable"
+				? new EditedFile({ path, reason })
+				: new ForgeError({ path, message: "Managed JSON Parse Failed" });
+
 		return document;
 	});
 
@@ -812,9 +641,9 @@ const makeApply = Effect.gen(function* () {
 		return yield* State.readBase(projectRoot, base.hash).pipe(
 			Effect.mapError(
 				(cause) =>
-					new ApplyError({
+					new ForgeError({
 						path: artifact.path,
-						reason: "managed-base-read-failed",
+						message: `Managed Base Read Failed: ${artifact.path}`,
 						cause,
 					}),
 			),
@@ -827,17 +656,12 @@ const makeApply = Effect.gen(function* () {
 		base: ArtifactBase,
 	) {
 		return yield* State.readBase(projectRoot, base.hash).pipe(
-			Effect.catchIf(
-				(cause) =>
-					cause.reason === "base-read-failed" ||
-					cause.reason === "base-hash-mismatch",
-				() => Effect.void,
-			),
+			Effect.catchTag("BaseUnreadable", () => Effect.void),
 			Effect.mapError(
 				(cause) =>
-					new ApplyError({
+					new ForgeError({
 						path: artifact.path,
-						reason: "managed-base-read-failed",
+						message: `Managed Base Read Failed: ${artifact.path}`,
 						cause,
 					}),
 			),
@@ -860,10 +684,9 @@ const makeApply = Effect.gen(function* () {
 				{ document: "incoming", content: incoming },
 			])
 				if (threeWayMergeYaml(content, content, content) === undefined)
-					return yield* new ApplyError({
+					return yield* new ForgeError({
 						path,
-						reason: "preflight-failed",
-						detail: `Managed YAML Parse Failed: ${path} (${document})`,
+						message: `Managed YAML Parse Failed: ${path} (${document})`,
 					});
 
 			const merged = threeWayMergeYaml(base, current, incoming, {
@@ -874,7 +697,7 @@ const makeApply = Effect.gen(function* () {
 			});
 
 			if (merged === undefined)
-				return yield* new ApplyError({ path, reason: "managed-file-modified" });
+				return yield* new EditedFile({ path, reason: "managed-file-modified" });
 
 			return merged;
 		}
@@ -944,7 +767,7 @@ const makeApply = Effect.gen(function* () {
 		const rendered = renderMergedJson(path, currentDocument, residue);
 		const kept = parseJsonDocument(rendered, currentDocument.dialect);
 		if ((kept?.comments ?? 0) < currentDocument.comments)
-			return yield* new ApplyError({ path, reason: "managed-file-modified" });
+			return yield* new EditedFile({ path, reason: "managed-file-modified" });
 
 		return rendered;
 	});
@@ -980,13 +803,13 @@ const makeApply = Effect.gen(function* () {
 		resuming: boolean,
 	) {
 		const changed = (path: string) =>
-			new ApplyError({
+			new ForgeError({
 				path,
-				reason: "resume-file-changed",
-				detail:
+				message: `${path} changed after ${
 					command === undefined
 						? "the last Forge command"
-						: commandLabel(command),
+						: commandLabel(command)
+				} stopped, so Forge can't finish it safely. Put that file back, or restore this project from version control and delete .forge/state.json.`,
 			});
 
 		const staged = (path: string) =>
@@ -1027,9 +850,9 @@ const makeApply = Effect.gen(function* () {
 				Effect.andThen(fs.rename(from, to)),
 				Effect.mapError(
 					(cause) =>
-						new ApplyError({
+						new ForgeError({
 							path: move.from,
-							reason: "directory-move-failed",
+							message: `We couldn't move ${move.from}. Run forge update again. Do not restore the folders with Git.`,
 							cause,
 						}),
 				),
@@ -1049,9 +872,9 @@ const makeApply = Effect.gen(function* () {
 			yield* fs.remove(yield* ensureContained(projectRoot, removal.path)).pipe(
 				Effect.mapError(
 					(cause) =>
-						new ApplyError({
+						new ForgeError({
 							path: removal.path,
-							reason: "file-remove-failed",
+							message: "File Remove Failed",
 							cause,
 						}),
 				),
@@ -1087,9 +910,9 @@ const makeApply = Effect.gen(function* () {
 			yield* fs.makeDirectory(dirname(fullPath), { recursive: true }).pipe(
 				Effect.mapError(
 					(cause) =>
-						new ApplyError({
+						new ForgeError({
 							path: write.path,
-							reason: "directory-write-failed",
+							message: "Directory Write Failed",
 							cause,
 						}),
 				),
@@ -1098,9 +921,9 @@ const makeApply = Effect.gen(function* () {
 			yield* fs.rename(source, fullPath).pipe(
 				Effect.mapError(
 					(cause) =>
-						new ApplyError({
+						new ForgeError({
 							path: write.path,
-							reason: "atomic-file-write-failed",
+							message: "Atomic File Write Failed",
 							cause,
 						}),
 				),
@@ -1111,9 +934,9 @@ const makeApply = Effect.gen(function* () {
 		yield* fs.makeDirectory(basesDirectory, { recursive: true }).pipe(
 			Effect.mapError(
 				(cause) =>
-					new ApplyError({
+					new ForgeError({
 						path: ".forge/bases",
-						reason: "base-directory-failed",
+						message: "Base Directory Failed",
 						cause,
 					}),
 			),
@@ -1148,34 +971,34 @@ const makeApply = Effect.gen(function* () {
 			yield* fs.rename(source, destination).pipe(
 				Effect.mapError(
 					(cause) =>
-						new ApplyError({
+						new ForgeError({
 							path: baseRelative,
-							reason: "atomic-base-write-failed",
+							message: "Atomic Base Write Failed",
 							cause,
 						}),
 				),
 			);
 		}
 
-		for (const [stagedPath, expected, path, reason] of [
+		for (const [stagedPath, expected, path, message] of [
 			[
 				publication.manifest,
 				publication.manifestHash,
 				".forge/manifest.json",
-				"atomic-manifest-write-failed",
+				"Atomic Manifest Write Failed",
 			],
 			[
 				publication.lockfile,
 				publication.lockfileHash,
 				".forge/lock.json",
-				"atomic-lockfile-write-failed",
+				"Atomic Lockfile Write Failed",
 			],
 		] satisfies ReadonlyArray<
 			readonly [
 				string,
 				string,
 				string,
-				"atomic-manifest-write-failed" | "atomic-lockfile-write-failed",
+				"Atomic Manifest Write Failed" | "Atomic Lockfile Write Failed",
 			]
 		>) {
 			const source = yield* staged(stagedPath);
@@ -1195,7 +1018,7 @@ const makeApply = Effect.gen(function* () {
 			yield* fs
 				.rename(source, yield* ensureContained(projectRoot, path))
 				.pipe(
-					Effect.mapError((cause) => new ApplyError({ path, reason, cause })),
+					Effect.mapError((cause) => new ForgeError({ path, message, cause })),
 				);
 		}
 
@@ -1234,9 +1057,9 @@ const makeApply = Effect.gen(function* () {
 			.pipe(
 				Effect.mapError(
 					(cause) =>
-						new ApplyError({
+						new ForgeError({
 							path: ".forge/state.json",
-							reason: "atomic-state-publish-failed",
+							message: "Atomic State Publish Failed",
 							cause,
 						}),
 				),
@@ -1251,7 +1074,7 @@ const makeApply = Effect.gen(function* () {
 		lockfile: Lockfile,
 	) {
 		yield* State.garbageCollectBases(projectRoot, lockfile).pipe(
-			Effect.catchTag("StateError", () => Effect.void),
+			Effect.catchTag("ForgeError", () => Effect.void),
 		);
 
 		yield* fs
@@ -1309,9 +1132,8 @@ const makeApply = Effect.gen(function* () {
 			dirname(staging) !== stagingRoot ||
 			!basename(staging).startsWith(".staging-")
 		)
-			return yield* new StateError({
+			return yield* new CommandInterrupted({
 				filePath: join(projectRoot, ".forge/state.json"),
-				reason: "command-interrupted",
 			});
 
 		const reportsSaved = yield* Effect.uninterruptible(
@@ -1352,9 +1174,8 @@ const makeApply = Effect.gen(function* () {
 				!sameCommand(journal.command, command) ||
 				(journal.target !== undefined && journal.target !== target)
 			)
-				return yield* new StateError({
+				return yield* new CommandInterrupted({
 					filePath: join(projectRoot, ".forge/state.json"),
-					reason: "command-interrupted",
 					...(journal.command === undefined || publication === undefined
 						? {}
 						: { interruptedCommand: journal.command }),
@@ -1385,7 +1206,6 @@ const makeApply = Effect.gen(function* () {
 		plan: ApplyPlan,
 		options: ApplyOptions,
 	) {
-		const requestedPolicy = options.resolutionPolicy ?? "refuse";
 		const target = yield* hashContent(
 			JSON.stringify({
 				config: encodeManifest(plan.manifest).config,
@@ -1393,12 +1213,7 @@ const makeApply = Effect.gen(function* () {
 			}),
 		);
 
-		const command =
-			options.command === undefined
-				? undefined
-				: commandWithResolution(options.command, requestedPolicy);
-
-		return { command, target } satisfies RunIdentity;
+		return { command: options.command, target } satisfies RunIdentity;
 	});
 
 	const preflight = Effect.fn("Apply.preflight")(function* (
@@ -1409,7 +1224,7 @@ const makeApply = Effect.gen(function* () {
 	) {
 		const requestedPolicy = options.resolutionPolicy ?? "refuse";
 		const wholeFilePolicy =
-			requestedPolicy === "keep-user-files" ? "keep-user" : requestedPolicy;
+			requestedPolicy === "user-files" ? "user" : requestedPolicy;
 
 		const installed = new Set(
 			plan.manifest.installs.map((install) => install.definitionId),
@@ -1431,7 +1246,7 @@ const makeApply = Effect.gen(function* () {
 			path: string,
 			policy = wholeFilePolicy,
 		): ResolutionPolicy =>
-			policy === "accept-forge" &&
+			policy === "forge" &&
 			plan.removedRoots !== undefined &&
 			!isInRemovedRoot(path)
 				? "refuse"
@@ -1440,24 +1255,24 @@ const makeApply = Effect.gen(function* () {
 		const resolvedByFor = (
 			path: string,
 			keepUser: boolean,
-		): ReadonlyArray<ResolutionFlag> =>
-			resolutionFlags.filter((flag) =>
-				flag === "keep-user" ? keepUser : policyFor(path, flag) === flag,
+		): ReadonlyArray<ConflictResolution> =>
+			resolutions.filter((resolution) =>
+				resolution === "user"
+					? keepUser
+					: policyFor(path, resolution) === resolution,
 			);
 
 		const mergeResolutionFor = (path: string) => {
 			const policy = policyFor(path);
 			return policy === "refuse"
 				? undefined
-				: policy === "keep-user"
+				: policy === "user"
 					? "user"
 					: "forge";
 		};
 
 		const conflictResolutionFor = (path: string) =>
-			requestedPolicy === "keep-user-files"
-				? undefined
-				: mergeResolutionFor(path);
+			requestedPolicy === "user-files" ? undefined : mergeResolutionFor(path);
 
 		const requestedResolutions = new Map(
 			Object.entries(options.conflictResolutions ?? {}),
@@ -1575,7 +1390,7 @@ const makeApply = Effect.gen(function* () {
 					cause.reason._tag === "NotFound"
 						? Effect.succeed(false)
 						: Effect.fail(
-								new ApplyError({ path, reason: "file-read-failed", cause }),
+								new ForgeError({ path, message: "File Read Failed", cause }),
 							),
 				),
 			);
@@ -1625,10 +1440,9 @@ const makeApply = Effect.gen(function* () {
 		}
 
 		if (refusals.length > 0)
-			return yield* new ApplyError({
+			return yield* new ApplyRefused({
 				path: "directories",
-				reason: "preflight-failed",
-				detail: preflightMessage(refusals, []),
+				message: preflightMessage(refusals, []),
 				preflight: {
 					refusals,
 					hasConflicts: false,
@@ -1684,12 +1498,12 @@ const makeApply = Effect.gen(function* () {
 					: { ...indexedArtifact, path: relativePath };
 
 			if (previousArtifact === undefined) {
-				if (policyFor(relativePath) === "accept-forge") {
+				if (policyFor(relativePath) === "forge") {
 					removalsToApply.push(relativePath);
 					continue;
 				}
 
-				if (policyFor(relativePath) === "keep-user") {
+				if (policyFor(relativePath) === "user") {
 					retained.push(relocatePath(relativePath, pendingChanges));
 					continue;
 				}
@@ -1880,9 +1694,10 @@ const makeApply = Effect.gen(function* () {
 			);
 
 			if (Result.isFailure(residueResult)) {
-				const { reason } = residueResult.failure;
-				if (!isEditedFileReason(reason)) return yield* residueResult.failure;
+				const failure = residueResult.failure;
+				if (!(failure instanceof EditedFile)) return yield* failure;
 
+				const { reason } = failure;
 				refusals.push({
 					path: relativePath,
 					reason,
@@ -2297,7 +2112,7 @@ const makeApply = Effect.gen(function* () {
 			}
 
 			if (
-				filePolicy !== "accept-forge" &&
+				filePolicy !== "forge" &&
 				currentHash === managedArtifact.hash &&
 				previousBase !== undefined &&
 				previousBase.hash === nextHash
@@ -2523,9 +2338,10 @@ const makeApply = Effect.gen(function* () {
 			);
 
 			if (Result.isFailure(mergedResult)) {
-				const { reason } = mergedResult.failure;
-				if (!isEditedFileReason(reason)) return yield* mergedResult.failure;
+				const failure = mergedResult.failure;
+				if (!(failure instanceof EditedFile)) return yield* failure;
 
+				const { reason } = failure;
 				if (fileResolution === "forge") {
 					writesToApply.push(file);
 					continue;
@@ -2595,6 +2411,10 @@ const makeApply = Effect.gen(function* () {
 						"forge",
 						() => "forge",
 						syntheticBase,
+					).pipe(
+						Effect.catchTag("EditedFile", (edited) =>
+							Effect.fail(editedFileRefusal(edited.path, edited.reason)),
+						),
 					);
 
 					recordDeclined(file.path, merged.merged, forgeMerged.merged);
@@ -2634,10 +2454,9 @@ const makeApply = Effect.gen(function* () {
 
 		for (const label of requestedResolutions.keys())
 			if (!consumedResolutionLabels.has(label))
-				return yield* new ApplyError({
+				return yield* new ForgeError({
 					path: label,
-					reason: "resolution-label-unknown",
-					detail: `Resolution Label Unknown: ${label}`,
+					message: `Resolution Label Unknown: ${label}`,
 				});
 
 		const preflight = {
@@ -2653,9 +2472,7 @@ const makeApply = Effect.gen(function* () {
 										(conflict) =>
 											conflict.label.split(" -> ")[0] ?? conflict.label,
 									),
-								].filter(
-									(path) => policyFor(path, "accept-forge") !== "accept-forge",
-								),
+								].filter((path) => policyFor(path, "forge") !== "forge"),
 							),
 						].sort(),
 					}),
@@ -2663,17 +2480,16 @@ const makeApply = Effect.gen(function* () {
 
 		const refusal = refusals.length === 1 ? refusals[0] : undefined;
 		if (refusal !== undefined && conflicts.length === 0)
-			return yield* new ApplyError({
+			return yield* new ApplyRefused({
 				path: refusal.path,
-				reason: refusal.reason,
+				message: preflightMessage([refusal], []),
 				preflight,
 			});
 
 		if (refusals.length > 0 || conflicts.length > 0)
-			return yield* new ApplyError({
+			return yield* new ApplyRefused({
 				path: refusals.length === 0 ? "managed surfaces" : "managed files",
-				reason: "preflight-failed",
-				detail: preflightMessage(refusals, conflicts),
+				message: preflightMessage(refusals, conflicts),
 				preflight,
 			});
 
@@ -2685,9 +2501,9 @@ const makeApply = Effect.gen(function* () {
 		for (const [artifactId, artifact] of Object.entries(committedArtifacts)) {
 			if (!isUserOwnedEnv(artifact.path)) continue;
 			if (artifact.base !== undefined)
-				return yield* new ApplyError({
+				return yield* new ForgeError({
 					path: artifact.path,
-					reason: "managed-base-forbidden",
+					message: "Managed Base Forbidden",
 				});
 
 			delete committedArtifacts[artifactId];
@@ -2724,29 +2540,29 @@ const makeApply = Effect.gen(function* () {
 			committedLockfile.artifacts,
 		)) {
 			if (!artifactMatchesId(artifactId, artifact))
-				return yield* new ApplyError({
+				return yield* new ForgeError({
 					path: artifact.path,
-					reason: "artifact-id-mismatch",
+					message: `Artifact Id Mismatch: ${artifact.path}`,
 				});
 
 			if (artifact.base === undefined) continue;
 			if (!artifactDescriptorValid(artifact))
-				return yield* new ApplyError({
+				return yield* new ForgeError({
 					path: artifact.path,
-					reason: "managed-base-forbidden",
+					message: "Managed Base Forbidden",
 				});
 
 			const content = pureWritesById.get(artifactId);
 			if (content === undefined)
-				return yield* new ApplyError({
+				return yield* new ForgeError({
 					path: artifact.path,
-					reason: "managed-base-content-missing",
+					message: "Managed Base Content Missing",
 				});
 
 			if ((yield* hashContent(content)) !== artifact.base.hash)
-				return yield* new ApplyError({
+				return yield* new ForgeError({
 					path: artifact.path,
-					reason: "managed-base-hash-mismatch",
+					message: "Managed Base Hash Mismatch",
 				});
 
 			bases.set(artifact.base.hash, content);
@@ -2762,9 +2578,9 @@ const makeApply = Effect.gen(function* () {
 						const info = yield* fs.stat(destination).pipe(
 							Effect.mapError(
 								(cause) =>
-									new ApplyError({
+									new ForgeError({
 										path: baseRelative,
-										reason: "file-read-failed",
+										message: "File Read Failed",
 										cause,
 									}),
 							),
@@ -2772,17 +2588,17 @@ const makeApply = Effect.gen(function* () {
 
 						if (info.type === "File") continue;
 
-						return yield* new ApplyError({
+						return yield* new ForgeError({
 							path: baseRelative,
-							reason: "managed-base-hash-mismatch",
+							message: "Managed Base Hash Mismatch",
 						});
 					}
 
 					const existing = yield* readFile(destination, baseRelative);
 					if ((yield* hashContent(existing)) !== hash)
-						return yield* new ApplyError({
+						return yield* new ForgeError({
 							path: baseRelative,
-							reason: "managed-base-hash-mismatch",
+							message: "Managed Base Hash Mismatch",
 						});
 				}
 			},
@@ -2800,27 +2616,19 @@ const makeApply = Effect.gen(function* () {
 						: undefined;
 
 					if (currentHash === expectedHash) continue;
-					return yield* new ApplyError({
+
+					const refusal: ApplyRefusal = {
 						path: relativePath,
 						reason: "managed-file-modified",
-						preflight: {
-							refusals: [
-								{
-									path: relativePath,
-									reason: "managed-file-modified",
-									operation: "write",
-									resolvedBy:
-										wholeFilePolicy === "refuse"
-											? resolutionFlags
-											: [wholeFilePolicy],
-								},
-							],
-							hasConflicts: false,
-							hasManagedRemovals: false,
-							hasManagedRefusals: true,
-							hasUnmanagedRefusals: false,
-							hasUnmanagedRemovals: false,
-						},
+						operation: "write",
+						resolvedBy:
+							wholeFilePolicy === "refuse" ? resolutions : [wholeFilePolicy],
+					};
+
+					return yield* new ApplyRefused({
+						path: relativePath,
+						message: preflightMessage([refusal], []),
+						preflight: classifyPreflight([refusal], []),
 					});
 				}
 			},
@@ -2867,9 +2675,9 @@ const makeApply = Effect.gen(function* () {
 			yield* fs.makeDirectory(stagingRoot, { recursive: true }).pipe(
 				Effect.mapError(
 					(cause) =>
-						new ApplyError({
+						new ForgeError({
 							path: stagingRootRelative,
-							reason: "staging-directory-failed",
+							message: "Staging Directory Failed",
 							cause,
 						}),
 				),
@@ -2883,9 +2691,9 @@ const makeApply = Effect.gen(function* () {
 				.pipe(
 					Effect.mapError(
 						(cause) =>
-							new ApplyError({
+							new ForgeError({
 								path: stagingRootRelative,
-								reason: "staging-directory-failed",
+								message: "Staging Directory Failed",
 								cause,
 							}),
 					),
@@ -2904,9 +2712,9 @@ const makeApply = Effect.gen(function* () {
 				yield* fs.makeDirectory(dirname(stagedPath), { recursive: true }).pipe(
 					Effect.mapError(
 						(cause) =>
-							new ApplyError({
+							new ForgeError({
 								path: stagedRelative,
-								reason: "staged-directory-write-failed",
+								message: "Staged Directory Write Failed",
 								cause,
 							}),
 					),
@@ -2915,9 +2723,9 @@ const makeApply = Effect.gen(function* () {
 				yield* fs.writeFileString(stagedPath, content).pipe(
 					Effect.mapError(
 						(cause) =>
-							new ApplyError({
+							new ForgeError({
 								path: stagedRelative,
-								reason: "staged-file-write-failed",
+								message: "Staged File Write Failed",
 								cause,
 							}),
 					),
@@ -3050,9 +2858,9 @@ const makeApply = Effect.gen(function* () {
 						yield* fs.rename(stagedJournal, journalPath).pipe(
 							Effect.mapError(
 								(cause) =>
-									new ApplyError({
+									new ForgeError({
 										path: ".forge/state.json",
-										reason: "atomic-state-backup-failed",
+										message: "Atomic State Backup Failed",
 										cause,
 									}),
 							),
@@ -3115,9 +2923,8 @@ const makeApply = Effect.gen(function* () {
 		const run = yield* identifyRun(plan, options);
 		const journal = yield* State.readStateBundle(projectRoot);
 		if (journal !== undefined)
-			return yield* new StateError({
+			return yield* new CommandInterrupted({
 				filePath: join(projectRoot, ".forge/state.json"),
-				reason: "command-interrupted",
 				...(journal.command === undefined || journal.publication === undefined
 					? {}
 					: { interruptedCommand: journal.command }),

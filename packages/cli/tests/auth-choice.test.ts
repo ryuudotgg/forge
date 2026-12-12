@@ -250,7 +250,7 @@ describe("auth choice lifecycle", () => {
 			{ ...base, authMethods: ["email-password", "google"] },
 			project.manifest.installs,
 			undefined,
-			{ command: ["add", "google"], resolutionPolicy: "keep-user" },
+			{ command: ["add", "google"], resolutionPolicy: "user" },
 		);
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith("We added Google.");
@@ -284,7 +284,7 @@ describe("auth choice lifecycle", () => {
 			{ ...base, emailProvider: "resend" },
 			project.manifest.installs,
 			undefined,
-			{ command: ["remove", "email-otp"], resolutionPolicy: "accept-forge" },
+			{ command: ["remove", "email-otp"], resolutionPolicy: "forge" },
 		);
 
 		expect(promptMocks.logSuccess).toHaveBeenCalledWith(

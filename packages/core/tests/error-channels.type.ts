@@ -5,12 +5,17 @@ import type {
 	validateAddonAgainstSelection,
 } from "../src/authoring";
 import type {
-	ApplyErrors,
-	PlannerErrors,
-	RegistryError,
-	RegistryErrors,
-	StateErrors,
+	ApplyRefused,
+	BaseUnreadable,
+	CommandInterrupted,
+	ForgeError,
+	LockfileMissing,
+	ManifestMissing,
+	OlderCli,
+	Refusal,
 	SubprocessError,
+	UnknownStateVersion,
+	UnsupportedRegistries,
 } from "../src/errors";
 import type { Planner } from "../src/planner";
 import type {
@@ -36,21 +41,29 @@ type Equal<Left, Right> = [Left] extends [Right]
 		: false
 	: false;
 
-type PlannerEffectErrors = EffectErrors<Planner["Service"]>;
-type ApplyEffectErrors = EffectErrors<Apply["Service"]>;
-type StateEffectErrors = EffectErrors<State["Service"]>;
-type SubprocessEffectErrors = EffectErrors<Subprocess["Service"]>;
-type RegistryEffectErrors =
-	| RegistryError
-	| Effect.Error<ReturnType<typeof validateAddonAgainstSelection>>
-	| Effect.Error<ReturnType<typeof validateAdapterAgainstModule>>;
+type ManifestReadErrors =
+	| ForgeError
+	| UnknownStateVersion
+	| OlderCli
+	| UnsupportedRegistries
+	| LockfileMissing
+	| ManifestMissing;
 
 type _PlannerErrorsAreComplete = Assert<
-	Equal<PlannerEffectErrors, PlannerErrors>
+	Equal<EffectErrors<Planner["Service"]>, ManifestReadErrors | Refusal>
 >;
 
-type _ApplyErrorsAreComplete = Assert<Equal<ApplyEffectErrors, ApplyErrors>>;
-type _StateErrorsAreComplete = Assert<Equal<StateEffectErrors, StateErrors>>;
+type _ApplyErrorsAreComplete = Assert<
+	Equal<
+		EffectErrors<Apply["Service"]>,
+		ManifestReadErrors | ApplyRefused | CommandInterrupted
+	>
+>;
+
+type _StateErrorsAreComplete = Assert<
+	Equal<EffectErrors<State["Service"]>, ManifestReadErrors | BaseUnreadable>
+>;
+
 type _StateWritesOnlyThroughApply = Assert<
 	Equal<
 		Extract<keyof State["Service"] | keyof typeof State, `write${string}`>,
@@ -59,11 +72,15 @@ type _StateWritesOnlyThroughApply = Assert<
 >;
 
 type _SubprocessErrorsAreComplete = Assert<
-	Equal<SubprocessEffectErrors, SubprocessError>
+	Equal<EffectErrors<Subprocess["Service"]>, SubprocessError | ForgeError>
 >;
 
 type _RegistryErrorsAreComplete = Assert<
-	Equal<RegistryEffectErrors, RegistryErrors>
+	Equal<
+		| Effect.Error<ReturnType<typeof validateAddonAgainstSelection>>
+		| Effect.Error<ReturnType<typeof validateAdapterAgainstModule>>,
+		ForgeError
+	>
 >;
 
 type _EvaluateDefinitionsErrorsMatchEvaluationPhase = Assert<
@@ -75,22 +92,4 @@ type _EvaluateDefinitionsErrorsMatchEvaluationPhase = Assert<
 
 type _EvaluateAdaptersErrorsMatchEvaluationPhase = Assert<
 	Equal<Effect.Error<ReturnType<typeof evaluateAdapters>>, EvaluationPhaseError>
->;
-
-type _RecipeRegistryReasonsAreComplete = Assert<
-	Equal<
-		Extract<RegistryError["reason"], `recipe-${string}`>,
-		| "recipe-marker-missing"
-		| "recipe-marker-count"
-		| "recipe-marker-invalid"
-		| "recipe-marker-undeclared"
-		| "recipe-literal-missing"
-		| "recipe-duplicate"
-		| "recipe-template-missing"
-		| "recipe-template-unclaimed"
-		| "recipe-unverified"
-		| "recipe-destination-collision"
-		| "recipe-framework-unknown"
-		| "recipe-slot-unknown"
-	>
 >;

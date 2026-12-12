@@ -1,7 +1,15 @@
 import { join, sep } from "node:path";
 import { Context, Effect, FileSystem, Layer, Result } from "effect";
 import { CliVersion, compareCliVersions } from "./cli-version";
-import { StateError } from "./errors";
+import {
+	BaseUnreadable,
+	ForgeError,
+	LockfileMissing,
+	ManifestMissing,
+	OlderCli,
+	UnknownStateVersion,
+	UnsupportedRegistries,
+} from "./errors";
 import { hashContentHex } from "./hash";
 import { processRunning } from "./project-lock";
 import {
@@ -85,7 +93,7 @@ const makeState = Effect.gen(function* () {
 		return yield* hashContentHex(
 			content,
 			(cause) =>
-				new StateError({ filePath: path, reason: "base-hash-failed", cause }),
+				new ForgeError({ path: path, message: "Base Hash Failed", cause }),
 		);
 	});
 
@@ -99,9 +107,8 @@ const makeState = Effect.gen(function* () {
 		const order = compareCliVersions(projectCliVersion, cliVersion.version);
 		if (order === undefined || order <= 0) return;
 
-		return yield* new StateError({
+		return yield* new OlderCli({
 			filePath: manifestPath(projectRoot),
-			reason: "cli-version-older",
 			projectCliVersion,
 			runningCliVersion: cliVersion.version,
 		});
@@ -109,32 +116,32 @@ const makeState = Effect.gen(function* () {
 
 	const newerCliFirst =
 		(recorded: Effect.Effect<string | undefined>) =>
-		<A>(decoded: Effect.Effect<A, StateError>) =>
+		<A>(decoded: Effect.Effect<A, ForgeError | UnknownStateVersion>) =>
 			decoded.pipe(
-				Effect.catchIf(
-					(error) => error.reason === "schema-version-unknown",
-					(error) =>
-						recorded.pipe(
-							Effect.flatMap((projectCliVersion) => {
-								const order =
-									projectCliVersion === undefined
-										? undefined
-										: compareCliVersions(projectCliVersion, cliVersion.version);
+				Effect.catchTag("UnknownStateVersion", (error) =>
+					recorded.pipe(
+						Effect.flatMap((projectCliVersion) => {
+							if (projectCliVersion === undefined) return Effect.fail(error);
 
-								return Effect.fail(
-									order === undefined || order <= 0
-										? error
-										: new StateError({
-												cause: error.cause,
-												filePath: error.filePath,
-												issues: error.issues,
+							const order = compareCliVersions(
+								projectCliVersion,
+								cliVersion.version,
+							);
+
+							return Effect.fail(
+								order === undefined || order <= 0
+									? error
+									: new UnknownStateVersion({
+											cause: error.cause,
+											filePath: error.filePath,
+											newerCli: {
 												projectCliVersion,
-												reason: "schema-version-unknown",
 												runningCliVersion: cliVersion.version,
-											}),
-								);
-							}),
-						),
+											},
+										}),
+							);
+						}),
+					),
 				),
 			);
 
@@ -148,11 +155,7 @@ const makeState = Effect.gen(function* () {
 
 		yield* refuseOlderCli(projectRoot, manifest);
 
-		return yield* new StateError({
-			filePath,
-			reason: "registries-unsupported",
-			registries,
-		});
+		return yield* new UnsupportedRegistries({ filePath, registries });
 	});
 
 	const readStateBundle = Effect.fn("State.readStateBundle")(function* (
@@ -162,9 +165,9 @@ const makeState = Effect.gen(function* () {
 		const exists = yield* fs.exists(path).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
-						filePath: path,
-						reason: "state-bundle-read-failed",
+					new ForgeError({
+						path: path,
+						message: "State Bundle Read Failed",
 						cause,
 					}),
 			),
@@ -175,9 +178,9 @@ const makeState = Effect.gen(function* () {
 		const raw = yield* fs.readFileString(path).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
-						filePath: path,
-						reason: "state-bundle-read-failed",
+					new ForgeError({
+						path: path,
+						message: "State Bundle Read Failed",
 						cause,
 					}),
 			),
@@ -205,26 +208,22 @@ const makeState = Effect.gen(function* () {
 		const exists = yield* fs.exists(path).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
-						filePath: path,
-						reason: "manifest-read-failed",
+					new ForgeError({
+						path: path,
+						message: "Manifest Read Failed",
 						cause,
 					}),
 			),
 		);
 
-		if (!exists)
-			return yield* new StateError({
-				filePath: path,
-				reason: "manifest-missing",
-			});
+		if (!exists) return yield* new ManifestMissing({ filePath: path });
 
 		const raw = yield* fs.readFileString(path).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
-						filePath: path,
-						reason: "manifest-read-failed",
+					new ForgeError({
+						path: path,
+						message: "Manifest Read Failed",
 						cause,
 					}),
 			),
@@ -249,9 +248,9 @@ const makeState = Effect.gen(function* () {
 			const exists = yield* fs.exists(path).pipe(
 				Effect.mapError(
 					(cause) =>
-						new StateError({
-							filePath: path,
-							reason: "manifest-read-failed",
+						new ForgeError({
+							path: path,
+							message: "Manifest Read Failed",
 							cause,
 						}),
 				),
@@ -273,9 +272,9 @@ const makeState = Effect.gen(function* () {
 		const exists = yield* fs.exists(path).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
-						filePath: path,
-						reason: "lockfile-read-failed",
+					new ForgeError({
+						path: path,
+						message: "Lockfile Read Failed",
 						cause,
 					}),
 			),
@@ -285,9 +284,9 @@ const makeState = Effect.gen(function* () {
 			const manifestExists = yield* fs.exists(manifestPath(projectRoot)).pipe(
 				Effect.mapError(
 					(cause) =>
-						new StateError({
-							filePath: manifestPath(projectRoot),
-							reason: "manifest-read-failed",
+						new ForgeError({
+							path: manifestPath(projectRoot),
+							message: "Manifest Read Failed",
 							cause,
 						}),
 				),
@@ -296,11 +295,7 @@ const makeState = Effect.gen(function* () {
 			if (manifestExists) {
 				const manifest = yield* readManifest(projectRoot);
 				yield* refuseOlderCli(projectRoot, manifest);
-
-				return yield* new StateError({
-					filePath: path,
-					reason: "lockfile-missing",
-				});
+				return yield* new LockfileMissing({ filePath: path });
 			}
 
 			return defaultLockfile();
@@ -309,9 +304,9 @@ const makeState = Effect.gen(function* () {
 		const raw = yield* fs.readFileString(path).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
-						filePath: path,
-						reason: "lockfile-read-failed",
+					new ForgeError({
+						path: path,
+						message: "Lockfile Read Failed",
 						cause,
 					}),
 			),
@@ -335,26 +330,26 @@ const makeState = Effect.gen(function* () {
 	) {
 		const path = basePath(projectRoot, hash);
 		if (!validBaseHash(hash))
-			return yield* new StateError({
-				filePath: path,
-				reason: "base-hash-invalid",
+			return yield* new ForgeError({
+				path: path,
+				message: "Invalid Base Hash",
 			});
 
 		const content = yield* fs.readFileString(path).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
+					new BaseUnreadable({
 						filePath: path,
-						reason: "base-read-failed",
+						message: "Base Read Failed",
 						cause,
 					}),
 			),
 		);
 
 		if ((yield* hashBaseContent(content, path)) !== hash)
-			return yield* new StateError({
+			return yield* new BaseUnreadable({
 				filePath: path,
-				reason: "base-hash-mismatch",
+				message: "Base Hash Mismatch",
 			});
 
 		return content;
@@ -368,9 +363,9 @@ const makeState = Effect.gen(function* () {
 		const exists = yield* fs.exists(directory).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
-						filePath: directory,
-						reason: "base-directory-read-failed",
+					new ForgeError({
+						path: directory,
+						message: "Base Directory Read Failed",
 						cause,
 					}),
 			),
@@ -387,9 +382,9 @@ const makeState = Effect.gen(function* () {
 		const entries = yield* fs.readDirectory(directory).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
-						filePath: directory,
-						reason: "base-directory-read-failed",
+					new ForgeError({
+						path: directory,
+						message: "Base Directory Read Failed",
 						cause,
 					}),
 			),
@@ -402,9 +397,9 @@ const makeState = Effect.gen(function* () {
 			yield* fs.remove(path).pipe(
 				Effect.mapError(
 					(cause) =>
-						new StateError({
-							filePath: path,
-							reason: "base-remove-failed",
+						new ForgeError({
+							path: path,
+							message: "Base Remove Failed",
 							cause,
 						}),
 				),
@@ -445,9 +440,9 @@ const makeState = Effect.gen(function* () {
 					.pipe(
 						Effect.mapError(
 							(cause) =>
-								new StateError({
-									filePath: join(directory, entry),
-									reason: "staging-remove-failed",
+								new ForgeError({
+									path: join(directory, entry),
+									message: "Staging Remove Failed",
 									cause,
 								}),
 						),
@@ -461,9 +456,9 @@ const makeState = Effect.gen(function* () {
 		const stateBundleExists = yield* fs.exists(stateBundle).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
-						filePath: stateBundle,
-						reason: "state-bundle-read-failed",
+					new ForgeError({
+						path: stateBundle,
+						message: "State Bundle Read Failed",
 						cause,
 					}),
 			),
@@ -475,9 +470,9 @@ const makeState = Effect.gen(function* () {
 		const lockfileExists = yield* fs.exists(lockfile).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
-						filePath: lockfile,
-						reason: "lockfile-read-failed",
+					new ForgeError({
+						path: lockfile,
+						message: "Lockfile Read Failed",
 						cause,
 					}),
 			),
@@ -489,9 +484,9 @@ const makeState = Effect.gen(function* () {
 		return yield* fs.exists(manifest).pipe(
 			Effect.mapError(
 				(cause) =>
-					new StateError({
-						filePath: manifest,
-						reason: "manifest-read-failed",
+					new ForgeError({
+						path: manifest,
+						message: "Manifest Read Failed",
 						cause,
 					}),
 			),

@@ -6,12 +6,12 @@ import {
 	CommandProbeError,
 	checkPackageManager,
 	checkRuntime,
+	ForgeError,
 	packageManagerExecCommand,
 	packageManagerInstallCommand,
 	packageManagers,
 	runtimeCommand,
 	Subprocess,
-	SubprocessError,
 } from "../src/index";
 import { defaultDependencyFormat } from "../src/operations";
 
@@ -51,12 +51,8 @@ const timedOutProbeLayer = CommandProbe.Default.pipe(
 			Subprocess.of({
 				run: (input) =>
 					Effect.fail(
-						new SubprocessError({
-							command: input.command,
-							args: input.args,
-							reason: "timeout-error",
-							timeoutMs: input.timeoutMs,
-							elapsedMs: input.timeoutMs,
+						new ForgeError({
+							message: `Subprocess Timeout Error: ${input.command} exceeded ${input.timeoutMs}ms.`,
 						}),
 					),
 			}),

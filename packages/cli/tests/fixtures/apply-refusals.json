@@ -1,0 +1,386 @@
+[
+	{
+		"name": "handles crlf base for package.json write with refuse",
+		"path": "package.json",
+		"message": "Forge cannot safely update these files:\npackage.json's stored base under .forge/bases is missing or no longer matches its hash.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": false,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": ["user", "forge"],
+					"reason": "managed-base-damaged",
+					"operation": "write",
+					"path": "package.json"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\npackage.json's stored base under .forge/bases is missing or no longer matches its hash.\nRun again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours."
+	},
+	{
+		"name": "handles crlf base for package.json removal with refuse",
+		"path": "package.json",
+		"message": "Forge cannot safely update these files:\npackage.json's stored base under .forge/bases is missing or no longer matches its hash.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": true,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": ["user", "forge"],
+					"reason": "managed-base-damaged",
+					"operation": "removal",
+					"path": "package.json"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\npackage.json's stored base under .forge/bases is missing or no longer matches its hash.\nRun again with --keep-user to keep it, or --accept-forge to let Forge delete it."
+	},
+	{
+		"name": "handles crlf base for .gitignore write with refuse",
+		"path": ".gitignore",
+		"message": "Forge cannot safely update these files:\n.gitignore's stored base under .forge/bases is missing or no longer matches its hash.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": false,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": ["user", "forge"],
+					"reason": "managed-base-damaged",
+					"operation": "write",
+					"path": ".gitignore"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\n.gitignore's stored base under .forge/bases is missing or no longer matches its hash.\nRun again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours."
+	},
+	{
+		"name": "handles crlf base for .gitignore removal with refuse",
+		"path": ".gitignore",
+		"message": "Forge cannot safely update these files:\n.gitignore's stored base under .forge/bases is missing or no longer matches its hash.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": true,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": ["user", "forge"],
+					"reason": "managed-base-damaged",
+					"operation": "removal",
+					"path": ".gitignore"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\n.gitignore's stored base under .forge/bases is missing or no longer matches its hash.\nRun again with --keep-user to keep it, or --accept-forge to let Forge delete it."
+	},
+	{
+		"name": "handles crlf base for .env.example write with refuse",
+		"path": ".env.example",
+		"message": "Forge cannot safely update these files:\n.env.example's stored base under .forge/bases is missing or no longer matches its hash.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": false,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": ["user", "forge"],
+					"reason": "managed-base-damaged",
+					"operation": "write",
+					"path": ".env.example"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\n.env.example's stored base under .forge/bases is missing or no longer matches its hash.\nRun again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours."
+	},
+	{
+		"name": "handles crlf base for .env.example removal with refuse",
+		"path": ".env.example",
+		"message": "Forge cannot safely update these files:\n.env.example's stored base under .forge/bases is missing or no longer matches its hash.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": true,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": ["user", "forge"],
+					"reason": "managed-base-damaged",
+					"operation": "removal",
+					"path": ".env.example"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\n.env.example's stored base under .forge/bases is missing or no longer matches its hash.\nRun again with --keep-user to keep it, or --accept-forge to let Forge delete it."
+	},
+	{
+		"name": "refuses an occupied directory destination without writes",
+		"path": "directories",
+		"message": "Forge cannot safely update these files:\napps/vault already exists. Choose an unoccupied destination.",
+		"preflight": {
+			"hasConflicts": false,
+			"hasManagedRemovals": false,
+			"hasManagedRefusals": false,
+			"hasUnmanagedRefusals": true,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": [],
+					"reason": "move-destination-exists",
+					"operation": "write",
+					"path": "apps/vault"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\napps/vault already exists. Choose an unoccupied destination.\nNeither flag resolves apps/vault, so move it out of the way first."
+	},
+	{
+		"name": "refuses a missing source without writes",
+		"path": "directories",
+		"message": "Forge cannot safely update these files:\napps/web is missing or no longer holds the module Forge planned to move.",
+		"preflight": {
+			"hasConflicts": false,
+			"hasManagedRemovals": false,
+			"hasManagedRefusals": false,
+			"hasUnmanagedRefusals": true,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": [],
+					"reason": "move-source-missing",
+					"operation": "write",
+					"path": "apps/web"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\napps/web is missing or no longer holds the module Forge planned to move.\nRestore the expected modules at apps/web before retrying."
+	},
+	{
+		"name": "names the source file when a moved render conflicts",
+		"path": "apps/web/app/page.tsx",
+		"message": "Forge cannot safely update these files:\napps/web/app/page.tsx was modified after Forge last managed it.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": false,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": ["user", "forge"],
+					"reason": "managed-file-modified",
+					"operation": "write",
+					"path": "apps/web/app/page.tsx"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\napps/web/app/page.tsx was modified after Forge last managed it.\nRun again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours."
+	},
+	{
+		"name": "does not infer guidance classes from user-controlled conflict text",
+		"path": "managed surfaces",
+		"message": "Semantic merge conflicts were found:\nsurface.json -> value: base was \"base\", user has \"already exists and is not managed by Forge.\", and forge wants \"forge\".\nResolve each conflict, then run Forge again.",
+		"preflight": {
+			"conflicts": [
+				{
+					"base": "base",
+					"forge": "forge",
+					"label": "surface.json -> value",
+					"resolvedBy": ["user", "forge"],
+					"user": "already exists and is not managed by Forge."
+				}
+			],
+			"hasConflicts": true,
+			"hasManagedRemovals": false,
+			"hasManagedRefusals": false,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": []
+		},
+		"guidance": "Semantic merge conflicts were found:\nsurface.json -> value: base was \"base\", user has \"already exists and is not managed by Forge.\", and forge wants \"forge\".\nResolve each conflict, then run Forge again.\nRun again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours."
+	},
+	{
+		"name": "aborts adoption when the unmanaged content changes before publication",
+		"path": "user.txt",
+		"message": "Forge cannot safely update these files:\nuser.txt was modified after Forge last managed it.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": false,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": ["user"],
+					"reason": "managed-file-modified",
+					"operation": "write",
+					"path": "user.txt"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\nuser.txt was modified after Forge last managed it.\nRun again with --keep-user to keep your version wherever you and Forge disagree."
+	},
+	{
+		"name": "says unreadable managed JSON could not be read, never that it was modified",
+		"path": "turbo.json",
+		"message": "Forge cannot safely update these files:\nturbo.json could not be read as JSON.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": false,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": ["user", "forge"],
+					"reason": "managed-file-unreadable",
+					"operation": "write",
+					"path": "turbo.json"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\nturbo.json could not be read as JSON.\nRun again with --keep-user to keep your version wherever you and Forge disagree, or --accept-forge to take Forge's version and overwrite yours."
+	},
+	{
+		"name": "refuses to remove a modified managed file",
+		"path": "packages/ui/forge.json",
+		"message": "Forge cannot safely update these files:\npackages/ui/forge.json was modified after Forge last managed it.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": true,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": ["forge"],
+					"reason": "managed-file-modified",
+					"operation": "removal",
+					"path": "packages/ui/forge.json"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\npackages/ui/forge.json was modified after Forge last managed it.\nRun again with --accept-forge to let Forge delete it."
+	},
+	{
+		"name": "requires accept-forge to remove an unchanged adopted artifact",
+		"path": "commitlint.config.ts",
+		"message": "Forge cannot safely update these files:\ncommitlint.config.ts was modified after Forge last managed it.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": true,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"refusals": [
+				{
+					"resolvedBy": ["forge"],
+					"reason": "managed-file-modified",
+					"operation": "removal",
+					"path": "commitlint.config.ts"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\ncommitlint.config.ts was modified after Forge last managed it.\nRun again with --accept-forge to let Forge delete it."
+	},
+	{
+		"name": "refuses to remove an unmanaged file",
+		"path": "packages/ui/notes.txt",
+		"message": "Forge cannot safely update these files:\npackages/ui/notes.txt already exists and is not managed by Forge.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": false,
+			"hasManagedRefusals": false,
+			"hasUnmanagedRefusals": true,
+			"hasUnmanagedRemovals": true,
+			"refusals": [
+				{
+					"resolvedBy": ["user", "forge"],
+					"reason": "unmanaged-file-exists",
+					"operation": "removal",
+					"path": "packages/ui/notes.txt"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\npackages/ui/notes.txt already exists and is not managed by Forge.\nRun again with --keep-user to keep it, or --accept-forge to let Forge delete it."
+	},
+	{
+		"name": "removed roots > explains that accept-forge leaves rewritten files outside the removed root alone",
+		"path": "apps/web/app/page.tsx",
+		"message": "Forge cannot safely update these files:\napps/web/app/page.tsx was modified after Forge last managed it.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": false,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"outsideRemoval": ["apps/web/app/page.tsx"],
+			"refusals": [
+				{
+					"resolvedBy": ["user"],
+					"reason": "managed-file-modified",
+					"operation": "write",
+					"path": "apps/web/app/page.tsx"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\napps/web/app/page.tsx was modified after Forge last managed it.\napps/web/app/page.tsx sits outside the app you're removing, so --accept-forge leaves it alone.\nRun again with --keep-user to keep your version wherever you and Forge disagree."
+	},
+	{
+		"name": "removed roots > explains that no flag deletes edited files outside the removed root",
+		"path": "managed files",
+		"message": "Forge cannot safely update these files:\npackages/shared/src/index.ts was modified after Forge last managed it.\npackages/tools/src/index.ts was modified after Forge last managed it.",
+		"preflight": {
+			"conflicts": [],
+			"hasConflicts": false,
+			"hasManagedRemovals": true,
+			"hasManagedRefusals": true,
+			"hasUnmanagedRefusals": false,
+			"hasUnmanagedRemovals": false,
+			"outsideRemoval": [
+				"packages/shared/src/index.ts",
+				"packages/tools/src/index.ts"
+			],
+			"refusals": [
+				{
+					"resolvedBy": [],
+					"reason": "managed-file-modified",
+					"operation": "removal",
+					"path": "packages/shared/src/index.ts"
+				},
+				{
+					"resolvedBy": [],
+					"reason": "managed-file-modified",
+					"operation": "removal",
+					"path": "packages/tools/src/index.ts"
+				}
+			]
+		},
+		"guidance": "Forge cannot safely update these files:\npackages/shared/src/index.ts was modified after Forge last managed it.\npackages/tools/src/index.ts was modified after Forge last managed it.\npackages/shared/src/index.ts and packages/tools/src/index.ts sit outside the app you're removing, so --accept-forge leaves them alone.\nNeither flag resolves packages/shared/src/index.ts and packages/tools/src/index.ts, so move them out of the way first."
+	}
+]

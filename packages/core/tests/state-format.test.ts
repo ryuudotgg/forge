@@ -386,7 +386,7 @@ describe("settled state format", () => {
 			writes: [{ artifactId: id, content: incoming, path }],
 		};
 
-		const applied = (policy?: "keep-user" | "accept-forge") =>
+		const applied = (policy?: "user" | "forge") =>
 			withTempDir("state-format-merge-kind", async (directory) => {
 				const oldHash = await hashContent(old);
 				await writeText(join(directory, path), user);
@@ -437,12 +437,12 @@ describe("settled state format", () => {
 		expect(refused.result).toMatchObject({
 			failure: {
 				preflight: {
-					refusals: [{ path, resolvedBy: ["keep-user", "accept-forge"] }],
+					refusals: [{ path, resolvedBy: ["user", "forge"] }],
 				},
 			},
 		});
 
-		const kept = await applied("keep-user");
+		const kept = await applied("user");
 		expect(kept.result._tag).toBe("Success");
 		expect(kept.content).toBe(user);
 		expect(kept.artifact).toMatchObject({
@@ -453,7 +453,7 @@ describe("settled state format", () => {
 		expect(kept.declined).toContain("declined");
 		expect(kept.rerun._tag).toBe("Success");
 
-		const accepted = await applied("accept-forge");
+		const accepted = await applied("forge");
 		expect(accepted.result._tag).toBe("Success");
 		expect(accepted.content).toBe(incoming);
 	});
@@ -530,7 +530,10 @@ describe("settled state format", () => {
 				),
 			);
 
-			expect(error).toMatchObject({ reason: "lockfile-invalid" });
+			expect(error).toMatchObject({
+				_tag: "ForgeError",
+				message: expect.stringMatching(/^Invalid Lockfile\n/),
+			});
 		});
 	});
 
@@ -592,7 +595,7 @@ describe("settled state format", () => {
 
 			expect(error).toMatchObject({
 				path: "b",
-				reason: "artifact-id-mismatch",
+				message: `Artifact Id Mismatch: ${"b"}`,
 			});
 		});
 	});
@@ -605,7 +608,7 @@ describe("settled state format", () => {
 		const incoming = "packages:\n  - apps/*\n  - packages/*\n";
 
 		const incomingHash = await hashContent(incoming);
-		const applied = (policy?: "keep-user" | "accept-forge") =>
+		const applied = (policy?: "user" | "forge") =>
 			withTempDir("state-format-yaml-base", async (directory) => {
 				const oldHash = await hashContent(old);
 
@@ -656,16 +659,16 @@ describe("settled state format", () => {
 		expect((await applied()).result).toMatchObject({
 			failure: {
 				preflight: {
-					refusals: [{ path, resolvedBy: ["keep-user", "accept-forge"] }],
+					refusals: [{ path, resolvedBy: ["user", "forge"] }],
 				},
 			},
 		});
 
-		const kept = await applied("keep-user");
+		const kept = await applied("user");
 		expect(kept.result._tag).toBe("Success");
 		expect(kept.content).toBe(user);
 
-		const accepted = await applied("accept-forge");
+		const accepted = await applied("forge");
 		expect(accepted.result._tag).toBe("Success");
 		expect(accepted.content).toBe(incoming);
 	});
@@ -704,8 +707,7 @@ describe("settled state format", () => {
 			for (const error of errors)
 				expect(error).toMatchObject({
 					message: `This project was last changed by Forge 9.0.0, but you're running Forge 1.0.0. Run Forge 9.0.0 or newer, for example with "npx @ryuugg/forge@latest", then try again.`,
-					projectCliVersion: "9.0.0",
-					reason: "schema-version-unknown",
+					newerCli: { projectCliVersion: "9.0.0", runningCliVersion: "1.0.0" },
 				});
 		});
 	});

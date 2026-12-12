@@ -1,6 +1,6 @@
 import {
 	CommandProbe,
-	GeneratorError,
+	ForgeError,
 	packageManagerCommand,
 	runtimeCommand,
 	runtimes,
@@ -12,11 +12,8 @@ function probeRequiredVersion(command: string) {
 	return CommandProbe.readVersion(command).pipe(
 		Effect.mapError(
 			(error) =>
-				new GeneratorError({
-					generatorId: "root",
-					reason: "command-version-probe-failed",
-					command,
-					detail: error.detail,
+				new ForgeError({
+					message: `Command Version Probe Failed: ${command} ${error.detail}`,
 					cause: error,
 				}),
 		),

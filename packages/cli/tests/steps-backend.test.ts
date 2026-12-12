@@ -1,4 +1,4 @@
-import { GeneratorError } from "@ryuugg/core";
+import { ForgeError } from "@ryuugg/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { orchestrate } from "../src/orchestrator";
 import backendStep from "../src/steps/backend/framework";
@@ -241,12 +241,7 @@ describe("rpc step", () => {
 			error = cause;
 		}
 
-		expect(error).toBeInstanceOf(GeneratorError);
-		expect(error).toMatchObject({
-			generatorId: "trpc",
-			reason: "api-host-required",
-		});
-
+		expect(error).toBeInstanceOf(ForgeError);
 		expect(error).toHaveProperty(
 			"message",
 			"tRPC needs a backend. The selected web framework can't host it; add a backend framework.",

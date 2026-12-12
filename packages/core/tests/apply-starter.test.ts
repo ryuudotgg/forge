@@ -277,7 +277,7 @@ describe("starter files", () => {
 			const result = await apply(
 				directory,
 				await planOf([{ id: starterId, path: starter, content: "v3\n" }]),
-				{ resolutionPolicy: "accept-forge" },
+				{ resolutionPolicy: "forge" },
 			);
 
 			expect(await readFile(join(directory, starter), "utf-8")).toBe("mine\n");
@@ -310,7 +310,7 @@ describe("starter files", () => {
 			const result = await apply(
 				directory,
 				await planOf([starterFile("v3\n"), managedFile("forge 2\n")]),
-				{ resolutionPolicy: "accept-forge" },
+				{ resolutionPolicy: "forge" },
 			);
 
 			expect(await readFile(join(directory, managed), "utf-8")).toBe(
@@ -334,7 +334,7 @@ describe("starter files", () => {
 				const result = await apply(
 					directory,
 					{ ...(await planOf([])), removals: [starter] },
-					{ resolutionPolicy: "accept-forge" },
+					{ resolutionPolicy: "forge" },
 				);
 
 				expect(await readFile(join(directory, starter), "utf-8")).toBe(

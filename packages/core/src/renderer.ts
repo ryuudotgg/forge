@@ -16,7 +16,7 @@ import type {
 	ModuleId,
 	PackageConfig,
 } from "./config";
-import { RendererError } from "./errors";
+import { ForgeError } from "./errors";
 import { formatJson } from "./format/json";
 import { mergeJson } from "./merge/json";
 import { appendLines } from "./merge/lines";
@@ -167,10 +167,27 @@ function resolveProjectSurfacePath(surface: ProjectSurfaceName) {
 	}
 }
 
+const listAnd = new Intl.ListFormat("en", {
+	style: "long",
+	type: "conjunction",
+});
+
+function missingSlot(
+	module: DiscoveredModule,
+	surface: ManagedSurfaceName,
+	addons: string,
+) {
+	return new ForgeError({
+		path: module.root,
+		message: `${module.root} has no ${surface} slot for ${addons} to write to.`,
+	});
+}
+
 function resolveAppSurfacePath(
 	module: DiscoveredModule & AppConfig,
 	surface: ManagedSurfaceName,
 	frameworksById: ReadonlyMap<string, FrameworkDefinition>,
+	addons: string,
 ) {
 	switch (surface) {
 		case "packageJson":
@@ -190,12 +207,15 @@ function resolveAppSurfacePath(
 			if (framework?.configFile)
 				return filePath(`${module.root}/${framework.configFile}`);
 
-			throw new Error("Unsupported Framework Config Surface");
+			throw new ForgeError({
+				path: module.root,
+				message: `${module.root} uses ${module.framework}, which has no config file for ${addons} to write.`,
+			});
 		}
 
 		default: {
 			const slotPath = module.slots[surface];
-			if (!slotPath) throw new Error("Module Slot Missing");
+			if (!slotPath) throw missingSlot(module, surface, addons);
 			return filePath(`${module.root}/${slotPath}`);
 		}
 	}
@@ -204,6 +224,7 @@ function resolveAppSurfacePath(
 function resolvePackageSurfacePath(
 	module: DiscoveredModule & PackageConfig,
 	surface: ManagedSurfaceName,
+	addons: string,
 ) {
 	switch (surface) {
 		case "packageJson":
@@ -214,7 +235,7 @@ function resolvePackageSurfacePath(
 
 		default: {
 			const slotPath = module.slots[surface];
-			if (!slotPath) throw new Error("Module Slot Missing");
+			if (!slotPath) throw missingSlot(module, surface, addons);
 			return filePath(`${module.root}/${slotPath}`);
 		}
 	}
@@ -225,19 +246,27 @@ function resolveManagedPath(
 	bucket: RenderBucket,
 	modulesById: ReadonlyMap<ModuleId, DiscoveredModule>,
 	frameworksById: ReadonlyMap<string, FrameworkDefinition>,
+	addons: string,
 ) {
 	if (bucket.kind === "project") {
-		if (!isProjectSurface(surface)) throw new Error("Project Surface Mismatch");
+		if (!isProjectSurface(surface))
+			throw new ForgeError({
+				message: `The ${surface} surface exists only inside a module, so ${addons} can't write it to the whole project.`,
+			});
+
 		return resolveProjectSurfacePath(surface);
 	}
 
 	const module = modulesById.get(bucket.moduleId);
-	if (!module) throw new Error("Target Module Missing");
+	if (!module)
+		throw new ForgeError({
+			message: `The ${surface} surface from ${addons} targets module ${bucket.moduleId}, which this project doesn't have.`,
+		});
 
 	if (module.type === "app")
-		return resolveAppSurfacePath(module, surface, frameworksById);
+		return resolveAppSurfacePath(module, surface, frameworksById, addons);
 
-	return resolvePackageSurfacePath(module, surface);
+	return resolvePackageSurfacePath(module, surface, addons);
 }
 
 function sortInputs(inputs: ReadonlyArray<SurfaceRenderContribution>) {
@@ -260,7 +289,10 @@ function sortJsonInputs(inputs: ReadonlyArray<SurfaceRenderContribution>) {
 	});
 }
 
-function renderTextSurface(inputs: ReadonlyArray<SurfaceRenderContribution>) {
+function renderTextSurface(
+	path: string,
+	inputs: ReadonlyArray<SurfaceRenderContribution>,
+) {
 	const textInputs = sortInputs(inputs)
 		.filter(
 			(
@@ -282,7 +314,13 @@ function renderTextSurface(inputs: ReadonlyArray<SurfaceRenderContribution>) {
 		(input) => (input.contribution.priority ?? 0) === topPriority,
 	);
 
-	if (conflicts.length > 1) throw new Error("Managed Surface Conflict");
+	if (conflicts.length > 1) {
+		const addons = [...new Set(conflicts.map((input) => input.definitionId))];
+		throw new ForgeError({
+			path,
+			message: `${path} gets text from ${addons.length === 2 ? "both " : ""}${listAnd.format(addons)} at the same priority.`,
+		});
+	}
 
 	return winner.contribution.content;
 }
@@ -335,6 +373,30 @@ function renderJsonSurface(
 	return formatJson(json, { compact });
 }
 
+function renderSurface(
+	path: ReturnType<typeof filePath>,
+	entries: ReadonlyArray<SurfaceRenderContribution>,
+	tags: ReadonlySet<SurfaceRenderContribution["contribution"]["_tag"]>,
+	format: DependencyFormat,
+) {
+	try {
+		return tags.has("ManagedTextSurfaceContribution")
+			? renderTextSurface(path, entries)
+			: tags.has("ManagedLinesSurfaceContribution")
+				? renderLinesSurface(entries)
+				: renderJsonSurface(path, entries, format);
+	} catch (cause) {
+		if (cause instanceof ForgeError) throw cause;
+
+		const addons = [...new Set(entries.map((entry) => entry.definitionId))];
+		throw new ForgeError({
+			path,
+			message: `Forge couldn't render ${path} from ${listAnd.format(addons)}: ${cause instanceof Error ? cause.message : String(cause)}`,
+			cause,
+		});
+	}
+}
+
 function buildKey(bucket: RenderBucket, surface: ManagedSurfaceName) {
 	return bucket.kind === "project"
 		? `project:${surface}`
@@ -372,16 +434,17 @@ const makeRenderer = Effect.succeed({
 					const first = entries[0];
 					if (!first) continue;
 
+					const definitionIds = [
+						...new Set(entries.map((entry) => entry.definitionId)),
+					];
+
 					const path = resolveManagedPath(
 						first.contribution.surface,
 						first.bucket,
 						modulesById,
 						frameworksById,
+						listAnd.format(definitionIds),
 					);
-
-					const definitionIds = [
-						...new Set(entries.map((entry) => entry.definitionId)),
-					];
 
 					const tags = new Set(entries.map((entry) => entry.contribution._tag));
 
@@ -395,15 +458,12 @@ const makeRenderer = Effect.succeed({
 						);
 
 					if (kindCount > 1)
-						throw new Error(
-							`Managed Surface Kind Conflict: ${first.contribution.surface} received mixed contribution kinds from ${definitionIds.join(", ")}`,
-						);
+						throw new ForgeError({
+							path,
+							message: `${path} gets different kinds of content from ${listAnd.format(definitionIds)}.`,
+						});
 
-					const content = tags.has("ManagedTextSurfaceContribution")
-						? renderTextSurface(entries)
-						: tags.has("ManagedLinesSurfaceContribution")
-							? renderLinesSurface(entries)
-							: renderJsonSurface(path, entries, format);
+					const content = renderSurface(path, entries, tags, format);
 
 					const update = entries.every(
 						(entry) =>
@@ -432,11 +492,12 @@ const makeRenderer = Effect.succeed({
 				return rendered;
 			},
 			catch: (cause) =>
-				new RendererError({
-					path: "renderer",
-					reason: "render-failed",
-					cause,
-				}),
+				cause instanceof ForgeError
+					? cause
+					: new ForgeError({
+							message: `Forge couldn't render the managed files: ${cause instanceof Error ? cause.message : String(cause)}`,
+							cause,
+						}),
 		}),
 });
 

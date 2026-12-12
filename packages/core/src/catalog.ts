@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { PlannerError } from "./errors";
+import { ForgeError } from "./errors";
 import {
 	type CatalogMode,
 	catalogNameFor,
@@ -48,7 +48,7 @@ function describe(
 
 function versionConflict(
 	contributed: ReadonlyArray<ContributedDependency>,
-): PlannerError | undefined {
+): ForgeError | undefined {
 	const seen = new Map<string, ContributedDependency>();
 	for (const next of contributed) {
 		const first = seen.get(next.dependency.name);
@@ -59,10 +59,11 @@ function versionConflict(
 
 		const sameCatalog = first.dependency.catalog === next.dependency.catalog;
 		if (first.dependency.version !== next.dependency.version || !sameCatalog)
-			return new PlannerError({
-				path: next.dependency.name,
-				reason: "dependency-version-conflict",
-				detail: `Dependency Version Conflict: ${next.dependency.name} is ${describe(first, sameCatalog)} from ${first.definitionId} and ${describe(next, sameCatalog)} from ${next.definitionId}`,
+			return new ForgeError({
+				message:
+					first.dependency.version === next.dependency.version
+						? `Two addons place ${next.dependency.name} in different catalogs: ${first.definitionId} puts it ${describe(first, sameCatalog)} and ${next.definitionId} puts it ${describe(next, sameCatalog)}.`
+						: `Two addons ask for different versions of ${next.dependency.name}: ${first.definitionId} wants ${describe(first, sameCatalog)} and ${next.definitionId} wants ${describe(next, sameCatalog)}.`,
 			});
 	}
 
@@ -90,7 +91,7 @@ function contributedCatalog(
 
 export function resolveWorkspaceDependencies(
 	inputs: WorkspaceDependencyInputs,
-): Effect.Effect<WorkspaceDependencies, PlannerError> {
+): Effect.Effect<WorkspaceDependencies, ForgeError> {
 	const conflict = versionConflict(inputs.contributed);
 	if (conflict !== undefined) return Effect.fail(conflict);
 

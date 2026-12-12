@@ -115,12 +115,14 @@ export function workingTreeStatus(
 		return { _tag: "Clean" } satisfies WorkingTreeStatus;
 	}).pipe(
 		Effect.map((status): WorkingTreeStatus => status),
-		Effect.catchTag("SubprocessError", (cause) =>
-			cause.reason === "non-zero-exit" &&
-			cause.detail?.includes("not a git repository")
-				? Effect.succeed<WorkingTreeStatus>({ _tag: "Untracked" })
-				: Effect.fail(new GitError({ root, detail: cause.message, cause })),
-		),
+		Effect.catchTags({
+			SubprocessError: (cause) =>
+				cause.detail?.includes("not a git repository")
+					? Effect.succeed<WorkingTreeStatus>({ _tag: "Untracked" })
+					: Effect.fail(new GitError({ root, detail: cause.message, cause })),
+			ForgeError: (cause) =>
+				Effect.fail(new GitError({ root, detail: cause.message, cause })),
+		}),
 	);
 }
 

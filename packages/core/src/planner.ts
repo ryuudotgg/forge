@@ -38,7 +38,7 @@ import {
 	type Slots,
 } from "./config";
 import { dependencyFormatFor } from "./environment";
-import { type GeneratorError, PlannerError } from "./errors";
+import { ForgeError } from "./errors";
 import { formatJson } from "./format/json";
 import { hashContentHex } from "./hash";
 import { textMergeEligible } from "./merge/text";
@@ -581,6 +581,38 @@ function cloneModule(
 	};
 }
 
+const listAnd = new Intl.ListFormat("en", {
+	style: "long",
+	type: "conjunction",
+});
+
+function moduleKind(config: { readonly type: "app" | "package" }) {
+	return config.type === "app" ? "an app" : "a package";
+}
+
+function declaredBy(definitionIds: ReadonlyArray<string>) {
+	return definitionIds.length === 0
+		? "this project"
+		: listAnd.format(definitionIds);
+}
+
+function conflictMessage(
+	path: string,
+	earlier: ReadonlyArray<string>,
+	definitionId: string,
+) {
+	return earlier.length === 1 && earlier[0] === definitionId
+		? `${path} is written twice by ${definitionId}, in two different ways.`
+		: `${path} is written by ${writtenBy([...earlier, definitionId])}.`;
+}
+
+function writtenBy(definitionIds: ReadonlyArray<string>) {
+	const unique = [...new Set(definitionIds)];
+	return unique.length === 2
+		? `both ${listAnd.format(unique)}`
+		: listAnd.format(unique);
+}
+
 function mergeEnsuredModule(
 	existing: ManagedModuleRecord | undefined,
 	ensured: EnsureModuleContribution,
@@ -588,7 +620,7 @@ function mergeEnsuredModule(
 	definitionId: string,
 	alreadyEnsured: boolean,
 	onDiskSlots: Slots,
-): Effect.Effect<ManagedModuleRecord, PlannerError> {
+): Effect.Effect<ManagedModuleRecord, ForgeError> {
 	const nextConfig = ensured.module;
 	if (!existing)
 		return Effect.succeed({
@@ -600,9 +632,9 @@ function mergeEnsuredModule(
 
 	if (existing.config.type !== nextConfig.type)
 		return Effect.fail(
-			new PlannerError({
+			new ForgeError({
 				path: ensured.root,
-				reason: "ensured-module-type-conflict",
+				message: `${ensured.root} is ${moduleKind(existing.config)} for ${declaredBy(existing.definitionIds)}, but ${definitionId} declares it as ${moduleKind(nextConfig)}.`,
 			}),
 		);
 
@@ -613,9 +645,9 @@ function mergeEnsuredModule(
 			existing.config.template.version !== nextConfig.template.version
 		)
 			return Effect.fail(
-				new PlannerError({
+				new ForgeError({
 					path: ensured.root,
-					reason: "ensured-app-module-conflict",
+					message: `${ensured.root} is declared by ${declaredBy(existing.definitionIds)} and by ${definitionId} with a different framework or template.`,
 				}),
 			);
 
@@ -646,9 +678,9 @@ function mergeEnsuredModule(
 			existing.config.template.version !== nextConfig.template.version
 		)
 			return Effect.fail(
-				new PlannerError({
+				new ForgeError({
 					path: ensured.root,
-					reason: "ensured-package-module-conflict",
+					message: `${ensured.root} is declared by ${declaredBy(existing.definitionIds)} and by ${definitionId} with a different package type or template.`,
 				}),
 			);
 
@@ -681,9 +713,9 @@ function mergeEnsuredModule(
 	}
 
 	return Effect.fail(
-		new PlannerError({
+		new ForgeError({
 			path: ensured.root,
-			reason: "ensured-module-conflict",
+			message: `${ensured.root} is declared by ${declaredBy(existing.definitionIds)} and by ${definitionId} in ways Forge can't merge.`,
 		}),
 	);
 }
@@ -763,7 +795,7 @@ const makePlanner = Effect.gen(function* () {
 	const resolveCreateSelection = <ConfigValue>(
 		config: ConfigValue,
 		registry: DefinitionRegistry<ConfigValue>,
-	): Effect.Effect<Selection<ConfigValue>, PlannerError> => {
+	): Effect.Effect<Selection<ConfigValue>, ForgeError> => {
 		const templates = registry.templates.filter((entry) => entry.when(config));
 		const templatesByCategory = new Map<
 			string,
@@ -785,11 +817,8 @@ const makePlanner = Effect.gen(function* () {
 			for (const [framework, matchingTemplates] of frameworks)
 				if (matchingTemplates.length > 1)
 					return Effect.fail(
-						new PlannerError({
-							path: "registry",
-							reason: "multiple-templates-selected",
-							category,
-							detail: `Multiple Templates Selected: ${framework} in ${category}: ${new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(matchingTemplates.map((template) => template.id))}`,
+						new ForgeError({
+							message: `Only one ${category} template can build ${framework}, but ${listAnd.format(matchingTemplates.map((template) => template.id))} are all selected.`,
 						}),
 					);
 
@@ -804,9 +833,9 @@ const makePlanner = Effect.gen(function* () {
 		addon: AddonDefinition<ConfigValue>,
 		templates: ReadonlyArray<TemplateDefinition<ConfigValue>>,
 		registry: DefinitionRegistry<ConfigValue>,
-	): Effect.Effect<void, GeneratorError> =>
+	): Effect.Effect<void, ForgeError> =>
 		Effect.gen(function* () {
-			let firstFailure: GeneratorError | undefined;
+			let firstFailure: ForgeError | undefined;
 			for (const template of templates) {
 				const framework = registry.frameworks.find(
 					(entry) => entry.id === template.framework,
@@ -840,7 +869,7 @@ const makePlanner = Effect.gen(function* () {
 		registry: DefinitionRegistry<ConfigValue>,
 		templates: ReadonlyArray<TemplateDefinition<ConfigValue>>,
 		addons: ReadonlyArray<AddonDefinition<ConfigValue>>,
-	): Effect.Effect<ReadonlyArray<Definition<ConfigValue>>, PlannerError> =>
+	): Effect.Effect<ReadonlyArray<Definition<ConfigValue>>, ForgeError> =>
 		Effect.gen(function* () {
 			const templateById = new Map(
 				registry.templates.map((template) => [template.id, template]),
@@ -854,7 +883,7 @@ const makePlanner = Effect.gen(function* () {
 
 			const visit = (
 				definition: Definition<ConfigValue>,
-			): Effect.Effect<void, PlannerError> =>
+			): Effect.Effect<void, ForgeError> =>
 				Effect.gen(function* () {
 					const key = definitionKey(definition);
 					if (resolved.has(key)) return;
@@ -869,9 +898,8 @@ const makePlanner = Effect.gen(function* () {
 								: addonById.get(dependency.id);
 
 						if (!dependencyDefinition)
-							return yield* new PlannerError({
-								path: definition.id,
-								reason: "definition-dependency-missing",
+							return yield* new ForgeError({
+								message: `This version of Forge doesn't have ${dependency.id}, which ${definition.id} depends on.`,
 							});
 
 						dependencyDefinitions.push(dependencyDefinition);
@@ -892,9 +920,8 @@ const makePlanner = Effect.gen(function* () {
 						);
 
 						if (!hasActiveAlternative)
-							return yield* new PlannerError({
-								path: definition.id,
-								reason: "definition-dependency-inactive",
+							return yield* new ForgeError({
+								message: `This project's choices leave out ${dependencyDefinition.id}, which ${definition.id} needs.`,
 							});
 					}
 				});
@@ -939,10 +966,9 @@ const makePlanner = Effect.gen(function* () {
 					const keyedId = byKey.get(contribution.moduleKey);
 					const keyed = keyedId ? byId.get(keyedId) : undefined;
 					if (direct && keyed && direct.id !== keyed.id)
-						return yield* new PlannerError({
+						return yield* new ForgeError({
 							path: contribution.root,
-							reason: "module-key-conflict",
-							detail: `Module Key Conflict: ${contribution.moduleKey} is claimed by ${direct.root} and ${keyed.root}`,
+							message: `${direct.root} and ${keyed.root} both claim the ${contribution.moduleKey} module that ${entry.definitionId} declares.`,
 						});
 
 					const existing =
@@ -1053,7 +1079,7 @@ const makePlanner = Effect.gen(function* () {
 		evaluation: EvaluatedDefinition,
 		moduleIdsByKey: ReadonlyMap<string, ModuleId>,
 		modules: ReadonlyArray<ManagedModuleRecord>,
-	): Effect.Effect<ReadonlyArray<RenderBucket>, PlannerError> => {
+	): Effect.Effect<ReadonlyArray<RenderBucket>, ForgeError> => {
 		switch (target._tag) {
 			case "ProjectTarget":
 				return Effect.succeed([{ kind: "project" }]);
@@ -1062,9 +1088,8 @@ const makePlanner = Effect.gen(function* () {
 				const moduleId = moduleIdsByKey.get(target.moduleKey);
 				if (!moduleId)
 					return Effect.fail(
-						new PlannerError({
-							path: evaluation.definitionId,
-							reason: "ensured-module-missing",
+						new ForgeError({
+							message: `No addon in this project declares the ${target.moduleKey} module that ${evaluation.definitionId} writes to.`,
 						}),
 					);
 
@@ -1092,9 +1117,8 @@ const makePlanner = Effect.gen(function* () {
 
 				if (matches.length === 0)
 					return Effect.fail(
-						new PlannerError({
-							path: evaluation.definitionId,
-							reason: "target-module-missing",
+						new ForgeError({
+							message: `This project has no ${target.template.id} module for ${evaluation.definitionId} to write to.`,
 						}),
 					);
 
@@ -1215,16 +1239,17 @@ const makePlanner = Effect.gen(function* () {
 					const contributionPath = isSlotPath(leafPath)
 						? yield* Effect.gen(function* () {
 								if (target.kind !== "module")
-									return yield* new PlannerError({
-										path: entry.definitionId,
-										reason: "slot-path-requires-module-target",
+									return yield* new ForgeError({
+										message: `The ${leafPath.slot} slot exists only inside a module, so ${entry.definitionId} can't write it to the whole project.`,
 									});
 
 								const module = byId.get(target.moduleId);
 								if (!module)
-									return yield* new PlannerError({
-										path: entry.definitionId,
-										reason: "slot-path-module-missing",
+									return yield* new ForgeError({
+										message:
+											contribution.target._tag === "ResolvedModuleTarget"
+												? `${contribution.target.moduleRoot}, which ${entry.definitionId} targets for its ${leafPath.slot} slot, isn't in this project.`
+												: `The module ${entry.definitionId} targets for its ${leafPath.slot} slot isn't in this project.`,
 									});
 
 								const expectedModuleId =
@@ -1233,18 +1258,17 @@ const makePlanner = Effect.gen(function* () {
 										: leafPath.target.moduleId;
 
 								if (expectedModuleId !== target.moduleId)
-									return yield* new PlannerError({
-										path: entry.definitionId,
-										reason: "slot-path-target-mismatch",
+									return yield* new ForgeError({
+										path: module.root,
+										message: `${module.root} is the target of ${entry.definitionId}, which writes to the ${leafPath.slot} slot of ${(expectedModuleId === undefined ? undefined : byId.get(expectedModuleId)?.root) ?? leafPath.module}.`,
 									});
 
 								return yield* resolveSlotPath(module.config, leafPath).pipe(
 									Effect.mapError(
 										(error) =>
-											new PlannerError({
-												path: entry.definitionId,
-												reason: "slot-path-invalid",
-												detail: error.message,
+											new ForgeError({
+												path: module.root,
+												message: `${module.root} has no ${leafPath.slot} slot for ${entry.definitionId} to write to.`,
 												cause: error,
 											}),
 									),
@@ -1287,9 +1311,13 @@ const makePlanner = Effect.gen(function* () {
 						)
 							continue;
 
-						return yield* new PlannerError({
-							path: "leaf-files",
-							reason: "leaf-file-conflict",
+						return yield* new ForgeError({
+							path: relativePath,
+							message: conflictMessage(
+								relativePath,
+								existing.definitionIds,
+								entry.definitionId,
+							),
 						});
 					}
 
@@ -1355,9 +1383,22 @@ const makePlanner = Effect.gen(function* () {
 			const canonical = (path: string) =>
 				posix.normalize(path).replace(/\/+$/, "");
 
-			const claimed = new Set(
-				[...project.files.keys()].map((path) => canonical(path)),
-			);
+			const claimed = new Map<string, ReadonlyArray<string>>();
+			for (const [path, writers] of [
+				...renderedSurfaces.map(
+					(surface): readonly [string, ReadonlyArray<string>] => [
+						canonical(String(surface.path)),
+						surface.definitionIds,
+					],
+				),
+				...leafFiles.map((file): readonly [string, ReadonlyArray<string>] => [
+					canonical(String(file.path)),
+					file.generators,
+				]),
+			])
+				claimed.set(path, [
+					...new Set([...(claimed.get(path) ?? []), ...writers]),
+				]);
 
 			const derived = new Map<string, TargetedLeafFile>();
 			for (const entry of evaluated)
@@ -1374,10 +1415,11 @@ const makePlanner = Effect.gen(function* () {
 					)
 						continue;
 
-					if (claimed.has(path) || existing !== undefined)
-						return yield* new PlannerError({
+					const earlier = existing?.generators ?? claimed.get(path);
+					if (earlier !== undefined)
+						return yield* new ForgeError({
 							path,
-							reason: "leaf-file-conflict",
+							message: conflictMessage(path, earlier, entry.definitionId),
 						});
 
 					derived.set(path, {
@@ -1420,12 +1462,7 @@ const makePlanner = Effect.gen(function* () {
 	) {
 		return yield* hashContentHex(
 			content,
-			(cause) =>
-				new PlannerError({
-					path: "content",
-					reason: "content-hash-failed",
-					cause,
-				}),
+			(cause) => new ForgeError({ message: "Content Hash Failed", cause }),
 		);
 	});
 
@@ -1561,16 +1598,31 @@ const makePlanner = Effect.gen(function* () {
 							: `${file.bucket.moduleId}:${String(file.path)}`,
 				});
 
+			const markerOwners = new Map(
+				modules.map((module) => [
+					`module:${module.id}:file:${module.root}/forge.json`,
+					module.definitionIds,
+				]),
+			);
+
+			const ownersOf = (write: PlannedFile) =>
+				markerOwners.get(write.artifactId) ?? write.definitionIds;
+
 			const byPath = new Map<string, PlannedFile>();
 			for (const write of writes) {
 				const destination = posix.resolve("/", write.path).toLowerCase();
 				const existing = byPath.get(destination);
-				if (existing)
-					return yield* new PlannerError({
+				if (existing) {
+					const owners = [...ownersOf(existing), ...ownersOf(write)];
+					return yield* new ForgeError({
 						path: write.path,
-						reason: "write-path-collision",
-						detail: `Write Path Collision: ${existing.artifactId} and ${write.artifactId}`,
+						message:
+							posix.resolve("/", existing.path) ===
+							posix.resolve("/", write.path)
+								? `${write.path} is written by ${writtenBy(owners)} as two different files.`
+								: `${existing.path} and ${write.path} are the same file on a case-insensitive disk, and ${listAnd.format([...new Set(owners)])} write them.`,
 					});
+				}
 
 				byPath.set(destination, write);
 			}
@@ -1817,15 +1869,20 @@ const makePlanner = Effect.gen(function* () {
 			);
 
 			if (!addon)
-				return yield* new PlannerError({
-					path: install.definitionId,
-					reason: "definition-missing",
+				return yield* new ForgeError({
+					message: `This project installs ${install.definitionId}, which this version of Forge doesn't have.`,
 				});
 
 			if (addon.targetMode === "single" && install.targets.length > 1)
-				return yield* new PlannerError({
-					path: install.definitionId,
-					reason: "multiple-targets-selected",
+				return yield* new ForgeError({
+					message: `Only one module can take ${addon.id}, but ${listAnd.format(
+						install.targets.map((target) =>
+							target.kind === "project"
+								? "the whole project"
+								: (mergedModules.find((module) => module.id === target.moduleId)
+										?.root ?? target.moduleId),
+						),
+					)} are selected.`,
 				});
 		}
 

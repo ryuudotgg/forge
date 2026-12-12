@@ -98,14 +98,11 @@ describe("module config store", () => {
 				ConfigStore.discover(directory).pipe(Effect.provide(projectLayer)),
 			);
 
-			expect(error._tag).toBe("DuplicateModuleIdError");
+			expect(error._tag).toBe("ForgeError");
 
-			if (error._tag !== "DuplicateModuleIdError")
-				throw new Error("Expected Duplicate Module Id");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-			expect(error.moduleId).toBe("aaaaa");
-			expect(error.firstPath).toBe("apps/admin/forge.json");
-			expect(error.secondPath).toBe("apps/web/forge.json");
+			expect(error.path).toBe("apps/web/forge.json");
 			expect(error.message).toBe(
 				'apps/admin/forge.json and apps/web/forge.json both use module id "aaaaa". Delete the copy, or give it its own five letter id.',
 			);
@@ -118,15 +115,15 @@ describe("module config store", () => {
 				ConfigStore.read(directory).pipe(Effect.provide(projectLayer)),
 			);
 
-			expect(error._tag).toBe("ModuleConfigError");
+			expect(error._tag).toBe("ForgeError");
 
-			if (error._tag !== "ModuleConfigError")
-				throw new Error("Expected Module Config Error");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
 			expect(error.message).toBe(
 				`Module Config Not Found: ${join(directory, "forge.json")}`,
 			);
-			expect(error.filePath).toBe(join(directory, "forge.json"));
+
+			expect(error.path).toBe(join(directory, "forge.json"));
 		});
 	});
 
@@ -150,13 +147,11 @@ describe("module config store", () => {
 				ConfigStore.read(directory).pipe(Effect.provide(failingLayer)),
 			);
 
-			expect(error._tag).toBe("ModuleConfigError");
+			expect(error._tag).toBe("ForgeError");
 
-			if (error._tag !== "ModuleConfigError")
-				throw new Error("Expected Module Config Error");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-			expect(error.filePath).toBe(path);
-			expect(error.reason).toBe("read-failed");
+			expect(error.path).toBe(path);
 			expect(error.message).toBe(`Module Config Read Failed: ${path}`);
 			expect(error.cause).toMatchObject({
 				_tag: "PlatformError",
@@ -177,10 +172,9 @@ describe("module config store", () => {
 				ConfigStore.read(directory).pipe(Effect.provide(projectLayer)),
 			);
 
-			expect(error._tag).toBe("ModuleConfigError");
+			expect(error._tag).toBe("ForgeError");
 
-			if (error._tag !== "ModuleConfigError")
-				throw new Error("Expected Module Config Error");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
 			expect(error.message).toContain(
 				`Module Config Parse Failed: ${join(directory, "forge.json")}: `,
@@ -196,14 +190,14 @@ describe("module config store", () => {
 				ConfigStore.read(directory).pipe(Effect.provide(projectLayer)),
 			);
 
-			expect(error._tag).toBe("ModuleConfigError");
+			expect(error._tag).toBe("ForgeError");
 
-			if (error._tag !== "ModuleConfigError")
-				throw new Error("Expected Module Config Error");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
 			expect(error.message).toContain(
 				`Invalid Module Config: ${join(directory, "forge.json")}\n`,
 			);
+
 			expect(error.message).toContain(
 				'  id: Expected a string matching the pattern ^[a-z]{5}$, actual "ABC"',
 			);
@@ -308,7 +302,7 @@ describe("module config store", () => {
 				ConfigStore.discover(directory).pipe(Effect.provide(failingLayer)),
 			);
 
-			expect(error._tag).toBe("DiscoveryError");
+			expect(error._tag).toBe("ForgeError");
 			expect(error.message).toBe(
 				"Module Discovery Failed: BadArgument: FileSystem.readDirectory: invalid traversal argument",
 			);
@@ -331,7 +325,7 @@ describe("module config store", () => {
 				ConfigStore.discover(directory).pipe(Effect.provide(failingLayer)),
 			);
 
-			expect(error._tag).toBe("DiscoveryError");
+			expect(error._tag).toBe("ForgeError");
 			expect(error.message).toBe(
 				"Module Discovery Failed: BadArgument: FileSystem.stat: invalid traversal argument",
 			);
@@ -486,13 +480,11 @@ describe("module config store", () => {
 				),
 			);
 
-			expect(error._tag).toBe("ModuleConfigError");
+			expect(error._tag).toBe("ForgeError");
 
-			if (error._tag !== "ModuleConfigError")
-				throw new Error("Expected Module Config Error");
+			if (error._tag !== "ForgeError") throw new Error("Expected ForgeError");
 
-			expect(error.filePath).toBe(path);
-			expect(error.reason).toBe("directory-failed");
+			expect(error.path).toBe(path);
 			expect(error.message).toBe(`Module Config Directory Failed: ${path}`);
 			expect(error.cause).toMatchObject({
 				_tag: "PlatformError",

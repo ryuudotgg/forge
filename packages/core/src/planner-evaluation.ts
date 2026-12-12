@@ -14,7 +14,7 @@ import {
 } from "./authoring";
 import { CommandProbe } from "./command";
 import type { Config, ModuleId, Slots } from "./config";
-import { GeneratorError, PlannerError } from "./errors";
+import { ForgeError, Refusal } from "./errors";
 import type { filePath } from "./operations";
 import type { RenderBucket } from "./renderer";
 import type { InstallTarget } from "./state-format";
@@ -34,7 +34,7 @@ export interface EvaluatedDefinition {
 	readonly order: number;
 }
 
-export type EvaluationPhaseError = PlannerError | GeneratorError;
+export type EvaluationPhaseError = ForgeError | Refusal;
 
 export interface ManagedModuleRecord {
 	config: Config;
@@ -80,19 +80,11 @@ function isRefusal(cause: unknown): cause is { readonly message: string } {
 	);
 }
 
-export function contributionFailure(generatorId: string, cause: unknown) {
-	if (isRefusal(cause))
-		return new GeneratorError({
-			generatorId,
-			reason: "refused",
-			detail: cause.message,
-			cause,
-		});
+export function contributionFailure(subject: string, cause: unknown) {
+	if (isRefusal(cause)) return new Refusal({ message: cause.message });
 
-	return new GeneratorError({
-		generatorId,
-		reason: "definition-failed",
-		detail: cause instanceof Error ? cause.message : String(cause),
+	return new ForgeError({
+		message: `Planning ${subject} failed: ${cause instanceof Error ? cause.message : String(cause)}`,
 		cause,
 	});
 }
@@ -102,8 +94,12 @@ function normalizeContributionResult(
 	contribute: () =>
 		| ReadonlyArray<Contribution>
 		| Promise<ReadonlyArray<Contribution>>
-		| Effect.Effect<ReadonlyArray<Contribution>, GeneratorError, CommandProbe>,
-): Effect.Effect<ReadonlyArray<Contribution>, GeneratorError, CommandProbe> {
+		| Effect.Effect<ReadonlyArray<Contribution>, ForgeError, CommandProbe>,
+): Effect.Effect<
+	ReadonlyArray<Contribution>,
+	ForgeError | Refusal,
+	CommandProbe
+> {
 	return Effect.suspend(() => {
 		let result: ReturnType<typeof contribute>;
 		try {
@@ -123,6 +119,11 @@ function normalizeContributionResult(
 	});
 }
 
+const listAnd = new Intl.ListFormat("en", {
+	style: "long",
+	type: "conjunction",
+});
+
 const orderDefinitions = <ConfigValue>(
 	definitions: ReadonlyArray<Definition<ConfigValue>>,
 ) => {
@@ -137,14 +138,19 @@ const orderDefinitions = <ConfigValue>(
 
 	const visit = (
 		definition: Definition<ConfigValue>,
-	): Effect.Effect<void, PlannerError> =>
+	): Effect.Effect<void, ForgeError> =>
 		Effect.gen(function* () {
 			if (visited.has(definitionKey(definition))) return;
-			if (visiting.has(definitionKey(definition)))
-				return yield* new PlannerError({
-					path: definition.id,
-					reason: "definition-cycle-detected",
+			if (visiting.has(definitionKey(definition))) {
+				const chain = [...visiting];
+				const cycle = chain
+					.slice(chain.indexOf(definitionKey(definition)))
+					.map((key) => key.slice(key.indexOf(":") + 1));
+
+				return yield* new ForgeError({
+					message: `Forge can't order ${listAnd.format(cycle)}, because they depend on each other in a cycle.`,
 				});
+			}
 
 			visiting.add(definitionKey(definition));
 
@@ -229,9 +235,8 @@ export const evaluateAdapters = Effect.fn("Planner.evaluateAdapters")(
 			const targets = selectedTargets.get(addon.id) ?? [];
 			for (const target of targets) {
 				if (target.kind !== "module")
-					return yield* new PlannerError({
-						path: addon.id,
-						reason: "adapter-target-must-be-module",
+					return yield* new ForgeError({
+						message: `The whole project can't take ${addon.id}, which only targets an app.`,
 					});
 
 				const module = modulesById.get(target.moduleId);
@@ -240,9 +245,9 @@ export const evaluateAdapters = Effect.fn("Planner.evaluateAdapters")(
 
 				const framework = frameworksById.get(module.config.framework);
 				if (!framework)
-					return yield* new PlannerError({
-						path: addon.id,
-						reason: "adapter-framework-missing",
+					return yield* new ForgeError({
+						path: module.root,
+						message: `${module.root} uses ${module.config.framework}, which no installed framework defines, so ${addon.id} can't adapt to it.`,
 					});
 
 				const adapter = addonAdapters.find(
@@ -251,11 +256,8 @@ export const evaluateAdapters = Effect.fn("Planner.evaluateAdapters")(
 
 				if (!adapter && addonDeclaresFramework(addon, framework.id)) continue;
 				if (!adapter)
-					return yield* new GeneratorError({
-						generatorId: addon.id,
-						reason: "framework-not-supported-yet",
-						generatorName: addon.name,
-						frameworkName: framework.name,
+					return yield* new ForgeError({
+						message: `${addon.name} does not support ${framework.name} yet.`,
 					});
 
 				const adapterModule: AdapterModule = {
@@ -264,20 +266,17 @@ export const evaluateAdapters = Effect.fn("Planner.evaluateAdapters")(
 					root: module.root,
 				};
 
-				yield* validateAdapterAgainstModule(
-					addon,
-					adapter,
-					adapterModule,
-					framework,
-				);
+				yield* validateAdapterAgainstModule(addon, adapter, adapterModule);
 
-				const contributions = yield* normalizeContributionResult(addon.id, () =>
-					adapter.contribute({
-						config,
-						framework,
-						module: adapterModule,
-						slots: adapterModule.config.slots,
-					}),
+				const contributions = yield* normalizeContributionResult(
+					`${addon.id} for ${module.root}`,
+					() =>
+						adapter.contribute({
+							config,
+							framework,
+							module: adapterModule,
+							slots: adapterModule.config.slots,
+						}),
 				).pipe(Effect.provideService(CommandProbe, commandProbe));
 
 				adapterEvaluations.push({

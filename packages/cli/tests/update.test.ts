@@ -303,7 +303,7 @@ it.effect(
 				project.config,
 				project.manifest.installs,
 				undefined,
-				{ command: ["update"], resolutionPolicy: "keep-user-files" },
+				{ command: ["update"], resolutionPolicy: "user-files" },
 				{
 					modules: project.modules,
 					records: project.manifest.modules,
@@ -447,7 +447,7 @@ it.effect("re-applies the plan with the manifest installs", () => {
 				},
 			],
 			undefined,
-			{ command: ["update"], resolutionPolicy: "keep-user-files" },
+			{ command: ["update"], resolutionPolicy: "user-files" },
 
 			undefined,
 		);
@@ -539,7 +539,7 @@ it.effect("forwards the selected conflict resolution policy", () => {
 			{ slug: "acme", web: "nextjs" },
 			[],
 			undefined,
-			{ command: ["update"], resolutionPolicy: "keep-user" },
+			{ command: ["update"], resolutionPolicy: "user" },
 
 			undefined,
 		);

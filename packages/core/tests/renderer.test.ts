@@ -1,6 +1,6 @@
-import { Cause, Effect, Exit, Option, Schema } from "effect";
+import { Cause, Effect, Exit, Option } from "effect";
 import { describe, expect, it } from "vitest";
-import { PlannerErrors } from "../src/errors";
+import { ForgeError } from "../src/errors";
 import {
 	type DiscoveredModule,
 	defineFramework,
@@ -507,10 +507,10 @@ describe("renderer", () => {
 			[appModule("nextjs", { layout: "app/layout.tsx" })],
 		);
 
-		expect(error._tag).toBe("RendererError");
-		expect(Schema.is(PlannerErrors)(error)).toBe(true);
+		expect(error._tag).toBe("ForgeError");
+		expect(error).toBeInstanceOf(ForgeError);
 		expect(error.message).toBe(
-			"Render Failed: Error: Managed Surface Conflict",
+			"apps/web/app/layout.tsx gets text from both left and right at the same priority.",
 		);
 	});
 
@@ -539,9 +539,9 @@ describe("renderer", () => {
 			[appModule("nextjs", { layout: "app/layout.tsx" })],
 		);
 
-		expect(error._tag).toBe("RendererError");
+		expect(error._tag).toBe("ForgeError");
 		expect(error.message).toBe(
-			"Render Failed: Error: Managed Surface Kind Conflict: layout received mixed contribution kinds from left, right",
+			"apps/web/app/layout.tsx gets different kinds of content from left and right.",
 		);
 	});
 
@@ -595,9 +595,9 @@ describe("renderer", () => {
 			[appModule("remix")],
 		);
 
-		expect(error._tag).toBe("RendererError");
+		expect(error._tag).toBe("ForgeError");
 		expect(error.message).toBe(
-			"Render Failed: Error: Unsupported Framework Config Surface",
+			"apps/web uses remix, which has no config file for remix/config to write.",
 		);
 	});
 
@@ -630,7 +630,7 @@ describe("renderer", () => {
 		);
 
 		expect(error.message).toBe(
-			"Render Failed: Error: Unsupported Framework Config Surface",
+			"apps/web uses configless, which has no config file for configless/config to write.",
 		);
 	});
 
@@ -651,8 +651,10 @@ describe("renderer", () => {
 			[appModule("nextjs", { layout: "app/layout.tsx" })],
 		);
 
-		expect(error._tag).toBe("RendererError");
-		expect(error.message).toBe("Render Failed: Error: Module Slot Missing");
+		expect(error._tag).toBe("ForgeError");
+		expect(error.message).toBe(
+			"apps/web has no db slot for drizzle/base to write to.",
+		);
 	});
 
 	it("renders package module slot surfaces", async () => {
@@ -690,9 +692,9 @@ describe("renderer", () => {
 			[],
 		);
 
-		expect(error._tag).toBe("RendererError");
+		expect(error._tag).toBe("ForgeError");
 		expect(error.message).toBe(
-			"Render Failed: Error: Project Surface Mismatch",
+			"The layout surface exists only inside a module, so broken can't write it to the whole project.",
 		);
 	});
 
@@ -713,7 +715,9 @@ describe("renderer", () => {
 			[],
 		);
 
-		expect(error._tag).toBe("RendererError");
-		expect(error.message).toBe("Render Failed: Error: Target Module Missing");
+		expect(error._tag).toBe("ForgeError");
+		expect(error.message).toBe(
+			"The layout surface from orphan targets module zzzzz, which this project doesn't have.",
+		);
 	});
 });

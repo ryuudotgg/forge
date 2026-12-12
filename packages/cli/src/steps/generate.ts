@@ -1,4 +1,4 @@
-import { Apply, ApplyError, formatApplyError, Planner } from "@ryuugg/core";
+import { Apply, Planner } from "@ryuugg/core";
 import {
 	loadDefinitionRegistry,
 	probeWorkspaceCommandVersions,
@@ -76,14 +76,10 @@ const generateStep = defineStep({
 			const refusal = refusalMessage(error);
 			if (refusal !== undefined) throw new Error(refusal);
 
-			const message =
-				error instanceof ApplyError
-					? formatApplyError(error, { includeResolutionGuidance: false })
-					: error instanceof Error
-						? error.message
-						: String(error);
-
-			throw new Error(`Generation Failed: ${message}`);
+			const message = error instanceof Error ? error.message : String(error);
+			throw new Error(
+				`We couldn't create this project. ${message.endsWith(".") ? message.slice(0, -1) : message}.`,
+			);
 		}
 
 		return SKIP;

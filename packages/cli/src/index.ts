@@ -1,11 +1,7 @@
 #!/usr/bin/env node
 import { realpathSync, writeSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import {
-	checkRuntime,
-	commandWithResolution,
-	type EnvironmentCheck,
-} from "@ryuugg/core";
+import { checkRuntime, type EnvironmentCheck } from "@ryuugg/core";
 import { version } from "../package.json" with { type: "json" };
 import {
 	findOptionMissingValue,
@@ -21,7 +17,10 @@ import {
 	getSubcommand,
 	type SubcommandDef,
 } from "./commands/registry";
-import { resolutionArguments } from "./commands/resolution";
+import {
+	commandWithResolution,
+	resolutionArguments,
+} from "./commands/resolution";
 import { type ResultCommand, resultEnvelope } from "./outcome";
 import { InputMissing } from "./prompt";
 import {

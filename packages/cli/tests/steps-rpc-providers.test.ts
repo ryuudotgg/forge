@@ -37,7 +37,9 @@ describe("rpc step with an unavailable provider", () => {
 	it("requires an API host for oRPC on TanStack Router", () => {
 		expect(() =>
 			rpcStep.validate?.("orpc", { backend: "self", web: "tanstack-router" }),
-		).toThrow(expect.objectContaining({ reason: "api-host-required" }));
+		).toThrow(
+			"oRPC needs a backend. TanStack Router can't host it; add a backend framework.",
+		);
 	});
 
 	it("accepts oRPC on a Next.js self host", () => {

@@ -8,7 +8,7 @@ import {
 	Stream,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { SubprocessError } from "./errors";
+import { ForgeError, SubprocessError } from "./errors";
 
 export const PROBE_TIMEOUT_MS = 10_000;
 export const LONG_RUNNING_TIMEOUT_MS = 600_000;
@@ -45,6 +45,18 @@ function errorFields(input: SubprocessInput) {
 		args: input.args,
 		...(input.cwd === undefined ? {} : { cwd: input.cwd }),
 	};
+}
+
+function commandText(input: SubprocessInput) {
+	return [input.command, ...input.args].join(" ");
+}
+
+function failure(input: SubprocessInput, message: string, cause?: unknown) {
+	return new ForgeError({
+		...(input.cwd === undefined ? {} : { path: input.cwd }),
+		message,
+		...(cause === undefined ? {} : { cause }),
+	});
 }
 
 function platformErrorDetail(cause: PlatformError.PlatformError) {
@@ -105,11 +117,10 @@ function collectOutput(
 					const bytes = state.bytes + chunk.byteLength;
 					if (maxOutputBytes !== undefined && bytes > maxOutputBytes)
 						return Effect.fail(
-							new SubprocessError({
-								...errorFields(input),
-								reason: "output-limit-error",
-								maxOutputBytes,
-							}),
+							failure(
+								input,
+								`Subprocess Output Limit Error: ${commandText(input)} exceeded ${maxOutputBytes} bytes.`,
+							),
 						);
 
 					return Effect.succeed({
@@ -186,34 +197,29 @@ const makeSubprocess = Effect.gen(function* () {
 		const startedAt = yield* Clock.currentTimeMillis;
 		const resultOption = yield* execution.pipe(
 			Effect.mapError((cause) => {
-				if (cause instanceof SubprocessError) return cause;
+				if (cause instanceof ForgeError) return cause;
 
-				const detail = platformErrorDetail(cause);
-				return new SubprocessError({
-					...errorFields(input),
-					reason: "spawn-error",
-					detail,
+				return failure(
+					input,
+					`Subprocess Spawn Error: ${commandText(input)}. ${platformErrorDetail(cause)}`,
 					cause,
-				});
+				);
 			}),
 			Effect.timeoutOption(input.timeoutMs),
 		);
 
 		if (Option.isNone(resultOption)) {
 			const finishedAt = yield* Clock.currentTimeMillis;
-			return yield* new SubprocessError({
-				...errorFields(input),
-				reason: "timeout-error",
-				timeoutMs: input.timeoutMs,
-				elapsedMs: finishedAt - startedAt,
-			});
+			return yield* failure(
+				input,
+				`Subprocess Timeout Error: ${commandText(input)} exceeded ${finishedAt - startedAt}ms.`,
+			);
 		}
 
 		const result = resultOption.value;
 		if (result.exitCode !== 0)
 			return yield* new SubprocessError({
 				...errorFields(input),
-				reason: "non-zero-exit",
 				exitCode: result.exitCode,
 				...(result.stderrTail.length === 0
 					? {}

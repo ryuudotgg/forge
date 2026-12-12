@@ -1315,7 +1315,10 @@ describe("rpcProviderError", () => {
 				"orpc",
 				builtins.frameworks,
 			),
-		).toMatchObject({ reason: "api-host-required" });
+		).toMatchObject({
+			message:
+				"oRPC needs a backend. TanStack Router can't host it; add a backend framework.",
+		});
 	});
 
 	it("accepts the supported pair", () => {

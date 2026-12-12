@@ -8,12 +8,7 @@ import {
 	Schema,
 } from "effect";
 import type { Effect as EffectType } from "effect/Effect";
-import {
-	DiscoveryError,
-	DuplicateModuleIdError,
-	ModuleConfigError,
-	ModuleIdGenerationError,
-} from "./errors";
+import { ForgeError, formatCause } from "./errors";
 import { formatJson } from "./format/json";
 import { decodeJsonString } from "./json";
 
@@ -209,26 +204,26 @@ const makeConfigStore = Effect.gen(function* () {
 		const exists = yield* fs.exists(path).pipe(
 			Effect.mapError(
 				(cause) =>
-					new ModuleConfigError({
-						filePath: path,
-						reason: "read-failed",
+					new ForgeError({
+						path,
+						message: `Module Config Read Failed: ${path}`,
 						cause,
 					}),
 			),
 		);
 
 		if (!exists)
-			return yield* new ModuleConfigError({
-				filePath: path,
-				reason: "not-found",
+			return yield* new ForgeError({
+				path,
+				message: `Module Config Not Found: ${path}`,
 			});
 
 		const raw = yield* fs.readFileString(path).pipe(
 			Effect.mapError(
 				(cause) =>
-					new ModuleConfigError({
-						filePath: path,
-						reason: "read-failed",
+					new ForgeError({
+						path,
+						message: `Module Config Read Failed: ${path}`,
 						cause,
 					}),
 			),
@@ -236,18 +231,16 @@ const makeConfigStore = Effect.gen(function* () {
 
 		return yield* decodeJsonString(raw, ConfigSchema, {
 			onParseError: (detail, cause) =>
-				new ModuleConfigError({
-					filePath: path,
-					reason: "parse-failed",
-					detail,
+				new ForgeError({
+					path,
+					message: `Module Config Parse Failed: ${path}: ${detail}`,
 					cause,
 				}),
 
 			onValidationError: (issues, cause) =>
-				new ModuleConfigError({
-					filePath: path,
-					reason: "invalid",
-					issues,
+				new ForgeError({
+					path,
+					message: `Invalid Module Config: ${path}\n${issues.map((issue) => `  ${issue}`).join("\n")}`,
 					cause,
 				}),
 		});
@@ -263,9 +256,9 @@ const makeConfigStore = Effect.gen(function* () {
 		yield* fs.makeDirectory(dir, { recursive: true }).pipe(
 			Effect.mapError(
 				(cause) =>
-					new ModuleConfigError({
-						filePath: path,
-						reason: "directory-failed",
+					new ForgeError({
+						path,
+						message: `Module Config Directory Failed: ${path}`,
 						cause,
 					}),
 			),
@@ -276,9 +269,9 @@ const makeConfigStore = Effect.gen(function* () {
 			.pipe(
 				Effect.mapError(
 					(cause) =>
-						new ModuleConfigError({
-							filePath: path,
-							reason: "write-failed",
+						new ForgeError({
+							path,
+							message: `Module Config Write Failed: ${path}`,
 							cause,
 						}),
 				),
@@ -291,9 +284,9 @@ const makeConfigStore = Effect.gen(function* () {
 		const roots = yield* scanModuleRoots(fs, projectRoot, projectRoot).pipe(
 			Effect.mapError(
 				(cause) =>
-					new DiscoveryError({
+					new ForgeError({
 						path: projectRoot,
-						reason: "module-discovery-failed",
+						message: `Module Discovery Failed: ${formatCause(cause)}`,
 						cause,
 					}),
 			),
@@ -318,10 +311,9 @@ const makeConfigStore = Effect.gen(function* () {
 			const configPath = join(module.root, MODULE_CONFIG_FILE);
 			const existing = seen.get(module.id);
 			if (existing)
-				return yield* new DuplicateModuleIdError({
-					moduleId: module.id,
-					firstPath: existing,
-					secondPath: configPath,
+				return yield* new ForgeError({
+					path: configPath,
+					message: `${existing} and ${configPath} both use module id "${module.id}". Delete the copy, or give it its own five letter id.`,
 				});
 
 			seen.set(module.id, configPath);
@@ -338,7 +330,7 @@ const makeConfigStore = Effect.gen(function* () {
 			if (!usedIds.has(id)) return ModuleIdSchema.make(id);
 		}
 
-		return yield* new ModuleIdGenerationError({});
+		return yield* new ForgeError({ message: "Module Id Generation Failed" });
 	});
 
 	return { discover, generateId, read, write };

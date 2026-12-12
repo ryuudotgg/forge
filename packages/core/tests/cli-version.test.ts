@@ -115,7 +115,6 @@ describe("older CLI guard", () => {
 			]) {
 				const error = await operation();
 				expect(error).toMatchObject({
-					reason: "cli-version-older",
 					projectCliVersion: "1.5.0",
 					runningCliVersion: RUNNING_VERSION,
 				});
@@ -137,9 +136,8 @@ describe("older CLI guard", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "StateError",
+				_tag: "OlderCli",
 				projectCliVersion: "1.5.0-beta.1",
-				reason: "cli-version-older",
 				runningCliVersion: RUNNING_VERSION,
 			});
 

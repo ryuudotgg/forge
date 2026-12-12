@@ -51,7 +51,7 @@ describe("generate step", () => {
 			const expected =
 				"_tag" in failure && failure._tag === "Refusal"
 					? failure.message
-					: "Generation Failed: Definition Failed: boom";
+					: "We couldn't create this project. Planning test-refusal failed: boom.";
 
 			try {
 				await withTempDir("generate-refusal", async (directory) => {
@@ -353,7 +353,7 @@ describe("generate step", () => {
 					},
 					false,
 				),
-			).rejects.toThrow(/^Generation Failed: /);
+			).rejects.toThrow(/^We couldn't create this project\. /);
 		});
 	}, 120_000);
 
@@ -375,7 +375,7 @@ describe("generate step", () => {
 				),
 			).rejects.toHaveProperty(
 				"message",
-				"Generation Failed: Forge cannot safely update these files:\n.gitignore already exists and is not managed by Forge.",
+				"We couldn't create this project. Forge cannot safely update these files:\n.gitignore already exists and is not managed by Forge.",
 			);
 		});
 	}, 120_000);
@@ -451,7 +451,7 @@ describe("generate step", () => {
 						false,
 					),
 				).rejects.toThrow(
-					"Generation Failed: tRPC requires the trpc slot, but Fake Framework does not provide it.",
+					"We couldn't create this project. tRPC requires the trpc slot, but Fake Framework does not provide it.",
 				);
 			});
 		} finally {

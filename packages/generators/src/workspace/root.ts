@@ -1,7 +1,7 @@
 import {
 	defineAddon,
+	ForgeError,
 	type FrameworkDefinition,
-	GeneratorError,
 	leafTextFile,
 	projectTarget,
 	runtimeCommand,
@@ -39,26 +39,20 @@ const root = defineAddon<ResolvedForgeConfig, "root">({
 
 			const runtimeVersion = commandVersions[runtimeCommandName];
 			if (runtimeVersion === undefined)
-				return yield* new GeneratorError({
-					generatorId: "root",
-					reason: "command-version-missing",
-					command: runtimeCommandName,
+				return yield* new ForgeError({
+					message: `Command Version Missing: ${runtimeCommandName}`,
 				});
 
 			const nodeVersion = commandVersions.node;
 			if (nodeVersion === undefined)
-				return yield* new GeneratorError({
-					generatorId: "root",
-					reason: "command-version-missing",
-					command: "node",
+				return yield* new ForgeError({
+					message: "Command Version Missing: node",
 				});
 
 			const packageManagerVersion = commandVersions[packageManagerCommandName];
 			if (packageManagerVersion === undefined)
-				return yield* new GeneratorError({
-					generatorId: "root",
-					reason: "command-version-missing",
-					command: packageManagerCommandName,
+				return yield* new ForgeError({
+					message: `Command Version Missing: ${packageManagerCommandName}`,
 				});
 
 			return buildContributions(

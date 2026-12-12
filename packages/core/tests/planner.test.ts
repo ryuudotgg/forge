@@ -5,7 +5,7 @@ import { Cause, Effect, Exit, Layer, Option, Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import type { EnsureModuleContribution } from "../src/authoring";
 import { PackageConfigSchema } from "../src/config";
-import { PlannerError } from "../src/errors";
+import { ForgeError } from "../src/errors";
 import {
 	type AddonDefinition,
 	Apply,
@@ -24,7 +24,6 @@ import {
 	ensureAppModule,
 	ensuredModuleTarget,
 	ensurePackageModule,
-	GeneratorError,
 	type InstalledPlanningSeed,
 	type InstallRecord,
 	leafTextFile,
@@ -183,16 +182,16 @@ function plannerFailure(exit: Exit.Exit<unknown, unknown>) {
 	const failure = Cause.findErrorOption(exit.cause);
 	if (Option.isNone(failure)) return undefined;
 
-	return failure.value instanceof PlannerError ? failure.value : undefined;
+	return failure.value instanceof ForgeError ? failure.value : undefined;
 }
 
-function generatorFailure(exit: Exit.Exit<unknown, unknown>) {
+function refusalFailure(exit: Exit.Exit<unknown, unknown>) {
 	if (!Exit.isFailure(exit)) return undefined;
 
 	const failure = Cause.findErrorOption(exit.cause);
 	if (Option.isNone(failure)) return undefined;
 
-	return failure.value instanceof GeneratorError ? failure.value : undefined;
+	return failure.value instanceof Refusal ? failure.value : undefined;
 }
 
 function moduleIdByRoot(
@@ -455,7 +454,9 @@ describe("derived text files", () => {
 				),
 			);
 
-			expect(plannerFailure(exit)?.reason).toBe("leaf-file-conflict");
+			expect(plannerFailure(exit)?.message).toBe(
+				"TWICE.md is written twice by conflicting, in two different ways.",
+			);
 		});
 	});
 
@@ -469,7 +470,9 @@ describe("derived text files", () => {
 				),
 			);
 
-			expect(plannerFailure(exit)?.reason).toBe("leaf-file-conflict");
+			expect(plannerFailure(exit)?.message).toBe(
+				".env.example is written by both env and summary.",
+			);
 		});
 	});
 
@@ -484,13 +487,7 @@ describe("derived text files", () => {
 			when: () => true,
 			contribute: () => [
 				derivedTextFile("FAIL.md", () =>
-					Effect.fail(
-						new GeneratorError({
-							generatorId: "failing",
-							reason: "definition-failed",
-							detail: "No Summary",
-						}),
-					),
+					Effect.fail(new ForgeError({ message: "No Summary" })),
 				),
 			],
 		});
@@ -500,7 +497,7 @@ describe("derived text files", () => {
 				planCreateEffect(directory, { web: "nextjs" }, testRegistry([failing])),
 			);
 
-			expect(generatorFailure(exit)?.detail).toBe("No Summary");
+			expect(plannerFailure(exit)?.message).toBe("No Summary");
 		});
 	});
 });
@@ -1253,8 +1250,7 @@ describe("planner", () => {
 			);
 
 			expect(error).toMatchObject({
-				_tag: "StateError",
-				reason: "registries-unsupported",
+				_tag: "UnsupportedRegistries",
 			});
 		});
 	});
@@ -1285,11 +1281,10 @@ describe("planner", () => {
 				planCreateEffect(directory, {}, registry),
 			);
 
-			const error = generatorFailure(exit);
+			const error = plannerFailure(exit);
 
 			expect(error).toBeDefined();
-			expect(error?.generatorId).toBe("throwing-addon");
-			expect(error?.message).toBe("Definition Failed: boom");
+			expect(error?.message).toBe("Planning throwing-addon failed: boom");
 			expect(
 				Exit.isFailure(exit) && Result.isFailure(Cause.findDefect(exit.cause)),
 			).toBe(true);
@@ -1331,11 +1326,9 @@ describe("planner", () => {
 					planCreateEffect(directory, {}, registry),
 				);
 
-				const error = generatorFailure(exit);
+				const error = refusalFailure(exit);
 
-				expect(error?.reason).toBe("refused");
 				expect(error?.message).toBe(message);
-				expect(error?.cause).toBe(refusal);
 			});
 		},
 	);
@@ -1404,15 +1397,13 @@ describe("planner", () => {
 					planCreateEffect(directory, {}, registry),
 				);
 
-				const error = generatorFailure(exit);
+				const error = plannerFailure(exit);
 
 				expect(error).toBeDefined();
-				expect(error?.generatorId).toBe("rejecting-promise-addon");
-				expect(error?.reason).toBe("definition-failed");
-
-				expect(error?.detail).toBe("definition rejected");
 				expect(error?.cause).toBe(cause);
-				expect(error?.message).toBe("Definition Failed: definition rejected");
+				expect(error?.message).toBe(
+					"Planning rejecting-promise-addon failed: definition rejected",
+				);
 			},
 		);
 	});
@@ -1476,11 +1467,13 @@ describe("planner", () => {
 				planCreateEffect(directory, {}, registry),
 			);
 
-			const error = generatorFailure(exit);
+			const error = plannerFailure(exit);
 
 			expect(error).toBeDefined();
-			expect(error?.generatorId).toBe("throwing-adapter");
-			expect(error?.message).toBe("Definition Failed: adapter exploded");
+			expect(error?.message).toBe(
+				"Planning throwing-adapter for apps/web failed: adapter exploded",
+			);
+
 			expect(
 				Exit.isFailure(exit) && Result.isFailure(Cause.findDefect(exit.cause)),
 			).toBe(true);
@@ -1672,8 +1665,9 @@ describe("planner", () => {
 
 				const error = plannerFailure(exit);
 
-				expect(error?.message).toBe("Definition Dependency Inactive");
-				expect(error?.path).toBe("rpc");
+				expect(error?.message).toBe(
+					"This project's choices leave out tanstack/base, which rpc needs.",
+				);
 			},
 		);
 	});
@@ -1686,8 +1680,9 @@ describe("planner", () => {
 
 			const error = plannerFailure(exit);
 
-			expect(error?.message).toBe("Definition Dependency Inactive");
-			expect(error?.path).toBe("auth");
+			expect(error?.message).toBe(
+				"This project's choices leave out orm-a, which auth needs.",
+			);
 		});
 	});
 
@@ -1728,8 +1723,9 @@ describe("planner", () => {
 
 			const error = plannerFailure(exit);
 
-			expect(error?.message).toBe("Multiple Targets Selected");
-			expect(error?.path).toBe("ui");
+			expect(error?.message).toBe(
+				"Only one module can take ui, but apps/web and apps/admin are selected.",
+			);
 		});
 	});
 
@@ -1821,8 +1817,9 @@ describe("planner", () => {
 
 			const error = plannerFailure(exit);
 
-			expect(error?.message).toBe("Definition Dependency Inactive");
-			expect(error?.path).toBe("auth");
+			expect(error?.message).toBe(
+				"This project's choices leave out orm-a, which auth needs.",
+			);
 		});
 	});
 
@@ -1843,8 +1840,11 @@ describe("planner", () => {
 
 			const error = plannerFailure(exit);
 
-			expect(error?.message).toBe("Leaf File Conflict");
-			expect(error?.path).toBe("leaf-files");
+			expect(error?.message).toBe(
+				"packages/db/src/client.ts is written by both orm-a and orm-b.",
+			);
+
+			expect(error?.path).toBe("packages/db/src/client.ts");
 		});
 	});
 
@@ -2349,8 +2349,9 @@ describe("planner", () => {
 			const failure = Cause.findErrorOption(exit.cause);
 			expect(Option.isSome(failure)).toBe(true);
 			expect(Option.getOrThrow(failure)).toMatchObject({
-				_tag: "ApplyError",
-				message: "Managed File Modified",
+				_tag: "ApplyRefused",
+				message:
+					"Forge cannot safely update these files:\npackages/observability/src/logs.ts was modified after Forge last managed it.",
 				path: "packages/observability/src/logs.ts",
 			});
 
@@ -2386,7 +2387,10 @@ describe("planner", () => {
 
 			const error = plannerFailure(exit);
 
-			expect(error?.message).toBe("Ensured Package Module Conflict");
+			expect(error?.message).toBe(
+				"packages/telemetry is declared by first and by second with a different package type or template.",
+			);
+
 			expect(error?.path).toBe("packages/telemetry");
 		});
 	});
@@ -2412,7 +2416,10 @@ describe("planner", () => {
 
 			const error = plannerFailure(exit);
 
-			expect(error?.message).toBe("Ensured App Module Conflict");
+			expect(error?.message).toBe(
+				"apps/web is declared by first and by second with a different framework or template.",
+			);
+
 			expect(error?.path).toBe("apps/web");
 		});
 	});
@@ -2439,7 +2446,10 @@ describe("planner", () => {
 
 			const error = plannerFailure(exit);
 
-			expect(error?.message).toBe("Ensured Module Type Conflict");
+			expect(error?.message).toBe(
+				"apps/web is an app for first, but second declares it as a package.",
+			);
+
 			expect(error?.path).toBe("apps/web");
 		});
 	});
@@ -2457,8 +2467,9 @@ describe("planner", () => {
 
 			const error = plannerFailure(exit);
 
-			expect(error?.message).toBe("Definition Missing");
-			expect(error?.path).toBe("ghost");
+			expect(error?.message).toBe(
+				"This project installs ghost, which this version of Forge doesn't have.",
+			);
 		});
 	});
 
@@ -3215,7 +3226,7 @@ describe("planner", () => {
 				const error = plannerFailure(exit);
 
 				expect(error?.message).toBe(
-					"Module Key Conflict: ui is claimed by packages/ui and packages/design-system",
+					"packages/ui and packages/design-system both claim the ui module that ui declares.",
 				);
 
 				expect(error?.path).toBe("packages/ui");
@@ -3825,7 +3836,10 @@ describe("planner", () => {
 					if (duplicated) {
 						expect(
 							Exit.isFailure(created) && Cause.squash(created.cause),
-						).toMatchObject({ reason: "leaf-file-conflict" });
+						).toMatchObject({
+							message:
+								"apps/web/src/layout.tsx is written twice by nextjs/base, in two different ways.",
+						});
 
 						return;
 					}
@@ -4129,7 +4143,7 @@ describe("planner", () => {
 				),
 			);
 
-			expect(generatorFailure(exit)?.message).toBe(
+			expect(plannerFailure(exit)?.message).toBe(
 				"tRPC does not support TanStack Start yet.",
 			);
 		});
@@ -4153,8 +4167,9 @@ describe("planner", () => {
 
 			const error = plannerFailure(exit);
 
-			expect(error?.message).toBe("Adapter Target Must Be Module");
-			expect(error?.path).toBe("integration");
+			expect(error?.message).toBe(
+				"The whole project can't take integration, which only targets an app.",
+			);
 		});
 	});
 
@@ -4223,8 +4238,11 @@ describe("planner", () => {
 
 				const error = plannerFailure(exit);
 
-				expect(error?.message).toBe("Adapter Framework Missing");
-				expect(error?.path).toBe("integration");
+				expect(error?.message).toBe(
+					"apps/missing uses missing, which no installed framework defines, so integration can't adapt to it.",
+				);
+
+				expect(error?.path).toBe("apps/missing");
 			},
 		);
 	});
@@ -4265,7 +4283,7 @@ describe("planner", () => {
 					),
 				);
 
-				expect(generatorFailure(exit)?.message).toBe(
+				expect(plannerFailure(exit)?.message).toBe(
 					"Integration does not support Astro yet.",
 				);
 			},
@@ -4388,8 +4406,8 @@ describe("planner", () => {
 				planCreateEffect(directory, { rpc: "trpc", web: "nextjs" }, registry),
 			);
 
-			expect(generatorFailure(exit)?.message).toBe(
-				"tRPC requires the trpc slot, but Next.js does not provide it.",
+			expect(plannerFailure(exit)?.message).toBe(
+				"tRPC requires the trpc slot, but apps/web does not provide it.",
 			);
 		});
 	});
@@ -4450,9 +4468,8 @@ describe("planner", () => {
 				planCreateEffect(directory, { rpc: "trpc", web: "nextjs" }, registry),
 			);
 
-			const error = generatorFailure(exit);
+			const error = plannerFailure(exit);
 
-			expect(error?.generatorId).toBe("trpc");
 			expect(error?.message).toBe(
 				"tRPC requires the trpc slot, but Fake Framework does not provide it.",
 			);
@@ -4495,8 +4512,8 @@ describe("planner", () => {
 			const error = plannerFailure(exit);
 
 			expect(error?.path).toBe("apps/web/app/layout.tsx");
-			expect(error?.message).toMatch(
-				/^Write Path Collision: module:[a-z]{5}:surface:layout and module:[a-z]{5}:file:apps\/web\/app\/layout\.tsx$/,
+			expect(error?.message).toBe(
+				"apps/web/app/layout.tsx is written by both nextjs/base and collision as two different files.",
 			);
 		});
 	});
@@ -4585,8 +4602,9 @@ describe("planner", () => {
 
 			const error = plannerFailure(exit);
 
-			expect(error?.message).toBe("Target Module Missing");
-			expect(error?.path).toBe("decor");
+			expect(error?.message).toBe(
+				"This project has no missing module for decor to write to.",
+			);
 		});
 	});
 

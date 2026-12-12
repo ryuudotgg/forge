@@ -438,7 +438,7 @@ describe("update", () => {
 
 			expect(result.exitCode).toBe(1);
 			expect(result.stdout + result.stderr).toContain(
-				"We couldn't plan this change. Definition Dependency Inactive.",
+				"We couldn't plan this change. This project's choices leave out expo/base, which nativewind needs.",
 			);
 
 			expect(result.stdout + result.stderr).not.toContain("FiberFailure");

@@ -1,7 +1,7 @@
 import {
 	type AppConfig,
+	ForgeError,
 	type FrameworkDefinition,
-	GeneratorError,
 	type PackageConfig,
 } from "@ryuugg/core";
 import {
@@ -64,7 +64,7 @@ export function apiHostError(
 	config: ForgeConfig,
 	consumer: ApiHostConsumer,
 	frameworks: ReadonlyArray<FrameworkDefinition>,
-): GeneratorError | undefined {
+): ForgeError | undefined {
 	if (resolveApiHost(config, consumer.slot, frameworks) !== undefined)
 		return undefined;
 
@@ -76,11 +76,8 @@ export function apiHostError(
 		return undefined;
 
 	const web = frameworks.find((entry) => entry.id === config.web);
-	return new GeneratorError({
-		generatorId: consumer.id,
-		reason: "api-host-required",
-		generatorName: consumer.name,
-		frameworkName: web?.name ?? "The selected web framework",
+	return new ForgeError({
+		message: `${consumer.name} needs a backend. ${web?.name ?? "The selected web framework"} can't host it; add a backend framework.`,
 	});
 }
 
@@ -92,15 +89,12 @@ export function rpcProviderError(
 	config: ForgeConfig,
 	id: RpcProvider,
 	frameworks: ReadonlyArray<FrameworkDefinition>,
-): GeneratorError | undefined {
+): ForgeError | undefined {
 	const host = apiHostFramework(config);
 	const support = rpcDescriptors[id].support;
 	const unsupported = (frameworkName: string) =>
-		new GeneratorError({
-			generatorId: id,
-			generatorName: rpcProviders.label(id),
-			reason: "framework-not-supported-yet",
-			frameworkName,
+		new ForgeError({
+			message: `${rpcProviders.label(id)} does not support ${frameworkName} yet.`,
 		});
 
 	const failure = apiHostError(config, rpcConsumer(id), frameworks);

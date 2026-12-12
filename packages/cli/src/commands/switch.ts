@@ -228,7 +228,7 @@ export async function runSwitch(
 
 	await applyInstalledPlan(project.projectRoot, config, installs, undefined, {
 		command: ["update"],
-		resolutionPolicy: "keep-user",
+		resolutionPolicy: "user",
 		departing,
 	});
 

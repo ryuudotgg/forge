@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import type { WorkspaceCatalogEntry, WorkspaceDependencies } from "./catalog";
 import type { CommandProbe } from "./command";
 import type { AppConfig, ModuleId, PackageConfig, Slots } from "./config";
-import { GeneratorError, RegistryError } from "./errors";
+import { ForgeError } from "./errors";
 import type { Dependency } from "./operations";
 import type {
 	AnyRecipe,
@@ -274,7 +274,7 @@ export interface DerivedTextFileContribution {
 	readonly path: string;
 	readonly render: (
 		project: PlannedProject,
-	) => Effect.Effect<string, GeneratorError>;
+	) => Effect.Effect<string, ForgeError>;
 	readonly update?: FileUpdate;
 }
 
@@ -575,7 +575,7 @@ type ContributionResult<Capability extends CapabilityId = CapabilityId> =
 	| Promise<ReadonlyArray<Contribution<Capability>>>
 	| Effect.Effect<
 			ReadonlyArray<Contribution<Capability>>,
-			GeneratorError,
+			ForgeError,
 			CommandProbe
 	  >;
 
@@ -804,25 +804,16 @@ function validateAssetVariants(
 	for (const frameworkId of Object.keys(asset.variants)) {
 		const framework = frameworks.find(({ id }) => id === frameworkId);
 		if (framework === undefined)
-			throw new RegistryError({
-				reason: "recipe-framework-unknown",
-				registryId: group.addon,
-				subject: `${frameworkId}:${group.addon}`,
-				addon: group.addon,
-				framework: frameworkId,
+			throw new ForgeError({
+				message: `Recipe Framework Unknown: ${frameworkId} (${group.addon})`,
 			});
 
 		if (
 			asset._tag === "SlotAssetDefinition" &&
 			!framework.slots.includes(asset.slot)
 		)
-			throw new RegistryError({
-				reason: "recipe-slot-unknown",
-				registryId: group.addon,
-				subject: `${asset.slot}:${frameworkId}:${group.addon}`,
-				addon: group.addon,
-				framework: frameworkId,
-				slot: asset.slot,
+			throw new ForgeError({
+				message: `Recipe Slot Unknown: ${asset.slot} for ${frameworkId} (${group.addon})`,
 			});
 	}
 }
@@ -853,12 +844,8 @@ export function validateAssetPlacement(
 			);
 
 			if (unverified !== undefined)
-				throw new RegistryError({
-					reason: "recipe-unverified",
-					registryId: group.addon,
-					subject: `${unverified.path}:${group.addon}`,
-					addon: group.addon,
-					template: unverified.path,
+				throw new ForgeError({
+					message: `Recipe Unverified: ${unverified.path} (${group.addon})`,
 				});
 
 			for (const framework of frameworks) {
@@ -874,13 +861,8 @@ export function validateAssetPlacement(
 				);
 
 				if (destinations.has(destinationKey))
-					throw new RegistryError({
-						reason: "recipe-destination-collision",
-						registryId: group.addon,
-						subject: destinationKey,
-						addon: group.addon,
-						framework: framework.id,
-						destination,
+					throw new ForgeError({
+						message: `Recipe Destination Collision: ${destination} for ${framework.id} (${group.addon})`,
 					});
 
 				destinations.add(destinationKey);
@@ -1117,12 +1099,7 @@ export function defineRegistry<Config>(
 		const ids = new Set<string>();
 		for (const entry of entries) {
 			if (ids.has(entry.id))
-				throw new RegistryError({
-					reason: "duplicate",
-					registryId: entry.id,
-					subject: entry.id,
-					kind,
-				});
+				throw new ForgeError({ message: `${kind} Duplicate: ${entry.id}` });
 
 			ids.add(entry.id);
 		}
@@ -1140,10 +1117,8 @@ export function defineRegistry<Config>(
 			hasEmptySlot ||
 			uniqueSlots.size !== framework.slots.length
 		)
-			throw new RegistryError({
-				reason: "framework-slots-invalid",
-				registryId: framework.id,
-				subject: framework.id,
+			throw new ForgeError({
+				message: `Framework Slots Invalid: ${framework.id}`,
 			});
 	}
 
@@ -1156,24 +1131,16 @@ export function defineRegistry<Config>(
 	for (const adapter of adapters) {
 		const key = `${adapter.addon}:${adapter.framework}`;
 		if (adapterKeys.has(key))
-			throw new RegistryError({
-				reason: "adapter-duplicate",
-				registryId: key,
-				subject: key,
-			});
+			throw new ForgeError({ message: `Adapter Duplicate: ${key}` });
 
 		if (!addonIds.has(adapter.addon))
-			throw new RegistryError({
-				reason: "adapter-addon-missing",
-				registryId: key,
-				subject: adapter.addon,
+			throw new ForgeError({
+				message: `Adapter Addon Missing: ${adapter.addon}`,
 			});
 
 		if (!frameworkIds.has(adapter.framework))
-			throw new RegistryError({
-				reason: "adapter-framework-missing",
-				registryId: key,
-				subject: adapter.framework,
+			throw new ForgeError({
+				message: `Adapter Framework Missing: ${adapter.framework}`,
 			});
 
 		const framework = registry.frameworks.find(
@@ -1185,10 +1152,8 @@ export function defineRegistry<Config>(
 		);
 
 		if (invalidSlot)
-			throw new RegistryError({
-				reason: "adapter-slot-missing",
-				registryId: key,
-				subject: `${key}:${invalidSlot}`,
+			throw new ForgeError({
+				message: `Adapter Slot Missing: ${key}:${invalidSlot}`,
 			});
 
 		adapterKeys.add(key);
@@ -1340,12 +1305,25 @@ export function isAddonCompatibleWithModule<Config>(
 	return true;
 }
 
+function requiredSlotsMessage(
+	addonName: string,
+	frameworkName: string,
+	slots: ReadonlyArray<string>,
+) {
+	const formattedSlots = new Intl.ListFormat("en", {
+		style: "long",
+		type: "conjunction",
+	}).format(slots.map((slot) => `${slot} slot`));
+
+	return `${addonName} requires the ${formattedSlots}, but ${frameworkName} does not provide ${slots.length === 1 ? "it" : "them"}.`;
+}
+
 export function validateAddonAgainstSelection<Config>(
 	addon: AddonDefinition<Config>,
 	framework: FrameworkDefinition | undefined,
 	template: TemplateDefinition<Config> | undefined,
 	adapters: ReadonlyArray<AdapterDefinition<Config>> = [],
-): Effect.Effect<void, GeneratorError> {
+): Effect.Effect<void, ForgeError> {
 	const addonAdapters = adapters.filter(
 		(adapter) => adapter.addon === addon.id,
 	);
@@ -1353,10 +1331,8 @@ export function validateAddonAgainstSelection<Config>(
 	if (addonAdapters.length > 0) {
 		if (!framework)
 			return Effect.fail(
-				new GeneratorError({
-					generatorId: addon.id,
-					reason: "framework-template-required",
-					generatorName: addon.name,
+				new ForgeError({
+					message: `${addon.name} requires a web framework template.`,
 				}),
 			);
 
@@ -1370,31 +1346,23 @@ export function validateAddonAgainstSelection<Config>(
 			compatibility?.package === undefined &&
 			framework
 			? Effect.fail(
-					new GeneratorError({
-						generatorId: addon.id,
-						reason: "framework-not-supported-yet",
-						generatorName: addon.name,
-						frameworkName: framework.name,
+					new ForgeError({
+						message: `${addon.name} does not support ${framework.name} yet.`,
 					}),
 				)
 			: Effect.void;
 
 	if (!framework || !template)
 		return Effect.fail(
-			new GeneratorError({
-				generatorId: addon.id,
-				reason: "framework-template-required",
-				generatorName: addon.name,
+			new ForgeError({
+				message: `${addon.name} requires a web framework template.`,
 			}),
 		);
 
 	if (!addonDeclaresFramework(addon, framework.id))
 		return Effect.fail(
-			new GeneratorError({
-				generatorId: addon.id,
-				reason: "framework-not-supported",
-				generatorName: addon.name,
-				frameworkName: framework.name,
+			new ForgeError({
+				message: `${addon.name} does not support ${framework.name}.`,
 			}),
 		);
 
@@ -1405,11 +1373,8 @@ export function validateAddonAgainstSelection<Config>(
 		)
 	)
 		return Effect.fail(
-			new GeneratorError({
-				generatorId: addon.id,
-				reason: "selected-template-not-supported",
-				generatorName: addon.name,
-				frameworkName: framework.name,
+			new ForgeError({
+				message: `${addon.name} does not support the selected ${framework.name} template.`,
 			}),
 		);
 
@@ -1424,12 +1389,8 @@ export function validateAddonAgainstSelection<Config>(
 		);
 
 		return Effect.fail(
-			new GeneratorError({
-				generatorId: addon.id,
-				reason: "required-slots-missing",
-				generatorName: addon.name,
-				frameworkName: framework.name,
-				missingSlots,
+			new ForgeError({
+				message: requiredSlotsMessage(addon.name, framework.name, missingSlots),
 			}),
 		);
 	}
@@ -1441,8 +1402,7 @@ export function validateAdapterAgainstModule<Config>(
 	addon: AddonDefinition<Config>,
 	adapter: AdapterDefinition<Config>,
 	module: AdapterModule,
-	framework: FrameworkDefinition,
-): Effect.Effect<void, GeneratorError> {
+): Effect.Effect<void, ForgeError> {
 	const missingSlots = adapter.requiredSlots.filter(
 		(slot) => !(slot in module.config.slots),
 	);
@@ -1450,12 +1410,9 @@ export function validateAdapterAgainstModule<Config>(
 	if (missingSlots.length === 0) return Effect.void;
 
 	return Effect.fail(
-		new GeneratorError({
-			generatorId: addon.id,
-			reason: "required-slots-missing",
-			generatorName: addon.name,
-			frameworkName: framework.name,
-			missingSlots,
+		new ForgeError({
+			path: module.root,
+			message: requiredSlotsMessage(addon.name, module.root, missingSlots),
 		}),
 	);
 }

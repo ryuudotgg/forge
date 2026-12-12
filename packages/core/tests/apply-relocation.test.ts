@@ -12,7 +12,7 @@ import { Effect, Exit, FileSystem, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	Apply,
-	ApplyError,
+	ApplyRefused,
 	CliVersion,
 	ConfigStore,
 	CoreLive,
@@ -22,7 +22,6 @@ import {
 	defineTemplate,
 	ensureAppModule,
 	ensuredModuleTarget,
-	formatApplyError,
 	leafTextFile,
 	Planner,
 	State,
@@ -217,7 +216,7 @@ describe("directory publication", () => {
 
 			await Effect.runPromise(
 				Apply.applyPlan(root, initial, {
-					resolutionPolicy: "accept-forge",
+					resolutionPolicy: "forge",
 				}).pipe(Effect.provide(layer)),
 			);
 
@@ -298,7 +297,7 @@ describe("directory publication", () => {
 						root,
 						{ ...plan, writes, removals, lockfile: { artifacts } },
 						report === "retained"
-							? { resolutionPolicy: "keep-user" }
+							? { resolutionPolicy: "user" }
 							: {
 									departing: {
 										definitionIds: ["nextjs/base"],
@@ -372,7 +371,7 @@ describe("directory publication", () => {
 				Apply.applyPlan(
 					root,
 					{ ...plan, writes, lockfile: { artifacts } },
-					{ resolutionPolicy: "keep-user" },
+					{ resolutionPolicy: "user" },
 				).pipe(Effect.provide(layer)),
 			);
 
@@ -398,7 +397,7 @@ describe("directory publication", () => {
 				Apply.applyPlan(
 					root,
 					{ ...plan, removals: ["apps/vault/empty/generated.txt"] },
-					{ resolutionPolicy: "accept-forge" },
+					{ resolutionPolicy: "forge" },
 				).pipe(Effect.provide(layer)),
 			);
 
@@ -494,11 +493,9 @@ describe("directory publication", () => {
 					Apply.applyPlan(root, plan).pipe(Effect.flip, Effect.provide(layer)),
 				);
 
-				if (!(failure instanceof ApplyError)) throw failure;
+				if (!(failure instanceof ApplyRefused)) throw failure;
 
-				expect(formatApplyError(failure)).toContain(
-					"apps/vault already exists",
-				);
+				expect(failure.message).toContain("apps/vault already exists");
 
 				expect(await tree(root)).toEqual(before);
 			});
@@ -535,9 +532,9 @@ describe("directory publication", () => {
 					Apply.applyPlan(root, plan).pipe(Effect.flip, Effect.provide(layer)),
 				);
 
-				if (!(failure instanceof ApplyError)) throw failure;
+				if (!(failure instanceof ApplyRefused)) throw failure;
 
-				expect(formatApplyError(failure)).toContain(
+				expect(failure.message).toContain(
 					"apps/web is missing or no longer holds the module",
 				);
 
@@ -646,11 +643,9 @@ describe("directory publication", () => {
 				),
 			);
 
-			if (!(failure instanceof ApplyError)) throw failure;
+			if (!(failure instanceof ApplyRefused)) throw failure;
 
-			expect(formatApplyError(failure)).toContain(
-				"apps/web/app/page.tsx was modified",
-			);
+			expect(failure.message).toContain("apps/web/app/page.tsx was modified");
 
 			expect(await tree(root)).toEqual(before);
 		});
