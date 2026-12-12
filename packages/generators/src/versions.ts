@@ -125,7 +125,7 @@ export const versions = {
 		version: "0.4.2",
 		group: "Framework",
 	},
-	fastify: { name: "fastify", version: "5.12.8", group: "Framework" },
+	fastify: { name: "fastify", version: "5.12.9", group: "Framework" },
 	fastifyCors: {
 		name: "@fastify/cors",
 		version: "11.4.3",
@@ -169,7 +169,7 @@ export const versions = {
 		version: "8.5.4",
 		group: "Framework",
 	},
-	srvx: { name: "srvx", version: "1.0.9", group: "Framework" },
+	srvx: { name: "srvx", version: "1.0.10", group: "Framework" },
 
 	tanstackReactRouter: {
 		name: "@tanstack/react-router",
