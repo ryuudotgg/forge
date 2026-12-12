@@ -250,8 +250,8 @@ catalogs:
       specifier: ^11.0.0
       version: 11.1.0
     hono:
-      specifier: 4.13.14
-      version: 4.13.14
+      specifier: 4.13.26
+      version: 4.13.26
     input-otp:
       specifier: ^1.4.2
       version: 1.5.0
@@ -404,10 +404,10 @@ importers:
         version: link:../../packages/trpc
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.5(hono@4.13.14)
+        version: 2.1.5(hono@4.13.26)
       '@hono/trpc-server':
         specifier: 'catalog:'
-        version: 0.4.2(@trpc/server@11.36.8(next@16.4.3(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(hono@4.13.14)
+        version: 0.4.2(@trpc/server@11.36.8(next@16.4.3(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(hono@4.13.26)
       '@t3-oss/env-core':
         specifier: 'catalog:'
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
@@ -419,7 +419,7 @@ importers:
         version: 11.1.0
       hono:
         specifier: 'catalog:'
-        version: 4.13.14
+        version: 4.13.26
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -2217,8 +2217,8 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
-  hono@4.13.14:
-    resolution: {integrity: sha512-yhRLQ21U6qa9Hsu2N7Qcbh8tE+WKEcoErjIo56LeSGiGXGp9sA7UpE86Ui9uexb61KakiGwuHMn2QdV7w6i6kQ==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -3540,14 +3540,14 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@hono/node-server@2.1.5(hono@4.13.14)':
+  '@hono/node-server@2.1.5(hono@4.13.26)':
     dependencies:
-      hono: 4.13.14
+      hono: 4.13.26
 
-  '@hono/trpc-server@0.4.2(@trpc/server@11.36.8(next@16.4.3(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(hono@4.13.14)':
+  '@hono/trpc-server@0.4.2(@trpc/server@11.36.8(next@16.4.3(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(hono@4.13.26)':
     dependencies:
       '@trpc/server': 11.36.8(next@16.4.3(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2)
-      hono: 4.13.14
+      hono: 4.13.26
 
   '@img/colour@1.1.0':
     optional: true
@@ -4464,7 +4464,7 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
-  hono@4.13.14: {}
+  hono@4.13.26: {}
 
   hookable@6.1.2: {}
 
