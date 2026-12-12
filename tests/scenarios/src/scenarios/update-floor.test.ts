@@ -1,19 +1,19 @@
-import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { LockfileSchema } from "@ryuugg/core";
-import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	commitFixture,
 	createProject,
 	expectRun,
-	readJson,
 	type ScenarioProject,
 	tryRunForge,
 	withScenarioWorkspace,
-	writeJson,
 } from "../utils/harness";
+import {
+	type PlantedVersion,
+	plantVersion,
+	readVersion,
+} from "../utils/versions";
 
 interface Layout {
 	readonly packageManager: "pnpm" | "npm";
@@ -36,27 +36,6 @@ const layouts: ReadonlyArray<Layout> = [
 	},
 ];
 
-function versionPattern(path: string, name: string): RegExp {
-	return path.endsWith(".yaml")
-		? new RegExp(`^(\\s+"?${name}"?:\\s*)(\\S+)`, "m")
-		: new RegExp(`("${name}":\\s*")([^"]+)`);
-}
-
-function readVersion(content: string, path: string, name: string): string {
-	const version = versionPattern(path, name).exec(content)?.[2];
-	if (version === undefined) throw new Error(`Missing Version: ${name}`);
-	return version;
-}
-
-function withVersion(
-	content: string,
-	path: string,
-	name: string,
-	version: string,
-): string {
-	return content.replace(versionPattern(path, name), `$1${version}`);
-}
-
 function major(version: string): number {
 	return Number(/\d+/.exec(version)?.[0]);
 }
@@ -64,44 +43,10 @@ function major(version: string): number {
 async function setVersions(
 	workspace: ScenarioProject,
 	layout: Layout,
-	versions: Readonly<
-		Record<"next" | "vite", { base: string; project: string }>
-	>,
+	versions: Readonly<Record<"next" | "vite", PlantedVersion>>,
 ) {
-	const lockPath = join(workspace.projectRoot, ".forge/lock.json");
-	let lock = Schema.decodeUnknownSync(LockfileSchema)(
-		await readJson<unknown>(lockPath),
-	);
-
-	for (const name of packages) {
-		const path = layout[name];
-		const { base, project } = versions[name];
-		const [id, artifact] =
-			Object.entries(lock.artifacts).find(([, entry]) => entry.path === path) ??
-			[];
-
-		if (id === undefined || artifact?.base === undefined)
-			throw new Error(`Missing Base: ${path}`);
-
-		const basePath = join(workspace.projectRoot, ".forge/bases");
-		const oldBase = await readFile(join(basePath, artifact.base.hash), "utf-8");
-		const newBase = withVersion(oldBase, path, name, base);
-		const hash = createHash("sha256").update(newBase).digest("hex");
-
-		await writeFile(join(basePath, hash), newBase);
-		lock = {
-			artifacts: {
-				...lock.artifacts,
-				[id]: { ...artifact, base: { ...artifact.base, hash }, hash },
-			},
-		};
-
-		const filePath = join(workspace.projectRoot, path);
-		const current = await readFile(filePath, "utf-8");
-		await writeFile(filePath, withVersion(current, path, name, project));
-	}
-
-	await writeJson(lockPath, Schema.encodeSync(LockfileSchema)(lock));
+	for (const name of packages)
+		await plantVersion(workspace, layout[name], name, versions[name]);
 }
 
 async function update(workspace: ScenarioProject, flags: string[]) {

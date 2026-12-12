@@ -31,11 +31,11 @@ git checkout -b feat/something-awesome
 
 Branch prefixes:
 
-- `feat/` - New features
-- `fix/` - Bug fixes
-- `docs/` - Documentation updates
-- `chore/` - Maintenance tasks
-- `refactor/` - Code refactoring
+- `feat/` for new features.
+- `fix/` for bug fixes.
+- `docs/` for documentation.
+- `chore/` for maintenance.
+- `refactor/` for refactoring.
 
 ## Development Workflow
 
@@ -45,25 +45,19 @@ We follow strict development guidelines to maintain code quality and consistency
 
 For detailed information about our contribution process, including PR guidelines, review process, and merge strategy, please refer to our [Pull Request Guide](contributing/PULL_REQUESTS.md).
 
-## Notable Features
+## Tools
 
-- 🏗️ **Type Safety** - Full type-safety with strict type checking
-- 📦 **PNPM** - Fast, disk-efficient package management
-- 🏃 **Turborepo** - High-performance build system
-- 📝 **Biome** - Fast and consistent code style
-- 🧪 **Vitest** - Testing framework
-- 🚀 **GitHub Actions** - CI/CD workflows
+- TypeScript runs in strict mode, with Effect for services, errors and IO.
+- pnpm manages the workspaces, and Turborepo runs the tasks.
+- Biome formats and lints the code.
+- Vitest runs the tests.
+- Depot CI and GitHub Actions run the workflows.
 
 ## Code Style Principles
 
-We prioritize:
-
-- Strong typing with TypeScript
-- Modern React patterns
-- Clean, readable code over clever solutions
-- Proper component typing
-- Function components over class components
-- Descriptive naming over brevity
+- Types are strict, with no `any` and no `as` casts.
+- Plain, readable code wins over clever code.
+- Names are descriptive rather than short.
 
 ## Test Placement and Harnesses
 
@@ -77,9 +71,8 @@ Use the classic Vitest harness for synchronous pure functions, table tests, and 
 
 For any new features or changes:
 
-1. Update relevant documentation in the `apps/web` directory
-2. Add inline code documentation for complex logic
-3. Update README if adding new features or changing setup steps
+1. Update the README when you add or change a command, flag, config key or feature. Its tests compare the commands, flags, config keys and feature list with the CLI.
+2. Update `contributing/DEVELOPMENT.md` when you change how the repository is built, tested or released.
 
 ## Need Help?
 

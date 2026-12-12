@@ -39,7 +39,7 @@ users only inside the CLI bundle. The tarball smoke fails if either loses
 Releases are on hold. Lifting the hold is the maintainer's act, done once,
 in this order.
 
-1. Write the first change file, `.tegami/<name>.md` naming
+1. Write the first change file with `pnpm tegami note`, naming
    `"@ryuugg/forge": minor`, and merge it to `main`.
 2. On a clean checkout of `main`, run `pnpm tegami version` and check that
    `@ryuugg/forge` lands on `0.1.0`. Without `CI` set it opens nothing. Keep

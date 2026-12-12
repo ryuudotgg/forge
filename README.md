@@ -31,11 +31,25 @@
 
 ## What is Ryuu's Forge?
 
-Ryuu's Forge is a powerful CLI tool designed to kickstart your new project in just a few minutes. It gives you complete control over your project's architecture, allowing you to set up all necessary components quickly, and the right way.
+Ryuu's Forge is a CLI that scaffolds a TypeScript monorepo from the frameworks, addons, and tooling you pick, then adds, removes, and updates them as your project and Forge change.
 
 ## 🚀 Getting Started
 
-Run Forge with your package manager of choice, no install required:
+### Install
+
+Forge is not on npm yet. Until the first release, build it from source with Git, Node.js, and pnpm at the versions in [.nvmrc](.nvmrc) and [package.json](package.json):
+
+```bash
+git clone https://github.com/ryuudotgg/forge.git
+cd forge
+pnpm install
+pnpm build --filter=@ryuugg/forge
+node packages/cli/dist/index.mjs --help
+```
+
+Then run `node /path/to/forge/packages/cli/dist/index.mjs` in the directory that should hold your project.
+
+Once the first release is published, run Forge with your package manager instead, with no install:
 
 ```bash
 pnpm dlx @ryuugg/forge
@@ -45,7 +59,7 @@ npx @ryuugg/forge
 bunx @ryuugg/forge
 ```
 
-`create` is the default command, so a bare invocation launches the interactive wizard and walks you through your framework, addons, and tooling.
+The rest of this README writes `forge` for either way of running it. `create` is the default command, so a bare `forge` launches the wizard, which walks you through your framework, addons, and tooling.
 
 ### Secondary web apps
 
@@ -56,7 +70,7 @@ adds an app at `apps/<name>`, and `name=framework+client` adds one that calls
 your API.
 
 ```bash
-pnpm dlx @ryuugg/forge --web tanstack-router --web admin=nextjs+client
+forge --web tanstack-router --web admin=nextjs+client
 ```
 
 An API client is a secondary app with `client: true` on its `webApps` entry, set
@@ -89,7 +103,7 @@ edits it, so `forge add nextjs --name admin --client` prints the origin to add t
 Skip the prompts by pointing Forge at a JSON config file:
 
 ```bash
-pnpm dlx @ryuugg/forge --config forge.json
+forge --config forge.json
 ```
 
 A config file only needs a name:
@@ -106,9 +120,7 @@ Every key you leave out takes the answer the wizard gives when you press Enter, 
 
 `forge schema` prints these keys as a JSON Schema (draft 2020-12). Save it as `forge.schema.json` and add `"$schema": "./forge.schema.json"` to the config file, and your editor checks the file as you write it.
 
-Pass `--no-install` to skip dependency installation and `--no-git` to skip Git initialization.
-
-Flags work too. `forge --name acme --web nextjs --yes` takes the wizard's default for every value you don't pass, and a choice flag takes `none` where the key does. Without a terminal and without `--yes`, Forge never prompts: it exits 1 with a sentence naming the flag to pass. A failed install or Git step keeps the project, prints a warning, and exits 1.
+Pass `--no-install` to skip dependency installation and `--no-git` to skip Git initialization. Flags work too. `forge --name acme --web nextjs --yes` takes the wizard's default for every value you don't pass, and a choice flag takes `none` where the key does. Without a terminal and without `--yes`, Forge never prompts: it exits 1 with a sentence naming the flag to pass. A failed install or Git step keeps the project, prints a warning, and exits 1.
 
 Config files accept these top level keys. Unknown keys are rejected. Choice values take an ID or display name, and `forge schema` lists the IDs.
 
@@ -143,33 +155,88 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `installDeps` | Whether to install dependencies. |
 | `gitInit` | Whether to initialize Git, or the message for its first commit. |
 
-`forge add`, `forge remove`, and `forge update` take these flags:
+### Flags
 
-| Flag | What it does |
-| --- | --- |
-| `--keep-user` | Keep your value in each conflicted cell while applying Forge's non-conflicting changes. |
-| `--accept-forge` | Take Forge's value in each conflicted cell and overwrite conflicting files. |
-| `--dry-run` | Print the files the command would write, remove, and move, and any conflict, without writing anything. |
-| `--json` | Print one JSON result on stdout and never prompt, also accepted by `forge create`. |
-| `--check` | `forge update` only. Exit 2 when an update would change your files and 0 when the project is up to date, without writing anything. |
+Every flag, and the commands that take it. A flag that sets a config key takes the values the key table lists.
 
-Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. The `--json` result holds `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`; fields are only ever added. A linter switch can't be previewed, since it also installs dependencies and reformats your files.
+| Flag | Commands | What it does |
+| --- | --- | --- |
+| `-h`, `--help` | Every command | Prints the help, which lists each command's flags. |
+| `-v`, `--version` | Every command | Prints the version of Forge. |
+| `--kind` | `list` | Lists only one kind of entry: `addon`, `framework`, or `template`. |
+| `-c`, `--config` | `create` | Reads the answers from a JSON config file. |
+| `--name` | `create` and `add` | Sets `name`. With `forge add <framework>`, it names the new web app. |
+| `--path` | `create` | Sets `path`. |
+| `--runtime` | `create` | Sets `runtime`. |
+| `--package-manager` | `create` | Sets `packageManager`. |
+| `--catalogs` | `create` | Sets `catalogs`. |
+| `--linter` | `create` | Sets `linter`. |
+| `--web` | `create` | Sets `web` and `webApps`. Repeat it per app, as shown under Secondary web apps. |
+| `--web-name` | `create` | Sets `webName`. |
+| `--desktop` | `create` | Sets `desktop`, for when the desktop platform arrives. |
+| `--mobile` | `create` | Sets `mobile`. |
+| `--backend` | `create` | Sets `backend`. |
+| `--rpc` | `create` | Sets `rpc`. |
+| `--database` | `create` | Sets `database`. |
+| `--orm` | `create` | Sets `orm`. |
+| `--database-provider` | `create` | Sets `databaseProvider`. |
+| `--auth` | `create` | Sets `authentication`. |
+| `--style` | `create` | Sets `style`. |
+| `--native-style` | `create` | Sets `nativeStyleFramework`. |
+| `--email` | `create` | Sets `emailProvider`. |
+| `--no-install` | `create` and `add` | Sets `installDeps` to false. With `forge add`, it skips the install and reformat when the addon replaces your linter. |
+| `--no-git` | `create` | Sets `gitInit` to false. |
+| `--client` | `add` | Marks the web app that `forge add <framework>` creates as an API client. |
+| `--keep-user` | `add`, `remove`, and `update` | Keeps your value in each conflicted cell while applying Forge's other changes. |
+| `--accept-forge` | `add`, `remove`, and `update` | Takes Forge's value in each conflicted cell and overwrites conflicting files. When the command removes files, it removes them even if you edited them. |
+| `--dry-run` | `add`, `remove`, and `update` | Prints the files the command would write, remove, and move without writing anything, or the conflict that would stop it. A linter switch can't be previewed, since it also installs dependencies and reformats your files. |
+| `--check` | `update` | Exits 2 when an update is waiting and 0 when the project is up to date, without writing anything. |
+| `--yes` | `create`, `add`, and `remove` | Answers for you where it can. `create` takes the default for every value you don't pass and never prompts. `add` never asks for a web app name and stops when `--name` is missing. `remove` takes the web app over an addon of the same name and stops when several web apps match. |
+| `--json` | `create`, `add`, `remove`, `update`, `list`, and `info` | Prints one JSON document on stdout and never prompts. `list` and `info` print it only when they succeed. |
 
-Without a flag, `forge update` keeps your version of any file you edited that Forge can't merge with its new version, and saves Forge's change as a diff under `.forge/declined`. Conflicting values in a file it can merge still stop the update until you pick a side.
+Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. With `--json`, `create`, `add`, `remove`, and `update` print a result holding `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`. `list` prints `forgeListVersion: 1` with its `entries`, and `info` prints `forgeListVersion: 1` with one `entry`. Fields are only ever added to either.
 
-## ✨ Key Features
+## 🔄 Keeping a project current
 
-- 🧩 **Composable addons** - Mix and match frameworks, ORMs, auth, and tooling instead of settling for one fixed template.
-- 🔄 **Lifecycle management** - Add, remove, and update addons in an existing project with `add`, `remove`, and `update`.
-- 📦 **Your package manager** - Scaffold with pnpm, npm, Yarn, or Bun.
-- 🏗️ **Typed end to end** - Strict TypeScript across the whole monorepo.
-- ▲ **Next.js, React Router, TanStack Router, and TanStack Start** - Modern React apps wired up and ready to go.
-- 🔥 **Hono backend** - Run tRPC and Better Auth in a standalone Node.js API app.
-- 🗄️ **Database your way** - Drizzle or Prisma over PostgreSQL, MySQL, or SQLite, with providers like PlanetScale, Neon, Supabase, and Turso.
-- 🔌 **tRPC** - End-to-end typesafe APIs.
-- 🔐 **Better Auth** - Authentication ready out of the box.
-- 🎨 **Tailwind CSS** - Styling paired with Base UI or Radix components.
-- 🛠️ **Batteries included** - Biome, Turborepo, Vitest, and optional GitHub CI, Lefthook, and commitlint.
+Forge records the files it manages in `.forge/`. When a newer Forge changes what it would write, `forge update` brings your project in line. Commit your work first, so the update shows up as a diff you can review.
+
+| Command | What it does | Up to date | Changes waiting | Conflicting value |
+| --- | --- | --- | --- | --- |
+| `forge update --check` | Reports whether an update is waiting, without writing anything. | 0 | 2 | 2 |
+| `forge update --dry-run` | Previews the files the update would write, remove, and move without writing anything, or names the conflict that would stop it. | 0 | 0 | 2 |
+| `forge update` | Applies the update, or stops on a conflict, names it, and writes nothing. | 0 | 0 | 2 |
+| `forge update --keep-user` | Applies the update and keeps your value in each conflict. | 0 | 0 | 0 |
+| `forge update --accept-forge` | Applies the update and takes Forge's value in each conflict. | 0 | 0 | 0 |
+
+The last three columns are the exit status without a terminal, as in CI or with `--json`. They cover a project that matches what Forge would write, one where Forge would change values you haven't touched, and one where your edit and Forge's change set the same value differently, such as a dependency version you lowered by hand that Forge raises. In a terminal, `forge update` asks how to settle a conflicting value instead of stopping, then applies the update. A conflict it can't settle by asking, such as a file of yours where Forge would write a new one, still stops it. An update also counts as waiting when it would only take over a starter file you edited or decline a change to a file you edited, so `--check` can exit 2 while the update writes no file.
+
+Each file Forge writes follows one of three policies:
+
+- Managed files, such as `package.json` and the config files, stay current. An update merges Forge's change with your edits. When the two touch the same value, Forge asks which to keep in a terminal, and otherwise stops until you pass `--keep-user` or `--accept-forge`. When Forge can't merge a file you edited, it keeps your version and saves its own change as a diff under `.forge/declined`.
+- Starter files, such as the home page, the UI components, and the project README, are yours to change. Forge updates one only while it is untouched. Once you edit it, Forge leaves it alone for good, and deleting it is the way to get Forge's version back. Some starters only work together, such as the sign in screens and the email design. Editing one member hands the whole group to you, and Forge writes a deleted member back only while the rest of its group is untouched, so deleting every member gets the group back.
+- Write once files, such as TanStack Router's `routeTree.gen.ts` and the email package's `src/custom.ts`, are written when Forge adds them and never updated. `.env` is yours from the start: Forge never records it and leaves an existing one alone, and only writes it when it is missing.
+
+## ✨ Features
+
+Every value below works today. Every project is strict TypeScript on Turborepo. `forge list` also shows what is announced and not built yet, under Coming Soon.
+
+- **Package managers**: pnpm, npm, Yarn, and Bun.
+- **Runtimes**: Node.js.
+- **Web frameworks**: Next.js, React Router, TanStack Router, and TanStack Start.
+- **Mobile frameworks**: Expo.
+- **Backends**: Hono, Fastify, and Express.
+- **RPC**: tRPC and oRPC.
+- **Databases**: MySQL, PostgreSQL, and SQLite.
+- **ORMs**: Drizzle ORM and Prisma.
+- **Database providers**: PlanetScale, Neon, Nile, Supabase, Prisma Postgres, and Turso.
+- **Authentication**: Better Auth.
+- **Sign in methods**: Email and password, Google, Apple, Passkey, Email OTP, and Magic link.
+- **Auth plugins**: Two-factor, Username, Admin, Organization, and Polar.
+- **Email providers**: Resend, Postmark, and SMTP.
+- **Styling**: Tailwind CSS and NativeWind.
+- **UI primitives**: Base UI and Radix UI.
+- **Linters**: Biome and Oxc.
+- **Addons**: commitlint, GitHub CI, Lefthook, Shared Package, Vitest, VS Code, and Worker.
 
 ## 📚 Documentation
 
@@ -210,4 +277,4 @@ If you believe you have found a security vulnerability, please report it as desc
 
 ## 📄 License
 
-This project is licensed under the MIT License - see [LICENSE.md](LICENSE.md) for details.
+This project is licensed under the MIT License. See [LICENSE.md](LICENSE.md) for details.

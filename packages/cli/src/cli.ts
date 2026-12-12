@@ -29,7 +29,7 @@ export interface CLIOption {
 	none?: boolean;
 }
 
-const commandNames = Object.keys(subcommands).filter(
+export const commandNames = Object.keys(subcommands).filter(
 	(name): name is CommandName => Object.hasOwn(subcommands, name),
 );
 
