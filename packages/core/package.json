@@ -31,6 +31,7 @@
 		"@ryuugg/tsconfig": "workspace:*",
 		"@types/node": "catalog:dev",
 		"@vitest/coverage-v8": "catalog:dev",
+		"rolldown": "catalog:build",
 		"tsdown": "catalog:build",
 		"typescript": "catalog:dev",
 		"vitest": "catalog:dev"

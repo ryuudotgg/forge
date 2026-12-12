@@ -12,7 +12,7 @@ import { ForgeError, formatCause } from "./errors";
 import { formatJson } from "./format/json";
 import { decodeJsonString } from "./json";
 
-const MODULE_CONFIG_FILE = "forge.json";
+export const MODULE_CONFIG_FILE = "forge.json";
 
 const MODULE_ID_LENGTH = 5;
 const MODULE_ID_ATTEMPTS = 32;

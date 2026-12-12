@@ -23,6 +23,7 @@ catalogs:
 
   # ===== BUILD TOOLS =====
   build:
+    rolldown: ^1.5.0
     tsdown: ^0.23.10
 
   # ===== DEVELOPMENT TOOLS =====

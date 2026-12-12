@@ -232,6 +232,29 @@ describe("starter files", () => {
 		});
 	});
 
+	it("lists starters released together in path order", async () => {
+		await withTempDir("apply-starter-release-order", async (directory) => {
+			const starters = (content: string) =>
+				["z.tsx", "a.tsx"].map(
+					(name): File => ({
+						id: `project:file:${name}`,
+						path: name,
+						content,
+						update: "starter",
+					}),
+				);
+
+			await apply(directory, await planOf(starters("v1\n")));
+			await writeText(join(directory, "z.tsx"), "edited\n");
+			await writeText(join(directory, "a.tsx"), "edited\n");
+
+			const result = await apply(directory, await planOf(starters("v2\n")));
+			expect(result.released).toEqual([
+				{ paths: ["a.tsx", "z.tsx"], heldBy: ["a.tsx", "z.tsx"] },
+			]);
+		});
+	});
+
 	it("compares a declined starter against Forge's render, not the recorded bytes", async () => {
 		await withTempDir("apply-starter-declined-base", async (directory) => {
 			await writeText(join(directory, starter), "mine\n");
