@@ -776,7 +776,7 @@ describe("create", () => {
 
 				expect(result.exitCode).not.toBe(0);
 				expect(result.stdout + result.stderr).toContain(
-					"We don't support Desktop yet.",
+					'We don\'t support Desktop for "platforms[1]" in your config file yet, so pick Web or Mobile.',
 				);
 			},
 		);

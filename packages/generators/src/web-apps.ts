@@ -1,4 +1,6 @@
-import type { ForgeConfig, WebFramework } from "./config";
+import { formatSchemaError } from "@ryuugg/core";
+import { Schema } from "effect";
+import { type ForgeConfig, type WebFramework, webFrameworks } from "./config";
 import {
 	emailPreviewPort,
 	standaloneApiOrigin,
@@ -29,6 +31,66 @@ export const reservedWebAppNames = [
 	"tsconfig",
 	"github",
 ] as const;
+
+const reservedNames = new Set<string>(reservedWebAppNames);
+export function webAppNameRuleIssue(name: string): string | undefined {
+	if (name === "") return "Give this web app a name.";
+
+	if (!/^[a-z][a-z0-9-]*$/.test(name))
+		return `${name} isn't a valid web app name. Start with a lowercase letter and use only lowercase letters, numbers and hyphens.`;
+
+	if (reservedNames.has(name))
+		return `${name} is reserved. Pick another name for this web app.`;
+}
+
+export const webAppNameSchema = Schema.String.check(
+	Schema.makeFilter(webAppNameRuleIssue, {
+		toJsonSchema: () => ({
+			pattern: `^(?!(?:${reservedWebAppNames.join("|")})$)[a-z][a-z0-9-]*$`,
+		}),
+	}),
+);
+
+const portMessage = "A web app port must be a whole number from 1 to 65535.";
+
+export const webAppsSchema = Schema.Array(
+	Schema.Struct({
+		name: webAppNameSchema,
+		framework: Schema.Literals(webFrameworks.ids),
+		client: Schema.optionalKey(Schema.Boolean),
+		port: Schema.optionalKey(
+			Schema.Number.check(
+				Schema.isInt({ message: portMessage }),
+				Schema.isBetween(
+					{ minimum: 1, maximum: 65535 },
+					{ message: portMessage },
+				),
+			),
+		),
+	}),
+).check(
+	Schema.makeFilter((apps) => {
+		const nameIssue = webAppNamesIssue({ webApps: apps });
+		if (nameIssue !== undefined) return nameIssue;
+
+		const portOwners = new Map<number, string>();
+		for (const app of apps) {
+			if (app.port === undefined) continue;
+
+			const owner = portOwners.get(app.port);
+			if (owner !== undefined)
+				return `${owner} and ${app.name} both use port ${app.port}.`;
+
+			portOwners.set(app.port, app.name);
+		}
+	}),
+);
+
+export function webAppsIssueMessage(error: Schema.SchemaError): string {
+	return formatSchemaError(error)
+		.map((issue) => issue.message)
+		.join(" ");
+}
 
 export interface WebAppInstance {
 	readonly key: string;

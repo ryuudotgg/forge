@@ -13,7 +13,6 @@ import { Context, Effect, Layer, ManagedRuntime } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { version } from "../package.json" with { type: "json" };
 import {
-	buildFlagOverrides,
 	findOptionMissingValue,
 	isParsedValues,
 	isUnknownCommand,
@@ -26,11 +25,16 @@ import {
 	type ParsedValues,
 	type SubcommandDef,
 } from "../src/commands/registry";
+import { readFlags } from "../src/config/input";
 import { isEntryPoint, runCli } from "../src/index";
 import { cliLayer, runCliEffect, withCliRuntime } from "../src/runtime";
 
 function parse(args: string[]) {
 	return parseCliArgs(args);
+}
+
+function flagValues(values: ParsedValues) {
+	return readFlags(values).values;
 }
 
 describe("CLI argument parsing", () => {
@@ -69,7 +73,7 @@ describe("CLI argument parsing", () => {
 			"no-install": true,
 		});
 
-		expect(buildFlagOverrides(values)).toEqual({ name: "site" });
+		expect(flagValues(values)).toEqual({ name: "site", installDeps: false });
 	});
 
 	it("accepts repeatable web flags without changing other flags", () => {
@@ -89,12 +93,13 @@ describe("CLI argument parsing", () => {
 			"docs=react-router",
 		]);
 
-		expect(buildFlagOverrides(values)).toEqual({
+		expect(flagValues(values)).toEqual({
 			web: "tanstack-router",
 			webApps: [
 				{ name: "admin", framework: "nextjs" },
 				{ name: "docs", framework: "react-router" },
 			],
+			installDeps: false,
 		});
 
 		expect(values["no-install"]).toBe(true);
@@ -102,7 +107,7 @@ describe("CLI argument parsing", () => {
 
 	it("marks a named web app as an API client with +client", () => {
 		expect(
-			buildFlagOverrides(
+			flagValues(
 				parse(["--web", "tanstack-router", "--web", "admin=nextjs+client"])
 					.values,
 			),
@@ -111,9 +116,7 @@ describe("CLI argument parsing", () => {
 			webApps: [{ name: "admin", framework: "nextjs", client: true }],
 		});
 
-		expect(
-			buildFlagOverrides(parse(["--web", "admin=nextjs+client"]).values),
-		).toEqual({
+		expect(flagValues(parse(["--web", "admin=nextjs+client"]).values)).toEqual({
 			webApps: [{ name: "admin", framework: "nextjs", client: true }],
 		});
 	});
@@ -123,7 +126,7 @@ describe("CLI argument parsing", () => {
 
 	it("reserves web only while it is the primary name", () => {
 		expect(
-			buildFlagOverrides(
+			flagValues(
 				parse([
 					"--web",
 					"tanstack-router",
@@ -140,7 +143,7 @@ describe("CLI argument parsing", () => {
 		});
 
 		expect(
-			buildFlagOverrides(
+			flagValues(
 				parse(["--web", "tanstack-router", "--web", "web=nextjs"]).values,
 			),
 		).toEqual({
@@ -180,7 +183,7 @@ describe("CLI argument parsing", () => {
 	])("rejects invalid web flag %j with a sentence", (entry, message) => {
 		let thrown: unknown;
 		try {
-			buildFlagOverrides(parse(["--web", entry]).values);
+			flagValues(parse(["--web", entry]).values);
 		} catch (error) {
 			thrown = error;
 		}
@@ -191,7 +194,7 @@ describe("CLI argument parsing", () => {
 
 	it("rejects duplicate secondary names", () => {
 		expect(() =>
-			buildFlagOverrides(
+			flagValues(
 				parse(["--web", "admin=nextjs", "--web", "admin=react-router"]).values,
 			),
 		).toThrow(/^admin is used by more than one web app\.$/);
@@ -199,27 +202,25 @@ describe("CLI argument parsing", () => {
 
 	it("refuses two bare frameworks instead of keeping the last", () => {
 		expect(() =>
-			buildFlagOverrides(
-				parse(["--web", "nextjs", "--web", "react-router"]).values,
-			),
+			flagValues(parse(["--web", "nextjs", "--web", "react-router"]).values),
 		).toThrow(
 			/^--web takes one bare framework for the primary web app, but got nextjs and react-router\. Name the others, like admin=react-router\.$/,
 		);
 	});
 
 	it("rejects a boolean web override", () => {
-		expect(() => buildFlagOverrides({ web: true })).toThrow(
+		expect(() => flagValues({ web: true })).toThrow(
 			"CLI Args Invalid: web must contain frameworks or name=framework entries.",
 		);
 	});
 
 	it("keeps legacy string flags and normalizes framework aliases", () => {
-		expect(buildFlagOverrides({ web: "Next.js" })).toEqual({ web: "nextjs" });
-		expect(
-			buildFlagOverrides(parse(["--web", "admin=Next.js"]).values),
-		).toEqual({ webApps: [{ name: "admin", framework: "nextjs" }] });
+		expect(flagValues({ web: "Next.js" })).toEqual({ web: "nextjs" });
+		expect(flagValues(parse(["--web", "admin=Next.js"]).values)).toEqual({
+			webApps: [{ name: "admin", framework: "nextjs" }],
+		});
 
-		expect(buildFlagOverrides({})).toEqual({});
+		expect(flagValues({})).toEqual({});
 	});
 
 	it("accepts only string arrays on the repeatable web option", () => {
@@ -265,8 +266,6 @@ describe("CLI argument parsing", () => {
 			parse([
 				"--config",
 				"forge.config.json",
-				"--preset",
-				"default",
 				"--no-install",
 				"--no-git",
 				"--keep-user",
@@ -689,5 +688,25 @@ describe("CLI entry dispatch", () => {
 
 		expect(failingCli.error).toHaveBeenCalledWith("Command failed");
 		expect(failingCli.setExitCode).toHaveBeenCalledWith(1);
+	});
+
+	it.each([
+		["--preset", "default"],
+		["-p", "default"],
+		["-pdefault"],
+		["--preset=default"],
+		["--json", "--preset", "default"],
+	])("points %s at --yes and --config", async (...args) => {
+		const presetCli = createTestCli({
+			defaultCommand: command(async () => {}),
+		});
+
+		await runCli(args, presetCli.cli);
+
+		expect(presetCli.error).toHaveBeenCalledExactlyOnceWith(
+			"forge create no longer takes --preset. Pass --yes to take Forge's defaults, or --config with a JSON file.",
+		);
+
+		expect(presetCli.setExitCode).toHaveBeenCalledWith(1);
 	});
 });

@@ -1,11 +1,9 @@
-import type {
-	AddonDefinition,
-	CatalogMode,
-	PackageManager,
-	Runtime,
-} from "@ryuugg/core";
+import type { AddonDefinition, CatalogMode, Runtime } from "@ryuugg/core";
+import { Struct, type Types } from "effect";
+import type { ForgeConfig } from "./config-schema";
 import type { ResolvedForgeConfig } from "./resolved-config";
-import type { WebAppConfig } from "./web-apps";
+
+export type { ForgeConfig } from "./config-schema";
 
 export function defineChoices<const T extends Record<string, string>>(
 	definitions: T,
@@ -294,7 +292,9 @@ export const addonConfigBindings: Readonly<
 	orpc: { rpc: "orpc" },
 };
 
-const addonDependentFields: Readonly<Record<string, ReadonlyArray<string>>> = {
+const addonDependentFields: Readonly<
+	Record<string, ReadonlyArray<keyof ForgeConfig>>
+> = {
 	"better-auth": ["authMethods", "authPlugins"],
 };
 
@@ -319,9 +319,9 @@ export function configWithoutInstall(
 	const binding = addonConfigBindings[addonId];
 	if (binding === undefined) return withoutAddon(config, addonId);
 
-	const next = { ...config };
-	for (const [field, value] of Object.entries(binding))
-		if (next[field] === value) delete next[field];
+	const next: Types.Mutable<ForgeConfig> = { ...config };
+	for (const field of Struct.keys(binding))
+		if (next[field] === binding[field]) delete next[field];
 
 	for (const field of addonDependentFields[addonId] ?? []) delete next[field];
 
@@ -369,34 +369,4 @@ export function installChange(
 		holder.switching !== undefined;
 
 	return { _tag: switchable ? "Switch" : "Blocked", holderId };
-}
-
-export interface ForgeConfig {
-	readonly [key: string]: unknown;
-	readonly name?: string;
-	readonly slug?: string;
-	readonly path?: string;
-	readonly runtime?: Runtime;
-	readonly packageManager?: PackageManager;
-	readonly catalogs?: Catalogs;
-	readonly linter?: Linter;
-	readonly platforms?: ReadonlyArray<Platform>;
-	readonly web?: WebFramework;
-	readonly webName?: string;
-	readonly webApps?: ReadonlyArray<WebAppConfig>;
-	readonly backend?: string;
-	readonly rpc?: RpcProvider;
-	readonly orm?: Orm;
-	readonly authentication?: AuthenticationProvider;
-	readonly authMethods?: ReadonlyArray<AuthMethod>;
-	readonly authPlugins?: ReadonlyArray<AuthPlugin>;
-	readonly emailProvider?: EmailProvider;
-	readonly database?: Database;
-	readonly databaseProvider?: DatabaseProvider;
-	readonly style?: StyleFramework;
-	readonly uiLibrary?: UiLibrary;
-	readonly desktop?: DesktopFramework;
-	readonly mobile?: MobileFramework;
-	readonly nativeStyleFramework?: NativeStyleFramework;
-	readonly addons?: ReadonlyArray<OptionalAddon>;
 }

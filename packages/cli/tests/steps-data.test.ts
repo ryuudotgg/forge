@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import databaseStep from "../src/steps/data/database";
 import databaseProviderStep from "../src/steps/data/database-provider";
 import ormStep from "../src/steps/data/orm";
-import { type PartialConfig, SKIP } from "../src/steps/types";
+import { SKIP } from "../src/steps/types";
 
 const promptMocks = vi.hoisted(() => ({
 	cancel: vi.fn(),
@@ -16,11 +16,6 @@ vi.mock("@clack/prompts", () => ({
 	isCancel: promptMocks.isCancel,
 	select: promptMocks.select,
 }));
-
-function rawConfig(values: { [key: string]: unknown }): PartialConfig {
-	const config: PartialConfig = {};
-	return Object.assign(config, values);
-}
 
 describe("database step", () => {
 	beforeEach(() => {
@@ -36,30 +31,10 @@ describe("database step", () => {
 		expect(databaseStep.shouldRun({ backend: "hono" })).toBe(true);
 	});
 
-	it("accepts a canonical database id without prompting", async () => {
-		await expect(
-			databaseStep.execute({ database: "postgresql" }, false),
-		).resolves.toBe("postgresql");
-
-		expect(promptMocks.select).not.toHaveBeenCalled();
-	});
-
-	it("normalizes display-name aliases in non-interactive mode", async () => {
-		await expect(
-			databaseStep.execute(rawConfig({ database: "PostgreSQL" }), false),
-		).resolves.toBe("postgresql");
-	});
-
-	it("skips when the configured database is unknown", async () => {
-		await expect(
-			databaseStep.execute(rawConfig({ database: "oracle" }), false),
-		).resolves.toBe(SKIP);
-	});
-
 	it("returns the selected database", async () => {
 		promptMocks.select.mockResolvedValue("mysql");
 
-		await expect(databaseStep.execute({}, true)).resolves.toBe("mysql");
+		await expect(databaseStep.execute({})).resolves.toBe("mysql");
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "What is your preferred database?",
@@ -74,7 +49,7 @@ describe("database step", () => {
 
 	it("skips when none is selected", async () => {
 		promptMocks.select.mockResolvedValue("none");
-		await expect(databaseStep.execute({}, true)).resolves.toBe(SKIP);
+		await expect(databaseStep.execute({})).resolves.toBe(SKIP);
 	});
 });
 
@@ -91,30 +66,10 @@ describe("orm step", () => {
 		expect(ormStep.shouldRun({ database: "sqlite" })).toBe(true);
 	});
 
-	it("accepts a canonical orm id without prompting", async () => {
-		await expect(ormStep.execute({ orm: "prisma" }, false)).resolves.toBe(
-			"prisma",
-		);
-
-		expect(promptMocks.select).not.toHaveBeenCalled();
-	});
-
-	it("normalizes display-name aliases in non-interactive mode", async () => {
-		await expect(
-			ormStep.execute(rawConfig({ orm: "Drizzle ORM" }), false),
-		).resolves.toBe("drizzle");
-	});
-
-	it("skips when the configured orm is unknown", async () => {
-		await expect(
-			ormStep.execute(rawConfig({ orm: "typeorm" }), false),
-		).resolves.toBe(SKIP);
-	});
-
 	it("returns the selected orm", async () => {
 		promptMocks.select.mockResolvedValue("drizzle");
 
-		await expect(ormStep.execute({}, true)).resolves.toBe("drizzle");
+		await expect(ormStep.execute({})).resolves.toBe("drizzle");
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "What is your preferred ORM?",
@@ -128,7 +83,7 @@ describe("orm step", () => {
 
 	it("skips when none is selected", async () => {
 		promptMocks.select.mockResolvedValue("none");
-		await expect(ormStep.execute({}, true)).resolves.toBe(SKIP);
+		await expect(ormStep.execute({})).resolves.toBe(SKIP);
 	});
 });
 
@@ -143,7 +98,7 @@ describe("databaseProvider step", () => {
 	it("offers PlanetScale for mysql", async () => {
 		promptMocks.select.mockResolvedValue("none");
 
-		await databaseProviderStep.execute({ database: "mysql" }, true);
+		await databaseProviderStep.execute({ database: "mysql" });
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "Do you want a managed MySQL database?",
@@ -157,7 +112,7 @@ describe("databaseProvider step", () => {
 	it("offers Turso for sqlite", async () => {
 		promptMocks.select.mockResolvedValue("none");
 
-		await databaseProviderStep.execute({ database: "sqlite" }, true);
+		await databaseProviderStep.execute({ database: "sqlite" });
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "Do you want a managed SQLite database?",
@@ -171,10 +126,10 @@ describe("databaseProvider step", () => {
 	it("omits Prisma Postgres from the postgres providers for drizzle", async () => {
 		promptMocks.select.mockResolvedValue("none");
 
-		await databaseProviderStep.execute(
-			{ database: "postgresql", orm: "drizzle" },
-			true,
-		);
+		await databaseProviderStep.execute({
+			database: "postgresql",
+			orm: "drizzle",
+		});
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "Do you want a managed PostgreSQL database?",
@@ -199,10 +154,10 @@ describe("databaseProvider step", () => {
 	it("adds Prisma Postgres to the postgres providers for prisma", async () => {
 		promptMocks.select.mockResolvedValue("none");
 
-		await databaseProviderStep.execute(
-			{ database: "postgresql", orm: "prisma" },
-			true,
-		);
+		await databaseProviderStep.execute({
+			database: "postgresql",
+			orm: "prisma",
+		});
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "Do you want a managed PostgreSQL database?",
@@ -228,7 +183,7 @@ describe("databaseProvider step", () => {
 		promptMocks.select.mockResolvedValue("turso");
 
 		await expect(
-			databaseProviderStep.execute({ database: "sqlite" }, true),
+			databaseProviderStep.execute({ database: "sqlite" }),
 		).resolves.toBe("turso");
 	});
 
@@ -236,12 +191,12 @@ describe("databaseProvider step", () => {
 		promptMocks.select.mockResolvedValue("none");
 
 		await expect(
-			databaseProviderStep.execute({ database: "mysql" }, true),
+			databaseProviderStep.execute({ database: "mysql" }),
 		).resolves.toBe(SKIP);
 	});
 
 	it("skips interactively when no database was chosen", async () => {
-		await expect(databaseProviderStep.execute({}, true)).resolves.toBe(SKIP);
+		await expect(databaseProviderStep.execute({})).resolves.toBe(SKIP);
 		expect(promptMocks.select).not.toHaveBeenCalled();
 	});
 
@@ -257,7 +212,7 @@ describe("databaseProvider step", () => {
 			promptMocks.isCancel.mockReturnValue(true);
 
 			await expect(
-				databaseProviderStep.execute({ database: "mysql" }, true),
+				databaseProviderStep.execute({ database: "mysql" }),
 			).rejects.toThrow("exit:1");
 
 			expect(promptMocks.cancel).toHaveBeenCalledWith(
@@ -266,29 +221,5 @@ describe("databaseProvider step", () => {
 		} finally {
 			exit.mockRestore();
 		}
-	});
-
-	it("accepts a configured provider without checking database compatibility", async () => {
-		await expect(
-			databaseProviderStep.execute(
-				{ database: "mysql", databaseProvider: "turso" },
-				false,
-			),
-		).resolves.toBe("turso");
-	});
-
-	it("skips when the configured provider is unknown", async () => {
-		await expect(
-			databaseProviderStep.execute(
-				rawConfig({ database: "mysql", databaseProvider: "bogus" }),
-				false,
-			),
-		).resolves.toBe(SKIP);
-	});
-
-	it("skips non-interactively when no provider is configured", async () => {
-		await expect(
-			databaseProviderStep.execute({ database: "mysql" }, false),
-		).resolves.toBe(SKIP);
 	});
 });

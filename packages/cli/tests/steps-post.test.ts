@@ -137,8 +137,8 @@ async function withGitEnv<T>(run: () => Promise<T>) {
 }
 
 async function inWizard(step: Step, config: PartialConfig) {
-	const decided = { ...config, ...(await step.decide?.(config, true)) };
-	return step.execute(decided, true);
+	const decided = { ...config, ...(await step.decide?.(config)) };
+	return step.execute(decided);
 }
 
 function lastCommitSubject(directory: string): string {
@@ -179,14 +179,14 @@ beforeEach(() => {
 });
 
 describe("git init step", () => {
-	it("initializes a repository with the default message when non-interactive", async () => {
+	it("initializes a repository with the default message when none is set", async () => {
 		await withTempDir("git-init", async (directory) => {
 			await writeFile(join(directory, "README.md"), "# Forge\n", "utf-8");
 
 			await withGitEnv(async () => {
-				await expect(
-					gitInitStep.execute({ path: directory }, false),
-				).resolves.toBe(SKIP);
+				await expect(gitInitStep.execute({ path: directory })).resolves.toBe(
+					SKIP,
+				);
 			});
 
 			expect(existsSync(join(directory, ".git"))).toBe(true);
@@ -199,7 +199,7 @@ describe("git init step", () => {
 	it("skips when gitInit is false", async () => {
 		await withTempDir("git-init", async (directory) => {
 			await expect(
-				gitInitStep.execute({ gitInit: false, path: directory }, false),
+				gitInitStep.execute({ gitInit: false, path: directory }),
 			).resolves.toBe(SKIP);
 
 			expect(existsSync(join(directory, ".git"))).toBe(false);
@@ -292,9 +292,9 @@ describe("git init step", () => {
 			subprocessMocks.failCommit = true;
 
 			await withGitEnv(async () => {
-				await expect(
-					gitInitStep.execute({ path: directory }, false),
-				).resolves.toBe(SKIP);
+				await expect(gitInitStep.execute({ path: directory })).resolves.toBe(
+					SKIP,
+				);
 			});
 
 			expect(promptMocks.log.warn).toHaveBeenCalledWith(
@@ -311,9 +311,9 @@ describe("git init step", () => {
 
 			try {
 				await withGitEnv(async () => {
-					await expect(
-						gitInitStep.execute({ path: directory }, false),
-					).resolves.toBe(SKIP);
+					await expect(gitInitStep.execute({ path: directory })).resolves.toBe(
+						SKIP,
+					);
 				});
 
 				expect(promptMocks.log.warn).toHaveBeenCalledWith(
@@ -337,9 +337,9 @@ describe("git init step", () => {
 
 			try {
 				await withGitEnv(async () => {
-					await expect(
-						gitInitStep.execute({ path: directory }, false),
-					).resolves.toBe(SKIP);
+					await expect(gitInitStep.execute({ path: directory })).resolves.toBe(
+						SKIP,
+					);
 				});
 
 				expect(promptMocks.log.warn).toHaveBeenCalledWith(
@@ -358,9 +358,9 @@ describe("git init step", () => {
 
 describe("install deps step", () => {
 	it("skips without starting the spinner when installDeps is false", async () => {
-		await expect(
-			installDepsStep.execute({ installDeps: false }, false),
-		).resolves.toBe(SKIP);
+		await expect(installDepsStep.execute({ installDeps: false })).resolves.toBe(
+			SKIP,
+		);
 
 		expect(promptMocks.spinner).not.toHaveBeenCalled();
 		expect(subprocessMocks.run).not.toHaveBeenCalled();
@@ -398,10 +398,7 @@ describe("install deps step", () => {
 
 	it("installs dependencies behind a spinner when the command succeeds", async () => {
 		await expect(
-			installDepsStep.execute(
-				{ packageManager: "pnpm", path: "./project" },
-				false,
-			),
+			installDepsStep.execute({ packageManager: "pnpm", path: "./project" }),
 		).resolves.toEqual({ dependenciesInstalled: true });
 
 		expect(subprocessMocks.run).toHaveBeenCalledWith({
@@ -429,14 +426,11 @@ describe("install deps step", () => {
 		).resolves.toEqual({ dependenciesInstalled: true });
 	});
 
-	it("warns and resolves when the install command exits non-zero (non-interactive)", async () => {
+	it("warns and resolves when the install command exits non-zero (decided up front)", async () => {
 		subprocessMocks.installOutcome.mockReturnValue("non-zero");
 
 		await expect(
-			installDepsStep.execute(
-				{ packageManager: "pnpm", path: "./project" },
-				false,
-			),
+			installDepsStep.execute({ packageManager: "pnpm", path: "./project" }),
 		).resolves.toBe(SKIP);
 
 		expect(promptMocks.spinnerStop).toHaveBeenCalledWith(
@@ -471,10 +465,7 @@ describe("install deps step", () => {
 
 		try {
 			await expect(
-				installDepsStep.execute(
-					{ packageManager: "pnpm", path: "./project" },
-					false,
-				),
+				installDepsStep.execute({ packageManager: "pnpm", path: "./project" }),
 			).resolves.toBe(SKIP);
 
 			expect(promptMocks.spinnerStop).toHaveBeenCalledWith(
@@ -503,10 +494,7 @@ describe("install deps step", () => {
 
 		try {
 			await expect(
-				installDepsStep.execute(
-					{ packageManager: "pnpm", path: "./project" },
-					false,
-				),
+				installDepsStep.execute({ packageManager: "pnpm", path: "./project" }),
 			).resolves.toBe(SKIP);
 
 			expect(promptMocks.spinnerStop).toHaveBeenCalledWith(

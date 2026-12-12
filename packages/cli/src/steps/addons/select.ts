@@ -4,11 +4,8 @@ import {
 	optionalAddons,
 	recommendedAddons,
 } from "@ryuugg/generators";
-import { Result, Schema } from "effect";
 import { multiselect } from "../../prompt";
 import { defineStep, SKIP } from "../types";
-
-export const addonsSchema = Schema.Array(Schema.Literals(optionalAddons.ids));
 
 function addonOption(addon: OptionalAddon) {
 	const entry = getCatalogEntry(addon);
@@ -23,28 +20,14 @@ function addonOption(addon: OptionalAddon) {
 	];
 }
 
-const addonsStep = defineStep<typeof addonsSchema.Type>({
+const addonsStep = defineStep({
 	id: "addons",
 	group: "addons",
-	schema: addonsSchema,
 	configKey: "addons",
 
 	shouldRun: () => true,
 
-	async execute(config, interactive) {
-		if (!interactive) {
-			if (Array.isArray(config.addons)) {
-				const normalized = config.addons
-					.map((addon) => optionalAddons.normalize(addon))
-					.filter((addon): addon is OptionalAddon => addon !== undefined);
-
-				const result = Schema.decodeResult(addonsSchema)(normalized);
-				if (Result.isSuccess(result)) return result.success;
-			}
-
-			return SKIP;
-		}
-
+	async execute() {
 		const options = optionalAddons.ids.flatMap(addonOption);
 		if (options.length === 0) return SKIP;
 
@@ -57,10 +40,7 @@ const addonsStep = defineStep<typeof addonsSchema.Type>({
 			options,
 		});
 
-		const result = Schema.decodeResult(addonsSchema)(selectedAddons);
-		if (Result.isFailure(result)) return SKIP;
-
-		return result.success;
+		return selectedAddons.length === 0 ? SKIP : selectedAddons;
 	},
 });
 

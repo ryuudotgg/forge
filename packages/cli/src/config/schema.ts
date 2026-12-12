@@ -3,6 +3,8 @@ import {
 	authenticationProviders,
 	authPasskeyIssue,
 	authPluginRequirementMessage,
+	createConfigSchema,
+	createFields,
 	databaseProviderIdsFor,
 	databaseProviders,
 	databases,
@@ -14,40 +16,42 @@ import {
 	webAppNamesIssue,
 	webAppPortIssue,
 } from "@ryuugg/generators";
-import { Effect, Result, Schema } from "effect";
-import * as schemas from "../steps/schemas";
-import type { Step } from "../steps/types";
+import { Result, Schema, Struct } from "effect";
 import { unsupportedMessage } from "../utils/choices";
 import { listOr } from "../utils/list";
 
-const authPluginConfigSchema = Schema.Struct({
-	authentication: Schema.optional(schemas.authentication),
-	authMethods: Schema.optional(schemas.authMethods),
-	authPlugins: Schema.optional(schemas.authPlugins),
-	backend: Schema.optional(schemas.backend),
-	web: Schema.optional(schemas.web),
-	mobile: Schema.optional(schemas.mobile),
-});
+const fields = createConfigSchema.fields;
 
-const webAppsConfigSchema = Schema.Struct({
-	web: Schema.optional(schemas.web),
-	webName: Schema.optional(schemas.webName),
-	webApps: Schema.optional(schemas.webApps),
-});
+const authPluginConfigSchema = Schema.Struct(
+	Struct.pick(fields, [
+		"authentication",
+		"authMethods",
+		"authPlugins",
+		"backend",
+		"web",
+		"mobile",
+	]),
+);
 
-const checkedConfigSchema = Schema.Struct({
-	authentication: Schema.optional(schemas.authentication),
-	authMethods: Schema.optional(schemas.authMethods),
-	authPlugins: Schema.optional(schemas.authPlugins),
-	backend: Schema.optional(schemas.backend),
-	desktop: Schema.optional(schemas.desktop),
-	emailProvider: Schema.optional(schemas.emailProvider),
-	mobile: Schema.optional(schemas.mobile),
-	platforms: Schema.optional(schemas.platforms),
-	web: Schema.optional(schemas.web),
-	webName: Schema.optional(schemas.webName),
-	webApps: Schema.optional(schemas.webApps),
-});
+const webAppsConfigSchema = Schema.Struct(
+	Struct.pick(fields, ["web", "webName", "webApps"]),
+);
+
+const checkedConfigSchema = Schema.Struct(
+	Struct.pick(fields, [
+		"authentication",
+		"authMethods",
+		"authPlugins",
+		"backend",
+		"desktop",
+		"emailProvider",
+		"mobile",
+		"platforms",
+		"web",
+		"webName",
+		"webApps",
+	]),
+);
 
 export function invalidConfigMessage(
 	error: Schema.SchemaError,
@@ -94,8 +98,8 @@ export function droppedValueIssue(
 	data: Record<string, unknown>,
 ): string | undefined {
 	if (
-		Schema.is(schemas.database)(data.database) &&
-		Schema.is(schemas.databaseProvider)(data.databaseProvider)
+		Schema.is(createFields.database.schema)(data.database) &&
+		Schema.is(createFields.databaseProvider.schema)(data.databaseProvider)
 	) {
 		const providers = databaseProviderIdsFor(data.database);
 		if (!providers.includes(data.databaseProvider))
@@ -217,39 +221,6 @@ export function ormIssue(config: Record<string, unknown>): string | undefined {
 		return "You need to add an ORM before you can use Better Auth.";
 }
 
-function schemaFields(steps: Step[]) {
-	const fields: Record<
-		string,
-		Schema.Codec<unknown, unknown, never, never>
-	> = {};
-
-	for (const step of steps)
-		if (step.configKey === null && step.schemaShape)
-			for (const [key, schema] of Object.entries(step.schemaShape))
-				fields[key] = schema;
-		else if (step.schema) {
-			const key = step.configKey ?? step.id;
-			if (step.schemaDefault)
-				fields[key] = step.schema.pipe(
-					Schema.optional,
-					Schema.withDecodingDefaultType(Effect.sync(step.schemaDefault)),
-				);
-			else fields[key] = Schema.optional(step.schema);
-		}
-
-	return fields;
-}
-
-export function acceptedConfigKeys(steps: Step[]): string[] {
-	return [
-		...new Set([...Object.keys(schemaFields(steps)), "installDeps", "gitInit"]),
-	];
-}
-
-export function assembleSchema(steps: Step[]) {
-	return Schema.Struct(schemaFields(steps)).pipe(
-		Schema.check(Schema.makeFilter(configIssue)),
-	);
-}
-
-export type Config = ReturnType<typeof assembleSchema>["Type"];
+export const configSchema = createConfigSchema.check(
+	Schema.makeFilter((config) => configIssue(config) ?? uiLibraryIssue(config)),
+);

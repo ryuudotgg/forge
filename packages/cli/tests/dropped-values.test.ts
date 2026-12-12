@@ -2,12 +2,11 @@ import { platforms } from "@ryuugg/generators";
 import { Schema } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import {
-	assembleSchema,
 	configIssue,
+	configSchema,
 	droppedValueIssue,
 	withFrameworkPlatforms,
 } from "../src/config/schema";
-import { steps } from "../src/steps";
 
 describe("dropped value validation", () => {
 	it.each([
@@ -44,7 +43,7 @@ describe("dropped value validation", () => {
 		expect(droppedValueIssue(config)).toBe(message);
 		expect(configIssue(config)).toBe(message);
 		expect(() =>
-			Schema.decodeSync(assembleSchema(steps))({
+			Schema.decodeUnknownSync(configSchema)({
 				name: "Acme",
 				slug: "acme",
 				...config,
@@ -91,7 +90,7 @@ describe("dropped value validation", () => {
 		expect(droppedValueIssue(config)).toBeUndefined();
 		expect(configIssue(config)).toBe("A database provider needs a database.");
 		expect(() =>
-			Schema.decodeSync(assembleSchema(steps))({
+			Schema.decodeUnknownSync(configSchema)({
 				name: "Acme",
 				slug: "acme",
 				...config,

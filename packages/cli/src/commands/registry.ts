@@ -9,7 +9,7 @@ export interface SubcommandDef {
 	readonly argRequired?: boolean;
 	readonly default?: boolean;
 	readonly locksProject?: boolean;
-	readonly machineOutput?: boolean;
+	readonly machineOutput?: boolean | "always";
 	readonly result?: boolean;
 	readonly run: (positionals: string[], values: ParsedValues) => Promise<void>;
 }
@@ -69,6 +69,15 @@ export const subcommands = {
 		async run(positionals, values) {
 			const { runAdd } = await import("./add");
 			await runAdd(positionals[0], values);
+		},
+	},
+
+	schema: {
+		description: "Print the create config as a JSON Schema.",
+		machineOutput: "always",
+		async run() {
+			const { runSchema } = await import("./schema");
+			await runSchema();
 		},
 	},
 

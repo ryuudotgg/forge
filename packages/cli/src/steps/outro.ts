@@ -10,12 +10,11 @@ import { defineStep, SKIP } from "./types";
 const outroStep = defineStep({
 	id: "outro",
 	group: "outro",
-	schema: null,
 	configKey: null,
 
 	shouldRun: () => true,
 
-	async execute(config, interactive) {
+	async execute(config) {
 		const path = String(config.path);
 		const commands = firstCommands(resolveForgeConfig(config), {
 			dependenciesInstalled: config.dependenciesInstalled === true,
@@ -27,7 +26,7 @@ const outroStep = defineStep({
 			...commands.map(({ command }) => command),
 		].join(" && ");
 
-		if (interactive && asks()) {
+		if (asks()) {
 			succeed(next, nextCommand);
 			outro(`You've forged a ${rainbow("MYTHIC")} grade project!`);
 			return;

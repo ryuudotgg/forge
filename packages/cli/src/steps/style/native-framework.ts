@@ -1,55 +1,17 @@
 import { log } from "@clack/prompts";
 import { mobileFrameworks, nativeStyleFrameworks } from "@ryuugg/generators";
-import { Result, Schema } from "effect";
 import { select } from "../../prompt";
-import {
-	availableChoice,
-	choiceOptions,
-	unsupportedMessage,
-} from "../../utils/choices";
+import { choiceOptions, unsupportedMessage } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
 
-const nativeStyleFrameworkOptions = [
-	...nativeStyleFrameworks.ids,
-	"none",
-] as const;
-
-type ValidNativeStyleFramework = Exclude<
-	(typeof nativeStyleFrameworkOptions)[number],
-	"none"
->;
-
-const validNativeStyleFrameworks = nativeStyleFrameworkOptions.filter(
-	(x): x is ValidNativeStyleFramework => x !== "none",
-);
-
-export const nativeStyleFrameworkSchema = Schema.Literals(
-	validNativeStyleFrameworks,
-).pipe(Schema.check(Schema.makeFilter(availableChoice(nativeStyleFrameworks))));
-
-const nativeStyleFrameworkStep = defineStep<
-	typeof nativeStyleFrameworkSchema.Type
->({
+const nativeStyleFrameworkStep = defineStep({
 	id: "nativeStyleFramework",
 	group: "style",
-	schema: nativeStyleFrameworkSchema,
 	configKey: "nativeStyleFramework",
 
 	shouldRun: (config) => !!config.mobile,
 
-	async execute(config, interactive) {
-		if (!interactive) {
-			if (config.nativeStyleFramework) {
-				const result = Schema.decodeResult(nativeStyleFrameworkSchema)(
-					config.nativeStyleFramework,
-				);
-
-				if (Result.isSuccess(result)) return result.success;
-			}
-
-			return SKIP;
-		}
-
+	async execute(config) {
 		for (;;) {
 			const nativeStyleFramework = await select({
 				message: `Which styling framework do you want to use for ${config.mobile ? mobileFrameworks.label(config.mobile) : "mobile"}?`,

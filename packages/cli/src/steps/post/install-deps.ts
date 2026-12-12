@@ -57,14 +57,13 @@ function installed(succeeded: boolean) {
 const installDepsStep = defineStep({
 	id: "installDeps",
 	group: "outro",
-	schema: null,
 	configKey: null,
 	flags: ["--no-install"],
 
 	shouldRun: () => true,
 
-	async decide(config, interactive) {
-		if (!interactive || config.installDeps !== undefined) return {};
+	async decide(config) {
+		if (config.installDeps !== undefined) return {};
 
 		const installDeps = await confirm({
 			message: `Do you want to install dependencies with ${config.packageManager ?? "pnpm"}?`,

@@ -1,36 +1,20 @@
+import type { DatabaseProvider } from "@ryuugg/generators";
 import { databaseProviders, postgresProviderIdsFor } from "@ryuugg/generators";
-import { Result, Schema } from "effect";
 import { select } from "../../prompt";
 import { defineStep, SKIP } from "../types";
 
-export const databaseProviderSchema = Schema.Literals(databaseProviders.ids);
-
-type DatabaseProvider = typeof databaseProviderSchema.Type;
 type ProviderOption = DatabaseProvider | "none";
 
 const databaseProviderStep = defineStep<DatabaseProvider>({
 	id: "databaseProvider",
 	group: "data",
-	schema: databaseProviderSchema,
 	configKey: "databaseProvider",
 
 	dependencies: ["database", "orm"],
 
 	shouldRun: (config) => !!config.database,
 
-	async execute(config, interactive) {
-		if (!interactive) {
-			if (config.databaseProvider) {
-				const result = Schema.decodeResult(databaseProviderSchema)(
-					config.databaseProvider,
-				);
-
-				if (Result.isSuccess(result)) return result.success;
-			}
-
-			return SKIP;
-		}
-
+	async execute(config) {
 		let options: ProviderOption[];
 		let message: string;
 		switch (config.database) {

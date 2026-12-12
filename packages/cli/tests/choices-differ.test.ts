@@ -8,6 +8,7 @@ import {
 	authMethods,
 	authPlugins,
 	builtins,
+	createKeys,
 	type ForgeConfig,
 	optionalAddons,
 	platforms,
@@ -19,8 +20,7 @@ import {
 import { Effect, Layer, Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { options } from "../src/cli";
-import { acceptedConfigKeys, assembleSchema } from "../src/config/schema";
-import { steps } from "../src/steps";
+import { configSchema } from "../src/config/schema";
 import type { Choices } from "../src/utils/choices";
 
 function offered(table: Choices<string>): ReadonlyArray<string> {
@@ -41,9 +41,9 @@ function toggles(
 
 const walks = new Map<string, ReadonlyArray<unknown>>([
 	...Object.values(options).flatMap((option) =>
-		"choices" in option
-			? [[option.configKey, offered(option.choices)] as const]
-			: [],
+		option.choices === undefined || option.configKey === undefined
+			? []
+			: [[option.configKey, offered(option.choices)] as const],
 	),
 	["uiLibrary", offered(uiLibraries)],
 	["platforms", toggles(platforms)],
@@ -88,7 +88,6 @@ const exemptions = new Map([
 const web: ForgeConfig = {
 	name: "Acme",
 	slug: "acme",
-	path: "./acme",
 	runtime: "Node.js",
 	packageManager: "pnpm",
 	linter: "biome",
@@ -133,7 +132,6 @@ const layer = CoreLive.pipe(
 	Layer.provideMerge(NodeServices.layer),
 );
 
-const configSchema = assembleSchema(steps);
 function withSelection(base: ForgeConfig, key: string, value: unknown) {
 	const config = { ...base, [key]: value };
 	const decoded = Schema.decodeUnknownResult(configSchema)(config);
@@ -206,9 +204,7 @@ describe("offered choices", () => {
 			...exemptions.keys(),
 		]);
 
-		expect([...classified].toSorted()).toEqual(
-			acceptedConfigKeys(steps).toSorted(),
-		);
+		expect([...classified].toSorted()).toEqual([...createKeys].toSorted());
 	});
 
 	it.each(bases)("plans one config to one digest", async (base) => {

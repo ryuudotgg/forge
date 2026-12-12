@@ -22,7 +22,8 @@ import {
 } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { LockfileSchema, ManifestSchema } from "@ryuugg/core";
-import { Schema } from "effect";
+import { createConfigJsonSchema, noneInput } from "@ryuugg/generators";
+import { JsonSchema, Result, Schema, SchemaRepresentation } from "effect";
 import { expect, inject } from "vitest";
 import { caseKeyOf } from "./install-snapshot";
 
@@ -288,25 +289,83 @@ export async function runForge(
 	return result;
 }
 
+const configSchemaValidator = Schema.make<Schema.Codec<unknown>>(
+	SchemaRepresentation.fromJsonSchemaDocument(
+		JsonSchema.fromSchemaDraft2020_12(createConfigJsonSchema()),
+		{ patterns: "apply" },
+	).ast,
+);
+
+export function configSchemaIssue(config: unknown): string | undefined {
+	const result = Schema.decodeUnknownResult(configSchemaValidator)(config, {
+		onExcessProperty: "error",
+	});
+
+	return Result.isFailure(result) ? String(result.failure) : undefined;
+}
+
+function definedEntries(
+	config: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+	return Object.fromEntries(
+		Object.entries(config).filter(([, value]) => value !== undefined),
+	);
+}
+
+const generatorFallbackDatabase = "postgresql";
+export function withExplicitNones(
+	config: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+	const given = definedEntries(config);
+	const { database: _databaseNone, ...nones } = noneInput();
+	if (given.orm === undefined || given.database !== undefined)
+		return { ...noneInput(), ...given };
+
+	return given.backend === undefined
+		? { ...nones, ...given }
+		: { ...nones, database: generatorFallbackDatabase, ...given };
+}
+
+export async function createCanonicalProject(workspace: ScenarioProject) {
+	const configPath = join(workspace.workspaceRoot, "forge.config.json");
+	await writeJson(configPath, { name: "x", path: "./project" });
+
+	return await runForge(
+		workspace.workspaceRoot,
+		["create", "--config", configPath, "--no-install", "--no-git"],
+		{ workspaceRoot: workspace.workspaceRoot },
+	);
+}
+
 export async function createProject(
 	workspace: ScenarioProject,
 	config: Record<string, unknown>,
 	options?: {
 		readonly cliPath?: string;
+		readonly baseline?: true;
 		readonly env?: NodeJS.ProcessEnv;
 		readonly install?: boolean;
 	},
 ) {
 	const configPath = join(workspace.workspaceRoot, "forge.config.json");
 
-	const createConfig = {
+	const given = definedEntries({
 		name: "acme",
 		path: "./project",
 		platforms: ["web"],
 		runtime: "Node.js",
 		slug: "acme",
 		...config,
-	};
+	});
+
+	const createConfig =
+		options?.baseline === true ? given : withExplicitNones(given);
+
+	const schemaIssue =
+		options?.baseline === true ? undefined : configSchemaIssue(createConfig);
+
+	if (schemaIssue !== undefined)
+		throw new Error(`Config Outside Schema: ${schemaIssue}`);
 
 	await writeJson(configPath, createConfig);
 

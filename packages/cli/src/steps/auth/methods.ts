@@ -2,40 +2,32 @@ import { log } from "@clack/prompts";
 import {
 	authMethods,
 	authPasskeyIssue,
+	createFields,
 	resolveAuthMethods,
 } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
 import { multiselect } from "../../prompt";
-import { choiceOptions, unsupportedMessage } from "../../utils/choices";
+import { choiceOptions } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
 
-export const authMethodsSchema = Schema.NonEmptyArray(
-	Schema.Literals(authMethods.ids),
-).pipe(
-	Schema.check(
-		Schema.makeFilter((values) => {
-			const unavailable = values.filter(
-				(value) => !authMethods.available(value),
-			);
+function sameMethods(
+	left: ReadonlyArray<string>,
+	right: ReadonlyArray<string>,
+): boolean {
+	return (
+		left.length === right.length &&
+		left.every((method) => right.includes(method))
+	);
+}
 
-			return unavailable.length === 0
-				? undefined
-				: unsupportedMessage(authMethods, unavailable);
-		}),
-	),
-);
-
-const authMethodsStep = defineStep<typeof authMethodsSchema.Type>({
+const authMethodsStep = defineStep({
 	id: "authMethods",
 	group: "auth",
-	schema: authMethodsSchema,
 	configKey: "authMethods",
 	dependencies: ["authentication"],
 	shouldRun: (config) => config.authentication === "better-auth",
 
-	async execute(config, interactive) {
-		if (!interactive) return SKIP;
-
+	async execute(config) {
 		const availableMethods = choiceOptions(authMethods).filter(
 			({ value }) => config.web !== undefined || value !== "passkey",
 		);
@@ -52,14 +44,21 @@ const authMethodsStep = defineStep<typeof authMethodsSchema.Type>({
 				initialValues,
 			});
 
-			const result = Schema.decodeUnknownResult(authMethodsSchema)(selection);
+			const result = Schema.decodeUnknownResult(
+				createFields.authMethods.schema,
+			)(selection);
+
 			if (Result.isSuccess(result)) {
 				const issue = authPasskeyIssue({
 					...config,
 					authMethods: result.success,
 				});
 
-				if (issue === undefined) return result.success;
+				// A stored default would stop following resolveAuthMethods when platforms change later.
+				if (issue === undefined)
+					return sameMethods(result.success, resolveAuthMethods(config))
+						? SKIP
+						: result.success;
 
 				log.warn(issue);
 				continue;

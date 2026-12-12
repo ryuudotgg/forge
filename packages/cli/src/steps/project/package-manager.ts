@@ -1,19 +1,11 @@
-import { checkPackageManager, packageManagers } from "@ryuugg/core";
-import { Result, Schema } from "effect";
+import { checkPackageManager, type PackageManager } from "@ryuugg/core";
+import { packageManagerChoices } from "@ryuugg/generators";
 import { fail } from "../../outcome";
 import { select } from "../../prompt";
 import { runCliEffectValue } from "../../runtime";
 import { defineStep, type PartialConfig } from "../types";
 
-const packageManagerOptions = Object.values(packageManagers).map(
-	(p) => p.displayName,
-);
-
-export const packageManagerSchema = Schema.Literals(packageManagerOptions);
-
-function getSmartDefault(
-	runtime: PartialConfig["runtime"],
-): typeof packageManagerSchema.Type {
+function getSmartDefault(runtime: PartialConfig["runtime"]): PackageManager {
 	switch (runtime) {
 		case "Bun":
 			return "Bun";
@@ -26,17 +18,14 @@ function getSmartDefault(
 	}
 }
 
-async function requirePackageManager(
-	packageManager: typeof packageManagerSchema.Type,
-) {
+async function requirePackageManager(packageManager: PackageManager) {
 	const check = await runCliEffectValue(checkPackageManager(packageManager));
 	if (!check.ok) fail(check.message);
 }
 
-const packageManagerStep = defineStep<typeof packageManagerSchema.Type>({
+const packageManagerStep = defineStep({
 	id: "packageManager",
 	group: "project",
-	schema: packageManagerSchema,
 	configKey: "packageManager",
 
 	dependencies: ["runtime"],
@@ -44,21 +33,17 @@ const packageManagerStep = defineStep<typeof packageManagerSchema.Type>({
 	shouldRun: () => true,
 
 	async validate(value) {
-		const result = Schema.decodeUnknownResult(packageManagerSchema)(value);
-		if (Result.isFailure(result)) return;
-		await requirePackageManager(result.success);
+		const packageManager = packageManagerChoices.normalize(value);
+		if (packageManager !== undefined)
+			await requirePackageManager(packageManager);
 	},
 
-	async execute(config, interactive) {
+	async execute(config) {
 		const smartDefault = getSmartDefault(config.runtime);
-		if (!interactive) {
-			await requirePackageManager(smartDefault);
-			return smartDefault;
-		}
-
 		const packageManager = await select({
 			message: "What package manager do you want to use?",
-			options: packageManagerOptions.map((option) => ({
+			initialValue: smartDefault,
+			options: packageManagerChoices.ids.map((option) => ({
 				label: option === smartDefault ? `${option} (Recommended)` : option,
 				value: option,
 			})),

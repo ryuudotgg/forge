@@ -45,39 +45,10 @@ describe("email provider step", () => {
 		expect(emailProviderStep.group).toBe("backend");
 	});
 
-	it.each(["resend", "postmark", "smtp"])(
-		"accepts %s without prompting",
-		async (id) => {
-			await expect(
-				emailProviderStep.execute(rawConfig({ emailProvider: id }), false),
-			).resolves.toBe(id);
-
-			expect(promptMocks.select).not.toHaveBeenCalled();
-		},
-	);
-
-	it.each([
-		["Resend", "resend"],
-		["Postmark", "postmark"],
-		["SMTP", "smtp"],
-	])("normalizes %s", async (alias, id) => {
-		await expect(
-			emailProviderStep.execute(rawConfig({ emailProvider: alias }), false),
-		).resolves.toBe(id);
-	});
-
-	it("skips unknown and unset providers", async () => {
-		await expect(
-			emailProviderStep.execute(rawConfig({ emailProvider: "unknown" }), false),
-		).resolves.toBe(SKIP);
-
-		await expect(emailProviderStep.execute({}, false)).resolves.toBe(SKIP);
-	});
-
 	it("offers the providers and None", async () => {
 		promptMocks.select.mockResolvedValue("resend");
 
-		await expect(emailProviderStep.execute({}, true)).resolves.toBe("resend");
+		await expect(emailProviderStep.execute({})).resolves.toBe("resend");
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "Which email provider would you like to use?",
 			options: [
@@ -91,7 +62,7 @@ describe("email provider step", () => {
 
 	it("skips None", async () => {
 		promptMocks.select.mockResolvedValue("none");
-		await expect(emailProviderStep.execute({}, true)).resolves.toBe(SKIP);
+		await expect(emailProviderStep.execute({})).resolves.toBe(SKIP);
 	});
 
 	it.each(["email-otp", "magic-link"])(
@@ -102,7 +73,6 @@ describe("email provider step", () => {
 			await expect(
 				emailProviderStep.execute(
 					rawConfig({ authentication: "better-auth", authMethods: [method] }),
-					true,
 				),
 			).resolves.toBe("smtp");
 
@@ -121,9 +91,7 @@ describe("email provider step", () => {
 		promptMocks.select.mockResolvedValue(Symbol("cancel"));
 		promptMocks.isCancel.mockReturnValue(true);
 
-		await expect(emailProviderStep.execute({}, true)).rejects.toThrow(
-			"Cancelled",
-		);
+		await expect(emailProviderStep.execute({})).rejects.toThrow("Cancelled");
 
 		expect(cancelMocks.cancel).toHaveBeenCalledTimes(1);
 	});

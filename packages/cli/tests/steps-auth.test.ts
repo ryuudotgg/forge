@@ -1,8 +1,6 @@
 import { authPlugins } from "@ryuugg/generators";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { orchestrate } from "../src/orchestrator";
-import { defaultPreset } from "../src/presets/default";
-import authenticationCustomUIStep from "../src/steps/auth/custom-ui";
 import authMethodsStep from "../src/steps/auth/methods";
 import authPluginsStep from "../src/steps/auth/plugins";
 import authenticationStep from "../src/steps/auth/provider";
@@ -10,7 +8,6 @@ import { type PartialConfig, SKIP, type Step } from "../src/steps/types";
 
 const promptMocks = vi.hoisted(() => ({
 	cancel: vi.fn(),
-	confirm: vi.fn(),
 	isCancel: vi.fn(),
 	logWarn: vi.fn(),
 	multiselect: vi.fn(),
@@ -25,7 +22,6 @@ const cancelMocks = vi.hoisted(() => ({
 
 vi.mock("@clack/prompts", () => ({
 	cancel: promptMocks.cancel,
-	confirm: promptMocks.confirm,
 	isCancel: promptMocks.isCancel,
 	log: { warn: promptMocks.logWarn },
 	multiselect: promptMocks.multiselect,
@@ -69,9 +65,10 @@ describe("auth methods step", () => {
 	it("returns the selection and requires at least one method", async () => {
 		promptMocks.multiselect.mockResolvedValue(["email-password", "google"]);
 
-		await expect(
-			authMethodsStep.execute({ web: "nextjs" }, true),
-		).resolves.toEqual(["email-password", "google"]);
+		await expect(authMethodsStep.execute({ web: "nextjs" })).resolves.toEqual([
+			"email-password",
+			"google",
+		]);
 
 		expect(promptMocks.multiselect).toHaveBeenCalledWith({
 			message: "How should people sign in?",
@@ -91,13 +88,10 @@ describe("auth methods step", () => {
 	it("omits passkeys without a web app", async () => {
 		promptMocks.multiselect.mockResolvedValue(["email-password"]);
 
-		await authMethodsStep.execute(
-			{
-				mobile: "expo",
-				authMethods: ["email-password", "passkey", "email-otp", "magic-link"],
-			},
-			true,
-		);
+		await authMethodsStep.execute({
+			mobile: "expo",
+			authMethods: ["email-password", "passkey", "email-otp", "magic-link"],
+		});
 
 		expect(promptMocks.multiselect).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -121,10 +115,7 @@ describe("auth methods step", () => {
 				.mockResolvedValueOnce(["email-password", "passkey"]);
 
 			await expect(
-				authMethodsStep.execute(
-					{ web: "nextjs", authMethods: ["passkey"] },
-					true,
-				),
+				authMethodsStep.execute({ web: "nextjs", authMethods: ["passkey"] }),
 			).resolves.toEqual(["email-password", "passkey"]);
 
 			expect(promptMocks.logWarn).toHaveBeenCalledWith(
@@ -146,7 +137,7 @@ describe("auth methods step", () => {
 		async (config) => {
 			promptMocks.multiselect.mockResolvedValue(["google"]);
 
-			await authMethodsStep.execute(rawConfig(config), true);
+			await authMethodsStep.execute(rawConfig(config));
 
 			expect(promptMocks.multiselect).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -159,7 +150,7 @@ describe("auth methods step", () => {
 	it("defaults to social methods for a self-hosted web app", async () => {
 		promptMocks.multiselect.mockResolvedValue(["apple"]);
 
-		await authMethodsStep.execute({ backend: "self", web: "nextjs" }, true);
+		await authMethodsStep.execute({ backend: "self", web: "nextjs" });
 
 		expect(promptMocks.multiselect).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -175,9 +166,7 @@ describe("auth methods step", () => {
 				.mockResolvedValueOnce(selection)
 				.mockResolvedValueOnce(["apple"]);
 
-			await expect(authMethodsStep.execute({}, true)).resolves.toEqual([
-				"apple",
-			]);
+			await expect(authMethodsStep.execute({})).resolves.toEqual(["apple"]);
 
 			expect(promptMocks.logWarn).toHaveBeenCalledWith(
 				"Choose at least one supported sign-in method.",
@@ -191,33 +180,22 @@ describe("auth methods step", () => {
 		promptMocks.multiselect.mockResolvedValue(Symbol("cancel"));
 		promptMocks.isCancel.mockReturnValueOnce(true);
 
-		await expect(authMethodsStep.execute({}, true)).rejects.toThrow(
-			"Cancelled",
-		);
+		await expect(authMethodsStep.execute({})).rejects.toThrow("Cancelled");
 
 		expect(cancelMocks.cancel).toHaveBeenCalledTimes(1);
-	});
-
-	it("skips non-interactively without a value", async () => {
-		await expect(authMethodsStep.execute({}, false)).resolves.toBe(SKIP);
-		expect(promptMocks.multiselect).not.toHaveBeenCalled();
-	});
-
-	it("leaves the default preset on the legacy methods non-interactively", async () => {
-		const result = await orchestrate([authenticationStep, authMethodsStep], {
-			initialConfig: defaultPreset,
-			interactive: false,
-		});
-
-		expect(result.authMethods).toBeUndefined();
-		expect(promptMocks.multiselect).not.toHaveBeenCalled();
 	});
 
 	it("rejects a preconfigured empty list at config decoding", async () => {
 		await expect(
 			orchestrate([authenticationStep, authMethodsStep], {
-				initialConfig: rawConfig({ ...defaultPreset, authMethods: [] }),
-				interactive: false,
+				values: {
+					authentication: "better-auth",
+					authMethods: [],
+					backend: "self",
+					orm: "drizzle",
+					web: "nextjs",
+				},
+				nones: new Set(),
 			}),
 		).rejects.toThrow("Invalid Configuration:");
 
@@ -256,13 +234,10 @@ describe("auth plugins step", () => {
 		promptMocks.multiselect.mockResolvedValue(["username", "admin"]);
 
 		await expect(
-			authPluginsStep.execute(
-				{
-					authentication: "better-auth",
-					authMethods: ["email-password"],
-				},
-				true,
-			),
+			authPluginsStep.execute({
+				authentication: "better-auth",
+				authMethods: ["email-password"],
+			}),
 		).resolves.toEqual(["username", "admin"]);
 
 		expect(promptMocks.multiselect).toHaveBeenCalledWith({
@@ -283,10 +258,10 @@ describe("auth plugins step", () => {
 		promptMocks.multiselect.mockResolvedValue(["two-factor", "organization"]);
 
 		await expect(
-			authPluginsStep.execute(
-				{ authentication: "better-auth", authMethods: ["email-password"] },
-				true,
-			),
+			authPluginsStep.execute({
+				authentication: "better-auth",
+				authMethods: ["email-password"],
+			}),
 		).resolves.toEqual(["two-factor", "organization"]);
 
 		expect(promptMocks.logWarn).not.toHaveBeenCalled();
@@ -298,10 +273,10 @@ describe("auth plugins step", () => {
 			.mockResolvedValueOnce(["organization"]);
 
 		await expect(
-			authPluginsStep.execute(
-				{ authentication: "better-auth", authMethods: ["google"] },
-				true,
-			),
+			authPluginsStep.execute({
+				authentication: "better-auth",
+				authMethods: ["google"],
+			}),
 		).resolves.toEqual(["organization"]);
 
 		expect(promptMocks.logWarn).toHaveBeenCalledWith(
@@ -320,13 +295,10 @@ describe("auth plugins step", () => {
 			.mockResolvedValueOnce(["organization"]);
 
 		await expect(
-			authPluginsStep.execute(
-				{
-					authentication: "better-auth",
-					authMethods: ["email-password", "magic-link"],
-				},
-				true,
-			),
+			authPluginsStep.execute({
+				authentication: "better-auth",
+				authMethods: ["email-password", "magic-link"],
+			}),
 		).resolves.toEqual(["organization"]);
 
 		expect(promptMocks.logWarn).toHaveBeenCalledOnce();
@@ -348,10 +320,10 @@ describe("auth plugins step", () => {
 		promptMocks.isCancel.mockReturnValueOnce(false).mockReturnValueOnce(true);
 
 		await expect(
-			authPluginsStep.execute(
-				{ authentication: "better-auth", authMethods: ["google"] },
-				true,
-			),
+			authPluginsStep.execute({
+				authentication: "better-auth",
+				authMethods: ["google"],
+			}),
 		).rejects.toThrow("Cancelled");
 
 		expect(cancelMocks.cancel).toHaveBeenCalledTimes(1);
@@ -361,7 +333,7 @@ describe("auth plugins step", () => {
 		promptMocks.multiselect.mockResolvedValue(["polar"]);
 
 		await expect(
-			authPluginsStep.execute({ authentication: "better-auth" }, true),
+			authPluginsStep.execute({ authentication: "better-auth" }),
 		).resolves.toEqual(["polar"]);
 
 		expect(promptMocks.logWarn).not.toHaveBeenCalled();
@@ -369,22 +341,15 @@ describe("auth plugins step", () => {
 
 	it("skips an empty selection", async () => {
 		promptMocks.multiselect.mockResolvedValue([]);
-		await expect(authPluginsStep.execute({}, true)).resolves.toBe(SKIP);
+		await expect(authPluginsStep.execute({})).resolves.toBe(SKIP);
 		expect(promptMocks.logWarn).not.toHaveBeenCalled();
-	});
-
-	it("skips non-interactively", async () => {
-		await expect(authPluginsStep.execute({}, false)).resolves.toBe(SKIP);
-		expect(promptMocks.multiselect).not.toHaveBeenCalled();
 	});
 
 	it("cancels when interrupted", async () => {
 		promptMocks.multiselect.mockResolvedValue(Symbol("cancel"));
 		promptMocks.isCancel.mockReturnValueOnce(true);
 
-		await expect(authPluginsStep.execute({}, true)).rejects.toThrow(
-			"Cancelled",
-		);
+		await expect(authPluginsStep.execute({})).rejects.toThrow("Cancelled");
 
 		expect(cancelMocks.cancel).toHaveBeenCalledTimes(1);
 	});
@@ -395,13 +360,10 @@ describe("auth plugins step", () => {
 			.mockResolvedValueOnce(["admin"]);
 
 		await expect(
-			authPluginsStep.execute(
-				{
-					authentication: "better-auth",
-					authMethods: ["google", "apple"],
-				},
-				true,
-			),
+			authPluginsStep.execute({
+				authentication: "better-auth",
+				authMethods: ["google", "apple"],
+			}),
 		).resolves.toEqual(["admin"]);
 
 		expect(promptMocks.logWarn).toHaveBeenCalledWith(
@@ -426,13 +388,10 @@ describe("auth plugins step", () => {
 
 		try {
 			await expect(
-				authPluginsStep.execute(
-					{
-						authentication: "better-auth",
-						authMethods: ["email-password"],
-					},
-					true,
-				),
+				authPluginsStep.execute({
+					authentication: "better-auth",
+					authMethods: ["email-password"],
+				}),
 			).resolves.toEqual(["username"]);
 
 			expect(promptMocks.logWarn).toHaveBeenCalledWith(
@@ -452,7 +411,6 @@ describe("auth plugins step", () => {
 describe("authentication step", () => {
 	beforeEach(() => {
 		promptMocks.cancel.mockReset();
-		promptMocks.confirm.mockReset();
 		promptMocks.isCancel.mockReset();
 		promptMocks.logWarn.mockReset();
 		promptMocks.select.mockReset();
@@ -506,7 +464,6 @@ describe("authentication step", () => {
 			execute: generate,
 			group: "generate",
 			id: "generate",
-			schema: null,
 			shouldRun: () => true,
 		};
 
@@ -520,8 +477,8 @@ describe("authentication step", () => {
 		expect(authenticationStep.shouldRun(initialConfig)).toBe(true);
 		await expect(
 			orchestrate([authenticationStep, generateStep], {
-				initialConfig,
-				interactive: false,
+				values: initialConfig,
+				nones: new Set(),
 			}),
 		).rejects.toThrow(
 			"Better Auth needs a backend. TanStack Router can't host it; add a backend framework.",
@@ -530,44 +487,10 @@ describe("authentication step", () => {
 		expect(generate).not.toHaveBeenCalled();
 	});
 
-	it("accepts a canonical provider id without prompting", async () => {
-		await expect(
-			authenticationStep.execute({ authentication: "better-auth" }, false),
-		).resolves.toBe("better-auth");
-
-		expect(promptMocks.select).not.toHaveBeenCalled();
-	});
-
-	it("normalizes display-name aliases in non-interactive mode", async () => {
-		await expect(
-			authenticationStep.execute(
-				rawConfig({ authentication: "Better Auth" }),
-				false,
-			),
-		).resolves.toBe("better-auth");
-	});
-
-	it("skips unavailable providers in non-interactive mode", async () => {
-		await expect(
-			authenticationStep.execute(rawConfig({ authentication: "Clerk" }), false),
-		).resolves.toBe(SKIP);
-	});
-
-	it("skips when the configured provider is unknown", async () => {
-		await expect(
-			authenticationStep.execute(
-				rawConfig({ authentication: "passport" }),
-				false,
-			),
-		).resolves.toBe(SKIP);
-	});
-
 	it("returns the selected provider", async () => {
 		promptMocks.select.mockResolvedValue("better-auth");
 
-		await expect(authenticationStep.execute({}, true)).resolves.toBe(
-			"better-auth",
-		);
+		await expect(authenticationStep.execute({})).resolves.toBe("better-auth");
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "What is your preferred way to handle authentication?",
@@ -586,9 +509,7 @@ describe("authentication step", () => {
 			.mockResolvedValueOnce("workos")
 			.mockResolvedValueOnce("better-auth");
 
-		await expect(authenticationStep.execute({}, true)).resolves.toBe(
-			"better-auth",
-		);
+		await expect(authenticationStep.execute({})).resolves.toBe("better-auth");
 
 		expect(promptMocks.logWarn).toHaveBeenCalledWith(
 			"We don't support WorkOS yet.",
@@ -599,77 +520,6 @@ describe("authentication step", () => {
 
 	it("skips when none is selected", async () => {
 		promptMocks.select.mockResolvedValue("none");
-		await expect(authenticationStep.execute({}, true)).resolves.toBe(SKIP);
-	});
-});
-
-describe("authenticationCustomUI step", () => {
-	beforeEach(() => {
-		promptMocks.cancel.mockReset();
-		promptMocks.confirm.mockReset();
-		promptMocks.isCancel.mockReset();
-		promptMocks.logWarn.mockReset();
-		promptMocks.select.mockReset();
-
-		promptMocks.isCancel.mockReturnValue(false);
-		cancelMocks.cancel.mockClear();
-	});
-
-	it("only runs for providers with a hosted UI", () => {
-		expect(
-			authenticationCustomUIStep.shouldRun({ authentication: "workos" }),
-		).toBe(true);
-
-		expect(
-			authenticationCustomUIStep.shouldRun({ authentication: "clerk" }),
-		).toBe(true);
-
-		expect(
-			authenticationCustomUIStep.shouldRun({ authentication: "better-auth" }),
-		).toBe(false);
-
-		expect(authenticationCustomUIStep.shouldRun({})).toBe(false);
-	});
-
-	it("passes through a configured false without prompting", async () => {
-		await expect(
-			authenticationCustomUIStep.execute(
-				{ authenticationCustomUI: false },
-				false,
-			),
-		).resolves.toBe(false);
-
-		expect(promptMocks.confirm).not.toHaveBeenCalled();
-	});
-
-	it("skips non-interactively when nothing is configured", async () => {
-		await expect(authenticationCustomUIStep.execute({}, false)).resolves.toBe(
-			SKIP,
-		);
-	});
-
-	it("confirms with the provider label in the message", async () => {
-		promptMocks.confirm.mockResolvedValue(true);
-
-		await expect(
-			authenticationCustomUIStep.execute({ authentication: "workos" }, true),
-		).resolves.toBe(true);
-
-		expect(promptMocks.confirm).toHaveBeenCalledWith({
-			message: "Do you want a custom UI for WorkOS?",
-			active: "Yes",
-			inactive: "No",
-		});
-	});
-
-	it("cancels the custom-UI prompt when interrupted", async () => {
-		promptMocks.confirm.mockResolvedValue(Symbol("cancel"));
-		promptMocks.isCancel.mockReturnValueOnce(true);
-
-		await expect(
-			authenticationCustomUIStep.execute({ authentication: "clerk" }, true),
-		).rejects.toThrow("Cancelled");
-
-		expect(cancelMocks.cancel).toHaveBeenCalledTimes(1);
+		await expect(authenticationStep.execute({})).resolves.toBe(SKIP);
 	});
 });

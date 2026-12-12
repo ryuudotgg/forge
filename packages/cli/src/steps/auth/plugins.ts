@@ -3,42 +3,24 @@ import {
 	type AuthPlugin,
 	authPluginRequirementMessage,
 	authPlugins,
+	createFields,
 	twoFactorSkippedMessage,
 	twoFactorSkippingMethods,
 	unmetAuthPluginRequirements,
 } from "@ryuugg/generators";
 import { Result, Schema } from "effect";
 import { multiselect } from "../../prompt";
-import { choiceOptions, unsupportedMessage } from "../../utils/choices";
+import { choiceOptions } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
 
-export const authPluginsSchema = Schema.Array(
-	Schema.Literals(authPlugins.ids),
-).pipe(
-	Schema.check(
-		Schema.makeFilter((values) => {
-			const unavailable = values.filter(
-				(value) => !authPlugins.available(value),
-			);
-
-			return unavailable.length === 0
-				? undefined
-				: unsupportedMessage(authPlugins, unavailable);
-		}),
-	),
-);
-
-const authPluginsStep = defineStep<typeof authPluginsSchema.Type>({
+const authPluginsStep = defineStep({
 	id: "authPlugins",
 	group: "auth",
-	schema: authPluginsSchema,
 	configKey: "authPlugins",
 	dependencies: ["authentication", "authMethods"],
 	shouldRun: (config) => config.authentication === "better-auth",
 
-	async execute(config, interactive) {
-		if (!interactive) return SKIP;
-
+	async execute(config) {
 		let initialValues: AuthPlugin[] = [];
 		for (;;) {
 			const selection = await multiselect({
@@ -50,7 +32,10 @@ const authPluginsStep = defineStep<typeof authPluginsSchema.Type>({
 
 			if (selection.length === 0) return SKIP;
 
-			const decoded = Schema.decodeUnknownResult(authPluginsSchema)(selection);
+			const decoded = Schema.decodeUnknownResult(
+				createFields.authPlugins.schema,
+			)(selection);
+
 			if (Result.isFailure(decoded)) {
 				log.warn("Choose only the plugins we support today.");
 				initialValues = selection.filter((plugin) =>

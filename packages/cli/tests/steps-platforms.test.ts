@@ -1,17 +1,18 @@
-import { loadDefinitionRegistry } from "@ryuugg/generators";
+import {
+	loadDefinitionRegistry,
+	webAppNameRuleIssue,
+	webAppsSchema,
+} from "@ryuugg/generators";
 import { Result, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildFlagOverrides, parseCliArgs } from "../src/cli";
+import { parseCliArgs } from "../src/cli";
+import { readFlags } from "../src/config/input";
 import { orchestrate } from "../src/orchestrator";
-import desktopStep from "../src/steps/platforms/desktop";
+import { endRun, runContext, startRun } from "../src/run";
 import mobileStep from "../src/steps/platforms/mobile";
 import platformsStep from "../src/steps/platforms/select";
 import webStep from "../src/steps/platforms/web";
-import webAppsStep, {
-	webAppNameIssue,
-	webAppNameRuleIssue,
-	webAppsSchema,
-} from "../src/steps/platforms/web-apps";
+import webAppsStep, { webAppNameIssue } from "../src/steps/platforms/web-apps";
 import webNameStep from "../src/steps/platforms/web-name";
 import { type PartialConfig, SKIP } from "../src/steps/types";
 
@@ -45,12 +46,6 @@ vi.mock("@clack/prompts", () => ({
 }));
 
 vi.mock("../src/utils/cancel", () => ({ cancel: cancelMocks.cancel }));
-
-function rawConfig(entries: Record<string, unknown>): PartialConfig {
-	const config: PartialConfig = {};
-	for (const [key, value] of Object.entries(entries)) config[key] = value;
-	return config;
-}
 
 beforeEach(() => {
 	promptMocks.confirm.mockReset();
@@ -99,11 +94,7 @@ describe("primary web app name", () => {
 		expect(webNameStep.dependencies).toEqual(["web"]);
 		expect(webNameStep.shouldRun({})).toBe(false);
 		expect(webNameStep.shouldRun({ web: "nextjs" })).toBe(true);
-		expect(webNameStep.schemaDefault).toBeUndefined();
-		await expect(webNameStep.execute({}, false)).resolves.toBe(SKIP);
-		await expect(webNameStep.execute({ web: "nextjs" }, true)).resolves.toBe(
-			"vault",
-		);
+		await expect(webNameStep.execute({ web: "nextjs" })).resolves.toBe("vault");
 
 		expect(promptMocks.text).toHaveBeenCalledWith({
 			message: "What is the name of your web app?",
@@ -124,8 +115,8 @@ describe("primary web app name", () => {
 	it.each(["web", "vault"])("keeps the wizard result %s", async (webName) => {
 		promptMocks.text.mockResolvedValue(webName);
 		const config = await orchestrate([webStep, webNameStep], {
-			initialConfig: { web: "nextjs" },
-			interactive: true,
+			values: { web: "nextjs" },
+			nones: new Set(),
 		});
 
 		expect(config).toEqual({ web: "nextjs", webName });
@@ -133,10 +124,10 @@ describe("primary web app name", () => {
 
 	it("refuses a primary name a flag secondary already uses", async () => {
 		promptMocks.text.mockResolvedValue("vault");
-		await webNameStep.execute(
-			{ web: "nextjs", webApps: [{ name: "admin", framework: "nextjs" }] },
-			true,
-		);
+		await webNameStep.execute({
+			web: "nextjs",
+			webApps: [{ name: "admin", framework: "nextjs" }],
+		});
 
 		const prompt = promptMocks.text.mock.calls.at(-1)?.[0];
 		expect(prompt?.validate("admin")).toBe(
@@ -151,7 +142,7 @@ describe("primary web app name", () => {
 		promptMocks.text.mockResolvedValue(cancelled);
 		promptMocks.isCancel.mockImplementation((value) => value === cancelled);
 
-		await expect(webNameStep.execute({ web: "nextjs" }, true)).rejects.toThrow(
+		await expect(webNameStep.execute({ web: "nextjs" })).rejects.toThrow(
 			"Cancelled",
 		);
 	});
@@ -174,7 +165,7 @@ describe("primary web app name", () => {
 		promptMocks.select.mockResolvedValue("nextjs");
 
 		await expect(
-			webAppsStep.execute({ web: "tanstack-router", webName: "vault" }, true),
+			webAppsStep.execute({ web: "tanstack-router", webName: "vault" }),
 		).resolves.toEqual([{ name: "web", framework: "nextjs" }]);
 	});
 });
@@ -192,38 +183,32 @@ describe("primary name flags", () => {
 			"site=nextjs",
 		]);
 
-		expect(buildFlagOverrides(values)).toEqual({
+		expect(readFlags(values).values).toEqual({
 			web: "tanstack-router",
 			webName: "vault",
 			webApps: [{ name: "site", framework: "nextjs" }],
 		});
 	});
 
-	it.each(["Vault", "server", "biome"])(
-		"refuses %s even without a web flag",
-		(name) => {
-			const sentence =
-				webAppNameRuleIssue(name) ?? webAppNameIssue(name, ["biome"]);
-
-			if (sentence === undefined) throw new Error("Missing Name Rule Sentence");
-
-			expect(() => buildFlagOverrides({ "web-name": name })).toThrow(sentence);
-		},
-	);
+	it.each(["Vault", "server"])("refuses %s even without a web flag", (name) => {
+		const sentence = webAppNameRuleIssue(name);
+		if (sentence === undefined) throw new Error("Missing Name Rule Sentence");
+		expect(() => readFlags({ "web-name": name })).toThrow(sentence);
+	});
 
 	it("leaves name clashes to the merged config", () => {
 		expect(
-			buildFlagOverrides({ web: ["nextjs", "web=tanstack-router"] }),
+			readFlags({ web: ["nextjs", "web=tanstack-router"] }).values,
 		).toEqual({
 			web: "nextjs",
 			webApps: [{ name: "web", framework: "tanstack-router" }],
 		});
 
 		expect(
-			buildFlagOverrides({
+			readFlags({
 				web: ["nextjs", "web=tanstack-router"],
 				"web-name": "vault",
-			}),
+			}).values,
 		).toEqual({
 			web: "nextjs",
 			webName: "vault",
@@ -233,40 +218,10 @@ describe("primary name flags", () => {
 });
 
 describe("platforms step", () => {
-	it("keeps a valid platform list when non-interactive", async () => {
-		await expect(
-			platformsStep.execute({ platforms: ["web"] }, false),
-		).resolves.toEqual(["web"]);
-	});
-
-	it("skips when the list contains an unavailable platform", async () => {
-		await expect(
-			platformsStep.execute({ platforms: ["desktop"] }, false),
-		).resolves.toBe(SKIP);
-	});
-
-	it("silently filters unknown platforms when non-interactive", async () => {
-		await expect(
-			platformsStep.execute(rawConfig({ platforms: ["web", "webb"] }), false),
-		).resolves.toEqual(["web"]);
-	});
-
-	it("skips when every platform is unknown", async () => {
-		await expect(
-			platformsStep.execute(rawConfig({ platforms: ["bogus"] }), false),
-		).resolves.toBe(SKIP);
-	});
-
-	it("skips when platforms is not an array", async () => {
-		await expect(
-			platformsStep.execute(rawConfig({ platforms: "web" }), false),
-		).resolves.toBe(SKIP);
-	});
-
 	it("returns the interactive multiselect choice", async () => {
 		promptMocks.multiselect.mockResolvedValue(["web"]);
 
-		await expect(platformsStep.execute({}, true)).resolves.toEqual(["web"]);
+		await expect(platformsStep.execute({})).resolves.toEqual(["web"]);
 
 		expect(promptMocks.multiselect).toHaveBeenCalledWith({
 			message: "What platforms do you want to support?",
@@ -276,14 +231,14 @@ describe("platforms step", () => {
 				{ label: "Mobile", value: "mobile" },
 			],
 			required: true,
-			initialValues: [],
+			initialValues: ["web"],
 		});
 	});
 
 	it("starts with the platforms of frameworks already chosen", async () => {
 		promptMocks.multiselect.mockResolvedValue(["web", "mobile"]);
 
-		await platformsStep.execute({ web: "nextjs", mobile: "expo" }, true);
+		await platformsStep.execute({ web: "nextjs", mobile: "expo" });
 
 		expect(promptMocks.multiselect).toHaveBeenCalledWith(
 			expect.objectContaining({ initialValues: ["web", "mobile"] }),
@@ -296,7 +251,7 @@ describe("platforms step", () => {
 			.mockResolvedValueOnce(["web", "mobile"]);
 
 		await expect(
-			platformsStep.execute({ web: "nextjs", mobile: "expo" }, true),
+			platformsStep.execute({ web: "nextjs", mobile: "expo" }),
 		).resolves.toEqual(["web", "mobile"]);
 
 		expect(promptMocks.logWarn).toHaveBeenCalledWith(
@@ -311,7 +266,7 @@ describe("platforms step", () => {
 			.mockResolvedValueOnce(["web", "desktop"])
 			.mockResolvedValueOnce(["web"]);
 
-		await expect(platformsStep.execute({}, true)).resolves.toEqual(["web"]);
+		await expect(platformsStep.execute({})).resolves.toEqual(["web"]);
 
 		expect(promptMocks.logWarn).toHaveBeenCalledWith(
 			"We don't support Desktop yet.",
@@ -325,10 +280,7 @@ describe("platforms step", () => {
 			.mockResolvedValueOnce(["web", "desktop", "mobile"])
 			.mockResolvedValueOnce(["web", "mobile"]);
 
-		await expect(platformsStep.execute({}, true)).resolves.toEqual([
-			"web",
-			"mobile",
-		]);
+		await expect(platformsStep.execute({})).resolves.toEqual(["web", "mobile"]);
 
 		expect(promptMocks.logWarn).toHaveBeenCalledTimes(1);
 		expect(promptMocks.logWarn).toHaveBeenCalledWith(
@@ -336,23 +288,18 @@ describe("platforms step", () => {
 		);
 	});
 
-	it("skips when the interactive selection is empty", async () => {
-		promptMocks.multiselect.mockResolvedValue([]);
-		await expect(platformsStep.execute({}, true)).resolves.toBe(SKIP);
-	});
-
 	it("cancels platform selection when the prompt is interrupted", async () => {
 		promptMocks.multiselect.mockResolvedValue(Symbol("cancel"));
 		promptMocks.isCancel.mockReturnValueOnce(true);
 
-		await expect(platformsStep.execute({}, true)).rejects.toThrow("Cancelled");
+		await expect(platformsStep.execute({})).rejects.toThrow("Cancelled");
 
 		expect(cancelMocks.cancel).toHaveBeenCalledTimes(1);
 	});
 });
 
 describe("secondary web apps step", () => {
-	it("runs after web selection and skips non-interactive defaults", async () => {
+	it("runs after web selection", () => {
 		expect(webAppsStep.id).toBe("webApps");
 		expect(webAppsStep.group).toBe("platforms");
 		expect(webAppsStep.configKey).toBe("webApps");
@@ -361,21 +308,11 @@ describe("secondary web apps step", () => {
 		expect(webAppsStep.shouldRun({})).toBe(false);
 		expect(webAppsStep.shouldRun({ platforms: ["mobile"] })).toBe(false);
 		expect(webAppsStep.shouldRun({ platforms: ["web"] })).toBe(true);
-
-		await expect(webAppsStep.execute({}, false)).resolves.toBe(SKIP);
-
-		expect(promptMocks.confirm).not.toHaveBeenCalled();
-		expect(promptMocks.select).not.toHaveBeenCalled();
-		expect(promptMocks.multiselect).not.toHaveBeenCalled();
 	});
 
 	it("declines secondary apps without changing the config", async () => {
 		promptMocks.confirm.mockResolvedValue(false);
-
-		await expect(webAppsStep.execute({ web: "nextjs" }, true)).resolves.toBe(
-			SKIP,
-		);
-
+		await expect(webAppsStep.execute({ web: "nextjs" })).resolves.toBe(SKIP);
 		expect(promptMocks.text).not.toHaveBeenCalled();
 	});
 
@@ -396,7 +333,7 @@ describe("secondary web apps step", () => {
 			.mockResolvedValueOnce("react-router");
 
 		await expect(
-			webAppsStep.execute({ web: "tanstack-router" }, true),
+			webAppsStep.execute({ web: "tanstack-router" }),
 		).resolves.toEqual([
 			{ name: "admin", framework: "nextjs", client: true },
 			{ name: "docs", framework: "react-router" },
@@ -436,7 +373,7 @@ describe("secondary web apps step", () => {
 		promptMocks.text.mockResolvedValue("admin");
 		promptMocks.select.mockResolvedValue("react-router");
 
-		await webAppsStep.execute({ web: "nextjs" }, true);
+		await webAppsStep.execute({ web: "nextjs" });
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "Which web framework should admin use?",
@@ -457,7 +394,7 @@ describe("secondary web apps step", () => {
 		);
 
 		await expect(
-			webAppsStep.execute({ web: "tanstack-router" }, true),
+			webAppsStep.execute({ web: "tanstack-router" }),
 		).rejects.toThrow("Cancelled");
 
 		const validate = promptMocks.text.mock.calls[0]?.[0].validate;
@@ -474,14 +411,6 @@ describe("secondary web apps step", () => {
 		expect(validate?.("biome")).toBe(
 			"biome is an addon id. Pick another name for this web app.",
 		);
-
-		expect(() =>
-			buildFlagOverrides(
-				parseCliArgs(["--web", "nextjs", "--web", "tailwind=nextjs"]).values,
-			),
-		).toThrow(
-			/^tailwind is an addon id\. Pick another name for this web app\.$/,
-		);
 	});
 
 	it("produces the same secondary config as repeatable web flags", async () => {
@@ -492,13 +421,13 @@ describe("secondary web apps step", () => {
 
 		promptMocks.text.mockResolvedValue("admin");
 		promptMocks.select.mockResolvedValue("nextjs");
-		const apps = await webAppsStep.execute({ web: "tanstack-router" }, true);
+		const apps = await webAppsStep.execute({ web: "tanstack-router" });
 
 		expect(
-			buildFlagOverrides(
+			readFlags(
 				parseCliArgs(["--web", "tanstack-router", "--web", "admin=nextjs"])
 					.values,
-			),
+			).values,
 		).toEqual({ web: "tanstack-router", webApps: apps });
 	});
 
@@ -531,15 +460,14 @@ describe("secondary web apps step", () => {
 						{
 							id: "generate",
 							group: "generate",
-							schema: null,
 							configKey: null,
 							shouldRun: () => true,
 							execute: generate,
 						},
 					],
 					{
-						initialConfig: { platforms: ["web"], web: "nextjs" },
-						interactive: true,
+						values: { platforms: ["web"], web: "nextjs" },
+						nones: new Set(),
 					},
 				),
 			).rejects.toThrow("Cancelled");
@@ -549,15 +477,31 @@ describe("secondary web apps step", () => {
 		},
 	);
 
-	it("keeps the no-flags non-interactive primary and no secondaries", async () => {
-		const config = await orchestrate([webStep, webAppsStep], {
-			initialConfig: { platforms: ["web"] },
-			interactive: false,
-		});
+	const enterAnswers: ReadonlyArray<[PartialConfig, PartialConfig]> = [
+		[{}, { platforms: ["web"], web: "nextjs", webName: "web" }],
+		[{ platforms: ["mobile"] }, { platforms: ["mobile"], mobile: "expo" }],
+	];
 
-		expect(config).toEqual({ web: "nextjs" });
-		expect(promptMocks.confirm).not.toHaveBeenCalled();
-	});
+	it.each(enterAnswers)(
+		"takes the Enter answers from %j without asking",
+		async (values, expected) => {
+			startRun(runContext("apply", "default"));
+			try {
+				const config = await orchestrate(
+					[platformsStep, webStep, webNameStep, webAppsStep, mobileStep],
+					{ values, nones: new Set() },
+				);
+
+				expect(config).toEqual(expected);
+			} finally {
+				endRun();
+			}
+
+			expect(promptMocks.multiselect).not.toHaveBeenCalled();
+			expect(promptMocks.select).not.toHaveBeenCalled();
+			expect(promptMocks.confirm).not.toHaveBeenCalled();
+		},
+	);
 
 	it.each([
 		[
@@ -595,38 +539,10 @@ describe("web step", () => {
 		expect(webStep.shouldRun({ platforms: ["web"] })).toBe(true);
 	});
 
-	it("keeps a valid web framework when non-interactive", async () => {
-		await expect(webStep.execute({ web: "nextjs" }, false)).resolves.toBe(
-			"nextjs",
-		);
-
-		await expect(webStep.execute({ web: "react-router" }, false)).resolves.toBe(
-			"react-router",
-		);
-
-		await expect(
-			webStep.execute({ web: "tanstack-router" }, false),
-		).resolves.toBe("tanstack-router");
-
-		await expect(
-			webStep.execute({ web: "tanstack-start" }, false),
-		).resolves.toBe("tanstack-start");
-	});
-
-	it("defaults to nextjs when web is missing", async () => {
-		await expect(webStep.execute({}, false)).resolves.toBe("nextjs");
-	});
-
-	it("silently defaults to nextjs when web is unknown", async () => {
-		await expect(
-			webStep.execute(rawConfig({ web: "angular" }), false),
-		).resolves.toBe("nextjs");
-	});
-
 	it("recommends the first option and returns the interactive choice", async () => {
 		promptMocks.select.mockResolvedValue("nextjs");
 
-		await expect(webStep.execute({}, true)).resolves.toBe("nextjs");
+		await expect(webStep.execute({})).resolves.toBe("nextjs");
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "What is your preferred web framework?",
@@ -643,53 +559,6 @@ describe("web step", () => {
 	});
 });
 
-describe("desktop step", () => {
-	it("only runs when desktop is a selected platform", () => {
-		expect(desktopStep.shouldRun({})).toBe(false);
-		expect(desktopStep.shouldRun({ platforms: ["web"] })).toBe(false);
-		expect(desktopStep.shouldRun({ platforms: ["desktop"] })).toBe(true);
-	});
-
-	it("keeps a valid desktop framework when non-interactive", async () => {
-		await expect(
-			desktopStep.execute({ desktop: "tauri" }, false),
-		).resolves.toBe("tauri");
-	});
-
-	it("defaults to electron when desktop is missing", async () => {
-		await expect(desktopStep.execute({}, false)).resolves.toBe("electron");
-	});
-
-	it("silently defaults to electron when desktop is unknown", async () => {
-		await expect(
-			desktopStep.execute(rawConfig({ desktop: "qt" }), false),
-		).resolves.toBe("electron");
-	});
-
-	it("recommends the first option and returns the interactive choice", async () => {
-		promptMocks.select.mockResolvedValue("tauri");
-
-		await expect(desktopStep.execute({}, true)).resolves.toBe("tauri");
-
-		expect(promptMocks.select).toHaveBeenCalledWith({
-			message: "What is your preferred desktop framework?",
-			options: [
-				{ label: "Electron (Recommended)", value: "electron" },
-				{ label: "Tauri", value: "tauri" },
-			],
-		});
-	});
-
-	it("cancels the desktop prompt when interrupted", async () => {
-		promptMocks.select.mockResolvedValue(Symbol("cancel"));
-		promptMocks.isCancel.mockReturnValueOnce(true);
-
-		await expect(desktopStep.execute({}, true)).rejects.toThrow("Cancelled");
-
-		expect(cancelMocks.cancel).toHaveBeenCalledTimes(1);
-	});
-});
-
 describe("mobile step", () => {
 	it("only runs when mobile is a selected platform", () => {
 		expect(mobileStep.shouldRun({})).toBe(false);
@@ -697,32 +566,10 @@ describe("mobile step", () => {
 		expect(mobileStep.shouldRun({ platforms: ["mobile"] })).toBe(true);
 	});
 
-	it("keeps Expo when non-interactive", async () => {
-		await expect(mobileStep.execute({ mobile: "expo" }, false)).resolves.toBe(
-			"expo",
-		);
-	});
-
-	it("skips unavailable mobile frameworks when non-interactive", async () => {
-		await expect(
-			mobileStep.execute({ mobile: "react-native" }, false),
-		).resolves.toBe(SKIP);
-	});
-
-	it("defaults to expo when mobile is missing", async () => {
-		await expect(mobileStep.execute({}, false)).resolves.toBe("expo");
-	});
-
-	it("silently defaults to expo when mobile is unknown", async () => {
-		await expect(
-			mobileStep.execute(rawConfig({ mobile: "ionic" }), false),
-		).resolves.toBe("expo");
-	});
-
 	it("recommends the first option and returns the interactive choice", async () => {
 		promptMocks.select.mockResolvedValue("expo");
 
-		await expect(mobileStep.execute({}, true)).resolves.toBe("expo");
+		await expect(mobileStep.execute({})).resolves.toBe("expo");
 
 		expect(promptMocks.select).toHaveBeenCalledWith({
 			message: "What is your preferred mobile framework?",
@@ -738,7 +585,7 @@ describe("mobile step", () => {
 			.mockResolvedValueOnce("react-native")
 			.mockResolvedValueOnce("expo");
 
-		await expect(mobileStep.execute({}, true)).resolves.toBe("expo");
+		await expect(mobileStep.execute({})).resolves.toBe("expo");
 
 		expect(promptMocks.logWarn).toHaveBeenCalledWith(
 			"We don't support React Native yet.",
@@ -751,7 +598,7 @@ describe("mobile step", () => {
 		promptMocks.select.mockResolvedValue(Symbol("cancel"));
 		promptMocks.isCancel.mockReturnValueOnce(true);
 
-		await expect(mobileStep.execute({}, true)).rejects.toThrow("Cancelled");
+		await expect(mobileStep.execute({})).rejects.toThrow("Cancelled");
 
 		expect(cancelMocks.cancel).toHaveBeenCalledTimes(1);
 	});

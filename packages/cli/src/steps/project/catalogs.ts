@@ -1,24 +1,17 @@
 import { catalogs as catalogChoices } from "@ryuugg/generators";
-import { Schema } from "effect";
 import { select } from "../../prompt";
-import { defineStep, SKIP, type Skip } from "../types";
+import { defineStep } from "../types";
 
-export const catalogsSchema = Schema.Literals(catalogChoices.ids);
-
-type Catalogs = typeof catalogsSchema.Type;
-
-export default defineStep<Catalogs>({
+export default defineStep({
 	id: "catalogs",
 	group: "project",
-	schema: catalogsSchema,
+	configKey: "catalogs",
 
 	dependencies: ["packageManager"],
 
 	shouldRun: (config) => config.packageManager === "pnpm",
 
-	async execute(_config, interactive): Promise<Catalogs | Skip> {
-		if (!interactive) return SKIP;
-
+	async execute() {
 		const catalogs = await select({
 			message:
 				"How do you want to manage dependency versions with pnpm Catalogs?",

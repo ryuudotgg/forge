@@ -385,7 +385,9 @@ export const LockfileSchema = Schema.Union([
 	),
 );
 
-const RUN_CONFIG_KEYS = new Set(["path", "installDeps", "gitInit"]);
+export const runConfigKeys = ["path", "installDeps", "gitInit"] as const;
+
+const RUN_CONFIG_KEYS = new Set<string>(runConfigKeys);
 
 const environmentTables = {
 	packageManager: packageManagers,

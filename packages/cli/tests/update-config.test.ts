@@ -134,7 +134,6 @@ const refusalCases: RefusalCase[] = [
 			"Invalid Configuration:",
 			'  mobile: Expected "expo", actual null',
 			'  mobile: Expected "react-native", actual null',
-			"  mobile: Expected undefined, actual null",
 		].join("\n"),
 	},
 	{
@@ -200,7 +199,7 @@ async function withGeneratedProject(
 	run: (directory: string) => Promise<void>,
 ) {
 	await withTempDir("update-config", async (directory) => {
-		await generateStep.execute({ ...config, path: directory }, false);
+		await generateStep.execute({ ...config, path: directory });
 
 		const previousDirectory = process.cwd();
 		try {

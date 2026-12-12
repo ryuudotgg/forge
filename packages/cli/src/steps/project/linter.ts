@@ -1,37 +1,17 @@
 import { log } from "@clack/prompts";
 import { linters } from "@ryuugg/generators";
-import { Result, Schema } from "effect";
 import { select } from "../../prompt";
-import {
-	availableChoice,
-	choiceOptions,
-	unsupportedMessage,
-} from "../../utils/choices";
+import { choiceOptions, unsupportedMessage } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
 
-export const linterSchema = Schema.Literals(linters.ids).pipe(
-	Schema.check(Schema.makeFilter(availableChoice(linters))),
-);
-
-const linterStep = defineStep<typeof linterSchema.Type>({
+const linterStep = defineStep({
 	id: "linter",
 	group: "project",
-	schema: linterSchema,
 	configKey: "linter",
 
 	shouldRun: () => true,
 
-	async execute(config, interactive) {
-		if (!interactive) {
-			const normalized = linters.normalize(config.linter);
-			if (normalized) {
-				const result = Schema.decodeResult(linterSchema)(normalized);
-				if (Result.isSuccess(result)) return result.success;
-			}
-
-			return SKIP;
-		}
-
+	async execute() {
 		for (;;) {
 			const linter = await select({
 				message: "What is your preferred linter/formatter?",

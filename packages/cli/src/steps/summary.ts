@@ -26,13 +26,12 @@ function summaryCommandVersions(config: ForgeConfig) {
 const summaryStep = defineStep({
 	id: "summary",
 	group: "generate",
-	schema: null,
 	configKey: null,
 
 	shouldRun: () => true,
 
-	async execute(config, interactive) {
-		if (!interactive || !asks()) return SKIP;
+	async execute(config) {
+		if (!asks()) return SKIP;
 
 		const forgeConfig: ForgeConfig = config;
 		const loadedRegistry = await loadDefinitionRegistry();
@@ -78,7 +77,7 @@ const summaryStep = defineStep({
 			Effect.gen(function* () {
 				const planner = yield* Planner;
 				return yield* planner.planCreate(
-					String(forgeConfig.path ?? "."),
+					config.path ?? ".",
 					forgeConfig,
 					loadedRegistry.registry,
 					summaryCommandVersions(forgeConfig),

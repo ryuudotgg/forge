@@ -82,6 +82,7 @@ edits it, so `forge add nextjs --name admin --client` prints the origin to add t
 | `forge update` | Reconcile your installed addons and templates. |
 | `forge list [query]` | Browse the Forge catalog. |
 | `forge info <id>` | Show details for a catalog entry. |
+| `forge schema` | Print the create config as a JSON Schema. |
 
 ### Non-interactive
 
@@ -91,42 +92,56 @@ Skip the prompts by pointing Forge at a JSON config file:
 pnpm dlx @ryuugg/forge --config forge.json
 ```
 
+A config file only needs a name:
+
+```json
+{ "name": "Acme" }
+```
+
+Every key you leave out takes the answer the wizard gives when you press Enter, which is also what `--yes` takes. Set a key to `none`, or a list to `[]`, to leave that part out:
+
+```json
+{ "name": "Acme", "database": "none", "addons": [] }
+```
+
+`forge schema` prints these keys as a JSON Schema (draft 2020-12). Save it as `forge.schema.json` and add `"$schema": "./forge.schema.json"` to the config file, and your editor checks the file as you write it.
+
 Pass `--no-install` to skip dependency installation and `--no-git` to skip Git initialization.
 
-Flags work too. `forge --name acme --web nextjs --yes` takes the wizard's default for every value you don't pass. Without a terminal and without `--yes`, Forge never prompts: it exits 1 with a sentence naming the flag to pass. A failed install or Git step keeps the project, prints a warning, and exits 1.
+Flags work too. `forge --name acme --web nextjs --yes` takes the wizard's default for every value you don't pass, and a choice flag takes `none` where the key does. Without a terminal and without `--yes`, Forge never prompts: it exits 1 with a sentence naming the flag to pass. A failed install or Git step keeps the project, prints a warning, and exits 1.
 
-Config files accept these top level keys. Unknown keys are rejected. Choice values take an ID or display name unless noted.
+Config files accept these top level keys. Unknown keys are rejected. Choice values take an ID or display name, and `forge schema` lists the IDs.
 
 | Key | Value |
 | --- | --- |
-| `name` | Project name, up to 15 characters. |
-| `slug` | Lowercase project slug, up to 15 characters. |
-| `path` | Directory for the project. |
-| `runtime` | Node.js. Bun and Deno are coming soon. |
-| `packageManager` | pnpm, npm, Yarn, or Bun. |
-| `catalogs` | Flat (the default), scoped (one catalog per group), or none (inline versions), requires pnpm. |
-| `linter` | Linter choice. |
-| `platforms` | Array of platform IDs: web, mobile, or desktop (unavailable). Must include the platform of every framework you set. |
-| `web` | Primary web framework choice. |
-| `webName` | Primary web app name, defaults to web. |
-| `webApps` | Array of objects with name, framework, and optional client boolean and port number. |
-| `desktop` | Desktop framework choice, currently unavailable. |
-| `mobile` | Mobile framework choice. |
-| `backend` | Backend framework choice. |
-| `rpc` | RPC provider choice. |
-| `database` | MySQL, PostgreSQL, or SQLite. |
-| `orm` | Drizzle ORM or Prisma. |
-| `databaseProvider` | Hosting provider choice, requires a supported database. |
-| `authentication` | Authentication provider choice. |
-| `authMethods` | Nonempty array of authentication method IDs, requires Better Auth. |
-| `authPlugins` | Array of authentication plugin IDs, requires Better Auth. |
-| `style` | Web styling framework choice. |
-| `nativeStyleFramework` | Mobile styling framework choice. |
-| `uiLibrary` | UI library ID. |
-| `addons` | Array of optional addon IDs. |
-| `emailProvider` | Email provider choice. |
-| `installDeps` | Boolean to install dependencies. |
-| `gitInit` | Boolean to initialize Git. |
+| `name` | Project name, any text up to 214 characters. |
+| `slug` | Package scope for the project, a valid unscoped npm package name. Made from the name when you leave it out. |
+| `path` | Directory for the project, relative and inside the working directory. ./ and the slug when you leave it out. |
+| `runtime` | JavaScript runtime. Takes `Node.js`. |
+| `packageManager` | Package manager. Takes `pnpm`, `npm`, `Yarn`, or `Bun`. |
+| `catalogs` | How pnpm Catalogs share dependency versions. Scoped keeps one catalog per group, and none writes versions inline. Requires pnpm. Takes `flat`, `scoped`, or `none`. |
+| `linter` | Linter and formatter. Takes `biome`, `oxc`, or `none`. |
+| `platforms` | Platforms to support. Must include the platform of every framework you set. A list of `web` or `mobile`. |
+| `web` | Primary web framework. Takes `nextjs`, `react-router`, `tanstack-router`, or `tanstack-start`. |
+| `webName` | Primary web app name. |
+| `webApps` | Secondary web apps, each an object with a name no other web app uses, a framework, and an optional client boolean and port number. An empty list leaves it out. |
+| `desktop` | Desktop framework, for when the desktop platform arrives. Takes `electron` or `tauri`. |
+| `mobile` | Mobile framework. Takes `expo`. |
+| `backend` | Backend framework, or the same app as the web framework. Takes `self`, `hono`, `fastify`, `express`, or `none`. |
+| `rpc` | RPC provider. Takes `trpc`, `orpc`, or `none`. |
+| `database` | Database. Takes `mysql`, `postgresql`, `sqlite`, or `none`. |
+| `orm` | ORM. Takes `drizzle`, `prisma`, or `none`. |
+| `databaseProvider` | Hosting provider for the database. Takes `planetscale`, `neon`, `nile`, `supabase`, `prisma-postgres`, `turso`, or `none`. |
+| `authentication` | Authentication provider. Takes `better-auth` or `none`. |
+| `authMethods` | Sign in methods. Requires Better Auth. A list of `email-password`, `google`, `apple`, `passkey`, `email-otp`, or `magic-link`. |
+| `authPlugins` | Better Auth plugins. Requires Better Auth. A list of `two-factor`, `username`, `admin`, `organization`, or `polar`. An empty list leaves it out. |
+| `style` | Web styling framework. Takes `tailwind` or `none`. |
+| `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`. |
+| `uiLibrary` | Primitive library for the shared UI components. Takes `base-ui` or `radix`. |
+| `addons` | Optional addons. A list of `commitlint`, `github-ci`, `lefthook`, `shared`, `vitest`, `vscode`, or `worker`. An empty list leaves it out. |
+| `emailProvider` | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`. |
+| `installDeps` | Whether to install dependencies. |
+| `gitInit` | Whether to initialize Git, or the message for its first commit. |
 
 `forge add`, `forge remove`, and `forge update` take these flags:
 

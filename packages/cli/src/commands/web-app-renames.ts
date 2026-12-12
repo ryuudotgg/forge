@@ -19,16 +19,14 @@ import {
 	resolveForgeConfig,
 	type WebAppInstance,
 	webAppInstances,
+	webAppNameRuleIssue,
 	webAppNamesIssue,
 	webAppPlacements,
 	webFrameworks,
 } from "@ryuugg/generators";
 import { Effect, FileSystem } from "effect";
 import { webAppConfigShapeIssue } from "../config/schema";
-import {
-	firstPartyAddonIds,
-	webAppNameRuleIssue,
-} from "../steps/platforms/web-apps";
+import { firstPartyAddonIds } from "../steps/platforms/web-apps";
 import { listAnd } from "../utils/list";
 
 export interface WebAppRename {

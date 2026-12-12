@@ -954,7 +954,6 @@ describe("vitest addon", () => {
 		const resolved = await plannedDefinitionIds({
 			name: "Acme",
 			packageManager: "pnpm",
-			path: ".",
 			platforms: ["web"],
 			runtime: "Node.js",
 			slug: "acme",
@@ -1367,7 +1366,6 @@ describe("first-party resolution", () => {
 			name: "Acme",
 			orm: "drizzle",
 			packageManager: "pnpm",
-			path: ".",
 			platforms: ["web"],
 			runtime: "Node.js",
 			slug: "acme",

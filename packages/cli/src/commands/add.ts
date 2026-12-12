@@ -22,17 +22,15 @@ import {
 	orms,
 	type ResolvedForgeConfig,
 	webAppNamesIssue,
+	webAppsIssueMessage,
+	webAppsSchema,
 	webFrameworks,
 } from "@ryuugg/generators";
 import { Effect, FileSystem, Result, Schema } from "effect";
 import { fail, remark, succeed } from "../outcome";
 import { select, text } from "../prompt";
 import { runCliEffectValue } from "../runtime";
-import {
-	webAppNameIssue,
-	webAppsIssueMessage,
-	webAppsSchema,
-} from "../steps/platforms/web-apps";
+import { webAppNameIssue } from "../steps/platforms/web-apps";
 import { completionLine, completionNext } from "../utils/completion";
 import { resumesCommand } from "../utils/interrupted";
 import { addedClientEnvMessage } from "../utils/web-apps";
@@ -336,6 +334,7 @@ async function addWebApp(
 		completionLine(`We added the ${name} web app.`, applied, packageManager),
 		completionNext(applied, packageManager),
 	);
+
 	if (values.client === true) log.info(addedClientEnvMessage(nextConfig, name));
 }
 

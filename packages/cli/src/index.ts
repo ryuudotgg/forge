@@ -163,13 +163,14 @@ export async function runCli(
 	try {
 		parsed = parseCliArgs(args);
 	} catch {
+		const loose = looseInvocation(args);
 		const missingValue = findOptionMissingValue(args);
-		const message =
-			missingValue === undefined
+		const message = loose.preset
+			? "forge create no longer takes --preset. Pass --yes to take Forge's defaults, or --config with a JSON file."
+			: missingValue === undefined
 				? "We don't recognize that option. Run forge --help to see the available flags."
 				: `${missingValue} needs a value. Run forge --help to see the available flags.`;
 
-		const loose = looseInvocation(args);
 		const resultCommand = loose.json
 			? resultCommandOf(loose.command ?? cli.defaultCommand[0])
 			: undefined;
@@ -243,6 +244,7 @@ export async function runCli(
 		const commandArgs = cmd ? positionals.slice(1) : positionals;
 		const machineOutput =
 			resultCommand !== undefined ||
+			command.machineOutput === "always" ||
 			(command.machineOutput === true && values.json === true);
 
 		if (!machineOutput) cli.log();

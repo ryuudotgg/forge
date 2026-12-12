@@ -45,13 +45,12 @@ ${snout}${leftPadding}${color.gray(versionText)}${rightPadding}|-|
 const introStep = defineStep({
 	id: "intro",
 	group: "intro",
-	schema: null,
 	configKey: null,
 
 	shouldRun: () => true,
 
-	async execute(_config, interactive) {
-		if (!interactive || !asks()) return SKIP;
+	async execute() {
+		if (!asks()) return SKIP;
 		banner();
 		intro(color.inverse(" START THE FORGE "));
 	},

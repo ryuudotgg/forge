@@ -1,39 +1,15 @@
 import { parseArgs } from "node:util";
-import { packageManagers } from "@ryuugg/core";
-import type { Platform } from "@ryuugg/generators";
 import {
-	authenticationProviders,
-	backends,
-	catalogs,
-	databaseProviders,
-	databases,
-	desktopFrameworks,
-	emailProviders,
-	linters,
-	mobileFrameworks,
-	nativeStyleFrameworks,
-	orms,
-	projectRuntimes,
-	rpcProviders,
-	styleFrameworks,
-	type WebAppConfig,
-	type WebFramework,
-	webFrameworks,
+	type CreateKey,
+	configField,
+	createKeys,
+	type Platform,
 } from "@ryuugg/generators";
-import { Result, Schema } from "effect";
 import {
 	type ParsedValues,
 	type SubcommandDef,
 	subcommands,
 } from "./commands/registry";
-import {
-	firstPartyAddonIds,
-	webAppNameIssue,
-	webAppNameRuleIssue,
-	webAppsIssueMessage,
-	webAppsSchema,
-} from "./steps/platforms/web-apps";
-import type { PartialConfig } from "./steps/types";
 import type { Choices } from "./utils/choices";
 import { listAnd, listOr } from "./utils/list";
 
@@ -41,15 +17,16 @@ export type CommandName = keyof typeof subcommands;
 
 export type RunMode = "apply" | "preview" | "check";
 
-interface CLIOption {
+export interface CLIOption {
 	type: "string" | "boolean";
 	appliesTo: Partial<Record<CommandName, string | true>>;
 	choices?: Choices<string>;
 
 	short?: string;
-	configKey?: string;
+	configKey?: CreateKey;
 	platform?: Platform;
 	multiple?: boolean;
+	none?: boolean;
 }
 
 const commandNames = Object.keys(subcommands).filter(
@@ -66,36 +43,19 @@ function lifecycle(description: string) {
 	return { add: description, remove: description, update: description };
 }
 
-function environmentChoices(
-	values: Readonly<Record<string, { readonly displayName: string }>>,
-): Choices<string> {
-	const fold = (value: string) => value.normalize("NFKC").toLowerCase();
-	const byValue = new Map<string, string>();
-	for (const [key, { displayName }] of Object.entries(values)) {
-		byValue.set(fold(key), displayName);
-		byValue.set(fold(displayName), displayName);
-	}
-
-	return {
-		ids: Object.values(values).map(({ displayName }) => displayName),
-		available: () => true,
-		label: (id) => id,
-		normalize: (value) =>
-			typeof value === "string" ? byValue.get(fold(value)) : undefined,
-	};
-}
-
 export function decodeChoice<Id extends string>(
 	table: Choices<Id>,
 	value: unknown,
 	source: { flag: string } | { configKey: string },
+	none = false,
 ): Id {
 	const id = table.normalize(value);
-	const choices = listOr.format(
-		table.ids
+	const choices = listOr.format([
+		...table.ids
 			.filter((choice) => table.available(choice))
 			.map((choice) => table.label(choice)),
-	);
+		...(none ? ["none"] : []),
+	]);
 
 	if (id === undefined)
 		throw new Error(
@@ -118,12 +78,12 @@ export function decodeChoice<Id extends string>(
 	return id;
 }
 
-export type OptionKey = keyof typeof options;
+export type OptionKey = string;
 
 const resultJson =
 	"Print one version 1 result envelope and never ask; fields are added only.";
 
-export const options = {
+const leadingOptions = {
 	help: {
 		type: "boolean",
 		short: "h",
@@ -147,169 +107,24 @@ export const options = {
 		short: "c",
 		appliesTo: { create: "Use a JSON Config File." },
 	},
+} as const satisfies Record<string, CLIOption>;
 
-	preset: {
-		type: "string",
-		short: "p",
-		appliesTo: { create: "Start from a named preset configuration." },
-	},
-
-	name: {
-		type: "string",
-		configKey: "name",
-		appliesTo: {
-			create: "A name for the project.",
+const sharedOptions: Readonly<Record<string, Partial<CLIOption["appliesTo"]>>> =
+	{
+		name: {
 			add: "Name the web app that forge add <framework> creates.",
 		},
-	},
+		"no-install": {
+			add: "Skip the install and reformat when the addon replaces your linter.",
+		},
+	};
+
+const trailingOptions = {
 	client: {
 		type: "boolean",
 		appliesTo: {
 			add: "Mark the web app that forge add <framework> creates as an API client.",
 		},
-	},
-
-	path: {
-		type: "string",
-		configKey: "path",
-		appliesTo: { create: "Where you want the project to be created." },
-	},
-
-	runtime: {
-		type: "string",
-		choices: projectRuntimes,
-		configKey: "runtime",
-		appliesTo: { create: true },
-	},
-
-	"package-manager": {
-		type: "string",
-		choices: environmentChoices(packageManagers),
-		configKey: "packageManager",
-		appliesTo: { create: true },
-	},
-
-	catalogs: {
-		type: "string",
-		choices: catalogs,
-		configKey: "catalogs",
-		appliesTo: { create: true },
-	},
-
-	linter: {
-		type: "string",
-		choices: linters,
-		configKey: "linter",
-		appliesTo: { create: true },
-	},
-
-	web: {
-		type: "string",
-		multiple: true,
-		choices: webFrameworks,
-		configKey: "web",
-		appliesTo: {
-			create:
-				"Repeat per app: framework, name=framework, or name=framework+client.",
-		},
-	},
-
-	"web-name": {
-		type: "string",
-		configKey: "webName",
-		appliesTo: { create: "Name the primary web app. Defaults to web." },
-	},
-
-	desktop: {
-		type: "string",
-		choices: desktopFrameworks,
-		configKey: "desktop",
-		platform: "desktop",
-		appliesTo: { create: true },
-	},
-
-	mobile: {
-		type: "string",
-		choices: mobileFrameworks,
-		configKey: "mobile",
-		platform: "mobile",
-		appliesTo: { create: true },
-	},
-
-	backend: {
-		type: "string",
-		choices: backends,
-		configKey: "backend",
-		appliesTo: { create: true },
-	},
-
-	rpc: {
-		type: "string",
-		choices: rpcProviders,
-		configKey: "rpc",
-		appliesTo: { create: true },
-	},
-
-	database: {
-		type: "string",
-		choices: databases,
-		configKey: "database",
-		appliesTo: { create: true },
-	},
-
-	orm: {
-		type: "string",
-		choices: orms,
-		configKey: "orm",
-		appliesTo: { create: true },
-	},
-
-	auth: {
-		type: "string",
-		choices: authenticationProviders,
-		configKey: "authentication",
-		appliesTo: { create: true },
-	},
-	email: {
-		type: "string",
-		choices: emailProviders,
-		configKey: "emailProvider",
-		appliesTo: { create: true },
-	},
-
-	"database-provider": {
-		type: "string",
-		choices: databaseProviders,
-		configKey: "databaseProvider",
-		appliesTo: { create: true },
-	},
-
-	style: {
-		type: "string",
-		choices: styleFrameworks,
-		configKey: "style",
-		appliesTo: { create: true },
-	},
-
-	"native-style": {
-		type: "string",
-		choices: nativeStyleFrameworks,
-		configKey: "nativeStyleFramework",
-		platform: "mobile",
-		appliesTo: { create: true },
-	},
-
-	"no-install": {
-		type: "boolean",
-		appliesTo: {
-			create: "Do not install dependencies.",
-			add: "Skip the install and reformat when the addon replaces your linter.",
-		},
-	},
-
-	"no-git": {
-		type: "boolean",
-		appliesTo: { create: "Do not initialize a Git repository." },
 	},
 
 	"keep-user": {
@@ -360,20 +175,45 @@ export const options = {
 	},
 } as const satisfies Record<string, CLIOption>;
 
-export const optionKeys = Object.keys(options).filter((key): key is OptionKey =>
-	Object.hasOwn(options, key),
-);
+function configFlagOptions(): Record<string, CLIOption> {
+	const flags: Record<string, CLIOption> = {};
+	for (const key of createKeys) {
+		const { flag, choices, description, none } = configField(key);
+		if (flag === undefined) continue;
+
+		const usage = flag.help ?? (choices === undefined ? description : true);
+		flags[flag.name] = {
+			type: flag.negated === true ? "boolean" : "string",
+			configKey: key,
+			appliesTo: { create: usage, ...sharedOptions[flag.name] },
+			...(choices === undefined || flag.negated === true ? {} : { choices }),
+			...(flag.platform === undefined ? {} : { platform: flag.platform }),
+			...(flag.multiple === true ? { multiple: true } : {}),
+			...(none === "word" ? { none: true } : {}),
+		};
+	}
+
+	return flags;
+}
+
+export const options: Readonly<Record<string, CLIOption>> = {
+	...leadingOptions,
+	...configFlagOptions(),
+	...trailingOptions,
+};
+
+export const optionKeys: ReadonlyArray<OptionKey> = Object.keys(options);
 
 export function flagApplies(key: OptionKey, command: CommandName): boolean {
-	return Object.hasOwn(options[key].appliesTo, command);
+	const option = options[key];
+	return option !== undefined && Object.hasOwn(option.appliesTo, command);
 }
 
 export function flagMeaning(
 	key: OptionKey,
 	command: CommandName,
 ): string | undefined {
-	const uses: CLIOption["appliesTo"] = options[key].appliesTo;
-	const use = uses[command];
+	const use = options[key]?.appliesTo[command];
 	return typeof use === "string" ? use : undefined;
 }
 
@@ -476,12 +316,17 @@ export function findOptionMissingValue(
 	return undefined;
 }
 
+const removedOptions = {
+	preset: { type: "string", short: "p", multiple: false },
+} as const;
+
 export function looseInvocation(args: readonly string[]): {
 	readonly command: string | undefined;
 	readonly json: boolean;
+	readonly preset: boolean;
 } {
 	const { tokens } = parseArgs({
-		options: getParseArgsOptions(),
+		options: { ...getParseArgsOptions(), ...removedOptions },
 		allowPositionals: true,
 		args,
 		strict: false,
@@ -491,6 +336,9 @@ export function looseInvocation(args: readonly string[]): {
 	const terminator = args.indexOf("--");
 	return {
 		command: tokens.find((token) => token.kind === "positional")?.value,
+		preset: tokens.some(
+			(token) => token.kind === "option" && token.name === "preset",
+		),
 		json:
 			args
 				.slice(0, terminator === -1 ? undefined : terminator)
@@ -502,7 +350,9 @@ export function looseInvocation(args: readonly string[]): {
 const exclusiveFlags = [
 	["keep-user", "accept-forge"],
 	["check", "dry-run"],
-] as const satisfies ReadonlyArray<readonly [OptionKey, OptionKey]>;
+] as const satisfies ReadonlyArray<
+	readonly [keyof typeof trailingOptions, keyof typeof trailingOptions]
+>;
 
 export function isCommandName(name: string): name is CommandName {
 	return commandNames.some((command) => command === name);
@@ -550,108 +400,4 @@ export function isUnknownCommand(
 	command: SubcommandDef | undefined,
 ): boolean {
 	return subcommand !== undefined && command === undefined;
-}
-
-const clientSuffix = "+client";
-
-function webFlagFramework(framework: string): WebFramework {
-	return decodeChoice(webFrameworks, framework, { flag: "--web" });
-}
-
-function webFlagOverrides(entries: ReadonlyArray<string>): PartialConfig {
-	const primaries: string[] = [];
-	const apps: WebAppConfig[] = [];
-	for (const entry of entries) {
-		if (entry === "")
-			throw new Error("--web needs a framework, like --web nextjs.");
-
-		const separator = entry.indexOf("=");
-		if (separator === -1) {
-			if (entry.endsWith(clientSuffix))
-				throw new Error(
-					`Only a named web app can be an API client, like admin=${entry}.`,
-				);
-
-			primaries.push(entry);
-			continue;
-		}
-
-		const name = entry.slice(0, separator);
-		if (name === "")
-			throw new Error(
-				`--web ${entry} needs a web app name before the equals sign, like admin${entry}.`,
-			);
-
-		const value = entry.slice(separator + 1);
-		const client = value.endsWith(clientSuffix);
-		const framework = client ? value.slice(0, -clientSuffix.length) : value;
-		if (framework === "")
-			throw new Error(
-				`--web ${entry} needs a framework after the equals sign, like ${name}=nextjs.`,
-			);
-
-		apps.push({
-			name,
-			framework: webFlagFramework(framework),
-			...(client ? { client: true } : {}),
-		});
-	}
-
-	if (primaries.length > 1)
-		throw new Error(
-			`--web takes one bare framework for the primary web app, but got ${listAnd.format(primaries)}. Name the others, like admin=${primaries[1]}.`,
-		);
-
-	const primary = primaries[0];
-	const web = primary === undefined ? undefined : webFlagFramework(primary);
-
-	const result = Schema.decodeResult(webAppsSchema)(apps);
-	if (Result.isFailure(result))
-		throw new Error(webAppsIssueMessage(result.failure));
-
-	const addonIds = firstPartyAddonIds();
-	for (const app of result.success) {
-		const issue = webAppNameIssue(app.name, addonIds);
-		if (issue !== undefined) throw new Error(issue);
-	}
-
-	return {
-		...(web === undefined ? {} : { web }),
-		...(result.success.length === 0 ? {} : { webApps: result.success }),
-	};
-}
-
-export function buildFlagOverrides(values: ParsedValues): PartialConfig {
-	const overrides: PartialConfig = {};
-	for (const [key, opt] of Object.entries<CLIOption>(options)) {
-		const configKey = opt.configKey;
-		if (!configKey) continue;
-
-		const value = values[key];
-		if (key === "web-name" && typeof value === "string") {
-			const issue =
-				webAppNameRuleIssue(value) ??
-				webAppNameIssue(value, firstPartyAddonIds());
-
-			if (issue !== undefined) throw new Error(issue);
-		}
-
-		if (key === "web" && value !== undefined) {
-			const entries = typeof value === "string" ? [value] : value;
-			if (!Array.isArray(entries))
-				throw new Error(
-					"CLI Args Invalid: web must contain frameworks or name=framework entries.",
-				);
-
-			Object.assign(overrides, webFlagOverrides(entries));
-			continue;
-		}
-
-		if (value !== undefined)
-			overrides[configKey] = opt.choices
-				? decodeChoice(opt.choices, value, { flag: `--${key}` })
-				: value;
-	}
-
-	return overrides;
 }

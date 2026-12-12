@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import addonsStep from "../src/steps/addons/select";
-import { type PartialConfig, SKIP } from "../src/steps/types";
+import { SKIP } from "../src/steps/types";
 
 const promptMocks = vi.hoisted(() => ({
 	multiselect: vi.fn(),
@@ -28,12 +28,6 @@ const generators =
 		"@ryuugg/generators",
 	);
 
-function rawConfig(entries: Record<string, unknown>): PartialConfig {
-	const config: PartialConfig = {};
-	for (const [key, value] of Object.entries(entries)) config[key] = value;
-	return config;
-}
-
 beforeEach(() => {
 	promptMocks.multiselect.mockReset();
 	catalogMocks.getCatalogEntry.mockReset();
@@ -41,34 +35,10 @@ beforeEach(() => {
 });
 
 describe("addons step", () => {
-	it("keeps a valid addon list when non-interactive", async () => {
-		await expect(
-			addonsStep.execute({ addons: ["lefthook", "vscode"] }, false),
-		).resolves.toEqual(["lefthook", "vscode"]);
-	});
-
-	it("keeps an empty addon list when non-interactive", async () => {
-		await expect(addonsStep.execute({ addons: [] }, false)).resolves.toEqual(
-			[],
-		);
-	});
-
-	it("silently filters unknown addons when non-interactive", async () => {
-		await expect(
-			addonsStep.execute(rawConfig({ addons: ["lefthook", "bogus"] }), false),
-		).resolves.toEqual(["lefthook"]);
-	});
-
-	it("skips when addons is not an array", async () => {
-		await expect(
-			addonsStep.execute(rawConfig({ addons: "lefthook" }), false),
-		).resolves.toBe(SKIP);
-	});
-
 	it("preselects the recommended addons and returns the interactive choice", async () => {
 		promptMocks.multiselect.mockResolvedValue(["commitlint"]);
 
-		await expect(addonsStep.execute({}, true)).resolves.toEqual(["commitlint"]);
+		await expect(addonsStep.execute({})).resolves.toEqual(["commitlint"]);
 
 		expect(promptMocks.multiselect).toHaveBeenCalledWith({
 			initialValues: ["commitlint", "github-ci", "lefthook", "vscode"],
@@ -123,7 +93,7 @@ describe("addons step", () => {
 
 		promptMocks.multiselect.mockResolvedValue([]);
 
-		await expect(addonsStep.execute({}, true)).resolves.toEqual([]);
+		await expect(addonsStep.execute({})).resolves.toBe(SKIP);
 
 		expect(promptMocks.multiselect).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -142,7 +112,7 @@ describe("addons step", () => {
 
 	it("skips without prompting when no catalog entry is available", async () => {
 		catalogMocks.getCatalogEntry.mockReturnValue(undefined);
-		await expect(addonsStep.execute({}, true)).resolves.toBe(SKIP);
+		await expect(addonsStep.execute({})).resolves.toBe(SKIP);
 		expect(promptMocks.multiselect).not.toHaveBeenCalled();
 	});
 });

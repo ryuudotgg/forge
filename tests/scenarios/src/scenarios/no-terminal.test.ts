@@ -10,6 +10,7 @@ import {
 	readManifest,
 	type ScenarioProject,
 	tryRunForge,
+	withExplicitNones,
 	withScenarioWorkspace,
 	writeJson,
 } from "../utils/harness";
@@ -38,7 +39,6 @@ const canonicalForX = {
 	orm: "drizzle",
 	databaseProvider: "planetscale",
 	authentication: "better-auth",
-	authMethods: ["google", "apple"],
 	style: "tailwind",
 	uiLibrary: "base-ui",
 	addons: ["commitlint", "github-ci", "lefthook", "vscode"],
@@ -85,13 +85,16 @@ async function createWithShim(
 	skip: "--no-install" | "--no-git",
 ) {
 	const configPath = join(workspace.workspaceRoot, "forge.config.json");
-	await writeJson(configPath, {
-		...acme,
-		name: "acme",
-		path: "./project-shimmed",
-		runtime: "Node.js",
-		slug: "acme",
-	});
+	await writeJson(
+		configPath,
+		withExplicitNones({
+			...acme,
+			name: "acme",
+			path: "./project-shimmed",
+			runtime: "Node.js",
+			slug: "acme",
+		}),
+	);
 
 	return await tryRunForge(
 		workspace.workspaceRoot,

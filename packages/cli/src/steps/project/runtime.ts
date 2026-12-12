@@ -1,35 +1,17 @@
 import { log } from "@clack/prompts";
 import { projectRuntimes } from "@ryuugg/generators";
-import { Schema } from "effect";
 import { select } from "../../prompt";
-import {
-	availableChoice,
-	choiceOptions,
-	unsupportedMessage,
-} from "../../utils/choices";
+import { choiceOptions, unsupportedMessage } from "../../utils/choices";
 import { defineStep } from "../types";
 
-export const runtimeSchema = Schema.Literals(projectRuntimes.ids).pipe(
-	Schema.check(Schema.makeFilter(availableChoice(projectRuntimes))),
-);
-
-const runtimeStep = defineStep<typeof runtimeSchema.Type>({
+const runtimeStep = defineStep({
 	id: "runtime",
 	group: "project",
-	schema: runtimeSchema,
 	configKey: "runtime",
 
 	shouldRun: () => true,
 
-	async execute(config, interactive) {
-		if (!interactive) {
-			const normalized = projectRuntimes.normalize(config.runtime);
-			if (normalized && projectRuntimes.available(normalized))
-				return normalized;
-
-			return "Node.js";
-		}
-
+	async execute() {
 		for (;;) {
 			const runtime = await select({
 				message: "What JavaScript runtime do you want to use?",

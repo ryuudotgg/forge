@@ -1,5 +1,6 @@
+import { authenticationProviders } from "@ryuugg/generators";
+import { listAnd } from "../utils/list";
 import addonSelect from "./addons/select";
-import authCustomUI from "./auth/custom-ui";
 import authMethods from "./auth/methods";
 import authPlugins from "./auth/plugins";
 import authProvider from "./auth/provider";
@@ -12,7 +13,6 @@ import emailProvider from "./email/provider";
 import generate from "./generate";
 import intro from "./intro";
 import outro from "./outro";
-import desktop from "./platforms/desktop";
 import mobile from "./platforms/mobile";
 import platformSelect from "./platforms/select";
 import web from "./platforms/web";
@@ -32,7 +32,7 @@ import webStyleFramework from "./style/web-framework";
 import summary from "./summary";
 import type { Step } from "./types";
 
-const allSteps: Step[] = [
+export const steps: Step[] = [
 	intro,
 
 	name,
@@ -46,7 +46,6 @@ const allSteps: Step[] = [
 	web,
 	webName,
 	webApps,
-	desktop,
 	mobile,
 
 	backendFramework,
@@ -59,7 +58,6 @@ const allSteps: Step[] = [
 	authProvider,
 	authMethods,
 	authPlugins,
-	authCustomUI,
 
 	webStyleFramework,
 	nativeStyleFramework,
@@ -77,15 +75,14 @@ const allSteps: Step[] = [
 	outro,
 ];
 
-export const steps = allSteps.filter((step) => step.announced === undefined);
+const customUIProviders = ["workos", "clerk"] as const;
 
-const announcements: ReadonlyMap<string, string> = new Map(
-	allSteps.flatMap((step) =>
-		step.announced === undefined || step.configKey === null
-			? []
-			: [[step.configKey ?? step.id, step.announced] as const],
-	),
-);
+const announcements: ReadonlyMap<string, string> = new Map([
+	[
+		"authenticationCustomUI",
+		`It only applies to ${listAnd.format(customUIProviders.map((id) => authenticationProviders.label(id)))}, and we don't support them yet.`,
+	],
+]);
 
 export function announcedKeyIssue(key: string): string | undefined {
 	const announcement = announcements.get(key);

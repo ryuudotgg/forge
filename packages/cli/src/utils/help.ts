@@ -2,6 +2,7 @@ import { log } from "@clack/prompts";
 import { platforms } from "@ryuugg/generators";
 import color from "picocolors";
 import {
+	type CLIOption,
 	type CommandName,
 	flagApplies,
 	flagMeaning,
@@ -88,16 +89,17 @@ function buildCommandEntries(): HelpEntry[] {
 	return entries;
 }
 
-function isPlatformUnavailable(key: OptionKey) {
-	const opt = options[key];
-	return "platform" in opt && !platforms.available(opt.platform);
+function isPlatformUnavailable(opt: CLIOption) {
+	return opt.platform !== undefined && !platforms.available(opt.platform);
 }
 
-function formatFlag(key: OptionKey, unavailable: boolean): string {
-	const opt = options[key];
-
+function formatFlag(
+	key: OptionKey,
+	opt: CLIOption,
+	unavailable: boolean,
+): string {
 	const short =
-		"short" in opt
+		opt.short !== undefined
 			? unavailable
 				? `-${opt.short}, `
 				: `${color.bold(`-${opt.short}`)}, `
@@ -115,24 +117,27 @@ function formatFlag(key: OptionKey, unavailable: boolean): string {
 	return `${short}${unavailable ? long : color.bold(long)}${arg}${soon}`;
 }
 
-function flagLength(key: OptionKey): number {
-	return visibleLength(formatFlag(key, isPlatformUnavailable(key)));
+function flagLength(key: OptionKey, opt: CLIOption): number {
+	return visibleLength(formatFlag(key, opt, isPlatformUnavailable(opt)));
 }
 
-function formatChoices(key: OptionKey, unavailable: boolean): string {
-	const opt = options[key];
-	if (!("choices" in opt)) return "";
+function formatChoices(opt: CLIOption, unavailable: boolean): string {
+	const choices: Choices<string> | undefined = opt.choices;
+	if (choices === undefined) return "";
 
-	const choices: Choices<string> = opt.choices;
-	return choices.ids
-		.map((id) =>
+	const none =
+		opt.none === true ? [unavailable ? "None" : color.white("None")] : [];
+
+	return [
+		...choices.ids.map((id) =>
 			unavailable
 				? choices.label(id)
 				: choices.available(id)
 					? color.white(choices.label(id))
 					: color.dim(`${choices.label(id)} (soon)`),
-		)
-		.join(unavailable ? " \u00b7 " : color.dim(" \u00b7 "));
+		),
+		...none,
+	].join(unavailable ? " \u00b7 " : color.dim(" \u00b7 "));
 }
 
 export function printHelp() {
@@ -141,7 +146,10 @@ export function printHelp() {
 	const allKeys = sections.flatMap((section) => section.keys);
 
 	const maxLen = Math.max(
-		...allKeys.map(flagLength),
+		...allKeys.flatMap((key) => {
+			const opt = options[key];
+			return opt === undefined ? [] : [flagLength(key, opt)];
+		}),
 		...commandEntries.map((c) => c.rawLen),
 	);
 
@@ -161,15 +169,16 @@ export function printHelp() {
 
 		for (const key of section.keys) {
 			const opt = options[key];
-			const unavailable = isPlatformUnavailable(key);
+			if (opt === undefined) continue;
 
-			const flag = formatFlag(key, unavailable);
-			const len = flagLength(key);
+			const unavailable = isPlatformUnavailable(opt);
+			const flag = formatFlag(key, opt, unavailable);
+			const len = flagLength(key, opt);
 			const padding = " ".repeat(maxLen - len + 4);
 
 			const description = flagMeaning(key, section.command);
 
-			const choices = "choices" in opt ? formatChoices(key, unavailable) : "";
+			const choices = formatChoices(opt, unavailable);
 			const [summary, detail] =
 				description === undefined
 					? [choices, ""]

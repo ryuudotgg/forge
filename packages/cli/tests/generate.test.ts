@@ -56,7 +56,7 @@ describe("generate step", () => {
 			try {
 				await withTempDir("generate-refusal", async (directory) => {
 					await expect(
-						generateStep.execute({ path: directory, slug: "acme" }, false),
+						generateStep.execute({ path: directory, slug: "acme" }),
 					).rejects.toHaveProperty("message", expected);
 				});
 			} finally {
@@ -78,17 +78,14 @@ describe("generate step", () => {
 
 	it("writes the planned project to disk and returns SKIP", async () => {
 		await withTempDir("generate-test", async (directory) => {
-			const result = await generateStep.execute(
-				{
-					name: "Acme",
-					slug: "acme",
-					path: directory,
-					web: "nextjs",
-					packageManager: "pnpm",
-					runtime: "Node.js",
-				},
-				false,
-			);
+			const result = await generateStep.execute({
+				name: "Acme",
+				slug: "acme",
+				path: directory,
+				web: "nextjs",
+				packageManager: "pnpm",
+				runtime: "Node.js",
+			});
 
 			expect(result).toBe(SKIP);
 
@@ -107,21 +104,18 @@ describe("generate step", () => {
 
 	it("records each secondary web app's port in the manifest", async () => {
 		await withTempDir("generate-ports", async (directory) => {
-			await generateStep.execute(
-				{
-					name: "Acme",
-					slug: "acme",
-					path: directory,
-					web: "nextjs",
-					webApps: [
-						{ name: "admin", framework: "nextjs", client: true },
-						{ name: "site", framework: "react-router" },
-					],
-					packageManager: "pnpm",
-					runtime: "Node.js",
-				},
-				false,
-			);
+			await generateStep.execute({
+				name: "Acme",
+				slug: "acme",
+				path: directory,
+				web: "nextjs",
+				webApps: [
+					{ name: "admin", framework: "nextjs", client: true },
+					{ name: "site", framework: "react-router" },
+				],
+				packageManager: "pnpm",
+				runtime: "Node.js",
+			});
 
 			expect(
 				await readJson(join(directory, ".forge", "manifest.json")),
@@ -140,18 +134,15 @@ describe("generate step", () => {
 		"records the primary name %s only when it is not the default",
 		async (webName) => {
 			await withTempDir("generate-web-name", async (directory) => {
-				await generateStep.execute(
-					{
-						name: "Acme",
-						slug: "acme",
-						path: directory,
-						web: "nextjs",
-						webName,
-						packageManager: "pnpm",
-						runtime: "Node.js",
-					},
-					false,
-				);
+				await generateStep.execute({
+					name: "Acme",
+					slug: "acme",
+					path: directory,
+					web: "nextjs",
+					webName,
+					packageManager: "pnpm",
+					runtime: "Node.js",
+				});
 
 				const manifest = await readJson(
 					join(directory, ".forge", "manifest.json"),
@@ -167,24 +158,21 @@ describe("generate step", () => {
 
 	it("plans a full TanStack Start project at framework slot paths", async () => {
 		await withTempDir("generate-tanstack-start", async (directory) => {
-			const result = await generateStep.execute(
-				{
-					authentication: "better-auth",
-					database: "postgresql",
-					linter: "biome",
-					name: "Acme",
-					orm: "drizzle",
-					packageManager: "npm",
-					path: directory,
-					platforms: ["web"],
-					rpc: "trpc",
-					runtime: "Node.js",
-					slug: "acme",
-					style: "tailwind",
-					web: "tanstack-start",
-				},
-				false,
-			);
+			const result = await generateStep.execute({
+				authentication: "better-auth",
+				database: "postgresql",
+				linter: "biome",
+				name: "Acme",
+				orm: "drizzle",
+				packageManager: "npm",
+				path: directory,
+				platforms: ["web"],
+				rpc: "trpc",
+				runtime: "Node.js",
+				slug: "acme",
+				style: "tailwind",
+				web: "tanstack-start",
+			});
 
 			expect(result).toBe(SKIP);
 
@@ -244,24 +232,21 @@ describe("generate step", () => {
 
 	it("plans a full React Router project with registered resource routes", async () => {
 		await withTempDir("generate-react-router", async (directory) => {
-			const result = await generateStep.execute(
-				{
-					authentication: "better-auth",
-					database: "postgresql",
-					linter: "biome",
-					name: "Acme",
-					orm: "drizzle",
-					packageManager: "pnpm",
-					path: directory,
-					platforms: ["web"],
-					rpc: "trpc",
-					runtime: "Node.js",
-					slug: "acme",
-					style: "tailwind",
-					web: "react-router",
-				},
-				false,
-			);
+			const result = await generateStep.execute({
+				authentication: "better-auth",
+				database: "postgresql",
+				linter: "biome",
+				name: "Acme",
+				orm: "drizzle",
+				packageManager: "pnpm",
+				path: directory,
+				platforms: ["web"],
+				rpc: "trpc",
+				runtime: "Node.js",
+				slug: "acme",
+				style: "tailwind",
+				web: "react-router",
+			});
 
 			expect(result).toBe(SKIP);
 
@@ -321,10 +306,10 @@ describe("generate step", () => {
 		try {
 			await withTempDir("generate-test", async (directory) => {
 				await expect(
-					generateStep.execute(
-						{ authentication: "better-auth", path: directory },
-						false,
-					),
+					generateStep.execute({
+						authentication: "better-auth",
+						path: directory,
+					}),
 				).rejects.toThrow("exit:1");
 
 				expect(promptMocks.logError).toHaveBeenCalledWith(
@@ -342,17 +327,14 @@ describe("generate step", () => {
 			await writeFile(blocked, "not a directory", "utf-8");
 
 			await expect(
-				generateStep.execute(
-					{
-						name: "Acme",
-						slug: "acme",
-						path: blocked,
-						web: "nextjs",
-						packageManager: "pnpm",
-						runtime: "Node.js",
-					},
-					false,
-				),
+				generateStep.execute({
+					name: "Acme",
+					slug: "acme",
+					path: blocked,
+					web: "nextjs",
+					packageManager: "pnpm",
+					runtime: "Node.js",
+				}),
 			).rejects.toThrow(/^We couldn't create this project\. /);
 		});
 	}, 120_000);
@@ -362,17 +344,14 @@ describe("generate step", () => {
 			await writeFile(join(directory, ".gitignore"), "user-owned\n", "utf-8");
 
 			await expect(
-				generateStep.execute(
-					{
-						name: "Acme",
-						packageManager: "pnpm",
-						path: directory,
-						runtime: "Node.js",
-						slug: "acme",
-						web: "nextjs",
-					},
-					false,
-				),
+				generateStep.execute({
+					name: "Acme",
+					packageManager: "pnpm",
+					path: directory,
+					runtime: "Node.js",
+					slug: "acme",
+					web: "nextjs",
+				}),
 			).rejects.toHaveProperty(
 				"message",
 				"We couldn't create this project. Forge cannot safely update these files:\n.gitignore already exists and is not managed by Forge.",
@@ -442,14 +421,11 @@ describe("generate step", () => {
 		try {
 			await withTempDir("generate-missing-slot", async (directory) => {
 				await expect(
-					generateStep.execute(
-						{
-							path: directory,
-							rpc: "trpc",
-							web: "nextjs",
-						},
-						false,
-					),
+					generateStep.execute({
+						path: directory,
+						rpc: "trpc",
+						web: "nextjs",
+					}),
 				).rejects.toThrow(
 					"We couldn't create this project. tRPC requires the trpc slot, but Fake Framework does not provide it.",
 				);

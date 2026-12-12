@@ -99,10 +99,17 @@ export function terminalAttached(): boolean {
 
 export function promptPolicyOf(
 	command: string,
-	values: { readonly json?: unknown; readonly yes?: unknown },
+	values: {
+		readonly json?: unknown;
+		readonly yes?: unknown;
+		readonly config?: unknown;
+	},
 	terminal: boolean,
 ): PromptPolicy {
-	const defaults = command === "create" && values.yes === true;
+	const defaults =
+		command === "create" &&
+		(values.yes === true || values.config !== undefined);
+
 	if (defaults) return "default";
 	return terminal && values.json !== true ? "ask" : "refuse";
 }

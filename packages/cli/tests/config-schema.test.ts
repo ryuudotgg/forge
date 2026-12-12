@@ -1,11 +1,8 @@
 import { formatSchemaError } from "@ryuugg/core";
 import { Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { assembleSchema } from "../src/config/schema";
-import { steps } from "../src/steps";
-import { defineStep } from "../src/steps/types";
+import { configSchema } from "../src/config/schema";
 
-const configSchema = assembleSchema(steps);
 function decodeConfig(input: unknown) {
 	return Schema.decodeUnknownResult(configSchema)(input);
 }
@@ -16,7 +13,7 @@ function decodeMessages(result: ReturnType<typeof decodeConfig>) {
 		: [];
 }
 
-describe("assembleSchema", () => {
+describe("configSchema", () => {
 	it.each([
 		{
 			config: { webName: "vault" },
@@ -61,14 +58,7 @@ describe("assembleSchema", () => {
 		({ config, sentence }) => {
 			expect(
 				decodeMessages(decodeConfig({ name: "Acme", slug: "acme", ...config })),
-			).toEqual([
-				sentence,
-				...(config.webName === "Vault" ||
-				config.webName === "server" ||
-				sentence === "site is used by more than one web app."
-					? ["Expected undefined"]
-					: []),
-			]);
+			).toEqual([sentence]);
 		},
 	);
 
@@ -199,11 +189,11 @@ describe("assembleSchema", () => {
 	it.each([
 		{
 			webApps: [{ name: "admin", framework: "nextjs", port: 70000 }],
-			message: "admin needs a port between 1 and 65535.",
+			message: "A web app port must be a whole number from 1 to 65535.",
 		},
 		{
 			webApps: [{ name: "admin", framework: "nextjs", port: 3002.5 }],
-			message: "admin needs a port between 1 and 65535.",
+			message: "A web app port must be a whole number from 1 to 65535.",
 		},
 		{
 			webApps: [
@@ -613,36 +603,6 @@ describe("assembleSchema", () => {
 		]);
 	});
 
-	it.each([
-		["desktop", "A desktop framework wasn't selected."],
-		["mobile", "A mobile framework wasn't selected."],
-	] as const)(
-		"requires a framework when the %s platform is selected",
-		(platform, message) => {
-			const platformStep = defineStep<ReadonlyArray<string>>({
-				id: "platforms",
-				group: "platforms",
-				schema: Schema.Array(Schema.String),
-				shouldRun: () => true,
-				execute: async () => undefined,
-			});
-
-			const frameworkStep = defineStep<string>({
-				id: platform,
-				group: "platforms",
-				schema: Schema.String,
-				shouldRun: () => true,
-				execute: async () => undefined,
-			});
-
-			const result = Schema.decodeResult(
-				assembleSchema([platformStep, frameworkStep]),
-			)({ platforms: [platform] });
-
-			expect(decodeMessages(result)).toEqual([message]);
-		},
-	);
-
 	it("rejects the desktop platform while it isn't available", () => {
 		const result = decodeConfig({
 			name: "Acme",
@@ -714,40 +674,34 @@ describe("assembleSchema", () => {
 		expect(decodeMessages(result)).toContain("We don't support Desktop yet.");
 	});
 
-	it("spreads schema shape fields from null-key steps into the struct", () => {
+	it.each([
+		[
+			{ web: "nextjs", uiLibrary: "radix" },
+			"A UI library needs a styling framework.",
+		],
+		[
+			{
+				platforms: ["mobile"],
+				mobile: "expo",
+				style: "tailwind",
+				uiLibrary: "radix",
+			},
+			"A UI library needs a web framework.",
+		],
+	])("refuses a UI library without what it needs: %j", (config, sentence) => {
+		expect(decodeMessages(decodeConfig(config))).toContain(sentence);
+	});
+
+	it("decodes a name and slug", () => {
 		const result = decodeConfig({ name: "Acme", slug: "acme" });
 		expect(Result.getOrThrow(result)).toEqual({ name: "Acme", slug: "acme" });
 	});
 
-	it("validates schema shape fields with their own schemas", () => {
+	it("refuses a slug that isn't an npm package name", () => {
 		const result = decodeConfig({ name: "Acme", slug: "Not A Slug" });
 
 		expect(decodeMessages(result)).toEqual([
-			"We couldn't generate a valid slug. Try again with a different name.",
+			'"Not A Slug" isn\'t a valid npm package name. Use lowercase letters, numbers, hyphens, dots and underscores, and start with a letter or a number.',
 		]);
-	});
-
-	it("applies schema defaults and keeps other fields optional", () => {
-		const withDefault = defineStep<string>({
-			id: "flavor",
-			group: "project",
-			schema: Schema.String,
-			schemaDefault: () => "vanilla",
-			shouldRun: () => true,
-			execute: async () => undefined,
-		});
-
-		const withoutDefault = defineStep<string>({
-			id: "topping",
-			group: "project",
-			schema: Schema.String,
-			shouldRun: () => true,
-			execute: async () => undefined,
-		});
-
-		const schema = assembleSchema([withDefault, withoutDefault]);
-		const result = Schema.decodeResult(schema)({});
-
-		expect(Result.getOrThrow(result)).toEqual({ flavor: "vanilla" });
 	});
 });

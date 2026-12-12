@@ -41,14 +41,13 @@ async function runGitInit(dir: string, message: string) {
 const gitInitStep = defineStep({
 	id: "gitInit",
 	group: "outro",
-	schema: null,
 	configKey: null,
 	flags: ["--no-git"],
 
 	shouldRun: () => true,
 
-	async decide(config, interactive) {
-		if (!interactive || config.gitInit !== undefined) return {};
+	async decide(config) {
+		if (config.gitInit !== undefined) return {};
 
 		const shouldInit = await confirm({
 			message: "Do you want to initialize a Git Repository?",

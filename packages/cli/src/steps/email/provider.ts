@@ -1,31 +1,17 @@
 import { builtins, emailProviders, resolveApiHost } from "@ryuugg/generators";
-import { Result, Schema } from "effect";
 import { select } from "../../prompt";
 import { choiceOptions } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
 
-export const emailProviderSchema = Schema.Literals(emailProviders.ids);
-
-const emailProviderStep = defineStep<typeof emailProviderSchema.Type>({
+const emailProviderStep = defineStep({
 	id: "emailProvider",
 	group: "backend",
-	schema: emailProviderSchema,
 	configKey: "emailProvider",
 	shouldRun: (config) =>
 		config.emailProvider !== undefined ||
 		resolveApiHost(config, "api", builtins.frameworks) !== undefined ||
 		config.addons?.includes("worker") === true,
-	async execute(config, interactive) {
-		if (!interactive) {
-			const normalized = emailProviders.normalize(config.emailProvider);
-			if (normalized !== undefined) {
-				const result = Schema.decodeResult(emailProviderSchema)(normalized);
-				if (Result.isSuccess(result)) return result.success;
-			}
-
-			return SKIP;
-		}
-
+	async execute(config) {
 		const provider = await select({
 			message: "Which email provider would you like to use?",
 			options: [

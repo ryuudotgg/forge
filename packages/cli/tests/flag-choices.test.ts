@@ -2,13 +2,19 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { packageManagers, runtimes } from "@ryuugg/core";
+import { backends } from "@ryuugg/generators";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildFlagOverrides, decodeChoice, options } from "../src/cli";
+import { decodeChoice, options } from "../src/cli";
 import { runCreate } from "../src/commands/create";
 import { defaultCommand, getSubcommand } from "../src/commands/registry";
+import { readFlags } from "../src/config/input";
 import { runCli } from "../src/index";
 import type { Choices } from "../src/utils/choices";
 import { listOr } from "../src/utils/list";
+
+function flagValues(values: Parameters<typeof readFlags>[0]) {
+	return readFlags(values).values;
+}
 
 const mocks = vi.hoisted(() => ({
 	orchestrate: vi.fn(),
@@ -30,16 +36,17 @@ describe("choice flags", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	for (const [key, option] of Object.entries(options)) {
-		if (!("choices" in option)) continue;
+		const table: Choices<string> | undefined = option.choices;
+		if (table === undefined) continue;
 
-		const table: Choices<string> = option.choices;
 		for (const id of table.ids) {
 			const label = table.label(id);
-			const available = listOr.format(
-				table.ids
+			const available = listOr.format([
+				...table.ids
 					.filter((choice) => table.available(choice))
 					.map((choice) => table.label(choice)),
-			);
+				...(option.none === true ? ["none"] : []),
+			]);
 
 			const message = `We don't support ${label} for --${key} yet, so pick ${available}.`;
 			it(`${key} accepts every spelling of ${id}`, () => {
@@ -52,45 +59,57 @@ describe("choice flags", () => {
 				]) {
 					const values = { [key]: key === "web" ? [spelling] : spelling };
 					if (table.available(id))
-						expect(buildFlagOverrides(values)).toEqual(
-							buildFlagOverrides({ [key]: key === "web" ? [id] : id }),
+						expect(flagValues(values)).toEqual(
+							flagValues({ [key]: key === "web" ? [id] : id }),
 						);
-					else expect(() => buildFlagOverrides(values)).toThrow(message);
+					else expect(() => flagValues(values)).toThrow(message);
 				}
 			});
 
 			it(`${key} decodes the help label ${label}`, () => {
 				if (table.available(id))
-					expect(decodeChoice(table, label, { flag: `--${key}` })).toBe(id);
+					expect(
+						decodeChoice(
+							table,
+							label,
+							{ flag: `--${key}` },
+							option.none === true,
+						),
+					).toBe(id);
 				else
 					expect(() =>
-						decodeChoice(table, label, { flag: `--${key}` }),
+						decodeChoice(
+							table,
+							label,
+							{ flag: `--${key}` },
+							option.none === true,
+						),
 					).toThrow(message);
 			});
 		}
 	}
 
 	it("accepts record keys while storing display names", () => {
-		expect(buildFlagOverrides({ runtime: "node" })).toEqual({
+		expect(flagValues({ runtime: "node" })).toEqual({
 			runtime: runtimes.node.displayName,
 		});
 
 		for (const [key, value] of Object.entries(packageManagers))
-			expect(buildFlagOverrides({ "package-manager": key })).toEqual({
+			expect(flagValues({ "package-manager": key })).toEqual({
 				packageManager: value.displayName,
 			});
 	});
 
 	it("preserves backend aliases and decodes named web apps", () => {
-		expect(buildFlagOverrides({ backend: "NEXT.JS" })).toEqual({
+		expect(flagValues({ backend: "NEXT.JS" })).toEqual({
 			backend: "self",
 		});
 
-		expect(buildFlagOverrides({ backend: "NEXTJS" })).toEqual({
+		expect(flagValues({ backend: "NEXTJS" })).toEqual({
 			backend: "self",
 		});
 
-		expect(buildFlagOverrides({ web: ["admin=NEXT.JS+client"] })).toEqual({
+		expect(flagValues({ web: ["admin=NEXT.JS+client"] })).toEqual({
 			webApps: [{ name: "admin", framework: "nextjs", client: true }],
 		});
 	});
@@ -118,7 +137,7 @@ describe("choice flags", () => {
 
 			expect(setExitCode).toHaveBeenCalledWith(1);
 			expect(error.mock.calls).toEqual([
-				['--orm takes Drizzle ORM or Prisma, not "nope".'],
+				['--orm takes Drizzle ORM, Prisma, or none, not "nope".'],
 			]);
 
 			expect(mocks.prompt).not.toHaveBeenCalled();
@@ -225,17 +244,15 @@ describe("config choice decoding", () => {
 			async (config) => {
 				await runCreate({ config });
 
-				expect(mocks.orchestrate).toHaveBeenCalledWith(
-					expect.anything(),
-					expect.objectContaining({
-						initialConfig: {
-							runtime: "Node.js",
-							catalogs: "flat",
-							web: "nextjs",
-							webApps: [{ name: "admin", framework: "react-router" }],
-						},
-					}),
-				);
+				expect(mocks.orchestrate).toHaveBeenCalledWith(expect.anything(), {
+					values: {
+						runtime: "Node.js",
+						catalogs: "flat",
+						web: "nextjs",
+						webApps: [{ name: "admin", framework: "react-router" }],
+					},
+					nones: new Set(),
+				});
 			},
 		);
 	});
@@ -243,7 +260,7 @@ describe("config choice decoding", () => {
 	it("refuses an unknown config choice before orchestration", async () => {
 		await withConfig({ orm: "nope" }, async (config) => {
 			await expect(runCreate({ config })).rejects.toThrow(
-				'Your config file sets "orm" to "nope", but it takes Drizzle ORM or Prisma.',
+				'Your config file sets "orm" to "nope", but it takes Drizzle ORM, Prisma, or none.',
 			);
 
 			expect(mocks.orchestrate).not.toHaveBeenCalled();
@@ -256,22 +273,20 @@ describe("config choice decoding", () => {
 			async (config) => {
 				await runCreate({ config, orm: "drizzle", web: ["admin=nextjs"] });
 
-				expect(mocks.orchestrate).toHaveBeenCalledWith(
-					expect.anything(),
-					expect.objectContaining({
-						initialConfig: {
-							orm: "drizzle",
-							webApps: [{ name: "admin", framework: "nextjs" }],
-						},
-					}),
-				);
+				expect(mocks.orchestrate).toHaveBeenCalledWith(expect.anything(), {
+					values: {
+						orm: "drizzle",
+						webApps: [{ name: "admin", framework: "nextjs" }],
+					},
+					nones: new Set(),
+				});
 			},
 		);
 	});
 
 	it("names the config key when a choice is unavailable", () => {
 		expect(() =>
-			decodeChoice(options.backend.choices, "Convex", { configKey: "backend" }),
+			decodeChoice(backends, "Convex", { configKey: "backend" }),
 		).toThrow(
 			'We don\'t support Convex for "backend" in your config file yet, so pick Same app, Hono, Fastify, or Express.',
 		);
