@@ -130,15 +130,15 @@ const applyModuleCapabilities = Effect.fn("Planner.applyModuleCapabilities")(
 						const module = byId.get(target.moduleId);
 						if (module?.config.type !== "package") continue;
 
-						module.config = {
-							...module.config,
-							capabilities: [
-								...new Set([
-									...(module.config.capabilities ?? []),
-									...contribution.capabilities,
-								]),
-							],
-						};
+						const capabilities = new Set([
+							...(module.config.capabilities ?? []),
+							...contribution.capabilities,
+						]);
+
+						byId.set(module.id, {
+							...module,
+							config: { ...module.config, capabilities: [...capabilities] },
+						});
 					}
 				}
 
