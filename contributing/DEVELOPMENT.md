@@ -2,12 +2,14 @@
 
 ## Project Overview
 
-Ryuu's Forge is a monorepo-based project structured using workspaces:
+Ryuu's Forge is a pnpm and Turborepo monorepo. The CLI scaffolds new monorepos
+from composable addon definitions.
 
-- `apps/*` - Applications
-- `packages/*` - Shared Packages and Libraries
-- `tests/*` - Test Suites and Scenarios
-- `tooling/*` - Development and Build Tools
+- `packages/cli` holds the CLI entry, its prompts and the lifecycle commands.
+- `packages/core` holds the planning and apply engine.
+- `packages/generators` holds the addon definitions and the templates they write.
+- `tests/scenarios` holds the end to end scenarios, which run the built CLI.
+- `tooling/*` holds the shared TypeScript config, the GitHub setup action and the Temper Report.
 
 ## Prerequisites
 
@@ -39,28 +41,31 @@ cd forge
 pnpm install
 ```
 
-3. Start the development server:
+3. Build the CLI and run it:
 
 ```bash
-pnpm dev
+pnpm build --filter=@ryuugg/forge
+node packages/cli/dist/index.mjs --help
 ```
 
 ## Available Commands
 
-- `pnpm build` - Build Apps and Packages
-- `pnpm check` - Run Biome's Formatter and Linter
-- `pnpm check:fix` - Auto-fix Issues with Biome
-- `pnpm check:ws` - Check Workspace with Sherif
-- `pnpm clean` - Clean Dependencies and Build Artifacts
-- `pnpm clean:workspaces` - Clean **ALL** Dependencies and Build Artifacts
-- `pnpm dev` - Start a Development Server
-- `pnpm start` - Start Apps in Production
-- `pnpm tegami note` - Write a Change File
-- `pnpm tegami version --dry-run` - Preview the Next Release
-- `pnpm test` - Run Tests
-- `pnpm test:unit` - Run Package Unit Tests
-- `pnpm test:coverage` - Run Tests With a Coverage Report
-- `pnpm typecheck` - Run Type Checks
+| Command | What it does |
+| --- | --- |
+| `pnpm build` | Builds every package. |
+| `pnpm check` | Runs Biome's formatter and linter. |
+| `pnpm check:fix` | Fixes what Biome can fix. |
+| `pnpm check:ws` | Checks the workspace with Sherif. |
+| `pnpm clean` | Removes the root dependencies and build artifacts. |
+| `pnpm clean:workspaces` | Removes the dependencies and build artifacts of every package. |
+| `pnpm dev` | Rebuilds the packages on save and reruns the CLI. |
+| `pnpm start` | Runs the built CLI. |
+| `pnpm tegami note` | Writes a change file. |
+| `pnpm tegami version --dry-run` | Previews the next release. |
+| `pnpm test` | Runs the package tests and the scenarios. Install smoke and the release script tests run in CI. |
+| `pnpm test:unit` | Runs the package tests only. |
+| `pnpm test:coverage` | Runs the package tests with a coverage report. |
+| `pnpm typecheck` | Runs the type checks. |
 
 ## Code Style
 
@@ -199,7 +204,7 @@ pnpm tegami note --category new --title "Yarn linker choice" --bump minor \
 
 The category is `heads-up`, `new`, `improved` or `fixed`. The command names
 the file after the UTC day and the title, the topic in lowercase words joined
-by hyphens, such as `.tegami/2026-10-03-yarn-linker-choice.md`, and refuses
+by hyphens, such as `2026-10-03-yarn-linker-choice.md` under `.tegami`, and refuses
 anything the version run would refuse before writing it. The file it writes
 looks like this:
 
@@ -251,7 +256,7 @@ one is the maintainer's call.
    files, opens the `chore: release x.y.z` pull request from
    `tegami/version-packages` and requests review from the maintainer.
 2. Review and merge that pull request. It carries the bumped versions, the
-   changelogs and `.tegami/publish-lock.yaml`.
+   changelogs and the publish lock Tegami keeps under `.tegami`.
 3. Publishing runs from `main` in CI, never from a laptop.
 
 Never edit a `CHANGELOG.md`, the publish lock or a package version by hand.

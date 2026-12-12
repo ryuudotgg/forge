@@ -7,6 +7,38 @@
 		},
 		"typecheck": {
 			"dependsOn": ["build", "^build"]
+		},
+		"test": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/README.md",
+				"$TURBO_ROOT$/CONTRIBUTING.md",
+				"$TURBO_ROOT$/RELEASING.md",
+				"$TURBO_ROOT$/SECURITY.md",
+				"$TURBO_ROOT$/contributing/**",
+				"$TURBO_ROOT$/.depot/**",
+				"$TURBO_ROOT$/.github/**",
+				"$TURBO_ROOT$/scripts/**",
+				"$TURBO_ROOT$/tests/**",
+				"$TURBO_ROOT$/tooling/**",
+				"$TURBO_ROOT$/.vscode/**"
+			]
+		},
+		"test:coverage": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/README.md",
+				"$TURBO_ROOT$/CONTRIBUTING.md",
+				"$TURBO_ROOT$/RELEASING.md",
+				"$TURBO_ROOT$/SECURITY.md",
+				"$TURBO_ROOT$/contributing/**",
+				"$TURBO_ROOT$/.depot/**",
+				"$TURBO_ROOT$/.github/**",
+				"$TURBO_ROOT$/scripts/**",
+				"$TURBO_ROOT$/tests/**",
+				"$TURBO_ROOT$/tooling/**",
+				"$TURBO_ROOT$/.vscode/**"
+			]
 		}
 	}
 }

@@ -15,6 +15,7 @@
 				"FORGE_SMOKE_DATABASE_URL",
 				"FORGE_SMOKE_MYSQL_URL"
 			],
+			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/README.md"],
 			"outputs": []
 		}
 	}
