@@ -6,10 +6,9 @@ import type {
 	ApplyRefusal,
 	PlannedWrite,
 } from "../apply";
+import { artifactFilePath, artifactModuleId } from "../artifact-id";
 import { ApplyRefused, ForgeError } from "../errors";
 import {
-	artifactFilePath,
-	artifactModuleId,
 	type DirectoryMove,
 	previousLockfileAtNextRoots,
 	relocatePath,
