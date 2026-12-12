@@ -83,13 +83,15 @@ describe("the README", () => {
 			const url = "https://github.com/ryuudotgg/forge.git";
 			expect(block).toContain(`git clone ${url}\ncd forge\n`);
 
-			const script = join(workspace.workspaceRoot, "install.sh");
-			await writeFile(script, block.replace(url, '"$1" forge'));
+			await writeFile(
+				join(workspace.workspaceRoot, "install.sh"),
+				block.replace(url, '"$SOURCE_REPO" forge'),
+			);
 
 			const result = await runCommand(
 				"bash",
-				["-euo", "pipefail", script, repoRoot],
-				{ cwd: workspace.workspaceRoot },
+				["-euo", "pipefail", "install.sh"],
+				{ cwd: workspace.workspaceRoot, env: { SOURCE_REPO: repoRoot } },
 			);
 
 			expect(result.exitCode, result.stdout + result.stderr).toBe(0);
