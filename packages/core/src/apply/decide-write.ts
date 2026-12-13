@@ -21,6 +21,7 @@ import {
 	declined,
 	guardOf,
 	keep,
+	rebase,
 	refuse,
 	set,
 	settle,
@@ -31,13 +32,14 @@ import {
 
 export interface StarterGroup {
 	readonly grouped: boolean;
+	readonly installed: boolean;
 	readonly paths: ReadonlyArray<string>;
 	readonly heldBy: ReadonlyArray<string>;
 }
 
-function missing(writing: Writing, held: StarterGroup | undefined) {
+function missing(writing: Writing, held: boolean) {
 	const { starter, managed, nextHash } = writing.observation;
-	if (starter === undefined || held === undefined) return write(writing);
+	if (starter === undefined || !held) return write(writing);
 	if (managed !== undefined)
 		return keep(writing, {
 			lock: set(starter.artifactId, {
@@ -83,11 +85,11 @@ function writeOnce(writing: Writing): WriteOutcome {
 function startedFrom(
 	writing: Writing,
 	current: CurrentFile,
-	held: StarterGroup | undefined,
+	held: boolean,
 ): WriteOutcome {
 	const { starter, managed, nextHash } = writing.observation;
 	if (starter === undefined) return keep(writing);
-	if (held === undefined)
+	if (!held)
 		return current.hash === nextHash
 			? keep(writing, { guarded: true })
 			: write(writing);
@@ -133,10 +135,7 @@ function adoptedBase(
 ): ArtifactBase {
 	return {
 		hash: current.hash,
-		mergeKind:
-			next.base === undefined || next.base.mergeKind === "text"
-				? "opaque"
-				: next.base.mergeKind,
+		mergeKind: next.base?.mergeKind ?? "opaque",
 		origin: "adopted",
 	};
 }
@@ -162,7 +161,10 @@ function unmanaged(
 		if (file.artifactId === undefined)
 			return keep(writing, { notices: [notice], guarded: true });
 
-		if (next !== undefined)
+		if (next?.base?.mergeKind === "text") {
+			const rebased = rebase(writing, current, next.base, [notice]);
+			if (rebased !== undefined) return rebased;
+		} else if (next !== undefined)
 			return keep(writing, {
 				lock: set(
 					file.artifactId,
@@ -208,7 +210,7 @@ function unreadableYamlBase(
 function present(
 	writing: Writing,
 	current: CurrentFile,
-	held: StarterGroup | undefined,
+	held: boolean,
 ): WriteOutcome {
 	const { managed, next, nextHash, attribute } = writing.observation;
 	const { file } = writing;
@@ -254,10 +256,12 @@ function present(
 	);
 }
 
+type StarterPolicy = "skip" | "held" | undefined;
+
 export function decideWrite(
 	observation: WriteObservation,
 	policy: Policy,
-	held: StarterGroup | undefined,
+	starterPolicy: StarterPolicy,
 ): WriteOutcome {
 	const writing: Writing = {
 		observation,
@@ -266,11 +270,16 @@ export function decideWrite(
 		file: observation.file,
 	};
 
-	const { observed } = observation;
-	if (observed._tag === "Absent") return missing(writing, held);
+	const { observed, starter } = observation;
+	if (starterPolicy === "skip" && starter !== undefined)
+		return keep(writing, { lock: { _tag: "Drop", id: starter.artifactId } });
+
+	if (observed._tag === "Absent")
+		return missing(writing, starterPolicy === "held");
+
 	if (observed._tag === "Unread") return keep(writing);
 
-	return present(writing, observed.file, held);
+	return present(writing, observed.file, starterPolicy === "held");
 }
 
 export function starterGroups(
@@ -278,18 +287,28 @@ export function starterGroups(
 ): ReadonlyMap<string, StarterGroup> {
 	const groups = new Map<
 		string,
-		{ grouped: boolean; paths: Array<string>; heldBy: Array<string> }
+		{
+			grouped: boolean;
+			installed: boolean;
+			paths: Array<string>;
+			heldBy: Array<string>;
+		}
 	>();
 
 	for (const observation of observations) {
 		const { starter, observed, managed, nextHash, file } = observation;
-		if (starter === undefined || observed._tag !== "Present") continue;
+		if (starter === undefined) continue;
 
 		const group = groups.get(starter.groupKey) ?? {
 			grouped: file.group !== undefined,
+			installed: false,
 			paths: [],
 			heldBy: [],
 		};
+
+		groups.set(starter.groupKey, group);
+		if (managed !== undefined) group.installed = true;
+		if (observed._tag !== "Present") continue;
 
 		group.paths.push(observation.relocated);
 
@@ -299,18 +318,24 @@ export function starterGroups(
 				observed.file.hash !== lastRender(managed))
 		)
 			group.heldBy.push(observation.relocated);
-
-		groups.set(starter.groupKey, group);
 	}
 
 	return groups;
 }
 
-export function heldGroup(
+export function starterPolicy(
 	groups: ReadonlyMap<string, StarterGroup>,
 	observation: WriteObservation,
-): StarterGroup | undefined {
+	customized: ReadonlySet<string>,
+): StarterPolicy {
 	if (observation.starter === undefined) return undefined;
+
 	const group = groups.get(observation.starter.groupKey);
-	return group !== undefined && group.heldBy.length > 0 ? group : undefined;
+	if (group === undefined) return undefined;
+
+	const entry = observation.planned.group?.entry;
+	if (!group.installed && entry !== undefined && customized.has(entry))
+		return "skip";
+
+	return group.heldBy.length > 0 ? "held" : undefined;
 }

@@ -165,17 +165,21 @@ const collectLeafFiles = Effect.fn("Planner.collectLeafFiles")(function* (
 					moduleIdsByKey,
 				);
 
-				const relativePath =
+				const atTarget = (path: string) =>
 					target.kind === "project"
-						? contributionPath
-						: `${byId.get(target.moduleId)?.root ?? ""}/${contributionPath}`;
+						? path
+						: `${byId.get(target.moduleId)?.root ?? ""}/${path}`;
 
+				const relativePath = atTarget(contributionPath);
 				const group =
 					contribution.group === undefined
 						? undefined
 						: {
 								key: `group:${JSON.stringify([targetKey(target), entry.definitionId, contribution.group.name])}`,
 								companion: contribution.group.companion,
+								...(contribution.group.entry === undefined
+									? {}
+									: { entry: atTarget(contribution.group.entry) }),
 							};
 
 				const existing = leafFiles.get(relativePath);
@@ -193,6 +197,7 @@ const collectLeafFiles = Effect.fn("Planner.collectLeafFiles")(function* (
 						existing.update === contribution.update &&
 						existing.group?.key === group?.key &&
 						existing.group?.companion === group?.companion &&
+						existing.group?.entry === group?.entry &&
 						existing.definitionIds.includes(entry.definitionId)
 					)
 						continue;

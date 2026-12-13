@@ -123,6 +123,9 @@ describe("sign in screen", () => {
 			);
 
 			expect(route.content).toContain(layouts[web].renders);
+			expect(
+				writeOf(plan, `${layouts[web].components}/sign-in.tsx`).group?.entry,
+			).toBe(route.path);
 		},
 	);
 
