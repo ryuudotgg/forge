@@ -1,4 +1,5 @@
 import { Context, Effect, Layer } from "effect";
+import { targetKey } from "./artifact-id";
 import type {
 	FrameworkDefinition,
 	ManagedDependenciesSurfaceContribution,
@@ -397,12 +398,6 @@ function renderSurface(
 	}
 }
 
-function buildKey(bucket: RenderBucket, surface: ManagedSurfaceName) {
-	return bucket.kind === "project"
-		? `project:${surface}`
-		: `module:${bucket.moduleId}:${surface}`;
-}
-
 const makeRenderer = Effect.succeed({
 	render: (
 		inputs: ReadonlyArray<SurfaceRenderContribution>,
@@ -423,7 +418,7 @@ const makeRenderer = Effect.succeed({
 
 				const groups = new Map<string, SurfaceRenderContribution[]>();
 				for (const input of inputs) {
-					const key = buildKey(input.bucket, input.contribution.surface);
+					const key = `${targetKey(input.bucket)}:${input.contribution.surface}`;
 					const existing = groups.get(key) ?? [];
 					existing.push(input);
 					groups.set(key, existing);

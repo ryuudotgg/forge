@@ -37,7 +37,7 @@ export interface EvaluatedDefinition {
 export type EvaluationPhaseError = ForgeError | Refusal;
 
 export interface ManagedModuleRecord {
-	config: Config;
+	readonly config: Config;
 	readonly definitionIds: ReadonlyArray<string>;
 	readonly id: ModuleId;
 	readonly root: string;

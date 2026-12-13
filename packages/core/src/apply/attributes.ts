@@ -1,6 +1,6 @@
 import { basename } from "node:path";
+import { artifactFilePath, artifactModuleId } from "../artifact-id";
 import { MODULE_CONFIG_FILE } from "../config";
-import { artifactFilePath, artifactModuleId } from "../relocation";
 import type { Manifest } from "../state-format";
 
 export type FileAttribute =
