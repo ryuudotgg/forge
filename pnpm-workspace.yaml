@@ -68,7 +68,7 @@ catalogs:
     effect: 4.2.1
     "@effect/platform-node": 4.2.1
     "@effect/platform-node-shared": 4.2.1
-    "@effect/tsgo": ^0.76.2
+    "@effect/tsgo": ^0.77.1
     "@effect/vitest": 4.2.1
 
 nodeLinker: hoisted
