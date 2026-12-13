@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
-import { SmokeSequencer } from "./src/utils/smoke-sequencer";
+import { SmokeSequencer } from "./src/utils/smoke-sequencer.ts";
 
 const DEFAULT_SCENARIO_TIMEOUT = 30_000;
 

@@ -3,6 +3,8 @@ import "./env";
 import type { NextConfig } from "next";
 
 const nextConfig = {
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   reactStrictMode: true,
   transpilePackages: __TRANSPILE_PACKAGES__,
 

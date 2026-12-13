@@ -1391,15 +1391,17 @@ export async function expectCredentialedGeneratedServer(
 					503,
 				);
 
-				const customerState = await fetch(
-					`${serverOrigin}/api/auth/customer/state`,
-					{ headers: { Cookie: cookie, Origin: origin } },
-				);
+				for (const path of ["state", "meters/list"]) {
+					const response = await fetch(
+						`${serverOrigin}/api/auth/customer/${path}`,
+						{ headers: { Cookie: cookie, Origin: origin } },
+					);
 
-				expect(
-					customerState.status,
-					`${await customerState.text()}\n${output()}`,
-				).toBe(503);
+					expect(
+						response.status,
+						`customer/${path}: ${await response.text()}\n${output()}`,
+					).toBe(503);
+				}
 
 				const webhook = await fetch(`${serverOrigin}/api/auth/polar/webhooks`, {
 					body: JSON.stringify({

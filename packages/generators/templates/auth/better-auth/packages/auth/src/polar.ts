@@ -10,6 +10,7 @@ const customerPaths = new Set([
   "/customer/benefits/list",
   "/customer/subscriptions/list",
   "/customer/orders/list",
+  "/customer/meters/list",
 ]);
 
 export function polarPlugin() {

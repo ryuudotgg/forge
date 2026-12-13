@@ -437,6 +437,7 @@ describe("auth plugins", () => {
 					"benefits/list",
 					"subscriptions/list",
 					"orders/list",
+					"meters/list",
 				])
 					expect(polar).toContain(`"/customer/${path}"`);
 
