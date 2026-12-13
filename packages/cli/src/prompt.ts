@@ -84,7 +84,7 @@ export function multiselect<Value>(
 			const values = options.initialValues ?? [];
 			return values.length === 0 && options.required !== false
 				? { ok: false }
-				: { ok: true, value: values };
+				: { ok: true, value: [...values] };
 		},
 	);
 }

@@ -435,7 +435,10 @@ interface RenderedMessages {
 }
 
 async function writeRenderSources(config: ForgeConfig) {
-	const directory = await mkdtemp(join(import.meta.dirname, ".rendered-"));
+	const cache = join(import.meta.dirname, "..", ".cache");
+	await mkdir(cache, { recursive: true });
+
+	const directory = await mkdtemp(join(cache, "rendered-"));
 	directories.push(directory);
 
 	const sources = contributionsOf(config).flatMap((contribution) =>
@@ -973,7 +976,10 @@ describe("email templates", () => {
 			expect(rendered.html).toContain("prefers-color-scheme:dark");
 			expectDarkClasses(rendered.html);
 
-			const head = rendered.html.match(/<head>[\s\S]*?<\/head>/)?.[0];
+			const head = rendered.html
+				.match(/<head>[\s\S]*?<\/head>/)?.[0]
+				.replace(/}\s+}/g, "}}");
+
 			const narrow =
 				code.length > 6
 					? { width: 32, height: 48, spacer: 4, gap: 12 }

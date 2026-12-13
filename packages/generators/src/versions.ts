@@ -114,10 +114,10 @@ export const versions = {
 	},
 	isbot: { name: "isbot", version: "5.2.5", group: "Framework" },
 	serverOnly: { name: "server-only", version: "^0.0.1", group: "Framework" },
-	hono: { name: "hono", version: "4.13.14", group: "Framework" },
+	hono: { name: "hono", version: "4.13.26", group: "Framework" },
 	honoNodeServer: {
 		name: "@hono/node-server",
-		version: "2.1.5",
+		version: "2.1.11",
 		group: "Framework",
 	},
 	honoTrpcServer: {
@@ -134,7 +134,7 @@ export const versions = {
 	express: { name: "express", version: "5.3.0", group: "Framework" },
 	expressCors: { name: "cors", version: "2.8.6", group: "Framework" },
 
-	next: { name: "next", version: "16.4.3", group: "Framework" },
+	next: { name: "next", version: "16.5.1", group: "Framework" },
 
 	react: { name: "react", version: "^19.3.1", group: "Framework" },
 	reactDom: { name: "react-dom", version: "^19.3.1", group: "Framework" },
@@ -173,22 +173,22 @@ export const versions = {
 
 	tanstackReactRouter: {
 		name: "@tanstack/react-router",
-		version: "1.170.46",
+		version: "1.171.0",
 		group: "Framework",
 	},
 	tanstackReactStart: {
 		name: "@tanstack/react-start",
-		version: "1.169.4",
+		version: "1.170.1",
 		group: "Framework",
 	},
 	tanstackRouterCli: {
 		name: "@tanstack/router-cli",
-		version: "1.167.46",
+		version: "1.168.2",
 		group: "Tooling",
 	},
 	tanstackRouterPlugin: {
 		name: "@tanstack/router-plugin",
-		version: "1.168.48",
+		version: "1.170.1",
 		group: "Tooling",
 	},
 
@@ -387,13 +387,13 @@ export const versions = {
 	nodemailer: { name: "nodemailer", version: "^10.0.13", group: "Utilities" },
 	reactEmail: {
 		name: "react-email",
-		version: "6.11.6",
+		version: "6.11.20",
 		group: "Utilities",
 		builds: ["esbuild"],
 	},
 	reactEmailUi: {
 		name: "@react-email/ui",
-		version: "6.11.6",
+		version: "6.11.20",
 		group: "Utilities",
 		builds: ["esbuild"],
 	},
@@ -416,7 +416,7 @@ export const versions = {
 	},
 	polarBetterAuth: {
 		name: "@polar-sh/better-auth",
-		version: "^2.2.0",
+		version: "^3.0.1",
 		group: "Framework",
 	},
 	betterAuthPasskey: {
