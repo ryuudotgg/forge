@@ -244,8 +244,8 @@ catalogs:
       specifier: ^11.0.0
       version: 11.1.0
     hono:
-      specifier: 4.13.14
-      version: 4.13.14
+      specifier: 4.13.26
+      version: 4.13.26
     input-otp:
       specifier: ^1.4.2
       version: 1.5.0
@@ -404,7 +404,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.5(hono@4.13.14)
+        version: 2.1.5(hono@4.13.26)
       '@t3-oss/env-core':
         specifier: 'catalog:'
         version: 0.13.11(typescript@7.0.2)(valibot@1.4.2(typescript@7.0.2))(zod@4.6.7)
@@ -413,7 +413,7 @@ importers:
         version: 11.1.0
       hono:
         specifier: 'catalog:'
-        version: 4.13.14
+        version: 4.13.26
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -2651,8 +2651,8 @@ packages:
   graphmatch@1.1.1:
     resolution: {integrity: sha512-5ykVn/EXM1hF0XCaWh05VbYvEiOL2lY1kBxZtaYsyvjp7cmWOU1XsAdfQBwClraEofXDT197lFbXOEVMHpvQOg==}
 
-  hono@4.13.14:
-    resolution: {integrity: sha512-yhRLQ21U6qa9Hsu2N7Qcbh8tE+WKEcoErjIo56LeSGiGXGp9sA7UpE86Ui9uexb61KakiGwuHMn2QdV7w6i6kQ==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -4123,9 +4123,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@hono/node-server@2.1.5(hono@4.13.14)':
+  '@hono/node-server@2.1.5(hono@4.13.26)':
     dependencies:
-      hono: 4.13.14
+      hono: 4.13.26
 
   '@img/colour@1.1.0':
     optional: true
@@ -5412,7 +5412,7 @@ snapshots:
 
   graphmatch@1.1.1: {}
 
-  hono@4.13.14: {}
+  hono@4.13.26: {}
 
   hookable@6.1.2: {}
 
