@@ -36,9 +36,9 @@ beforeEach(() => {
 
 describe("addons step", () => {
 	it("preselects the recommended addons and returns the interactive choice", async () => {
-		promptMocks.multiselect.mockResolvedValue(["commitlint"]);
+		promptMocks.multiselect.mockResolvedValue(["github-updates"]);
 
-		await expect(addonsStep.execute({})).resolves.toEqual(["commitlint"]);
+		await expect(addonsStep.execute({})).resolves.toEqual(["github-updates"]);
 
 		expect(promptMocks.multiselect).toHaveBeenCalledWith({
 			initialValues: ["commitlint", "github-ci", "lefthook", "vscode"],
@@ -53,6 +53,11 @@ describe("addons step", () => {
 					hint: "Add GitHub Actions CI.",
 					label: "GitHub CI",
 					value: "github-ci",
+				},
+				{
+					hint: "Open weekly Forge update pull requests.",
+					label: "GitHub Updates",
+					value: "github-updates",
 				},
 				{
 					hint: "Add lefthook git hooks.",
@@ -101,6 +106,7 @@ describe("addons step", () => {
 				options: [
 					expect.objectContaining({ value: "commitlint" }),
 					expect.objectContaining({ value: "github-ci" }),
+					expect.objectContaining({ value: "github-updates" }),
 					expect.objectContaining({ value: "shared" }),
 					expect.objectContaining({ value: "vitest" }),
 					expect.objectContaining({ value: "vscode" }),

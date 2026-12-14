@@ -75,6 +75,7 @@ import tailwind from "../style/tailwind";
 import { templates } from "../template";
 import commitlint from "../tooling/commitlint";
 import githubCi from "../tooling/github-ci";
+import githubUpdates from "../tooling/github-updates";
 import gitignore from "../tooling/gitignore";
 import lefthook from "../tooling/lefthook";
 import typescript from "../tooling/typescript";
@@ -126,6 +127,7 @@ const addons = [
 	vitest,
 	vscode,
 	githubCi,
+	githubUpdates,
 	shared,
 	email,
 	ui,

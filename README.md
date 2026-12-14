@@ -153,7 +153,7 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `style`                | Web styling framework. Takes `tailwind` or `none`.                                                                                                                  |
 | `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`.                                                                                                             |
 | `uiLibrary`            | Primitive library for the shared UI components. Takes `base-ui` or `radix`.                                                                                         |
-| `addons`               | Optional addons. A list of `commitlint`, `github-ci`, `lefthook`, `shared`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.                           |
+| `addons`               | Optional addons. A list of `commitlint`, `github-ci`, `github-updates`, `lefthook`, `shared`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
 | `emailProvider`        | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`.                                                                                                      |
 | `installDeps`          | Whether to install dependencies.                                                                                                                                    |
 | `gitInit`              | Whether to initialize Git, or the message for its first commit.                                                                                                     |
@@ -239,7 +239,7 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Styling**: Tailwind CSS and NativeWind.
 - **UI primitives**: Base UI and Radix UI.
 - **Linters**: Biome and Oxc.
-- **Addons**: commitlint, GitHub CI, Lefthook, Shared Package, Vitest, VS Code, and Worker.
+- **Addons**: commitlint, GitHub CI, GitHub Updates, Lefthook, Shared Package, Vitest, VS Code, and Worker.
 
 ## 📚 Documentation
 

@@ -8,10 +8,10 @@ import {
 	type PlannedProjectModule,
 } from "@ryuugg/core";
 import { Effect, Schema } from "effect";
-import type { ForgeConfig } from "../config";
+import { type ForgeConfig, hasAddon } from "../config";
 import { resolveDatabaseProvider } from "../data/providers";
 import { standaloneApiOrigin, standaloneBackendKey } from "../origins";
-import { pmRun, pmRunIn } from "../pm";
+import { pmDlx, pmRun, pmRunIn } from "../pm";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { webAppPlacements } from "../web-apps";
 
@@ -180,6 +180,7 @@ function renderReadme(
 		firstCommandsSection(config),
 		otherCommandsSection(pm, packages.root.scripts ?? {}),
 		forgeSection(),
+		hasAddon(config, "github-updates") ? githubUpdatesSection(pm) : undefined,
 	];
 
 	return `${sections.filter((section) => section !== undefined).join("\n\n")}\n`;
@@ -366,5 +367,16 @@ function forgeSection() {
 		"## Keeping it current",
 		"Forge manages this project. Run `forge update` to bring the files it generated up to date, and commit the `.forge` directory and every `forge.json` file, since they record what Forge generated.",
 		"Forge rewrites this README as the project changes until you edit it. After that, it leaves the file to you.",
+	].join("\n\n");
+}
+
+function githubUpdatesSection(pm: PackageManagerId) {
+	const update = pmDlx(pm, "@ryuugg/forge@latest update");
+	return [
+		"## Weekly Forge updates",
+		"Commit your package manager's lockfile. Every Monday, **Forge update** checks the default branch. If updates are available, it opens a pull request after a frozen install succeeds.",
+		"Enable GitHub Actions and Issues. In **Settings > Actions > General**, select **Allow GitHub Actions to create and approve pull requests**. Allow the workflow to push to `forge/updates` and write to pull requests and issues.",
+		"Pull requests that Forge opens or updates with `GITHUB_TOKEN` may need a manual CI run. If checks don't start, close and reopen the pull request.",
+		`If Forge opens an issue, run \`${update} --check\` locally. Resolve conflicts and run \`${update}\` to apply the changes. Workflow files always need a local update. If dependencies changed, run \`${pm} install\` to refresh the lockfile. Review and commit your changes. Once they reach the default branch, rerun **Forge update** there to close the issue.`,
 	].join("\n\n");
 }
