@@ -26,6 +26,17 @@ Ensure you have the following installed:
 
 The full `pnpm test` command runs scenarios with real Bun, npm, and Yarn package managers, so they must be available locally.
 
+After installing dependencies, run `pnpm --dir apps/docs exec playwright-core install --only-shell chromium` once for the documentation tests. Repeat this step when Playwright changes its Chromium version.
+
+## Documentation
+
+`pnpm --dir apps/docs build` creates the `dist` directory inside `apps/docs` for the workspace preview.
+`pnpm --dir apps/docs test` rebuilds it, checks the pages in Chromium and runs the examples against a local registry.
+
+For a release build, pass the absolute path to the published Forge tarball and its npm `dist.integrity` value.
+Run `pnpm --dir apps/docs build --release /path/to/forge.tgz --integrity "$INTEGRITY"`.
+The build checks the SHA-512 digest, generates the reference from that package and runs the examples before writing the site.
+
 ## Getting Started
 
 1. Clone the repository:

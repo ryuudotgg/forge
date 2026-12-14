@@ -1,0 +1,21 @@
+{
+	"name": "@ryuugg/docs",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "node src/build.ts",
+		"check": "biome check",
+		"test": "pnpm build && node --test tests/site.test.ts",
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@effect/platform-node": "catalog:effect",
+		"@fontsource-variable/ibm-plex-sans": "catalog:dev",
+		"@ryuugg/forge": "workspace:*",
+		"@ryuugg/tsconfig": "workspace:*",
+		"@types/node": "catalog:dev",
+		"effect": "catalog:effect",
+		"playwright-core": "catalog:dev",
+		"typescript": "catalog:dev"
+	}
+}
