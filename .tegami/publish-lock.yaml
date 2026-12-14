@@ -1,0 +1,32 @@
+core:changelogs:
+  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Forge CLI\n\nRun `pnpm dlx @ryuugg/forge` to create a TypeScript monorepo for web or mobile. Choose your stack in the wizard or pass a JSON config. Use `forge add` and `forge remove` to change your setup, and `forge update --dry-run` to preview changes to generated files.\n"
+    filename: 2026-12-14-forge-cli.md
+    v: 0.0.0
+core:packages:
+  - id: npm:forge
+    updated: false
+  - changelogIds:
+      - 2026-12-14-forge-cli.md
+    id: npm:@ryuugg/forge
+    updated: true
+  - id: npm:@ryuugg/core
+    updated: false
+  - id: npm:@ryuugg/generators
+    updated: false
+  - id: npm:@ryuugg/scenarios
+    updated: false
+  - id: npm:@ryuugg/github
+    updated: false
+  - id: npm:@ryuugg/temper
+    updated: false
+  - id: npm:@ryuugg/tsconfig
+    updated: false
+npm:packages:
+  - id: npm:forge
+  - id: npm:@ryuugg/forge
+  - id: npm:@ryuugg/core
+  - id: npm:@ryuugg/generators
+  - id: npm:@ryuugg/scenarios
+  - id: npm:@ryuugg/github
+  - id: npm:@ryuugg/temper
+  - id: npm:@ryuugg/tsconfig
