@@ -63,6 +63,6 @@ export function forgeUpdateWorkflow() {
 	].join("\n");
 
 	return templates.render(toolingRecipes["github/forge-update.yml"], {
-		PRODUCER: script.replaceAll("\n", "\n          "),
+		PRODUCER: script.replaceAll(/\n(?=.)/g, "\n          "),
 	});
 }

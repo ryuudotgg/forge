@@ -242,6 +242,7 @@ export type NativeStyleFramework =
 export const optionalAddons = defineChoices({
 	commitlint: "commitlint",
 	"github-ci": "GitHub CI",
+	"github-updates": "GitHub Updates",
 	lefthook: "Lefthook",
 	shared: "Shared Package",
 	vitest: "Vitest",

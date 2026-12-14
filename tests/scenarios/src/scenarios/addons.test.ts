@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -8,11 +8,14 @@ import {
 	expectCleanTree,
 	expectRun,
 	pathExists,
+	projectTree,
 	readJson,
 	removeAddon,
+	runForge,
 	updateProject,
 	withScenarioWorkspace,
 } from "../utils/harness";
+import { packPackage } from "../utils/packed";
 
 const optInFiles = [
 	".github/workflows/ci.yml",
@@ -53,6 +56,118 @@ interface AddonsManifest {
 }
 
 describe("addons", () => {
+	it("lists GitHub Updates as an available tooling addon", async () => {
+		await withScenarioWorkspace(
+			"updates-catalog",
+			async ({ workspaceRoot }) => {
+				const listed = await runForge(workspaceRoot, ["list", "--json"]);
+				const info = await runForge(workspaceRoot, [
+					"info",
+					"github-updates",
+					"--json",
+				]);
+
+				const entry = expect.objectContaining({
+					id: "github-updates",
+					kind: "addon",
+					category: "tooling",
+					available: true,
+				});
+
+				expect(JSON.parse(listed.stdout)).toMatchObject({
+					entries: expect.arrayContaining([entry]),
+				});
+
+				expect(JSON.parse(info.stdout)).toMatchObject({ entry });
+			},
+		);
+	});
+
+	it("upgrades and removes the packaged update workflow independently of CI", async () => {
+		await withScenarioWorkspace("github-updates", async (workspace) => {
+			const { workspaceRoot, projectRoot: root } = workspace;
+			const { tarballPath } = await packPackage("cli", workspaceRoot);
+			await expectRun(workspace, "tar", [
+				"-xzf",
+				tarballPath,
+				"-C",
+				workspaceRoot,
+			]);
+
+			const pkg = join(workspaceRoot, "package");
+			const cli = { cliPath: join(pkg, "dist/index.mjs") };
+			const template = join(pkg, "templates/tooling/github/forge-update.yml");
+			const current = await readFile(template, "utf8");
+			const workflow = join(root, ".github/workflows/forge-update.yml");
+			const readme = join(root, "README.md");
+			const ciFiles = [
+				".github/workflows/ci.yml",
+				"tooling/github/setup/action.yml",
+				"tooling/github/package.json",
+			];
+
+			const readCi = () =>
+				Promise.all(ciFiles.map((file) => readFile(join(root, file), "utf8")));
+
+			await writeFile(
+				template,
+				current.replace("name: Forge update", "name: Old update"),
+			);
+
+			await createProject(
+				workspace,
+				{
+					addons: ["github-updates"],
+					packageManager: "pnpm",
+					web: "tanstack-router",
+					webApps: [{ name: "site", framework: "nextjs" }],
+				},
+				cli,
+			);
+
+			expect(await readFile(workflow, "utf8")).toContain("name: Old update");
+			for (const file of ciFiles)
+				expect(await pathExists(join(root, file))).toBe(false);
+
+			await addAddon(root, "github-ci", cli);
+			const ci = await readCi();
+			expect(await readFile(workflow, "utf8")).toContain("name: Old update");
+
+			await writeFile(template, current);
+			await updateProject(root, cli);
+			const upgraded = await readFile(workflow, "utf8");
+			expect(upgraded).toContain("name: Forge update");
+			expect(upgraded).toContain("resolveForge().then(prepare)");
+			expect(upgraded).toContain("  report:");
+			expect(upgraded).toContain("pull-requests: write");
+			expect(upgraded).not.toMatch(/[ \t]+$/m);
+
+			const before = await projectTree(root);
+			await updateProject(root, cli);
+			expect(await projectTree(root)).toEqual(before);
+
+			await removeAddon(root, "github-updates", cli);
+			expect(await pathExists(workflow)).toBe(false);
+			expect(await readFile(readme, "utf8")).not.toContain("GITHUB_TOKEN");
+			expect(await readCi()).toEqual(ci);
+
+			await addAddon(root, "github-updates", cli);
+			expect(await readFile(workflow, "utf8")).toBe(upgraded);
+			expect(await readCi()).toEqual(ci);
+
+			const instructions = await readFile(readme, "utf8");
+			expect(instructions).toContain(
+				"Allow GitHub Actions to create and approve pull requests",
+			);
+
+			expect(instructions).toContain(
+				"pnpm dlx @ryuugg/forge@latest update --check",
+			);
+			expect(instructions).toContain("GITHUB_TOKEN");
+			expect(instructions).toContain("manual CI run");
+		});
+	}, 240_000);
+
 	it("leaves GitHub CI unchanged when adding and removing Vitest", async () => {
 		await withScenarioWorkspace("addons-ci-tests", async (workspace) => {
 			await createProject(workspace, {
@@ -64,6 +179,10 @@ describe("addons", () => {
 
 			const root = workspace.projectRoot;
 			const workflow = join(root, ".github/workflows/ci.yml");
+			expect(
+				await pathExists(join(root, ".github/workflows/forge-update.yml")),
+			).toBe(false);
+
 			const ci = await readFile(workflow, "utf8");
 			const testScript = async () =>
 				(await readJson<PackageJson>(join(root, "package.json"))).scripts?.test;

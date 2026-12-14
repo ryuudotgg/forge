@@ -35,6 +35,11 @@ describe("forge schema", () => {
 				$schema: JsonSchema.META_SCHEMA_URI_DRAFT_2020_12,
 				type: "object",
 				additionalProperties: false,
+				properties: {
+					addons: {
+						items: { enum: expect.arrayContaining(["github-updates"]) },
+					},
+				},
 			});
 		});
 	});
@@ -75,6 +80,7 @@ describe("the canonical default", () => {
 
 			const fromConfig = await normalizedProject(join(root, "project", "x"));
 			const fromFlags = await normalizedProject(join(root, "x"));
+			expect(fromFlags.has(".github/workflows/forge-update.yml")).toBe(false);
 			expect([...fromConfig.keys()].toSorted()).toEqual(
 				[...fromFlags.keys()].toSorted(),
 			);

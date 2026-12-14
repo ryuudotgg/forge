@@ -27,6 +27,7 @@ const visibleAddonIds = [
 	"commitlint",
 	"drizzle",
 	"github-ci",
+	"github-updates",
 	"gitignore",
 	"lefthook",
 	"nativewind",
