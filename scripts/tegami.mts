@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
@@ -7,6 +7,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { select, text } from "@clack/prompts";
 import type {
 	BumpType,
@@ -501,6 +502,25 @@ function forge(): TegamiPlugin {
 				);
 		},
 		applyCliDraft(draft) {
+			const biome = fileURLToPath(
+				import.meta.resolve("@biomejs/biome/bin/biome"),
+			);
+
+			const files: string[] = [];
+			for (const pkg of this.graph.getPackages()) {
+				if (pkg.manager !== "npm") continue;
+
+				files.push(join(pkg.path, "package.json"));
+				if (pkg.version !== previousVersions.get(pkg.id))
+					files.push(join(pkg.path, "CHANGELOG.md"));
+			}
+
+			if (files.length > 0)
+				execFileSync(process.execPath, [biome, "format", "--write", ...files], {
+					cwd: this.cwd,
+					stdio: "inherit",
+				});
+
 			versionRun = { context: this, draft };
 		},
 		beforePublishAll({ plan }) {
@@ -810,7 +830,6 @@ async function upsertVersionPullRequest(title: string, body: string) {
 async function openVersionPullRequest({ context, draft }: VersionRun) {
 	const { cwd, graph } = context;
 	const [pkg] = graph.getByName("@ryuugg/forge");
-
 	if (pkg && pkg.version !== previousVersions.get(pkg.id))
 		changelogSection(context, pkg);
 

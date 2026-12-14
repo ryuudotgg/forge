@@ -101,6 +101,22 @@ function tegami(cwd: string, ...args: string[]) {
 }
 
 describe("tegami version", () => {
+	test("keeps tab indentation in bumped and unchanged manifests", () => {
+		const cwd = pendingRelease();
+		const result = tegami(cwd, "version");
+		assert.equal(result.status, 0, result.output);
+
+		assert.match(
+			readFileSync(join(cwd, "packages/cli/package.json"), "utf8"),
+			/^\t"version": "0\.0\.1"/m,
+		);
+
+		assert.match(
+			readFileSync(join(cwd, "package.json"), "utf8"),
+			/^\t"name": "fixture"/m,
+		);
+	});
+
 	test("renders change files in the pretty changelog shape", () => {
 		const cwd = fixtureRepo();
 
@@ -140,14 +156,14 @@ describe("tegami version", () => {
 			"utf8",
 		);
 
-		const date = changelog.includes(`*${before}*`) ? before : utcDate();
+		const date = changelog.includes(`_${before}_`) ? before : utcDate();
 
 		assert.equal(
 			changelog,
 			[
 				"## 0.0.1",
 				"",
-				`*${date}*`,
+				`_${date}_`,
 				"",
 				"### 🎨 Improved",
 				"",
