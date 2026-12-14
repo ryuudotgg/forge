@@ -1,0 +1,21 @@
+<svg fill="none" viewBox="0 0 240 190" xmlns="http://www.w3.org/2000/svg" >
+	<title>Forge project layers</title>
+	<defs>
+		<pattern height="16" id="grid" patternUnits="userSpaceOnUse" width="32" >
+			<path d="M0 0 32 16M0 16 32 0" stroke="#d4dffd" stroke-width=".7"/>
+		</pattern>
+		<radialGradient id="fade"><stop offset=".4" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+		<mask id="edge"><path d="M0 0h240v190H0z" fill="url(#fade)" /></mask>
+		<g id="plate" stroke="#2847bc" stroke-linejoin="round" stroke-width="1.5">
+			<path d="m48 58 72-36 72 36v9l-72 36-72-36z" fill="#9eb5ff"/>
+			<path d="m120 94 72-36v9l-72 36z" fill="#3956ce"/>
+			<path d="m48 58 72-36 72 36-72 36z" fill="currentColor"/>
+		</g>
+	</defs>
+	<path d="M0 0h240v190H0z" fill="url(#grid)" mask="url(#edge)"/>
+	<use color="#dae5ff" href="#plate" y="66" />
+	<use color="#b0c5ff" href="#plate" y="33" />
+	<path d="M48 58v66m144-66v66m-72-30v66" stroke="#2847bc" stroke-dasharray="3 3"/>
+	<use color="#f4f7ff" href="#plate" />
+	<path d="m96 54 20 10-20 10m27-6 20-10" stroke="#2847bc" stroke-width="5" transform="translate(0,-4)"/>
+</svg>

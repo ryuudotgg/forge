@@ -190,6 +190,9 @@ catalogs:
       specifier: ^0.23.10
       version: 0.23.10
   dev:
+    '@fontsource-variable/ibm-plex-sans':
+      specifier: 5.3.1
+      version: 5.3.1
     '@types/node':
       specifier: 26.6.12
       version: 26.6.12
@@ -199,6 +202,9 @@ catalogs:
     lefthook:
       specifier: ^2.3.2
       version: 2.3.2
+    playwright-core:
+      specifier: 1.66.0
+      version: 1.66.0
     typescript:
       specifier: 7.0.2
       version: 7.0.2
@@ -331,6 +337,33 @@ importers:
       turbo:
         specifier: catalog:monorepo
         version: 2.11.14
+      typescript:
+        specifier: catalog:dev
+        version: 7.0.2
+
+  apps/docs:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: catalog:effect
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@fontsource-variable/ibm-plex-sans':
+        specifier: catalog:dev
+        version: 5.3.1
+      '@ryuugg/forge':
+        specifier: workspace:*
+        version: link:../../packages/cli
+      '@ryuugg/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      '@types/node':
+        specifier: catalog:dev
+        version: 26.6.12
+      effect:
+        specifier: catalog:effect
+        version: 4.2.1
+      playwright-core:
+        specifier: catalog:dev
+        version: 1.66.0
       typescript:
         specifier: catalog:dev
         version: 7.0.2
@@ -1570,6 +1603,9 @@ packages:
   '@expo/xcpretty@4.4.7':
     resolution: {integrity: sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg==}
     hasBin: true
+
+  '@fontsource-variable/ibm-plex-sans@5.3.1':
+    resolution: {integrity: sha512-q1+RXYULMId4Bi579nef8g5v1frmpfniMguOQrVzENha/xDrXlwP2WNl6hkZuNm0lLfHKHIaxVpZX85TKnaoyw==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -4156,6 +4192,11 @@ packages:
     resolution: {integrity: sha512-0Z++uU8mvB0EvCPAEUq9BGiPcSravzJ+RPdXfjYlzXffqsogisiKRQqI6ctrSSJ6n985vxrgKtQ5n4sRINcJZg==}
     engines: {node: '>=18.0.0'}
 
+  playwright-core@1.66.0:
+    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   plist@3.1.1:
     resolution: {integrity: sha512-ZIfcLJC+7E7FBFnDxm9MPmt7D+DidyQ26lewieO75AdhA2ayMtsJSES0iWzqJQbcVRSrTufQoy0DR94xHue0oA==}
     engines: {node: '>=10.4.0'}
@@ -6175,6 +6216,8 @@ snapshots:
       '@babel/code-frame': 7.29.17
       chalk: 4.1.2
       js-yaml: 4.3.3
+
+  '@fontsource-variable/ibm-plex-sans@5.3.1': {}
 
   '@hexagon/base64@1.1.28': {}
 
@@ -8548,6 +8591,8 @@ snapshots:
   picomatch@4.0.7: {}
 
   picospinner@3.1.2: {}
+
+  playwright-core@1.66.0: {}
 
   plist@3.1.1:
     dependencies:

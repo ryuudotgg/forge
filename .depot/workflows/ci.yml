@@ -74,6 +74,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm test --filter=@ryuugg/temper
 
+      - name: Documentation Tests
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm --dir apps/docs exec playwright-core install --with-deps --only-shell chromium
+          pnpm test --filter=@ryuugg/docs
+
       - name: Release Script Tests
         if: ${{ !cancelled() }}
         run: node --test scripts/tegami.test.mts
