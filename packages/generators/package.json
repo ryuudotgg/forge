@@ -46,6 +46,7 @@
 		"react-email": "catalog:scaffold",
 		"tsdown": "catalog:build",
 		"typescript": "catalog:dev",
-		"vitest": "catalog:dev"
+		"vitest": "catalog:dev",
+		"yaml": "catalog:dev"
 	}
 }

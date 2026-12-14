@@ -11,6 +11,9 @@ export const toolingRecipes = {
 			TYPECHECK_COMMAND: marker.token,
 		},
 	}),
+	"github/forge-update.yml": defineRecipe("tooling/github/forge-update.yml", {
+		markers: { PRODUCER: marker.token },
+	}),
 	"github/setup-action.bun.yml": defineRecipe(
 		"tooling/github/setup-action.bun.yml",
 	),
