@@ -50,22 +50,22 @@ node packages/cli/dist/index.mjs --help
 
 ## Available Commands
 
-| Command | What it does |
-| --- | --- |
-| `pnpm build` | Builds every package. |
-| `pnpm check` | Runs Biome's formatter and linter. |
-| `pnpm check:fix` | Fixes what Biome can fix. |
-| `pnpm check:ws` | Checks the workspace with Sherif. |
-| `pnpm clean` | Removes the root dependencies and build artifacts. |
-| `pnpm clean:workspaces` | Removes the dependencies and build artifacts of every package. |
-| `pnpm dev` | Rebuilds the packages on save and reruns the CLI. |
-| `pnpm start` | Runs the built CLI. |
-| `pnpm tegami note` | Writes a change file. |
-| `pnpm tegami version --dry-run` | Previews the next release. |
-| `pnpm test` | Runs the package tests and the scenarios. Install smoke and the release script tests run in CI. |
-| `pnpm test:unit` | Runs the package tests only. |
-| `pnpm test:coverage` | Runs the package tests with a coverage report. |
-| `pnpm typecheck` | Runs the type checks. |
+| Command                         | What it does                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `pnpm build`                    | Builds every package.                                                                           |
+| `pnpm check`                    | Runs Biome's formatter and linter.                                                              |
+| `pnpm check:fix`                | Fixes what Biome can fix.                                                                       |
+| `pnpm check:ws`                 | Checks the workspace with Sherif.                                                               |
+| `pnpm clean`                    | Removes the root dependencies and build artifacts.                                              |
+| `pnpm clean:workspaces`         | Removes the dependencies and build artifacts of every package.                                  |
+| `pnpm dev`                      | Rebuilds the packages on save and reruns the CLI.                                               |
+| `pnpm start`                    | Runs the built CLI.                                                                             |
+| `pnpm tegami note`              | Writes a change file.                                                                           |
+| `pnpm tegami version --dry-run` | Previews the next release.                                                                      |
+| `pnpm test`                     | Runs the package tests and the scenarios. Install smoke and the release script tests run in CI. |
+| `pnpm test:unit`                | Runs the package tests only.                                                                    |
+| `pnpm test:coverage`            | Runs the package tests with a coverage report.                                                  |
+| `pnpm typecheck`                | Runs the type checks.                                                                           |
 
 ## Code Style
 

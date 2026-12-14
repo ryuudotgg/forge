@@ -20,8 +20,7 @@ import type { RenderBucket } from "./renderer";
 import type { InstallTarget } from "./state-format";
 
 export type Definition<ConfigValue> =
-	| TemplateDefinition<ConfigValue>
-	| AddonDefinition<ConfigValue>;
+	TemplateDefinition<ConfigValue> | AddonDefinition<ConfigValue>;
 
 export interface Selection<ConfigValue> {
 	readonly directAddons: ReadonlyArray<AddonDefinition<ConfigValue>>;

@@ -91,15 +91,15 @@ edits it, so `forge add nextjs --name admin --client` prints the origin to add t
 
 ### Commands
 
-| Command | What it does |
-| --- | --- |
-| `forge` (`create`) | Forge a new project from a framework, template, and addons. |
-| `forge add [addon-id]` | Add an addon to your project. |
-| `forge remove [addon-id]` | Remove an addon from your project. |
-| `forge update` | Reconcile your installed addons and templates. |
-| `forge list [query]` | Browse the Forge catalog. |
-| `forge info <id>` | Show details for a catalog entry. |
-| `forge schema` | Print the create config as a JSON Schema. |
+| Command                   | What it does                                                |
+| ------------------------- | ----------------------------------------------------------- |
+| `forge` (`create`)        | Forge a new project from a framework, template, and addons. |
+| `forge add [addon-id]`    | Add an addon to your project.                               |
+| `forge remove [addon-id]` | Remove an addon from your project.                          |
+| `forge update`            | Reconcile your installed addons and templates.              |
+| `forge list [query]`      | Browse the Forge catalog.                                   |
+| `forge info <id>`         | Show details for a catalog entry.                           |
+| `forge schema`            | Print the create config as a JSON Schema.                   |
 
 ### Non-interactive
 
@@ -127,75 +127,75 @@ Pass `--no-install` to skip dependency installation and `--no-git` to skip Git i
 
 Config files accept these top level keys. Unknown keys are rejected. Choice values take an ID or display name, and `forge schema` lists the IDs.
 
-| Key | Value |
-| --- | --- |
-| `name` | Project name, any text up to 214 characters. |
-| `slug` | Package scope for the project, a valid unscoped npm package name. Made from the name when you leave it out. |
-| `path` | Directory for the project, relative and inside the working directory. ./ and the slug when you leave it out. |
-| `runtime` | JavaScript runtime. Takes `Node.js`. |
-| `packageManager` | Package manager. Takes `pnpm`, `npm`, `Yarn`, or `Bun`. |
-| `catalogs` | How pnpm Catalogs share dependency versions. Scoped keeps one catalog per group, and none writes versions inline. Requires pnpm. Takes `flat`, `scoped`, or `none`. |
-| `linter` | Linter and formatter. Takes `biome`, `oxc`, or `none`. |
-| `platforms` | Platforms to support. Must include the platform of every framework you set. A list of `web` or `mobile`. |
-| `web` | Primary web framework. Takes `nextjs`, `react-router`, `tanstack-router`, or `tanstack-start`. |
-| `webName` | Primary web app name. |
-| `webApps` | Secondary web apps, each an object with a name no other web app uses, a framework, and an optional client boolean and port number. An empty list leaves it out. |
-| `desktop` | Desktop framework, for when the desktop platform arrives. Takes `electron` or `tauri`. |
-| `mobile` | Mobile framework. Takes `expo`. |
-| `backend` | Backend framework, or the same app as the web framework. Takes `self`, `hono`, `fastify`, `express`, or `none`. |
-| `rpc` | RPC provider. Takes `trpc`, `orpc`, or `none`. |
-| `database` | Database. Takes `mysql`, `postgresql`, `sqlite`, or `none`. |
-| `orm` | ORM. Takes `drizzle`, `prisma`, or `none`. |
-| `databaseProvider` | Hosting provider for the database. Takes `planetscale`, `neon`, `nile`, `supabase`, `prisma-postgres`, `turso`, or `none`. |
-| `authentication` | Authentication provider. Takes `better-auth` or `none`. |
-| `authMethods` | Sign in methods. Requires Better Auth. A list of `email-password`, `google`, `apple`, `passkey`, `email-otp`, or `magic-link`. |
-| `authPlugins` | Better Auth plugins. Requires Better Auth. A list of `two-factor`, `username`, `admin`, `organization`, or `polar`. An empty list leaves it out. |
-| `style` | Web styling framework. Takes `tailwind` or `none`. |
-| `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`. |
-| `uiLibrary` | Primitive library for the shared UI components. Takes `base-ui` or `radix`. |
-| `addons` | Optional addons. A list of `commitlint`, `github-ci`, `lefthook`, `shared`, `vitest`, `vscode`, or `worker`. An empty list leaves it out. |
-| `emailProvider` | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`. |
-| `installDeps` | Whether to install dependencies. |
-| `gitInit` | Whether to initialize Git, or the message for its first commit. |
+| Key                    | Value                                                                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                 | Project name, any text up to 214 characters.                                                                                                                        |
+| `slug`                 | Package scope for the project, a valid unscoped npm package name. Made from the name when you leave it out.                                                         |
+| `path`                 | Directory for the project, relative and inside the working directory. ./ and the slug when you leave it out.                                                        |
+| `runtime`              | JavaScript runtime. Takes `Node.js`.                                                                                                                                |
+| `packageManager`       | Package manager. Takes `pnpm`, `npm`, `Yarn`, or `Bun`.                                                                                                             |
+| `catalogs`             | How pnpm Catalogs share dependency versions. Scoped keeps one catalog per group, and none writes versions inline. Requires pnpm. Takes `flat`, `scoped`, or `none`. |
+| `linter`               | Linter and formatter. Takes `biome`, `oxc`, or `none`.                                                                                                              |
+| `platforms`            | Platforms to support. Must include the platform of every framework you set. A list of `web` or `mobile`.                                                            |
+| `web`                  | Primary web framework. Takes `nextjs`, `react-router`, `tanstack-router`, or `tanstack-start`.                                                                      |
+| `webName`              | Primary web app name.                                                                                                                                               |
+| `webApps`              | Secondary web apps, each an object with a name no other web app uses, a framework, and an optional client boolean and port number. An empty list leaves it out.     |
+| `desktop`              | Desktop framework, for when the desktop platform arrives. Takes `electron` or `tauri`.                                                                              |
+| `mobile`               | Mobile framework. Takes `expo`.                                                                                                                                     |
+| `backend`              | Backend framework, or the same app as the web framework. Takes `self`, `hono`, `fastify`, `express`, or `none`.                                                     |
+| `rpc`                  | RPC provider. Takes `trpc`, `orpc`, or `none`.                                                                                                                      |
+| `database`             | Database. Takes `mysql`, `postgresql`, `sqlite`, or `none`.                                                                                                         |
+| `orm`                  | ORM. Takes `drizzle`, `prisma`, or `none`.                                                                                                                          |
+| `databaseProvider`     | Hosting provider for the database. Takes `planetscale`, `neon`, `nile`, `supabase`, `prisma-postgres`, `turso`, or `none`.                                          |
+| `authentication`       | Authentication provider. Takes `better-auth` or `none`.                                                                                                             |
+| `authMethods`          | Sign in methods. Requires Better Auth. A list of `email-password`, `google`, `apple`, `passkey`, `email-otp`, or `magic-link`.                                      |
+| `authPlugins`          | Better Auth plugins. Requires Better Auth. A list of `two-factor`, `username`, `admin`, `organization`, or `polar`. An empty list leaves it out.                    |
+| `style`                | Web styling framework. Takes `tailwind` or `none`.                                                                                                                  |
+| `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`.                                                                                                             |
+| `uiLibrary`            | Primitive library for the shared UI components. Takes `base-ui` or `radix`.                                                                                         |
+| `addons`               | Optional addons. A list of `commitlint`, `github-ci`, `lefthook`, `shared`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.                           |
+| `emailProvider`        | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`.                                                                                                      |
+| `installDeps`          | Whether to install dependencies.                                                                                                                                    |
+| `gitInit`              | Whether to initialize Git, or the message for its first commit.                                                                                                     |
 
 ### Flags
 
 Every flag, and the commands that take it. A flag that sets a config key takes the values the key table lists.
 
-| Flag | Commands | What it does |
-| --- | --- | --- |
-| `-h`, `--help` | Every command | Prints the help, which lists each command's flags. |
-| `-v`, `--version` | Every command | Prints the version of Forge. |
-| `--kind` | `list` | Lists only one kind of entry: `addon`, `framework`, or `template`. |
-| `-c`, `--config` | `create` | Reads the answers from a JSON config file. |
-| `--name` | `create` and `add` | Sets `name`. With `forge add <framework>`, it names the new web app. |
-| `--path` | `create` | Sets `path`. |
-| `--runtime` | `create` | Sets `runtime`. |
-| `--package-manager` | `create` | Sets `packageManager`. |
-| `--catalogs` | `create` | Sets `catalogs`. |
-| `--linter` | `create` | Sets `linter`. |
-| `--web` | `create` | Sets `web` and `webApps`. Repeat it per app, as shown under Secondary web apps. |
-| `--web-name` | `create` | Sets `webName`. |
-| `--desktop` | `create` | Sets `desktop`, for when the desktop platform arrives. |
-| `--mobile` | `create` | Sets `mobile`. |
-| `--backend` | `create` | Sets `backend`. |
-| `--rpc` | `create` | Sets `rpc`. |
-| `--database` | `create` | Sets `database`. |
-| `--orm` | `create` | Sets `orm`. |
-| `--database-provider` | `create` | Sets `databaseProvider`. |
-| `--auth` | `create` | Sets `authentication`. |
-| `--style` | `create` | Sets `style`. |
-| `--native-style` | `create` | Sets `nativeStyleFramework`. |
-| `--email` | `create` | Sets `emailProvider`. |
-| `--no-install` | `create` and `add` | Sets `installDeps` to false. With `forge add`, it skips the install and reformat when the addon replaces your linter. |
-| `--no-git` | `create` | Sets `gitInit` to false. |
-| `--client` | `add` | Marks the web app that `forge add <framework>` creates as an API client. |
-| `--keep-user` | `add`, `remove`, and `update` | Keeps your value in each conflicted cell while applying Forge's other changes. |
-| `--accept-forge` | `add`, `remove`, and `update` | Takes Forge's value in each conflicted cell and overwrites conflicting files. When the command removes files, it removes them even if you edited them. |
-| `--dry-run` | `add`, `remove`, and `update` | Prints the files the command would write, remove, and move without writing anything, or the conflict that would stop it. A linter switch can't be previewed, since it also installs dependencies and reformats your files. |
-| `--check` | `update` | Exits 2 when an update is waiting and 0 when the project is up to date, without writing anything. |
-| `--yes` | `create`, `add`, and `remove` | Answers for you where it can. `create` takes the default for every value you don't pass and never prompts. `add` never asks for a web app name and stops when `--name` is missing. `remove` takes the web app over an addon of the same name and stops when several web apps match. |
-| `--json` | `create`, `add`, `remove`, `update`, `list`, and `info` | Prints one JSON document on stdout and never prompts. `list` and `info` print it only when they succeed. |
+| Flag                  | Commands                                                | What it does                                                                                                                                                                                                                                                                        |
+| --------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-h`, `--help`        | Every command                                           | Prints the help, which lists each command's flags.                                                                                                                                                                                                                                  |
+| `-v`, `--version`     | Every command                                           | Prints the version of Forge.                                                                                                                                                                                                                                                        |
+| `--kind`              | `list`                                                  | Lists only one kind of entry: `addon`, `framework`, or `template`.                                                                                                                                                                                                                  |
+| `-c`, `--config`      | `create`                                                | Reads the answers from a JSON config file.                                                                                                                                                                                                                                          |
+| `--name`              | `create` and `add`                                      | Sets `name`. With `forge add <framework>`, it names the new web app.                                                                                                                                                                                                                |
+| `--path`              | `create`                                                | Sets `path`.                                                                                                                                                                                                                                                                        |
+| `--runtime`           | `create`                                                | Sets `runtime`.                                                                                                                                                                                                                                                                     |
+| `--package-manager`   | `create`                                                | Sets `packageManager`.                                                                                                                                                                                                                                                              |
+| `--catalogs`          | `create`                                                | Sets `catalogs`.                                                                                                                                                                                                                                                                    |
+| `--linter`            | `create`                                                | Sets `linter`.                                                                                                                                                                                                                                                                      |
+| `--web`               | `create`                                                | Sets `web` and `webApps`. Repeat it per app, as shown under Secondary web apps.                                                                                                                                                                                                     |
+| `--web-name`          | `create`                                                | Sets `webName`.                                                                                                                                                                                                                                                                     |
+| `--desktop`           | `create`                                                | Sets `desktop`, for when the desktop platform arrives.                                                                                                                                                                                                                              |
+| `--mobile`            | `create`                                                | Sets `mobile`.                                                                                                                                                                                                                                                                      |
+| `--backend`           | `create`                                                | Sets `backend`.                                                                                                                                                                                                                                                                     |
+| `--rpc`               | `create`                                                | Sets `rpc`.                                                                                                                                                                                                                                                                         |
+| `--database`          | `create`                                                | Sets `database`.                                                                                                                                                                                                                                                                    |
+| `--orm`               | `create`                                                | Sets `orm`.                                                                                                                                                                                                                                                                         |
+| `--database-provider` | `create`                                                | Sets `databaseProvider`.                                                                                                                                                                                                                                                            |
+| `--auth`              | `create`                                                | Sets `authentication`.                                                                                                                                                                                                                                                              |
+| `--style`             | `create`                                                | Sets `style`.                                                                                                                                                                                                                                                                       |
+| `--native-style`      | `create`                                                | Sets `nativeStyleFramework`.                                                                                                                                                                                                                                                        |
+| `--email`             | `create`                                                | Sets `emailProvider`.                                                                                                                                                                                                                                                               |
+| `--no-install`        | `create` and `add`                                      | Sets `installDeps` to false. With `forge add`, it skips the install and reformat when the addon replaces your linter.                                                                                                                                                               |
+| `--no-git`            | `create`                                                | Sets `gitInit` to false.                                                                                                                                                                                                                                                            |
+| `--client`            | `add`                                                   | Marks the web app that `forge add <framework>` creates as an API client.                                                                                                                                                                                                            |
+| `--keep-user`         | `add`, `remove`, and `update`                           | Keeps your value in each conflicted cell while applying Forge's other changes.                                                                                                                                                                                                      |
+| `--accept-forge`      | `add`, `remove`, and `update`                           | Takes Forge's value in each conflicted cell and overwrites conflicting files. When the command removes files, it removes them even if you edited them.                                                                                                                              |
+| `--dry-run`           | `add`, `remove`, and `update`                           | Prints the files the command would write, remove, and move without writing anything, or the conflict that would stop it. A linter switch can't be previewed, since it also installs dependencies and reformats your files.                                                          |
+| `--check`             | `update`                                                | Exits 2 when an update is waiting and 0 when the project is up to date, without writing anything.                                                                                                                                                                                   |
+| `--yes`               | `create`, `add`, and `remove`                           | Answers for you where it can. `create` takes the default for every value you don't pass and never prompts. `add` never asks for a web app name and stops when `--name` is missing. `remove` takes the web app over an addon of the same name and stops when several web apps match. |
+| `--json`              | `create`, `add`, `remove`, `update`, `list`, and `info` | Prints one JSON document on stdout and never prompts. `list` and `info` print it only when they succeed.                                                                                                                                                                            |
 
 Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. With `--json`, `create`, `add`, `remove`, and `update` print a result holding `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`. `list` prints `forgeListVersion: 1` with its `entries`, and `info` prints `forgeListVersion: 1` with one `entry`. Fields are only ever added to either.
 
@@ -203,13 +203,13 @@ Each command accepts only its own flags, and `forge --help` lists them per comma
 
 Forge records the files it manages in `.forge/`. When a newer Forge changes what it would write, `forge update` brings your project in line. Commit your work first, so the update shows up as a diff you can review.
 
-| Command | What it does | Up to date | Changes waiting | Conflicting value |
-| --- | --- | --- | --- | --- |
-| `forge update --check` | Reports whether an update is waiting, without writing anything. | 0 | 2 | 2 |
-| `forge update --dry-run` | Previews the files the update would write, remove, and move without writing anything, or names the conflict that would stop it. | 0 | 0 | 2 |
-| `forge update` | Applies the update, or stops on a conflict, names it, and writes nothing. | 0 | 0 | 2 |
-| `forge update --keep-user` | Applies the update and keeps your value in each conflict. | 0 | 0 | 0 |
-| `forge update --accept-forge` | Applies the update and takes Forge's value in each conflict. | 0 | 0 | 0 |
+| Command                       | What it does                                                                                                                    | Up to date | Changes waiting | Conflicting value |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- | ----------------- |
+| `forge update --check`        | Reports whether an update is waiting, without writing anything.                                                                 | 0          | 2               | 2                 |
+| `forge update --dry-run`      | Previews the files the update would write, remove, and move without writing anything, or names the conflict that would stop it. | 0          | 0               | 2                 |
+| `forge update`                | Applies the update, or stops on a conflict, names it, and writes nothing.                                                       | 0          | 0               | 2                 |
+| `forge update --keep-user`    | Applies the update and keeps your value in each conflict.                                                                       | 0          | 0               | 0                 |
+| `forge update --accept-forge` | Applies the update and takes Forge's value in each conflict.                                                                    | 0          | 0               | 0                 |
 
 The last three columns are the exit status without a terminal, as in CI or with `--json`. They cover a project that matches what Forge would write, one where Forge would change values you haven't touched, and one where your edit and Forge's change set the same value differently, such as a dependency version you lowered by hand that Forge raises. In a terminal, `forge update` asks how to settle a conflicting value instead of stopping, then applies the update. A conflict it can't settle by asking, such as a file of yours where Forge would write a new one, still stops it. An update also counts as waiting when it would only take over a starter file you edited or decline a change to a file you edited, so `--check` can exit 2 while the update writes no file.
 

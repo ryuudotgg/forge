@@ -4,9 +4,7 @@ import { MODULE_CONFIG_FILE } from "../config";
 import type { Manifest } from "../state-format";
 
 export type FileAttribute =
-	| "user-owned"
-	| "appends-when-unmanaged"
-	| "module-marker";
+	"user-owned" | "appends-when-unmanaged" | "module-marker";
 
 export type FileAttributes = Readonly<Record<string, FileAttribute>>;
 

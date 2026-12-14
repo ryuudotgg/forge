@@ -87,13 +87,11 @@ Change to "Ready for Review" when your PR is complete.
 ## Review Process
 
 1. Automated Checks
-
    - All CI workflows must pass
    - Style and linting must pass
    - Tests must pass
 
 2. Code Review
-
    - At least one approval from maintainers required
    - Address all requested changes
    - Respond to all comments

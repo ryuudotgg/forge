@@ -229,8 +229,7 @@ function walkIssue(
 const noInput = Symbol();
 
 type ValueAtPathResult =
-	| { readonly found: false }
-	| { readonly found: true; readonly value: unknown };
+	{ readonly found: false } | { readonly found: true; readonly value: unknown };
 
 function valueAtPath(
 	input: unknown,

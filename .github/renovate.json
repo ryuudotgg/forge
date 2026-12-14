@@ -51,7 +51,9 @@
 			"datasourceTemplate": "npm",
 			"depNameTemplate": "@yarnpkg/cli-dist",
 			"managerFilePatterns": ["/^tooling/github/setup/action\\.yml$/"],
-			"matchStrings": ["corepack install -g yarn@(?<currentValue>\\d+\\.\\d+\\.\\d+)"]
+			"matchStrings": [
+				"corepack install -g yarn@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+			]
 		},
 		{
 			"customType": "regex",

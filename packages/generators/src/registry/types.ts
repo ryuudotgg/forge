@@ -80,9 +80,7 @@ export interface AddonCatalogEntry extends CatalogEntryBase {
 }
 
 export type CatalogEntry =
-	| AddonCatalogEntry
-	| FrameworkCatalogEntry
-	| TemplateCatalogEntry;
+	AddonCatalogEntry | FrameworkCatalogEntry | TemplateCatalogEntry;
 
 export interface LoadedDefinitionRegistry {
 	readonly catalog: ReadonlyArray<CatalogEntry>;
