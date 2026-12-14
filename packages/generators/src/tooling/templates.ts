@@ -1,4 +1,6 @@
 import { defineRecipe, marker } from "@ryuugg/core";
+import { templates } from "../template";
+import { versions } from "../versions";
 
 export const toolingRecipes = {
 	"commitlint/commitlint.config.ts": defineRecipe(
@@ -11,6 +13,9 @@ export const toolingRecipes = {
 			TYPECHECK_COMMAND: marker.token,
 			TEST_COMMAND: marker.token,
 		},
+	}),
+	"github/prepare.cjs": defineRecipe("tooling/github/prepare.cjs", {
+		markers: { YAML_VERSION: marker.token },
 	}),
 	"github/forge-update.yml": defineRecipe("tooling/github/forge-update.yml", {
 		markers: { PRODUCER: marker.token },
@@ -42,3 +47,22 @@ export const toolingRecipes = {
 		markers: { EDITOR_SETTINGS: marker.token, FIX_ALL_SETTING: marker.token },
 	}),
 };
+
+export function forgeUpdateProducer() {
+	return templates.render(toolingRecipes["github/prepare.cjs"], {
+		YAML_VERSION: versions.yaml.version,
+	});
+}
+
+export function forgeUpdateWorkflow() {
+	const script = [
+		"node --input-type=commonjs <<'FORGE'",
+		forgeUpdateProducer().trimEnd(),
+		"resolveForge().then(prepare)",
+		"FORGE",
+	].join("\n");
+
+	return templates.render(toolingRecipes["github/forge-update.yml"], {
+		PRODUCER: script.replaceAll("\n", "\n          "),
+	});
+}

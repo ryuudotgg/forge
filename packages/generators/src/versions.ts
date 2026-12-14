@@ -37,6 +37,7 @@ export const catalogNames = {
 } as const satisfies Record<CatalogGroup, string>;
 
 export const versions = {
+	yaml: { name: "yaml", version: "2.9.1", group: "Tooling" },
 	biome: {
 		name: "@biomejs/biome",
 		version: "2.6.10",

@@ -190,6 +190,7 @@ export { default as nativewind } from "./style/nativewind";
 export { default as tailwind } from "./style/tailwind";
 export { templates } from "./template";
 export { default as gitignore } from "./tooling/gitignore";
+export { forgeUpdateProducer } from "./tooling/templates";
 export { default as typescript } from "./tooling/typescript";
 export { default as ui } from "./ui";
 export { hasUiPackage, recordsUnstyledUi } from "./ui/web";
