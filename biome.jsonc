@@ -9,6 +9,7 @@
 			"!**/.cache",
 			"!**/coverage",
 			"!**/templates",
+			"!packages/cli/README.md",
 			"!tests/scenarios/snapshots",
 			"!packages/core/tests/fixtures"
 		]

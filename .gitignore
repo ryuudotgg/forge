@@ -22,6 +22,7 @@ coverage/
 out/
 build/
 dist/
+packages/cli/README.md
 packages/cli/templates/
 
 # Debug

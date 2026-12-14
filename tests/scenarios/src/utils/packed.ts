@@ -1,5 +1,5 @@
-import { mkdir, realpath } from "node:fs/promises";
-import { join, resolve, sep } from "node:path";
+import { realpath } from "node:fs/promises";
+import { join, sep } from "node:path";
 import { expect } from "vitest";
 import { forgeEnvironment, repoRoot, runCommand, writeJson } from "./harness";
 
@@ -13,10 +13,6 @@ export interface PackedManifest {
 	readonly devDependencies?: Readonly<Record<string, string>>;
 	readonly peerDependencies?: Readonly<Record<string, string>>;
 	readonly optionalDependencies?: Readonly<Record<string, string>>;
-}
-
-interface PackOutput {
-	readonly filename: string;
 }
 
 export interface PackedPackage {
@@ -44,19 +40,14 @@ export async function packPackage(
 	dir: string,
 	workspaceRoot: string,
 ): Promise<PackedPackage> {
-	const destination = join(workspaceRoot, "tarballs");
-	await mkdir(destination, { recursive: true });
+	const tarballPath = join(workspaceRoot, `${dir}.tgz`);
 	const result = await runCommand(
 		"pnpm",
-		["pack", "--json", "--pack-destination", destination],
-		{
-			cwd: join(repoRoot, "packages", dir),
-		},
+		["pack", "--out", tarballPath, "--silent"],
+		{ cwd: join(repoRoot, "packages", dir) },
 	);
 
 	expect(result.exitCode, `${result.stdout}\n${result.stderr}`).toBe(0);
-	const output: PackOutput = JSON.parse(result.stdout);
-	const tarballPath = resolve(destination, output.filename);
 
 	const manifest = await readPackedManifest(tarballPath, workspaceRoot);
 	const listing = await runCommand("tar", ["-tzf", tarballPath], {

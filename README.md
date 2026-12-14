@@ -22,7 +22,7 @@
   <a href="https://www.npmjs.com/package/@ryuugg/forge">
     <img src="https://img.shields.io/npm/v/@ryuugg/forge?style=for-the-badge&labelColor=000000&color=CB3837" alt="npm version">
   </a>
-  <a href="LICENSE.md">
+  <a href="https://github.com/ryuudotgg/forge/blob/main/LICENSE.md">
     <img src="https://img.shields.io/github/license/ryuudotgg/forge?style=for-the-badge&labelColor=000000" alt="MIT License">
   </a>
   <a href="https://discord.gg/YaarU42KxQ">
@@ -50,7 +50,7 @@ npx @ryuugg/forge
 bunx @ryuugg/forge
 ```
 
-You can also build Forge from source with Git, Node.js, and pnpm at the versions in [.nvmrc](.nvmrc) and [package.json](package.json).
+You can also build Forge from source with Git, Node.js, and pnpm at the versions in [.nvmrc](https://github.com/ryuudotgg/forge/blob/main/.nvmrc) and [package.json](https://github.com/ryuudotgg/forge/blob/main/package.json).
 
 ```bash
 git clone https://github.com/ryuudotgg/forge.git
@@ -248,7 +248,7 @@ The documentation site is not live yet. Until it is, this README covers usage, a
 ## 🤝 Contributing
 
 We welcome and highly appreciate contributions! However, before you jump right into it, we
-would like you to review our [Contributing Guidelines](CONTRIBUTING.md) to make sure you
+would like you to review our [Contributing Guidelines](https://github.com/ryuudotgg/forge/blob/main/CONTRIBUTING.md) to make sure you
 have a smooth experience.
 
 ### Good First Issues
@@ -257,7 +257,7 @@ We have a list of [good first issues](https://github.com/ryuudotgg/forge/issues?
 
 ## 🛡️ Code of Conduct
 
-We have a [Code of Conduct](CODE_OF_CONDUCT.md) in place to ensure a welcoming and inclusive environment for all contributors. You are **highly encouraged** to read and adhere to it.
+We have a [Code of Conduct](https://github.com/ryuudotgg/forge/blob/main/CODE_OF_CONDUCT.md) in place to ensure a welcoming and inclusive environment for all contributors. You are **highly encouraged** to read and adhere to it.
 
 ## 🔧 Support
 
@@ -276,8 +276,8 @@ Forge follows [SemVer](https://semver.org). Each release is tagged `vx.y.z` and 
 
 ## 🔒 Security
 
-If you believe you have found a security vulnerability, please report it as described in our [Security Policy](SECURITY.md).
+If you believe you have found a security vulnerability, please report it as described in our [Security Policy](https://github.com/ryuudotgg/forge/blob/main/SECURITY.md).
 
 ## 📄 License
 
-This project is licensed under the MIT License. See [LICENSE.md](LICENSE.md) for details.
+This project is licensed under the MIT License. See [LICENSE.md](https://github.com/ryuudotgg/forge/blob/main/LICENSE.md) for details.

@@ -37,10 +37,8 @@
 	"scripts": {
 		"build": "tsdown",
 		"check": "biome check",
-		"clean": "git clean -xdf .turbo .cache coverage dist node_modules templates",
+		"clean": "git clean -xdf .turbo .cache coverage dist node_modules README.md templates",
 		"dev": "tsdown --watch",
-		"prepack": "ln ../../README.md README.md",
-		"postpack": "rm README.md",
 		"start": "node ./dist/index.mjs",
 		"test": "vitest run tests",
 		"test:coverage": "vitest run --coverage",
