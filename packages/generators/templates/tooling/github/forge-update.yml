@@ -1,0 +1,308 @@
+name: Forge update
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: forge-update-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch || github.ref_name }}
+
+jobs:
+  preview:
+    if: github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preview changes
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]
+          export FORGE_PREVIEW="$RUNNER_TEMP/forge-preview"
+          mkdir "$FORGE_PREVIEW"
+          (
+            set -eo pipefail
+            unset GITHUB_ENV GITHUB_PATH GITHUB_OUTPUT GITHUB_STEP_SUMMARY GITHUB_STATE
+            __PRODUCER__
+          ) >/dev/null 2>&1
+
+      - name: Verify preview
+        shell: node {0}
+        run: &verify |
+          const { execFileSync } = require("node:child_process")
+          const { createHash } = require("node:crypto")
+          const { deepStrictEqual, ok } = require("node:assert/strict")
+          const { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } = require("node:fs")
+          const env = process.env
+          const input = env.RUNNER_TEMP + "/forge-preview"
+          const output = env.RUNNER_TEMP + "/forge-verified"
+          const base = env.GITHUB_SHA
+          const branch = "forge/updates"
+          const bot = "github-actions[bot]"
+          const marker = "<!-- forge-update:v1 -->"
+          const commitLine = /^Forge update commit: ([0-9a-f]{40})$/m
+          const stale = new Error("The default branch changed. Run Forge update again.")
+          const unowned = new Error("Forge could not verify forge/updates. Review that branch before retrying.")
+          const denied = new Error("Forge needs write access to contents, issues and pull requests. In Actions settings, allow Actions to create pull requests.")
+          const limited = new Error("GitHub rate limited this run. Retry after the limit resets.")
+          const title = "chore: update Forge project"
+          const remote = env.GITHUB_SERVER_URL + "/" + env.GITHUB_REPOSITORY + ".git"
+          const reporting = env.GITHUB_JOB === "report"
+          const digest = bytes => createHash("sha256").update(bytes).digest("hex")
+
+          function git(...args) {
+            return execFileSync("git", args, { stdio: ["ignore", "pipe", "pipe"], maxBuffer: 16 * 1024 * 1024 })
+          }
+
+          function fields(value, names) {
+            deepStrictEqual(Object.keys(value).sort(), names.sort())
+          }
+
+          function safeText(value) {
+            ok(typeof value === "string" && value.length > 0 && !/[\p{Cc}\p{Cf}]/u.test(value))
+          }
+
+          function safePath(path) {
+            safeText(path)
+            ok(!/[\\:]/.test(path))
+            for (const segment of path.split("/")) {
+              ok(!["", ".", "..", ".git"].includes(segment.toLowerCase()))
+            }
+          }
+
+          function verify() {
+            ok(lstatSync(input).isDirectory() && lstatSync(input + "/result.json").isFile())
+            const result = JSON.parse(readFileSync(input + "/result.json", "utf8"))
+            const { version, baseSha, status, items, paths, patchSha256 } = result
+            ok(version === 1 && baseSha === base && /^[0-9a-f]{40}$/.test(base))
+            const common = ["version", "baseSha", "status"]
+            const files = status === "changed" ? ["patch.diff", "result.json"] : ["result.json"]
+            deepStrictEqual(readdirSync(input).sort(), files)
+
+            if (status === "clean") {
+              fields(result, common)
+              return result
+            }
+
+            if (status === "refused") {
+              fields(result, [...common, "items"])
+              ok(Array.isArray(items) && items.length)
+              for (const item of items) {
+                fields(item, item.key === undefined ? ["path"] : ["path", "key"])
+                safePath(item.path)
+                if (item.key !== undefined) safeText(item.key)
+              }
+              return result
+            }
+
+            fields(result, [...common, "paths", "patchSha256"])
+            ok(status === "changed" && Array.isArray(paths) && paths.length)
+            for (const path of paths) {
+              safePath(path)
+              for (const segment of path.split("/")) {
+                ok(!/^\.env(?:\.|$)/i.test(segment) || segment === ".env.example")
+              }
+            }
+            ok(lstatSync(input + "/patch.diff").isFile())
+            ok(digest(readFileSync(input + "/patch.diff")) === patchSha256)
+
+            env.GIT_INDEX_FILE = env.RUNNER_TEMP + "/forge-index"
+            git("read-tree", base)
+            git("apply", "--cached", "--whitespace=nowarn", input + "/patch.diff")
+            const diff = ["diff", "--cached", "--no-renames", "--no-ext-diff", "--no-textconv", base]
+            const decoder = new TextDecoder("utf-8", { fatal: true })
+            const records = decoder.decode(git(...diff, "--raw", "-z")).split("\0")
+            const actual = []
+            for (let i = 0; i < records.length - 1; i += 2) {
+              ok(/^:(000000|100644|100755) (000000|100644|100755) /.test(records[i]))
+              actual.push(records[i + 1])
+            }
+            deepStrictEqual(actual.sort(), paths.sort())
+
+            const workflows = paths.filter(path => /^\.github\/workflows\//i.test(path))
+            if (workflows.length) {
+              return { version, baseSha, status: "refused", items: workflows.map(path => ({ path })) }
+            }
+
+            if (!reporting) {
+              const patch = git(...diff, "--full-index", "--binary")
+              writeFileSync(output + "/patch.diff", patch)
+              result.patchSha256 = digest(patch)
+            }
+            return result
+          }
+
+          async function api(path, method = "GET", data) {
+            const url = env.GITHUB_API_URL + "/repos/" + env.GITHUB_REPOSITORY + path
+            const response = await fetch(url, {
+              method, headers: { authorization: "Bearer " + env.GITHUB_TOKEN, "content-type": "application/json" },
+              body: JSON.stringify(data), redirect: "error"
+            })
+            if (response.status === 429 || (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")) throw limited
+            if (response.status === 401 || response.status === 403) throw denied
+            ok(response.ok)
+            return response.json()
+          }
+
+          async function findReport(collection, query, matches) {
+            for (let page = 1; ; page++) {
+              const rows = await api(`/${collection}?${query}&per_page=100&page=${page}`)
+              const found = rows.find(row => row.user.login === bot && row.body?.startsWith(marker) && matches(row))
+              if (found || rows.length < 100) return found
+            }
+          }
+
+          function checkBase() {
+            const ref = "refs/heads/" + env.DEFAULT_BRANCH
+            const refs = git("ls-remote", remote, ref, "refs/heads/" + branch).toString().trim().split("\n")
+            const heads = new Map(refs.map(line => line.split("\t").reverse()))
+            if (heads.get(ref) !== base) throw stale
+            return heads.get("refs/heads/" + branch)
+          }
+
+          async function publish(previous, pull) {
+            const tree = git("write-tree").toString().trim()
+            const parents = ["-p", base]
+            const email = "41898282+github-actions[bot]@users.noreply.github.com"
+            if (previous) {
+              git("fetch", "--depth=1", remote, previous)
+              const [author, committer, subject, oldTree] = git("show", "-s", "--format=%ae%n%ce%n%s%n%T", previous).toString().trim().split("\n")
+              if (author !== email || committer !== email || subject !== title) throw unowned
+              if (pull?.body.match(commitLine)?.[1] !== previous || pull.head.sha !== previous) {
+                const ref = "refs/heads/" + branch
+                const [latest] = await api("/activity?direction=desc&per_page=1&ref=" + encodeURIComponent(ref))
+                if (latest?.actor?.login !== bot || latest.ref !== ref || latest.after !== previous) throw unowned
+              }
+
+              const sameBase = git("cat-file", "-p", previous).toString().startsWith(`tree ${tree}\nparent ${base}\n`)
+              if (tree === oldTree && sameBase) return previous
+              parents.push("-p", previous)
+            }
+
+            const next = git("-c", "user.name=" + bot, "-c", "user.email=" + email,
+              "commit-tree", tree, ...parents, "-m", title).toString().trim()
+            if (checkBase() !== previous) throw unowned
+            git("push", remote, next + ":refs/heads/" + branch)
+            return next
+          }
+
+          function code(value) {
+            const escaped = value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+              .replace(/[@`\[\]*_~|\\]/g, char => "&#" + char.charCodeAt(0) + ";")
+            return "<code>" + escaped + "</code>"
+          }
+
+          function issueBody(items) {
+            let body = marker + "\n\nRun Forge update manually for these conflicts.\n"
+            for (const [index, { path, key }] of items.entries()) {
+              const line = "\n- " + code(path) + (key ? " " + code(key) : "")
+              if (body.length + line.length > 65000) return body + "\n\nAdditional conflicts: " + (items.length - index)
+              body += line
+            }
+            return body
+          }
+
+          async function reconcile(result) {
+            const repo = await api("")
+            if (repo.default_branch !== env.DEFAULT_BRANCH) throw stale
+            const head = encodeURIComponent(repo.owner.login + ":" + branch)
+            const pull = await findReport("pulls", "state=all&head=" + head,
+              row => row.head.repo?.full_name === env.GITHUB_REPOSITORY && row.head.ref === branch)
+            const issue = await findReport("issues", "state=open&creator=" + encodeURIComponent(bot), row => !row.pull_request)
+            const previous = checkBase()
+
+            if (result.status === "changed") {
+              const commit = await publish(previous, pull)
+              const line = "Forge update commit: " + commit
+              let body = marker + "\n\n" + line + "\n\nIf required checks do not start, close and reopen this pull request."
+              if (pull?.state === "open") {
+                body = commitLine.test(pull.body) ? pull.body.replace(commitLine, line) : pull.body + "\n\n" + line
+              }
+              const data = { title, body, base: env.DEFAULT_BRANCH }
+              if (pull?.state !== "open") {
+                await api("/pulls", "POST", { ...data, head: branch })
+              } else if (pull.body !== body || pull.title !== title || pull.base.ref !== data.base) {
+                await api("/pulls/" + pull.number, "PATCH", data)
+              }
+            } else if (pull?.state === "open") {
+              await api("/pulls/" + pull.number, "PATCH", { state: "closed" })
+            }
+
+            if (result.status === "refused") {
+              const body = issueBody(result.items)
+              const data = { title: "Forge update needs attention", body }
+              if (!issue) await api("/issues", "POST", data)
+              else if (issue.body !== body || issue.title !== data.title) await api("/issues/" + issue.number, "PATCH", data)
+            } else if (issue) {
+              await api("/issues/" + issue.number, "PATCH", { state: "closed" })
+            }
+          }
+
+          async function main() {
+            ok(env.GITHUB_REF === "refs/heads/" + env.DEFAULT_BRANCH && env.DEFAULT_BRANCH !== branch)
+            ok(["schedule", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME))
+            if (reporting) {
+              git("init", "--bare")
+              env.GIT_CONFIG_COUNT = "1"
+              env.GIT_CONFIG_KEY_0 = "http.extraHeader"
+              env.GIT_CONFIG_VALUE_0 = "Authorization: Basic " + Buffer.from("x-access-token:" + env.GITHUB_TOKEN).toString("base64")
+              git("fetch", "--depth=1", remote, base)
+            } else {
+              mkdirSync(output)
+            }
+
+            const result = verify()
+            if (reporting) await reconcile(result)
+            else writeFileSync(output + "/result.json", JSON.stringify(result))
+          }
+
+          main().catch(error => {
+            if ([stale, unowned, denied, limited].includes(error)) console.error(error.message)
+            else if (reporting) console.error("Forge could not publish the update. Check branch protection and Actions write permissions.")
+            else console.error("Forge rejected the update preview. Run the update locally.")
+            process.exitCode = 1
+          })
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: forge-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/forge-verified/result.json
+            ${{ runner.temp }}/forge-verified/patch.diff
+          if-no-files-found: error
+          retention-days: 1
+
+  report:
+    needs: preview
+    if: needs.preview.outputs.artifact != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.preview.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/forge-preview
+
+      - name: Report update
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: node {0}
+        run: *verify

@@ -36,6 +36,7 @@ catalogs:
     typescript: 7.0.2
     vitest: 5.1.2
     vite: 8.4.2
+    yaml: 2.9.1
     "@vitest/coverage-v8": 5.1.2
 
   # ===== LINTING & FORMATTING =====
