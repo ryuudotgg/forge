@@ -4,6 +4,7 @@ import { minimatch } from "minimatch";
 import { parse } from "yaml";
 import type { ApplyPlan } from "./apply";
 import { hashContent } from "./apply/disk";
+import { stagedDeclinedPath } from "./apply/publish";
 import { artifactId } from "./artifact-id";
 import { CommandInterrupted, ForgeError } from "./errors";
 import { State } from "./state";
@@ -20,7 +21,7 @@ const MappingFile = Schema.Struct({
 });
 
 const Workspace = Schema.Struct({
-	packages: Schema.NonEmptyArray(Schema.String),
+	packages: Schema.optional(Schema.Array(Schema.String)),
 });
 
 const Package = Schema.Struct({
@@ -79,6 +80,11 @@ const readPackage = Effect.fn("Adoption.readPackage")(function* (
 	);
 });
 
+function defaultWorkspacePatterns(packageManager: string | undefined) {
+	const beforePnpm10_5 = /^pnpm@(?:[1-9]\.\d+|10\.[0-4])\.\d+(?:[+-].*)?$/;
+	return beforePnpm10_5.test(packageManager ?? "") ? ["**"] : [];
+}
+
 const workspace = Effect.fn("Adoption.workspace")(function* (root: string) {
 	const pkg = yield* readPackage(root, "package.json");
 	if (
@@ -112,10 +118,15 @@ const workspace = Effect.fn("Adoption.workspace")(function* (root: string) {
 		Effect.mapError(problem),
 	);
 
-	return { name: pkg.name ?? null, packages };
+	return {
+		name: pkg.name ?? null,
+		packages: packages ?? defaultWorkspacePatterns(pkg.packageManager),
+	};
 });
 
 function member(path: string, patterns: readonly string[]) {
+	if (path.split("/").includes("bower_components")) return false;
+
 	let included = false;
 	for (const pattern of patterns) {
 		const glob = pattern
@@ -337,7 +348,7 @@ export const adoptedProject = Effect.fn("Adoption.adoptedProject")(function* (
 	const adoption = manifest.adoption ?? init;
 	const lock = journal?.lockfile ?? (yield* State.readLockfile(root));
 	if (!adoption) {
-		if (lock.adoptionHash)
+		if (lock.adoptionHash !== undefined)
 			return yield* invalid(state, "The adoption mapping is missing.");
 
 		return undefined;
@@ -404,7 +415,9 @@ export const adoptedProject = Effect.fn("Adoption.adoptedProject")(function* (
 	return {
 		adoption,
 		adoptionHash,
-		installed: manifest.installs.length > 0,
+		ownedEditors: manifest.adoption
+			? editors.filter((path) => Object.hasOwn(lock.artifacts, editorId(path)))
+			: [],
 		initialized: !!manifest.adoption,
 		journal,
 	};
@@ -430,7 +443,7 @@ const checkRecovery = Effect.fn("Adoption.checkRecovery")(function* (
 		!/^\.staging-\d+-/.test(basename(staging)) ||
 		publication.manifest !== join(staging, "state/manifest.json") ||
 		publication.lockfile !== join(staging, "state/lock.json") ||
-		(declined !== undefined && declined !== join(staging, "declined")) ||
+		(declined !== undefined && declined !== stagedDeclinedPath(staging)) ||
 		bases.some(
 			({ hash, staged }) =>
 				!/^[a-f0-9]{64}$/.test(hash) || staged !== join(staging, "bases", hash),
@@ -451,7 +464,7 @@ const checkRecovery = Effect.fn("Adoption.checkRecovery")(function* (
 		publication.lockfile,
 		join(staging, "files"),
 		join(staging, "files/.vscode"),
-		join(staging, "declined"),
+		stagedDeclinedPath(staging),
 		join(staging, "bases"),
 		...bases.flatMap(({ staged, hash }) => [staged, `.forge/bases/${hash}`]),
 		...writes.map((write) => write.staged),
@@ -464,7 +477,7 @@ export const planAdoption = Effect.fn("Adoption.plan")(function* (
 	project: AdoptedProject,
 	files: Readonly<Record<string, string>> | undefined,
 ) {
-	const { adoption, adoptionHash, installed, journal } = project;
+	const { adoption, adoptionHash, ownedEditors, journal } = project;
 	const manifest: Manifest = {
 		config: {},
 		modules: {},
@@ -476,14 +489,14 @@ export const planAdoption = Effect.fn("Adoption.plan")(function* (
 
 	const writes = [];
 	const artifacts: Record<string, Lockfile["artifacts"][string]> = {};
-	if (installed || files) {
+	if (ownedEditors.length || files) {
 		yield* entry(root, ".vscode");
 
 		for (const path of editors) {
 			const exists = yield* entry(root, path);
 			if (
 				exists &&
-				!installed &&
+				!ownedEditors.includes(path) &&
 				!journal?.publication?.writes.some((write) => write.path === path)
 			)
 				return yield* invalid(
@@ -512,7 +525,7 @@ export const planAdoption = Effect.fn("Adoption.plan")(function* (
 		manifest,
 		lockfile: { adoptionHash, artifacts },
 		writes,
-		removals: installed && !files ? editors : [],
+		removals: files ? [] : ownedEditors,
 	};
 
 	if (journal) yield* checkRecovery(root, journal, plan);

@@ -74,7 +74,7 @@ export async function runInit(positionals: string[], values: ParsedValues) {
 		if (project.journal && project.journal.command?.[0] !== "init")
 			fail(interruptedMessage(".", project.journal));
 
-		if (project.initialized) {
+		if (project.initialized && !project.journal) {
 			succeed("Forge already has this mapping.");
 			return;
 		}
@@ -119,12 +119,9 @@ export async function runAdopted(
 			`Adopted workspaces only support VS Code at the root.${addon ? ` Forge can't ${action} ${addon} with these arguments.` : ""} Run forge ${action} vscode.`,
 		);
 
-	const install = action === "update" ? project.installed : action === "add";
-	if (
-		!project.journal &&
-		action !== "update" &&
-		install === project.installed
-	) {
+	const installed = project.ownedEditors.length > 0;
+	const install = action === "update" ? installed : action === "add";
+	if (!project.journal && action !== "update" && install === installed) {
 		remark(
 			install ? "VS Code is already installed." : "VS Code isn't installed.",
 		);

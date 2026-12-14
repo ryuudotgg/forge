@@ -2,6 +2,7 @@ import { mkdir, symlink, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import {
+	pathExists,
 	projectTree,
 	readJson,
 	readManifest,
@@ -266,32 +267,43 @@ it("retries interrupted adoption and editor changes without losing user edits", 
 const fs = require("node:fs");
 const rename = fs.rename;
 fs.rename = (from, to, callback) => {
-	if (to.endsWith("/.forge/manifest.json")) process.exit(83);
+	const target = to.split(require("node:path").sep).join("/");
+	if (process.env.STOP_AT_JOURNAL && target.endsWith("/.forge/state.json"))
+		return rename(from, to, (error) => error ? callback(error) : process.exit(83));
+
+	if (!process.env.STOP_AT_JOURNAL && target.endsWith("/.forge/manifest.json")) process.exit(83);
 	return rename(from, to, callback);
 };
 require("node:module").syncBuiltinESMExports();
 `,
 		);
 
-		async function interrupt(args: string[]) {
+		async function interrupt(args: string[], afterJournal = false) {
 			const stopped = await tryRunForge(root, [...args, "--json"], {
 				workspaceRoot,
-				env: { NODE_OPTIONS: `--require="${hook}"` },
+				env: {
+					NODE_OPTIONS: `--require="${hook}"`,
+					STOP_AT_JOURNAL: afterJournal ? "1" : "",
+				},
 			});
 
 			expect(stopped.exitCode, stopped.stderr).toBe(83);
 		}
 
-		await interrupt(init);
+		const journal = join(root, ".forge/state.json");
+		await interrupt(init, true);
+		expect(await pathExists(journal)).toBe(true);
+
 		await writeJson(join(root, "mapping.json"), { modules: [site] });
 		await run(init, /interrupted|stopped/);
+
 		await writeJson(join(root, "mapping.json"), mapping);
 		await run(init);
+		expect(await pathExists(journal)).toBe(false);
 
 		const add = ["add", "vscode"];
 		await interrupt(add);
 
-		const journal = join(root, ".forge/state.json");
 		const original = await readJson<{
 			publication: { staging: string; writes: unknown[] };
 		}>(journal);
@@ -340,8 +352,18 @@ require("node:module").syncBuiltinESMExports();
 		expect(await readJson(settings)).toEqual(custom);
 
 		const remove = ["remove", "vscode", "--accept-forge"];
-		await interrupt(remove);
-		await run(remove);
+		await interrupt(remove, true);
+		expect(await pathExists(journal)).toBe(true);
+
+		for (const file of editors)
+			expect(await pathExists(join(root, file))).toBe(true);
+
+		expect(await run(remove)).toMatchObject({ removed: editors });
+		expect(await pathExists(journal)).toBe(false);
+
+		for (const file of editors)
+			expect(await pathExists(join(root, file))).toBe(false);
+
 		await run(["update", "--check"]);
 
 		const after = await projectTree(workspaceRoot);
