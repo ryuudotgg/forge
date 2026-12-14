@@ -1,5 +1,7 @@
 import { appendFile, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { LockfileSchema } from "@ryuugg/core";
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { createAdoptedProject } from "../utils/adopted";
 import {
@@ -17,6 +19,102 @@ import {
 const mine = "export const mine = 1;\n";
 
 describe("update", () => {
+	it("keeps a preexisting sign-in route without installing an unused screen", async () => {
+		await withScenarioWorkspace("update-custom-sign-in", async (workspace) => {
+			await createProject(workspace, {
+				packageManager: "pnpm",
+				web: "tanstack-router",
+				webName: "app",
+				backend: "hono",
+				authentication: "better-auth",
+				authMethods: ["passkey", "email-otp"],
+				emailProvider: "resend",
+				orm: "drizzle",
+				database: "postgresql",
+			});
+
+			const root = workspace.projectRoot;
+			const route = "apps/app/src/routes/sign-in.tsx";
+			const screen = "apps/app/src/components/auth";
+			const generated = await readFile(join(root, route), "utf-8");
+			const lock = await readLockfile(root);
+			const artifacts = Object.fromEntries(
+				Object.entries(lock.artifacts).filter(
+					([, file]) =>
+						file.path !== route && !file.path.startsWith(`${screen}/`),
+				),
+			);
+
+			await writeJson(
+				join(root, ".forge/lock.json"),
+				Schema.encodeSync(LockfileSchema)({ artifacts }),
+			);
+
+			await rm(join(root, screen), { recursive: true });
+			await writeFile(join(root, route), mine);
+
+			const run = (...args: string[]) =>
+				tryRunForge(root, ["update", ...args], {
+					workspaceRoot: workspace.workspaceRoot,
+				});
+
+			const preview = await run("--dry-run");
+			expect(preview.exitCode, preview.stdout + preview.stderr).toBe(0);
+			expect(preview.stdout).not.toContain(screen);
+
+			await updateProject(root);
+			expect(await readFile(join(root, route), "utf-8")).toBe(mine);
+			expect(await pathExists(join(root, screen))).toBe(false);
+			expect(
+				await pathExists(join(root, ".forge/declined", `${route}.diff`)),
+			).toBe(true);
+
+			const updated = await readLockfile(root);
+			expect(
+				Object.values(updated.artifacts).some((file) =>
+					file.path.startsWith(`${screen}/`),
+				),
+			).toBe(false);
+
+			const check = await run("--check");
+			expect(check.exitCode, check.stdout + check.stderr).toBe(0);
+
+			const accepted = await run("--accept-forge");
+			expect(accepted.exitCode, accepted.stdout + accepted.stderr).toBe(0);
+			expect(await readFile(join(root, route), "utf-8")).toBe(generated);
+			expect(await pathExists(join(root, screen, "passkey.tsx"))).toBe(true);
+		});
+	}, 120_000);
+
+	it("repairs an installed sign-in screen when the route has local edits", async () => {
+		await withScenarioWorkspace(
+			"update-installed-sign-in",
+			async (workspace) => {
+				await createProject(workspace, {
+					packageManager: "pnpm",
+					web: "nextjs",
+					authentication: "better-auth",
+					authMethods: ["email-password"],
+					orm: "drizzle",
+					database: "postgresql",
+				});
+
+				const root = workspace.projectRoot;
+				const route = join(root, "apps/web/app/sign-in/page.tsx");
+				const screen = join(root, "apps/web/components/auth/sign-in.tsx");
+
+				const edited = (await readFile(route, "utf-8")) + mine;
+				const original = await readFile(screen, "utf-8");
+				await writeFile(route, edited);
+				await rm(screen);
+
+				await updateProject(root);
+				expect(await readFile(route, "utf-8")).toBe(edited);
+				expect(await readFile(screen, "utf-8")).toBe(original);
+			},
+		);
+	}, 120_000);
+
 	it("leaves a two-app project clean with keep-user", async () => {
 		await withScenarioWorkspace("update-web-apps-clean", async (workspace) => {
 			await createProject(workspace, {

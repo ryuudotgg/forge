@@ -271,6 +271,7 @@ export function signInScreenContributions(config: ResolvedForgeConfig) {
 			),
 		),
 		...starterGroup("sign-in", {
+			entryInTarget: layout.route,
 			members: [
 				component("sign-in.tsx", renderShell(config, methods)),
 				component("signed-in.tsx", signInTemplate(config, "signed-in.tsx")),

@@ -184,6 +184,59 @@ describe("text merge", () => {
 		});
 	});
 
+	it("skips a new starter group even when its custom entry merges cleanly", async () => {
+		await withTempDir("text-merge-starter", async (root) => {
+			const layout = "apps/web/app/layout.tsx";
+			const dependent = (plan: ProjectPlan) => ({
+				...plan,
+				writes: plan.writes
+					.map((write) =>
+						write.path === layout
+							? {
+									...write,
+									group: { key: "screen", entry: configPath, companion: false },
+								}
+							: write,
+					)
+					.reverse(),
+			});
+
+			const initial = dependent(await planCreate(root));
+			await writeText(join(root, configPath), `${render("a")}${mine}`);
+			await apply(root, initial, { resolutionPolicy: "user-files" });
+			await expect(readFile(join(root, layout))).rejects.toThrow("ENOENT");
+
+			const changed = dependent(await planFlavor(root, "b"));
+			const merged = await apply(root, changed);
+			expect(merged.mergedByLine).toEqual([configPath]);
+			expect(await readConfig(root)).toBe(`${render("b")}${mine}`);
+			await expect(readFile(join(root, layout))).rejects.toThrow("ENOENT");
+
+			await writeText(join(root, configPath), render("b"));
+			await apply(root, changed);
+			expect(await readFile(join(root, layout), "utf-8")).toBe("layout b\n");
+		});
+	});
+
+	it("records a declined text render once and merges later changes against it", async () => {
+		await withTempDir("text-merge-unmanaged", async (root) => {
+			const plan = await planCreate(root);
+			await writeText(join(root, configPath), `${render("a")}${mine}`);
+
+			const first = await apply(root, plan, { resolutionPolicy: "user-files" });
+			expect(first.declined.map((change) => change.path)).toEqual([configPath]);
+			expect(await storedBase(root)).toBe(render("a"));
+			expect(await readConfig(root)).toBe(`${render("a")}${mine}`);
+
+			const again = await apply(root, await planFlavor(root, "a"));
+			expect(again.declined).toEqual([]);
+			expect(again.written).toEqual([]);
+
+			await apply(root, await planFlavor(root, "b"));
+			expect(await readConfig(root)).toBe(`${render("b")}${mine}`);
+		});
+	});
+
 	it("merges an edit on other lines and keeps Forge's render as the base", async () => {
 		await withTempDir("text-merge-clean", async (root) => {
 			await created(root);

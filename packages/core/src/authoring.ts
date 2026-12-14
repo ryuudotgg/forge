@@ -281,11 +281,13 @@ export interface DerivedTextFileContribution {
 export interface StarterGroup {
 	readonly name: string;
 	readonly companion: boolean;
+	readonly entry?: string;
 }
 
 export interface PlannedStarterGroup {
 	readonly key: string;
 	readonly companion: boolean;
+	readonly entry?: string;
 }
 
 export interface CatalogFileContribution {
@@ -529,6 +531,7 @@ export function derivedTextFile(
 export function starterGroup(
 	name: string,
 	files: {
+		readonly entryInTarget?: string;
 		readonly members: ReadonlyArray<StarterGroupFile>;
 		readonly companions?: ReadonlyArray<StarterGroupFile>;
 	},
@@ -539,7 +542,13 @@ export function starterGroup(
 	): LeafTextFileContribution => ({
 		...file,
 		update: "starter",
-		group: { name, companion },
+		group: {
+			name,
+			companion,
+			...(files.entryInTarget === undefined
+				? {}
+				: { entry: files.entryInTarget }),
+		},
 	});
 
 	return [

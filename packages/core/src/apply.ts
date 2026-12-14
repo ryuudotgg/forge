@@ -2,7 +2,11 @@ import { join } from "node:path";
 import { Context, Effect, FileSystem, Layer, Result } from "effect";
 import type { FileAttributes } from "./apply/attributes";
 import { decideRemoval } from "./apply/decide-removal";
-import { decideWrite, heldGroup, starterGroups } from "./apply/decide-write";
+import {
+	decideWrite,
+	starterGroups,
+	starterPolicy,
+} from "./apply/decide-write";
 import type { Decision } from "./apply/decision";
 import { hashContent } from "./apply/disk";
 import {
@@ -142,16 +146,35 @@ const decide = Effect.fn("Apply.decide")(function* (setting: Setting) {
 		writeObservations.push(yield* observeWrite(setting, planned));
 
 	const groups = starterGroups(writeObservations);
-	for (const observation of writeObservations) {
+	const independent = [];
+	const dependentStarters = [];
+	for (const observation of writeObservations)
+		if (observation.planned.group?.entry === undefined)
+			independent.push(observation);
+		else dependentStarters.push(observation);
+
+	const customized = new Set<string>();
+	for (const observation of [...independent, ...dependentStarters]) {
 		const decided = decideWrite(
 			observation,
 			policy,
-			heldGroup(groups, observation),
+			starterPolicy(groups, observation, customized),
 		);
 
 		if (Result.isFailure(decided)) return yield* decided.failure;
 
 		record(decided.success);
+
+		const { decision } = decided.success;
+		const { observed, planned } = observation;
+		const content =
+			decision._tag === "Write"
+				? decision.content
+				: decision._tag === "Keep" && observed._tag === "Present"
+					? observed.file.content
+					: undefined;
+
+		if (content !== planned.content) customized.add(planned.path);
 	}
 
 	return { decisions, consumed, writeObservations, groups };
