@@ -46,3 +46,13 @@ __CHECK_STEP__      - name: Lint Workspace
 
       - name: Type Check
         run: __TYPECHECK_COMMAND__
+
+      - name: Test
+        run: |
+          has_test=$(node -p '
+            const test = require("./package.json").scripts?.test
+            typeof test === "string" && test.trim().length > 0 ? "yes" : "no"
+          ')
+          if [ "$has_test" = yes ]; then
+            __TEST_COMMAND__
+          fi

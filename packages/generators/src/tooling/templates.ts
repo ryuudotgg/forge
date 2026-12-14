@@ -9,6 +9,7 @@ export const toolingRecipes = {
 			CHECK_STEP: marker.token,
 			CHECK_WS_COMMAND: marker.token,
 			TYPECHECK_COMMAND: marker.token,
+			TEST_COMMAND: marker.token,
 		},
 	}),
 	"github/forge-update.yml": defineRecipe("tooling/github/forge-update.yml", {
