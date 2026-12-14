@@ -30,7 +30,7 @@ After installing dependencies, run `pnpm --dir apps/docs exec playwright-core in
 
 ## Documentation
 
-`pnpm --dir apps/docs build` writes a workspace preview to `apps/docs/dist`.
+`pnpm --dir apps/docs build` creates the `dist` directory inside `apps/docs` for the workspace preview.
 `pnpm --dir apps/docs test` rebuilds it, checks the pages in Chromium and runs the examples against a local registry.
 
 For a release build, pass the absolute path to the published Forge tarball and its npm `dist.integrity` value.

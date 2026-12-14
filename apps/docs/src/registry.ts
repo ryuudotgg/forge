@@ -2,10 +2,18 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+	access,
+	mkdir,
+	mkdtemp,
+	readFile,
+	rm,
+	symlink,
+	writeFile,
+} from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -27,10 +35,11 @@ export async function verifyExamples(
 ) {
 	const cwd = await mkdtemp(join(tmpdir(), "forge-docs-"));
 	try {
+		const pnpm = process.env.npm_execpath ?? "pnpm";
 		const file = join(cwd, "forge.tgz");
 		if (release) await writeFile(file, release);
 		else
-			await run("pnpm", ["pack", "--out", file], {
+			await run(pnpm, ["pack", "--out", file], {
 				cwd: resolve("../../packages/cli"),
 			});
 
@@ -71,8 +80,16 @@ export async function verifyExamples(
 
 		const url = await listen(registry);
 
+		const bin = join(cwd, "bin");
+		if (process.env.npm_execpath) {
+			await mkdir(bin);
+			await symlink(pnpm, join(bin, "pnpm"));
+		}
+
 		const env = {
 			...process.env,
+			COREPACK_ENABLE_NETWORK: "0",
+			PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
 			HOME: cwd,
 			XDG_CACHE_HOME: cwd,
 			XDG_CONFIG_HOME: cwd,
