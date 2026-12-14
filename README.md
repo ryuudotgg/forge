@@ -19,6 +19,9 @@
 </p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/@ryuugg/forge">
+    <img src="https://img.shields.io/npm/v/@ryuugg/forge?style=for-the-badge&labelColor=000000&color=CB3837" alt="npm version">
+  </a>
   <a href="LICENSE.md">
     <img src="https://img.shields.io/github/license/ryuudotgg/forge?style=for-the-badge&labelColor=000000" alt="MIT License">
   </a>
@@ -37,7 +40,17 @@ Ryuu's Forge is a CLI that scaffolds a TypeScript monorepo from the frameworks, 
 
 ### Install
 
-Forge is not on npm yet. Until the first release, build it from source with Git, Node.js, and pnpm at the versions in [.nvmrc](.nvmrc) and [package.json](package.json):
+Run Forge with your package manager in the directory that should hold your project.
+
+```bash
+pnpm dlx @ryuugg/forge
+# or
+npx @ryuugg/forge
+# or
+bunx @ryuugg/forge
+```
+
+You can also build Forge from source with Git, Node.js, and pnpm at the versions in [.nvmrc](.nvmrc) and [package.json](package.json).
 
 ```bash
 git clone https://github.com/ryuudotgg/forge.git
@@ -48,16 +61,6 @@ node packages/cli/dist/index.mjs --help
 ```
 
 Then run `node /path/to/forge/packages/cli/dist/index.mjs` in the directory that should hold your project.
-
-Once the first release is published, run Forge with your package manager instead, with no install:
-
-```bash
-pnpm dlx @ryuugg/forge
-# or
-npx @ryuugg/forge
-# or
-bunx @ryuugg/forge
-```
 
 The rest of this README writes `forge` for either way of running it. `create` is the default command, so a bare `forge` launches the wizard, which walks you through your framework, addons, and tooling.
 
@@ -265,7 +268,7 @@ We have a [Code of Conduct](CODE_OF_CONDUCT.md) in place to ensure a welcoming a
 
 ## 📝 Versioning
 
-Forge follows [SemVer](https://semver.org). The CLI and its packages share one version number, and each release will be tagged `vx.y.z`. Once releases are published, every version and its changelog will be listed on the [releases page](https://github.com/ryuudotgg/forge/releases).
+Forge follows [SemVer](https://semver.org). Each release is tagged `vx.y.z` and listed with its changelog on the [releases page](https://github.com/ryuudotgg/forge/releases).
 
 ## 👥 Authors
 
