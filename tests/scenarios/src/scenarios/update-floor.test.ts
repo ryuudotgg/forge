@@ -1,10 +1,11 @@
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	commitFixture,
 	createProject,
 	expectRun,
+	projectTree,
 	type ScenarioProject,
 	tryRunForge,
 	withScenarioWorkspace,
@@ -75,6 +76,7 @@ describe("update version floor", () => {
 				async (workspace) => {
 					await createProject(workspace, {
 						packageManager: layout.packageManager,
+						orm: layout.packageManager === "pnpm" ? "drizzle" : undefined,
 						web: "tanstack-router",
 						webApps: [{ name: "site", framework: "nextjs" }],
 					});
@@ -112,6 +114,28 @@ describe("update version floor", () => {
 					};
 
 					await setVersions(workspace, layout, touched);
+
+					if (layout.packageManager === "pnpm") {
+						await rm(join(workspace.projectRoot, ".env"));
+						const before = await projectTree(workspace.projectRoot);
+						const check = await update(workspace, ["--check", "--json"]);
+						expect(check.exitCode, check.stderr).toBe(2);
+						expect(JSON.parse(check.stdout)).toMatchObject({
+							status: "refused",
+							conflicts: [
+								{
+									path: layout.vite,
+									key: "catalog.vite",
+									base: touched.vite.base,
+									user: lowered,
+									forge: floor.vite,
+								},
+							],
+						});
+
+						expect(await projectTree(workspace.projectRoot)).toEqual(before);
+					}
+
 					const refused = await update(workspace, []);
 					expect(refused.exitCode).toBe(2);
 					expect(refused.stdout + refused.stderr).toContain(

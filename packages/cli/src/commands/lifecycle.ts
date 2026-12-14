@@ -275,11 +275,17 @@ export function previewExitStatus(
 	return mode === "check" && pendingCount(preview) > 0 ? 2 : 0;
 }
 
+function withoutLocalEnv(preview: ApplyPreview): ApplyPreview {
+	const written = preview.written.filter((path) => path !== ".env");
+	return { ...preview, written, result: { ...preview.result, written } };
+}
+
 function endWithPreview(
 	command: ReadonlyArray<string>,
-	preview: ApplyPreview,
+	planned: ApplyPreview,
 	mode: Exclude<RunMode, "apply">,
 ): never {
+	const preview = mode === "check" ? withoutLocalEnv(planned) : planned;
 	const lines = previewLines(command, preview, mode);
 	log.info(lines.join("\n"));
 
