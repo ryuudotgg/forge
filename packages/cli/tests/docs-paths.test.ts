@@ -8,7 +8,6 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 const docs = [
 	"CONTRIBUTING.md",
-	"RELEASING.md",
 	"SECURITY.md",
 	...readdirSync(join(root, "contributing"))
 		.filter((name) => name.endsWith(".md"))
