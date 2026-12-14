@@ -200,11 +200,14 @@ describe("production-check", () => {
 		});
 	});
 
-	it("requires delivery credentials for email sign-in", async () => {
+	it.each([
+		{ authMethods: ["email-otp"] },
+		{ authMethods: ["email-password"], authPlugins: ["organization"] },
+	])("requires delivery credentials for %j", async (auth) => {
 		await withScenarioWorkspace("check-email", async (workspace) => {
 			await createProject(workspace, {
 				...productionNextWorkerConfig,
-				authMethods: ["email-otp"],
+				...auth,
 				emailProvider: "postmark",
 			});
 

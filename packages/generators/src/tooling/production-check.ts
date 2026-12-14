@@ -8,7 +8,7 @@ import {
 	surfaceScripts,
 } from "@ryuugg/core";
 import { Effect } from "effect";
-import { authUsesEmail } from "../auth/methods";
+import { authSendsEmail } from "../auth/plugins";
 import { type ForgeConfig, hasAddon, type OptionalAddon } from "../config";
 import { databaseEnvVars, resolveDatabaseProvider } from "../data/providers";
 import { emailFields } from "../email";
@@ -83,7 +83,7 @@ function productionFields(
 				break;
 
 			case "email":
-				if (config.emailProvider !== undefined && authUsesEmail(config))
+				if (config.emailProvider !== undefined && authSendsEmail(config))
 					modules[key] = emailFields(config.emailProvider);
 
 				break;
