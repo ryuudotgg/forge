@@ -152,7 +152,7 @@ search {
 	width: min(100%, 26rem);
 	font-size: 0.92rem;
 }
-label {
+search label {
 	display: flex;
 	gap: 0.55rem;
 	align-items: center;
@@ -161,7 +161,7 @@ label {
 	border: 1px solid var(--line);
 	border-radius: 0.55rem;
 }
-label:focus-within {
+search label:focus-within {
 	outline: 2px solid var(--blue);
 }
 input {
@@ -169,7 +169,7 @@ input {
 	min-width: 0;
 	caret-color: var(--blue);
 }
-input:focus-visible {
+search input:focus-visible {
 	outline: 0;
 }
 input::placeholder {
@@ -533,4 +533,187 @@ dt {
 .preview {
 	margin-top: 1.25rem;
 	font-size: 0.9rem;
+}
+
+main:has(#builder) {
+	grid-column: 2 / -1;
+}
+#builder {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(310px, 2fr);
+	gap: clamp(2rem, 4vw, 4rem);
+	align-items: start;
+	font-size: 0.94rem;
+}
+#builder section {
+	margin-top: 1.8rem;
+}
+#builder section + section {
+	padding-top: 1.6rem;
+	border-top: 1px solid var(--line);
+}
+#builder > div > a {
+	display: none;
+}
+#builder label,
+#builder legend {
+	display: grid;
+	gap: 0.3rem;
+	font-weight: 550;
+	color: var(--ink);
+}
+#builder fieldset {
+	min-width: 0;
+	padding: 0;
+	margin: 1rem 0;
+	border: none;
+}
+#builder legend {
+	padding: 0;
+	margin-bottom: 0.4rem;
+}
+.fields,
+.checks {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.9rem 1.1rem;
+}
+.checks {
+	gap: 0.3rem 1rem;
+}
+#builder input:not([type="checkbox"]),
+#builder select {
+	width: 100%;
+	min-width: 0;
+	height: 2.65rem;
+	padding: 0.47rem 0.65rem;
+	font:
+		400 1rem / 1.5 Plex,
+		system-ui,
+		sans-serif;
+	color: var(--ink);
+	background: var(--paper);
+	border: 1px solid #8796af;
+	border-radius: 0.4rem;
+}
+#builder label:has([type="checkbox"]) {
+	display: flex;
+	gap: 0.55rem;
+	align-items: center;
+	min-height: 2rem;
+	font-weight: 400;
+	cursor: pointer;
+}
+#builder input[type="checkbox"] {
+	flex: none;
+	width: 1.1rem;
+	height: 1.1rem;
+	margin: 0;
+	accent-color: var(--blue);
+}
+#builder label:has(:disabled),
+#builder :disabled {
+	color: #586780;
+	cursor: default;
+}
+#builder select:disabled,
+#builder input:not([type="checkbox"]):disabled {
+	background: #f6f8fc;
+	border-color: var(--line);
+}
+#builder button:not(.terminal button),
+#builder summary {
+	font-weight: 550;
+	color: var(--blue);
+	cursor: pointer;
+}
+#builder button:not(:disabled):hover,
+#builder summary:hover {
+	text-decoration: underline;
+}
+#builder #add-app,
+#builder #secondary button {
+	margin: 0.8rem 0 1rem;
+}
+#builder #add-app:disabled {
+	color: #586780;
+	cursor: default;
+}
+#secondary fieldset {
+	padding: 1rem 1rem 0;
+	background: var(--tint);
+	border-radius: 0.5rem;
+}
+#secondary legend {
+	float: left;
+	width: 100%;
+}
+#export {
+	position: sticky;
+	top: 6rem;
+	max-height: calc(100vh - 7rem);
+	padding: 0 0.4rem 0.4rem;
+	overflow: auto;
+}
+#export pre {
+	font-size: 0.9rem;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+#export details {
+	margin: 1rem 0;
+}
+#export details pre {
+	color: var(--ink);
+	background: var(--tint);
+	border-radius: 0.4rem;
+}
+#builder #download {
+	display: block;
+	width: 100%;
+	padding: 0.6rem;
+	margin-top: 1rem;
+	color: white;
+	background: var(--blue);
+	border-radius: 0.4rem;
+}
+#builder #download:disabled {
+	color: var(--text);
+	cursor: default;
+	background: var(--line);
+}
+#builder .terminal :disabled {
+	color: #b5c2de;
+}
+#issue,
+.field-error {
+	color: #a12226;
+}
+#builder [aria-invalid] {
+	outline: 2px solid #a12226;
+	outline-offset: 1px;
+}
+#builder [aria-invalid]:focus-visible {
+	outline: 3px solid var(--blue);
+	outline-offset: 4px;
+}
+
+@media (max-width: 1050px) {
+	#builder {
+		display: block;
+	}
+	#builder > div > a {
+		display: inline-block;
+		margin-top: 1rem;
+	}
+	#export {
+		position: static;
+		max-height: none;
+	}
+}
+@media (max-width: 550px) {
+	.fields,
+	.checks {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }

@@ -31,6 +31,11 @@ export async function verifyExamples(
 	version: string,
 	create: string,
 	check: string,
+	verifyStacks: (
+		version: string,
+		root: string,
+		env: NodeJS.ProcessEnv,
+	) => Promise<void>,
 	release?: Buffer,
 ) {
 	const cwd = await mkdtemp(join(tmpdir(), "forge-docs-"));
@@ -125,6 +130,7 @@ export async function verifyExamples(
 
 		assert.equal(generated.cliVersion, version);
 		assert.equal(generated.config.name, "demo");
+
 		for (const path of [
 			"apps/web/package.json",
 			".forge/lock.json",
@@ -139,6 +145,9 @@ export async function verifyExamples(
 			env,
 			timeout: 30000,
 		});
+
+		await run("tar", ["-xzf", file], { cwd });
+		await verifyStacks(version, cwd, env);
 	} finally {
 		await rm(cwd, { recursive: true, force: true });
 	}

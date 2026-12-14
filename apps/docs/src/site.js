@@ -48,7 +48,7 @@ if (search && input && results instanceof HTMLElement) {
 	document.addEventListener("keydown", (event) => {
 		if (
 			event.key === "/" &&
-			document.activeElement !== input &&
+			!document.activeElement?.matches("input, select, textarea") &&
 			!event.metaKey &&
 			!event.ctrlKey
 		) {

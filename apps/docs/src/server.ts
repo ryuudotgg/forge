@@ -10,20 +10,22 @@ const types = new Map([
 	[".woff2", "font/woff2"],
 ]);
 
-export function staticServer() {
+export function staticServer(root = "dist") {
 	return createServer(async (request, response) => {
 		const { pathname } = new URL(request.url ?? "/", "http://localhost");
 		const file = join(
-			"dist",
+			root,
 			pathname,
 			pathname.endsWith("/") ? "index.html" : "",
 		);
+
 		try {
 			const data = await readFile(file);
 			response.setHeader(
 				"Content-Type",
 				types.get(extname(file)) ?? "text/plain",
 			);
+
 			response.end(data);
 		} catch {
 			response.writeHead(404).end();

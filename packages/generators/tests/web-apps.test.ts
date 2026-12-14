@@ -270,7 +270,7 @@ describe("webAppInstances", () => {
 		).toEqual([3000, 4100, 3003]);
 	});
 
-	it("reserves every generated app and package name", () => {
+	it("reserves generated names and directories ignored by Git", () => {
 		expect(reservedWebAppNames).toEqual([
 			"server",
 			"mobile",
@@ -285,6 +285,10 @@ describe("webAppInstances", () => {
 			"shared",
 			"tsconfig",
 			"github",
+			"coverage",
+			"dist",
+			"build",
+			"out",
 		]);
 	});
 });

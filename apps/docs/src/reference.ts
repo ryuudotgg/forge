@@ -5,9 +5,12 @@ import { Schema } from "effect";
 const values = Schema.Array(Schema.String);
 const variant = Schema.Struct({
 	type: Schema.String,
+	pattern: Schema.optional(Schema.String),
+	maxLength: Schema.optional(Schema.Number),
 	enum: Schema.optional(values),
 	allOf: Schema.optional(Schema.Array(Schema.Struct({ enum: values }))),
 });
+
 const field = Schema.Struct({
 	...variant.fields,
 	type: Schema.optional(Schema.String),
@@ -21,9 +24,11 @@ const field = Schema.Struct({
 		}),
 	),
 });
+
 const config = Schema.Struct({
 	properties: Schema.Record(Schema.String, field),
 });
+
 const catalog = Schema.Struct({
 	forgeListVersion: Schema.Literal(1),
 	entries: Schema.Array(
@@ -33,6 +38,8 @@ const catalog = Schema.Struct({
 			name: Schema.String,
 			summary: Schema.String,
 			available: Schema.Boolean,
+			slots: Schema.optional(values),
+			frameworks: Schema.optional(values),
 		}),
 	),
 });
@@ -44,6 +51,7 @@ interface Entry {
 
 function helpSections(help: string) {
 	const sections = new Map<string, Entry[]>();
+
 	let entries: Entry[] = [];
 	for (const raw of help.split("\n")) {
 		const line = raw.replace(/^\s*│?\s*/, "").trimEnd();
@@ -59,6 +67,7 @@ function helpSections(help: string) {
 					.replace("[create]", "create"),
 				entries,
 			);
+
 			continue;
 		}
 
@@ -100,17 +109,22 @@ export function readReference(bin: string) {
 	const { properties } = Schema.decodeUnknownSync(
 		Schema.fromJsonString(config),
 	)(forge("schema"));
+
 	const { entries } = Schema.decodeUnknownSync(Schema.fromJsonString(catalog))(
 		forge("list", "--json"),
 	);
+
 	const platforms = choices(properties.platforms ?? {}, true);
 	const keys = Object.entries(properties).flatMap(([name, property]) => {
 		const enabled =
 			platforms.find((platform) => platform.value === name)?.available ?? true;
+
 		const children = Object.entries(property.items?.properties ?? {}).map(
 			([key, child]) => ({
 				name: `${name}[].${key}`,
 				type: child.type,
+				pattern: child.pattern,
+				maxLength: child.maxLength,
 				description: property.items?.required?.includes(key)
 					? "Required."
 					: "Optional.",
@@ -122,6 +136,8 @@ export function readReference(bin: string) {
 		return [
 			{
 				name,
+				pattern: property.pattern,
+				maxLength: property.maxLength,
 				type:
 					property.anyOf
 						?.map((option) => option.type)
@@ -145,7 +161,6 @@ export function readReference(bin: string) {
 		commands: commands.map((command) => {
 			const name = command.label.split(" ")[1]?.replace("[create]", "create");
 			if (!name) throw new Error(`Invalid Command: ${command.label}`);
-
 			return { ...command, name, flags: help.get(name) ?? [] };
 		}),
 	};

@@ -2,7 +2,7 @@ import { ensuredModuleTarget, leafTextFile } from "@ryuugg/core";
 import { apiRecipes } from "../api/templates";
 import type { ForgeConfig } from "../config";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { templates } from "../template";
+import { markupText, templates } from "../template";
 import type { WebAppInstance } from "../web-apps";
 import { frameworkRecipes } from "./templates";
 
@@ -29,7 +29,7 @@ function renderHome(
 	];
 
 	const home = templates.render(frameworkRecipes["home/home.tsx"], {
-		PROJECT_NAME: config.name,
+		PROJECT_NAME: markupText(config.name),
 		HOME_IMPORTS:
 			rpc === undefined
 				? ""

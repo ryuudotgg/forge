@@ -26,3 +26,14 @@ export function templatesAt(directory: string): TemplateSource {
 }
 
 export const templates = templatesAt(TEMPLATE_DIR);
+
+export function stringContent(value: string) {
+	return JSON.stringify(value).slice(1, -1);
+}
+
+export function markupText(value: string) {
+	return value.replace(
+		/[&<>{}]/g,
+		(character) => `&#${character.charCodeAt(0)};`,
+	);
+}

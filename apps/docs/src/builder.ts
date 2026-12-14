@@ -1,0 +1,505 @@
+interface App {
+	name: string;
+	framework: string;
+	client?: boolean;
+	port?: number;
+}
+
+interface Draft {
+	values: Record<string, string>;
+	lists: Record<string, string[]>;
+	apps?: App[];
+}
+
+function element<T extends HTMLElement = HTMLElement>(
+	selector: string,
+	root: ParentNode = document,
+) {
+	const node = root.querySelector<T>(selector);
+	if (!node) throw new Error(`Missing Builder Control: ${selector}`);
+	return node;
+}
+
+const form = element<HTMLFormElement>("#builder");
+const secondary = element("#secondary");
+const add = element<HTMLButtonElement>("#add-app");
+const emptyApps = element<HTMLInputElement>("#empty-apps");
+
+const command = element("#export code[data-version]");
+const copy = element<HTMLButtonElement>("#export .terminal button");
+const download = element<HTMLButtonElement>("#download");
+
+const feedback = document.createElement("small");
+feedback.className = "field-error";
+feedback.setAttribute("aria-hidden", "true");
+
+const preview = element("#export details pre");
+const issue = element("#issue");
+const save = element("#save");
+const flags = new Set(command.dataset.flags?.split(" "));
+const lists = form.querySelectorAll<HTMLInputElement>("[data-default]");
+
+function control(name: string, root: ParentNode = form) {
+	return element<HTMLInputElement | HTMLSelectElement>(
+		`[name="${name}"]`,
+		root,
+	);
+}
+
+function selected(name: string) {
+	return element<HTMLSelectElement>(`select[name="${name}"]`, form)
+		.selectedOptions[0]?.dataset;
+}
+
+function facts() {
+	return {
+		limit: Number(control("name").dataset.limit),
+		slug: control("slug").dataset,
+		app: control("webName").dataset,
+		web: selected("web")?.slots?.split(" ") ?? [],
+		backend: selected("backend")?.slots?.split(" ") ?? [],
+		nativeHosts: selected("nativeStyleFramework")?.hosts?.split(" ") ?? [],
+	};
+}
+
+type Facts = ReturnType<typeof facts>;
+
+function syncControls() {
+	const platforms = new FormData(form).getAll("platforms");
+	for (const key of ["web", "webName", "mobile"])
+		control(key).disabled = !platforms.includes(
+			key === "webName" ? "web" : key,
+		);
+
+	add.disabled = control("web").disabled;
+	emptyApps.disabled = add.disabled || secondary.childElementCount > 0;
+
+	for (const toggle of lists)
+		for (const input of form.querySelectorAll<HTMLInputElement>(
+			`[name="${toggle.dataset.default}"]`,
+		))
+			input.disabled = toggle.checked;
+}
+
+function readDraft(): Draft {
+	const data = new FormData(form);
+	const values: Record<string, string> = {};
+	for (const node of form.querySelectorAll<
+		HTMLInputElement | HTMLSelectElement
+	>("input:not([type]),select")) {
+		if (node.disabled || node.closest("#secondary")) continue;
+		const value = node.value.trim();
+		if (node.value) values[node.name] = value;
+	}
+
+	const chosen: Record<string, string[]> = {};
+	for (const toggle of lists) {
+		const key = toggle.dataset.default;
+		if (key && !toggle.checked) chosen[key] = data.getAll(key).map(String);
+	}
+
+	const apps = Array.from(secondary.querySelectorAll("fieldset"), (row) => {
+		const port = element<HTMLInputElement>('[name="port"]', row);
+		return {
+			name: control("appName", row).value.trim(),
+			framework: control("webApps[].framework", row).value,
+			...(element<HTMLInputElement>('[name="client"]', row).checked
+				? { client: true }
+				: {}),
+			...(port.value || port.validity.badInput
+				? { port: port.valueAsNumber }
+				: {}),
+		};
+	});
+
+	return {
+		values,
+		lists: chosen,
+		apps:
+			apps.length || (emptyApps.checked && !emptyApps.disabled)
+				? apps
+				: undefined,
+	};
+}
+
+function inside(path: string) {
+	if (/^(?:[-/\\]|[a-z]:)/i.test(path)) return false;
+
+	for (const separator of [/\//, /[/\\]/]) {
+		const parts: string[] = [];
+		for (const segment of path.split(separator)) {
+			if (!segment || segment === ".") continue;
+			if (segment === "..") {
+				if (!parts.pop()) return false;
+			} else parts.push(segment);
+		}
+
+		if (!parts.length || parts[0]?.toLowerCase() === "forge.json") return false;
+	}
+
+	return true;
+}
+
+function projectSlug({ name = "", slug }: Draft["values"]) {
+	return (
+		slug ??
+		name
+			.toLowerCase()
+			.replace(/[^\w\s-]/g, "")
+			.replace(/[\s_-]+/g, "-")
+			.replace(/^-|-$/g, "")
+	);
+}
+
+function projectIssue(values: Draft["values"], { limit, slug: rules }: Facts) {
+	const { name = "", path } = values;
+	if (!name || [...name].length > limit)
+		return {
+			field: "name",
+			message: `Enter a project name of up to ${limit} characters.`,
+		};
+
+	const scope = projectSlug(values);
+	if (
+		scope.length > limit ||
+		!new RegExp(rules.pattern ?? "").test(scope) ||
+		rules.reserved?.split(" ").includes(scope) ||
+		["favicon.ico", "node_modules"].includes(scope)
+	)
+		return {
+			field: "slug",
+			message:
+				"Choose a valid, unreserved npm slug starting with a lowercase letter or number.",
+		};
+
+	if (!inside(path ?? scope))
+		return {
+			field: "path",
+			message:
+				"Choose a relative path to a new directory inside the working directory.",
+		};
+}
+
+function appIssue(
+	{ values: v, apps = [], lists }: Draft,
+	standalone: boolean,
+	facts: Facts,
+) {
+	if (!v.web && !v.mobile)
+		return { field: "platforms", message: "Select at least one platform." };
+
+	if (!v.web && apps.length)
+		return {
+			field: "platforms",
+			message: "Enable Web or remove the secondary web apps.",
+		};
+
+	const rules = facts.app;
+	const pattern = new RegExp(rules.pattern ?? "");
+	const names = new Set(rules.reserved?.split(" "));
+
+	let port = v.web === "react-router" ? 5173 : 3000;
+	const ports = new Set([port]);
+	if (standalone) ports.add(3001);
+	if (
+		v.emailProvider !== "none" &&
+		(v.emailProvider ||
+			standalone ||
+			lists.addons?.includes("worker") ||
+			facts.web.includes("api"))
+	)
+		ports.add(3883);
+
+	for (const [index, name] of [
+		v.webName ?? "web",
+		...apps.map((app) => app.name),
+	].entries()) {
+		const app = apps[index - 1];
+		if (!pattern.test(name) || names.has(name))
+			return {
+				field: app ? "appName" : "webName",
+				index: index - 1,
+				message:
+					"Use a unique, unreserved app name starting with a lowercase letter. Use lowercase letters, numbers and hyphens.",
+			};
+
+		names.add(name);
+		if (!app) continue;
+
+		port += 1;
+		if (port === 3001) port += 1;
+		const actual = app.port ?? port;
+		if (
+			ports.has(actual) ||
+			!Number.isInteger(actual) ||
+			actual < 1 ||
+			actual > 65535
+		)
+			return {
+				field: "port",
+				index: index - 1,
+				message: "Choose an unused port from 1 to 65535.",
+			};
+
+		ports.add(actual);
+	}
+}
+
+function validate(draft: Draft, facts: Facts) {
+	const { values: v, lists } = draft;
+	const webSlots = v.web ? facts.web : [];
+	const standalone = v.backend
+		? !["self", "none"].includes(v.backend)
+		: !webSlots.includes("api");
+
+	const slots = standalone && v.backend ? facts.backend : webSlots;
+
+	const host = (standalone && !v.backend) || slots.includes("auth");
+	const problem = projectIssue(v, facts) ?? appIssue(draft, standalone, facts);
+	if (problem) return problem;
+
+	if (v.catalogs && v.packageManager !== "pnpm")
+		return {
+			field: "catalogs",
+			message:
+				"pnpm catalogs require pnpm. Choose Forge default or switch package managers.",
+		};
+
+	if (
+		v.nativeStyleFramework &&
+		v.nativeStyleFramework !== "none" &&
+		(!v.mobile || !facts.nativeHosts.includes(v.mobile))
+	)
+		return {
+			field: "nativeStyleFramework",
+			message:
+				"NativeWind requires Expo. Enable Mobile or change mobile styling.",
+		};
+
+	if (v.style && v.style !== "none" && !v.web)
+		return { field: "style", message: "Web styling needs a web app." };
+
+	if (v.uiLibrary && (!v.web || v.style === "none"))
+		return {
+			field: "uiLibrary",
+			message: "A UI library needs a web app with styling.",
+		};
+
+	if (v.backend === "self" && !webSlots.includes("api"))
+		return {
+			field: "backend",
+			message:
+				"Choose a separate backend or a web framework that can host the API.",
+		};
+
+	if (
+		v.rpc &&
+		v.rpc !== "none" &&
+		!(standalone && !v.backend) &&
+		!slots.includes(v.rpc)
+	)
+		return {
+			field: "rpc",
+			message: "Choose a backend that supports this RPC provider.",
+		};
+
+	const database = v.database ?? (v.backend === "none" ? undefined : "mysql");
+	const provider = v.databaseProvider;
+	if (
+		provider &&
+		provider !== "none" &&
+		!(database === "mysql"
+			? provider === "planetscale"
+			: database === "sqlite"
+				? provider === "turso"
+				: database === "postgresql" && provider !== "turso")
+	)
+		return {
+			field: "databaseProvider",
+			message: "Choose a provider that hosts the selected database.",
+		};
+
+	if (database === "none" && v.orm && v.orm !== "none")
+		return { field: "orm", message: "Choose a database for the ORM." };
+
+	const orm =
+		v.orm ?? (database && database !== "none" ? "drizzle" : undefined);
+
+	const auth = host && orm && orm !== "none";
+	if (v.authentication === "better-auth" && !auth)
+		return {
+			field: "authentication",
+			message: "Better Auth needs an API host, a database and an ORM.",
+		};
+
+	const methods = lists.authMethods;
+	const plugins = lists.authPlugins ?? [];
+	if ((methods || plugins.length) && (!auth || v.authentication === "none"))
+		return {
+			field: methods ? "authMethods" : "authPlugins",
+			message: "Sign-in methods and plugins require Better Auth.",
+		};
+
+	if (methods?.length === 0)
+		return {
+			field: "authMethods",
+			message: "Choose a sign-in method or use the default sign-in methods.",
+		};
+
+	if (methods?.includes("passkey") && (!v.web || methods.length === 1))
+		return {
+			field: "authMethods",
+			message: "Passkeys need a web app and another sign-in method.",
+		};
+
+	const email = methods?.some(
+		(id) => id === "magic-link" || id === "email-otp",
+	);
+
+	if (email && v.emailProvider === "none")
+		return {
+			field: "emailProvider",
+			message: "Magic links and email OTP need an email provider.",
+		};
+
+	if (email && plugins.includes("two-factor"))
+		return {
+			field: "authPlugins",
+			message:
+				"Two-factor authentication conflicts with magic links and email OTP.",
+		};
+
+	if (
+		plugins.some((id) => id === "username" || id === "two-factor") &&
+		!(methods ? methods.includes("email-password") : standalone || v.mobile)
+	)
+		return {
+			field: "authPlugins",
+			message:
+				"Username and two-factor plugins require email and password sign-in.",
+		};
+}
+
+const aliases: Record<string, string> = {
+	authentication: "auth",
+	nativeStyleFramework: "native-style",
+	emailProvider: "email",
+};
+
+function quote(value: string) {
+	return /^[\w./+=-]+$/.test(value)
+		? value
+		: `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+function exportDraft({ values, lists, apps }: Draft) {
+	const config = {
+		...values,
+		...lists,
+		webApps: apps,
+	};
+
+	const prefix = `pnpm dlx @ryuugg/forge@${command.dataset.version} create`;
+	const args = ["--yes"];
+	let needsFile =
+		Object.keys(lists).length > 0 ||
+		apps?.length === 0 ||
+		!!apps?.some((app) => app.port !== undefined);
+
+	for (const [key, value] of Object.entries(values)) {
+		const flag = `--${aliases[key] ?? key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+		if (!flags.has(flag)) needsFile = true;
+		args.push(`${flag}${value.startsWith("-") ? "=" : " "}${quote(value)}`);
+	}
+
+	for (const app of apps ?? [])
+		args.push(
+			`--web ${quote(`${app.name}=${app.framework}${app.client ? "+client" : ""}`)}`,
+		);
+
+	return {
+		json: `${JSON.stringify(config, null, 2)}\n`,
+		needsFile,
+		text: `${prefix} ${needsFile ? "--config forge.json" : args.join(" ")}`,
+	};
+}
+
+function update() {
+	syncControls();
+	const draft = readDraft();
+	const scope = projectSlug(draft.values);
+	element<HTMLInputElement>('[name="path"]').placeholder = scope
+		? `./${scope}`
+		: "Project directory";
+
+	const problem = validate(draft, facts());
+	const output = problem ? undefined : exportDraft(draft);
+
+	copy.disabled = download.disabled = !output;
+	copy.textContent = "Copy";
+	command.textContent = output?.text ?? "";
+
+	preview.textContent = output?.json ?? "";
+	save.hidden = !output?.needsFile;
+	issue.textContent = problem?.message ?? "";
+
+	for (const node of form.querySelectorAll("[aria-invalid]")) {
+		node.removeAttribute("aria-invalid");
+		node.removeAttribute("aria-describedby");
+	}
+
+	feedback.remove();
+	if (!problem) return;
+
+	const index =
+		"index" in problem && typeof problem.index === "number" ? problem.index : 0;
+
+	const field =
+		form.querySelector(`[name="${problem.field}-group"]`) ??
+		form.querySelectorAll(`[name="${problem.field}"]`)[Math.max(index, 0)];
+
+	field?.setAttribute("aria-invalid", "true");
+	field?.setAttribute("aria-describedby", "issue");
+	feedback.textContent = problem.message;
+	const group = field?.closest("fieldset[name]") ?? field?.closest("label");
+
+	group?.append(feedback);
+}
+
+add.addEventListener("click", () => {
+	const template = element<HTMLTemplateElement>("#app");
+	emptyApps.checked = false;
+	secondary.append(template.content.cloneNode(true));
+	const row = element("fieldset:last-child", secondary);
+	element("button", row).addEventListener("click", () => {
+		row.remove();
+		emptyApps.checked = !secondary.childElementCount;
+		add.focus();
+		update();
+	});
+
+	control("appName", row).focus();
+	update();
+});
+
+download.addEventListener("click", () => {
+	const url = URL.createObjectURL(
+		new Blob([preview.textContent], { type: "application/json" }),
+	);
+
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = "forge.json";
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+form.addEventListener("submit", (event) => event.preventDefault());
+form.addEventListener("input", update);
+element("#reset-stack").addEventListener("click", () => {
+	form.reset();
+	secondary.replaceChildren();
+	update();
+});
+
+update();

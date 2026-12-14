@@ -1,11 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, FileSystem } from "effect";
-import { escapeHtml, examples, type Page, pages } from "./pages.ts";
+import { builderPage } from "./builder-page.ts";
+import {
+	escapeHtml,
+	examples,
+	type Page,
+	pages,
+	type Section,
+} from "./pages.ts";
 import { readReference } from "./reference.ts";
 import { verifyExamples } from "./registry.ts";
 
@@ -14,13 +22,18 @@ const {
 } = parseArgs({
 	options: { release: { type: "string" }, integrity: { type: "string" } },
 });
+
 const load = Effect.gen(function* () {
 	if (release === undefined && integrity === undefined) {
 		if (!process.env.TURBO_HASH)
 			execFileSync("pnpm", ["--filter", "@ryuugg/forge...", "build"], {
 				stdio: "inherit",
 			});
-		return readReference("../../packages/cli/dist/index.mjs");
+
+		return {
+			reference: readReference("../../packages/cli/dist/index.mjs"),
+			bytes: undefined,
+		};
 	}
 
 	if (!release || !integrity)
@@ -36,19 +49,17 @@ const load = Effect.gen(function* () {
 
 	const directory = yield* fs.makeTempDirectoryScoped();
 	execFileSync("tar", ["-xzf", "-", "-C", directory], { input: bytes });
-	const ref = readReference(join(directory, "package/dist/index.mjs"));
-	const { create, check } = examples(ref);
-	yield* Effect.promise(() =>
-		verifyExamples(ref.version, create, check, bytes),
-	);
-
-	return ref;
+	return {
+		reference: readReference(join(directory, "package/dist/index.mjs")),
+		bytes,
+	};
 });
 
-const reference = await Effect.runPromise(
+const { reference, bytes } = await Effect.runPromise(
 	load.pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
 );
-const routes = pages(reference);
+
+const routes = pages(reference, builderPage(reference));
 const repository = "https://github.com/ryuudotgg/forge";
 const missing: Page = {
 	path: "/404.html",
@@ -79,7 +90,7 @@ function searchLinks() {
 		.map((page) => {
 			const sections = page.sections.map(
 				({ id, title, body }) =>
-					`<a href="${page.path}#${escapeHtml(id)}" data-content="${escapeHtml(body.replace(/<[^>]*>/g, " "))}">${escapeHtml(title)}<small>${page.title}</small></a>`,
+					`<a href="${page.path}#${escapeHtml(id)}" data-content="${page.form ? "" : escapeHtml(body.replace(/<[^>]*>/g, " "))}">${escapeHtml(title)}<small>${page.title}</small></a>`,
 			);
 
 			return `<a href="${page.path}">${page.title}</a>${sections.join("")}`;
@@ -87,15 +98,20 @@ function searchLinks() {
 		.join("");
 }
 
+function section({ id, title, body }: Section) {
+	return `<section id="${escapeHtml(id)}" tabindex="-1"><h2><a href="#${escapeHtml(id)}">${escapeHtml(title)}</a></h2>${body}</section>`;
+}
+
 function render(page: Page) {
 	const contents = page.sections.map(
 		({ id, title }) => `<a href="#${escapeHtml(id)}">${escapeHtml(title)}</a>`,
 	);
 
-	const sections = page.sections.map(
-		({ id, title, body }) =>
-			`<section id="${escapeHtml(id)}" tabindex="-1"><h2><a href="#${escapeHtml(id)}">${escapeHtml(title)}</a></h2>${body}</section>`,
-	);
+	const sections = page.sections.map(section).join("");
+	const form = page.form;
+	const body = form
+		? `<form id="${form.id}" autocomplete="off" novalidate><div><a href="#${form.output.id}">Jump to command</a>${sections}</div>${section(form.output)}</form>`
+		: sections || '<a href="/" class="next">Back to Forge Docs</a>';
 
 	return `<!doctype html>
 <html lang="en">
@@ -105,6 +121,7 @@ function render(page: Page) {
 <title>${page.title} | Forge Docs</title>
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
+${form ? `<script type="module" src="${form.script}"></script>` : ""}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -130,19 +147,21 @@ function render(page: Page) {
 <main id="main" tabindex="-1">
 <div class="intro">${page.path === "/" ? '<img src="/layers.svg" alt="">' : ""}
 <h1>${page.title}</h1><p>${escapeHtml(page.intro)}</p></div>
-${!release && page.sections.some((section) => section.body.includes("<pre")) ? '<p class="preview">This preview uses the workspace CLI. To try it before release, replace the <code>pnpm dlx</code> invocation and package name with <code>node /path/to/forge/packages/cli/dist/index.mjs</code>.</p>' : ""}
-${sections.join("") || '<a href="/" class="next">Back to Forge Docs</a>'}
+${!release && (form || sections.includes("<pre")) ? '<p class="preview">This preview uses the workspace CLI. To try it before release, replace the <code>pnpm dlx</code> invocation and package name with <code>node /path/to/forge/packages/cli/dist/index.mjs</code>.</p>' : ""}
+${body}
 </main>
-${contents.length ? `<aside><strong>On This Page</strong>${contents.join("")}</aside>` : ""}
+${!form && contents.length ? `<aside><strong>On This Page</strong>${contents.join("")}</aside>` : ""}
 </div>
 </body></html>`;
 }
 
 const build = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
-	yield* fs.remove("dist", { recursive: true, force: true });
+	const output = join(yield* fs.makeTempDirectoryScoped(), "site");
+	yield* fs.makeDirectory(output, { mode: 0o755 });
+
 	for (const page of [...routes, missing]) {
-		const path = `dist${page.path}`;
+		const path = `${output}${page.path}`;
 		if (page === missing) yield* fs.writeFileString(path, render(page));
 		else {
 			yield* fs.makeDirectory(path, { recursive: true });
@@ -151,7 +170,13 @@ const build = Effect.gen(function* () {
 	}
 
 	for (const asset of ["site.css", "site.js", "layers.svg"])
-		yield* fs.copyFile(`src/${asset}`, `dist/${asset}`);
+		yield* fs.copyFile(`src/${asset}`, `${output}/${asset}`);
+
+	const source = yield* fs.readFileString("src/builder.ts");
+	yield* fs.writeFileString(
+		join(output, "builder.js"),
+		stripTypeScriptTypes(source),
+	);
 
 	const font = "@fontsource-variable/ibm-plex-sans";
 	yield* fs.copyFile(
@@ -160,13 +185,32 @@ const build = Effect.gen(function* () {
 				`${font}/files/ibm-plex-sans-latin-wght-normal.woff2`,
 			),
 		),
-		"dist/plex.woff2",
+		join(output, "plex.woff2"),
 	);
 
 	yield* fs.copyFile(
 		fileURLToPath(import.meta.resolve(`${font}/LICENSE`)),
-		"dist/plex-license.txt",
+		join(output, "plex-license.txt"),
 	);
+
+	if (bytes) {
+		const { create, check } = examples(reference);
+		yield* Effect.promise(async () => {
+			const { verifyBuilder } = await import("./verify-builder.ts");
+			await verifyExamples(
+				reference.version,
+				create,
+				check,
+				(version, root, env) => verifyBuilder(version, root, env, output),
+				bytes,
+			);
+		});
+	}
+
+	yield* fs.remove("dist", { recursive: true, force: true });
+	yield* fs.copy(output, "dist");
 });
 
-await Effect.runPromise(build.pipe(Effect.provide(NodeFileSystem.layer)));
+await Effect.runPromise(
+	build.pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+);

@@ -1,6 +1,6 @@
 import { leafTextFile } from "@ryuugg/core";
 import { deps } from "../../deps";
-import { templates } from "../../template";
+import { markupText, templates } from "../../template";
 import { webRootMarkers } from "../../ui/web";
 import { tanstackScripts, tanstackShared } from "../tanstack";
 import { frameworkRecipes } from "../templates";
@@ -63,7 +63,7 @@ export const tanstackRouter = defineViteWebFramework({
 			app.target,
 			"index.html",
 			templates.render(frameworkRecipes["tanstack-router/index.html"], {
-				PROJECT_NAME: app.config.name,
+				PROJECT_NAME: markupText(app.config.name),
 			}),
 		),
 		leafTextFile(

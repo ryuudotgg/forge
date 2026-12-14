@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import { chromium, type Page } from "playwright-core";
 import { listen, verifyExamples } from "../src/registry.ts";
-import { staticServer } from "./server.ts";
+import { staticServer } from "../src/server.ts";
+import { verifyBuilder } from "../src/verify-builder.ts";
 
 const routes = [
 	"/",
@@ -12,6 +13,7 @@ const routes = [
 	"/commands/",
 	"/configuration/",
 	"/catalog/",
+	"/builder/",
 	"/404.html",
 ];
 
@@ -79,6 +81,7 @@ function options(value: unknown, enabled: boolean): string[] {
 	for (const group of Array.isArray(field.allOf) ? field.allOf : []) {
 		const subset = record(group).enum;
 		assert(Array.isArray(subset));
+
 		for (const choice of allowed)
 			if (!subset.includes(choice)) allowed.delete(choice);
 	}
@@ -97,6 +100,7 @@ async function verifyReference(page: Page, origin: string) {
 	);
 
 	assert(commands.length);
+
 	for (const command of ["global", ...commands]) {
 		assert(command);
 		const output = command === "global" ? help : forge(command, "--help");
@@ -176,10 +180,44 @@ async function verifyReference(page: Page, origin: string) {
 			return `${id} · ${kind} · ${available ? "Available" : "Announced"}`;
 		}),
 	);
+
+	await page.goto(`${origin}/builder/`);
+	await page.getByRole("button", { name: "Add web app" }).click();
+	const unavailable = new Set(
+		entries
+			.filter((entry) => !record(entry).available)
+			.map((entry) => record(entry).id),
+	);
+
+	for (const [key, property] of Object.entries(properties)) {
+		if (["runtime", "desktop"].includes(key)) continue;
+
+		const expected = options(property, true).filter(
+			(value) => !value.endsWith(" (announced)") && !unavailable.has(value),
+		);
+
+		if (!expected.length) continue;
+
+		const actual = await page
+			.locator(`#builder [name="${key}"] option,#builder input[name="${key}"]`)
+			.evaluateAll((nodes) =>
+				nodes.map((node) => node.getAttribute("value")).filter(Boolean),
+			);
+
+		assert.deepEqual(actual, expected, key);
+	}
+
+	assert.deepEqual(
+		await page
+			.locator("#secondary option")
+			.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("value"))),
+		options(properties.web, true),
+	);
 }
 
 async function navigate(page: Page, origin: string, width: number) {
 	await page.setViewportSize({ width, height: 820 });
+
 	for (const path of routes) {
 		await page.goto(origin + path);
 		const overflow = await page.evaluate(async () => {
@@ -201,6 +239,7 @@ async function navigate(page: Page, origin: string, width: number) {
 	await page.keyboard.press("/");
 	const search = page.getByRole("searchbox");
 	assert(await search.evaluate((input) => input === document.activeElement));
+
 	await page.keyboard.type("update --check");
 	await page.keyboard.press("Tab");
 	const result = page.locator(":focus");
@@ -237,6 +276,7 @@ async function navigate(page: Page, origin: string, width: number) {
 test("the static site documents the packaged CLI", async (t) => {
 	await using server = staticServer();
 	const origin = await listen(server);
+
 	const browser = await chromium.launch();
 	t.after(() => browser.close());
 	const page = await browser.newPage();
@@ -257,13 +297,14 @@ test("the static site documents the packaged CLI", async (t) => {
 		});
 
 	await t.test(
-		"run the displayed examples via the local registry",
+		"compare builder exports and run examples via the local registry",
 		async () => {
 			await page.goto(`${origin}/getting-started/`);
 			const label = await page.locator(".version").innerText();
 			const version = label.match(/^v(\S+) Preview$/)?.[1];
 			assert(version);
 			assert(forge("--version").includes(`v${version}`));
+
 			const create = await page.locator("#create pre code").innerText();
 			const check = await page.locator("#check pre code").innerText();
 
@@ -275,7 +316,7 @@ test("the static site documents the packaged CLI", async (t) => {
 				check,
 			);
 
-			await verifyExamples(version, create, check);
+			await verifyExamples(version, create, check, verifyBuilder);
 		},
 	);
 });
