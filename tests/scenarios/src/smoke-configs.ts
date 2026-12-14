@@ -96,14 +96,15 @@ export const reactRouterConfig = {
 
 type MultiPmCase = readonly [
 	article: "a" | "an",
-	pm: "bun" | "yarn" | "npm",
-	packageManager: "Bun" | "Yarn" | "npm",
+	pm: "bun" | "yarn" | "npm" | "pnpm",
+	packageManager: "Bun" | "Yarn" | "npm" | "pnpm",
 ];
 
 export const multiPmCases: ReadonlyArray<MultiPmCase> = [
 	["a", "bun", "Bun"],
 	["a", "yarn", "Yarn"],
 	["an", "npm", "npm"],
+	["a", "pnpm", "pnpm"],
 ];
 
 export function multiPmConfig(packageManager: MultiPmCase[2]): SmokeConfig {

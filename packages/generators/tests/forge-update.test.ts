@@ -34,7 +34,7 @@ const { jobs } = Schema.decodeUnknownSync(
 	Schema.Struct({
 		jobs: Schema.Struct({
 			preview: Schema.Struct({
-				steps: Schema.Tuple([action, run, run, action]),
+				steps: Schema.Tuple([action, action, run, run, action]),
 			}),
 			report: Schema.Struct({ steps: Schema.Tuple([action, run]) }),
 		}),
@@ -244,7 +244,7 @@ async function fixture() {
 
 		const producer = spawnSync(
 			"bash",
-			["-eo", "pipefail", "-c", jobs.preview.steps[1].run],
+			["-eo", "pipefail", "-c", jobs.preview.steps[2].run],
 			{ env: runtime, cwd: repo, encoding: "utf8" },
 		);
 
@@ -253,7 +253,7 @@ async function fixture() {
 
 		const verify = spawnSync(
 			process.execPath,
-			["-e", jobs.preview.steps[2].run],
+			["-e", jobs.preview.steps[3].run],
 			{
 				env: { ...runtime, GITHUB_JOB: "preview", GITHUB_SHA: sha },
 				cwd: repo,
@@ -344,6 +344,7 @@ describe("Forge update workflow", { timeout: 30_000 }, () => {
 					outputs: { artifact: `\${{ steps.upload.outputs.artifact-id }}` },
 					steps: [
 						{ with: { "persist-credentials": false } },
+						{ with: { "node-version-file": ".nvmrc" } },
 						{ shell: "bash" },
 						{ shell: "node {0}" },
 						{
@@ -418,6 +419,7 @@ describe("Forge update workflow", { timeout: 30_000 }, () => {
 
 		expect(pins).toEqual([
 			"actions/checkout",
+			"actions/setup-node",
 			"actions/upload-artifact",
 			"actions/download-artifact",
 		]);
