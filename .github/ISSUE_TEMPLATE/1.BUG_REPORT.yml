@@ -1,66 +1,45 @@
-name: Report an Issue
-description: Report an issue you discovered in Ryuu's Forge.
+name: Report a bug
+description: Report a problem with Forge or a generated project.
 labels: ["bug"]
 
 body:
   - type: markdown
     attributes:
       value: |
-        If you want to make a feature or documentation request, please open a discussion in [discussions](https://github.com/ryuudotgg/forge/discussions/new?category=ideas) instead.
-
-        You should search for existing issues before opening a new one, if one exists, please upvote it instead. We will prioritize issues with more upvotes.
+        For feature requests, start a [discussion](https://github.com/ryuudotgg/forge/discussions/new?category=ideas).
+        Report [security issues](https://github.com/ryuudotgg/forge/security/policy) privately.
 
   - type: checkboxes
     attributes:
-      label: Preliminary Checks
+      label: Before filing
       options:
-        - label: I have searched existing issues and confirmed this is not a duplicate.
+        - label: I searched existing issues for this problem.
           required: true
-        - label: I am using the latest version of Ryuu's Forge.
+        - label: I can reproduce it with the latest version of Forge.
           required: true
 
   - type: textarea
     validations:
       required: true
     attributes:
-      label: To Reproduce
-      description: A step-by-step description of how to reproduce the issue. Screenshots can be provided in the issue body below.
-      placeholder: |
-        1. Do X
-        3. Y Happens
+      label: To reproduce
+      description: Include the exact command, config or prompt answers, and any edits needed to trigger the bug. Remove secrets.
 
   - type: textarea
     validations:
       required: true
     attributes:
-      label: Current vs. Expected Behavior
-      description: |
-        A clear and concise description of what the bug is (e.g., screenshots, screen recordings, etc.), and what you expected to happen. **Skipping this/failure to provide complete information of the bug will result in the issue being closed.**
-      placeholder: "After following the steps above, I expected Ryuu's Forge to do A, but it did B instead."
+      label: What happened?
+      description: What did you expect? Include the error output if Forge printed one.
 
   - type: textarea
     validations:
       required: true
     attributes:
-      label: Your Environment Information
-      description: You can use `npx envinfo` to get this information. Do not provide more than necessary as defined in the template.
-      value: |
-        ## System
-          - OS: macOS 15.2
-          - CPU: (8) arm64 Apple M1
-          - Memory: 50.00 MB / 16.00 GB
-          - Shell: 5.9 - /bin/zsh
-
-        ## Binaries
-          - Node: 22.15.0
-          - PNPM: 10.11.0
-
-        ## Browsers
-          - Safari: 18.2
-          - Google Chrome: 125.0.0.0
+      label: Environment
+      description: Include your OS, package manager and its version, and the output of `node --version` and `forge --version`.
 
   - type: textarea
     attributes:
-      label: Additional Context
-      description: |
-        Any extra information that might help us investigate. Is the issue only happening in a specific browser? etc.
+      label: Additional context
+      description: If the problem affects a generated project, which apps or packages are affected?

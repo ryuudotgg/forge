@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Ask a Question / Discuss a Topic
+  - name: Ask a question
     url: https://github.com/ryuudotgg/forge/discussions
-    about: Ask questions or discuss topics related to Ryuu's Forge with other users.
-  - name: Feature / Documentation Request
+    about: Get help with Forge or a generated project.
+  - name: Suggest a change
     url: https://github.com/ryuudotgg/forge/discussions/new?category=ideas
-    about: You may open a feature or documentation request in discussions.
+    about: Propose a feature or documentation change.

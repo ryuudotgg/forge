@@ -14,8 +14,7 @@ import {
 } from "../utils/install-smoke";
 
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
-	// Each framework addition gets one pnpm-only acceptance case; the
-	// package-manager matrix remains Next.js-only to keep smoke cost bounded.
+	// Next.js covers the other package managers so CI only builds Expo with pnpm.
 	it.each(expoRpcs)(
 		"installs, builds, and typechecks an Expo project with %s",
 		async (rpc) => {

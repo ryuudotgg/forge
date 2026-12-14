@@ -1824,8 +1824,7 @@ describe("planner", () => {
 		});
 	});
 
-	// runAdd guards exclusivity before planning; this pins the planner's backstop.
-	it("fails with the leaf file backstop when conflicting addons are installed together", async () => {
+	it("rejects addons writing the same file even when the CLI check is bypassed", async () => {
 		await withTempDir("planner-leaf-conflict", async (directory) => {
 			const exit = await Effect.runPromiseExit(
 				planInstalledEffect(

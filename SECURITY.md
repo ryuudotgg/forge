@@ -1,24 +1,12 @@
-# Security Policy
+# Reporting a vulnerability
 
-Ryuu's Forge is maintained by one person, Ryuu. This page says how to report a vulnerability to them.
+For vulnerabilities in `@ryuugg/forge` or the projects it generates, open a
+[private GitHub security advisory](https://github.com/ryuudotgg/forge/security/advisories/new)
+or email [security@ryuu.gg](mailto:security@ryuu.gg). Keep the details out of public issues.
 
-## Reporting a Vulnerability
+Include the affected version, steps to reproduce the problem and its impact.
+If you have a fix, include it too.
 
-Please do not open a public issue for a vulnerability. Report it privately through a [GitHub security advisory](https://github.com/ryuudotgg/forge/security/advisories/new), or by email to [security@ryuu.gg](mailto:security@ryuu.gg). Both reach Ryuu.
-
-A useful report covers four things:
-
-- It says what the vulnerability is and what it affects.
-- It gives the steps that reproduce it.
-- It says what an attacker could do with it.
-- It suggests a fix, if you have one in mind.
-
-There is no security team and no promised response time. Reports are read and answered as soon as Ryuu can.
-
-## Scope
-
-This policy covers the `@ryuugg/forge` CLI and the files it generates, including its templates.
-
-## Disclosure
-
-A confirmed vulnerability is fixed and published as a GitHub security advisory on this repository. With your permission, the advisory credits you.
+Ryuu handles reports directly. There is no guaranteed response time.
+Ryuu publishes confirmed vulnerabilities in GitHub security advisories after
+a fix and credits reporters with their permission.

@@ -27,17 +27,13 @@
   </a>
 </p>
 
-> **Note**: This project is still a work in progress. 🚧
+Forge creates a TypeScript monorepo from the frameworks and tools you choose. You can add another app, remove an addon or update generated files as the project changes.
 
-## What is Ryuu's Forge?
-
-Ryuu's Forge is a CLI that scaffolds a TypeScript monorepo from the frameworks, addons, and tooling you pick, then adds, removes, and updates them as your project and Forge change.
-
-## 🚀 Getting Started
+## Getting started
 
 ### Install
 
-Forge is not on npm yet. Until the first release, build it from source with Git, Node.js, and pnpm at the versions in [.nvmrc](.nvmrc) and [package.json](package.json):
+Until the first npm release, build Forge from source. Use Git, the Node.js version in [.nvmrc](.nvmrc) and the pnpm version in [package.json](package.json).
 
 ```bash
 git clone https://github.com/ryuudotgg/forge.git
@@ -47,27 +43,13 @@ pnpm build --filter=@ryuugg/forge
 node packages/cli/dist/index.mjs --help
 ```
 
-Then run `node /path/to/forge/packages/cli/dist/index.mjs` in the directory that should hold your project.
+From the directory where you want to create a project, run `node /path/to/forge/packages/cli/dist/index.mjs`. The examples below use `forge` for that command. Running it without arguments starts the project wizard.
 
-Once the first release is published, run Forge with your package manager instead, with no install:
-
-```bash
-pnpm dlx @ryuugg/forge
-# or
-npx @ryuugg/forge
-# or
-bunx @ryuugg/forge
-```
-
-The rest of this README writes `forge` for either way of running it. `create` is the default command, so a bare `forge` launches the wizard, which walks you through your framework, addons, and tooling.
+After the first release, you can run `pnpm dlx @ryuugg/forge`, `npx @ryuugg/forge` or `bunx @ryuugg/forge` without building from source.
 
 ### Secondary web apps
 
-The wizard can add web apps with separate names and frameworks. For flags, repeat
-`--web`: a bare framework selects the primary app, which defaults to `apps/web`.
-Use `--web-name` or `webName` in a config file to change its name. `name=framework`
-adds an app at `apps/<name>`, and `name=framework+client` adds one that calls
-your API.
+Repeat `--web` to create multiple apps. A framework on its own selects the primary app in `apps/web`. Change its name with `--web-name` or `webName`. Use `name=framework` for each additional app in `apps/<name>` and append `+client` to connect it to your API.
 
 ```bash
 forge --web tanstack-router --web admin=nextjs+client
@@ -100,29 +82,31 @@ edits it, so `forge add nextjs --name admin --client` prints the origin to add t
 
 ### Non-interactive
 
-Skip the prompts by pointing Forge at a JSON config file:
+Pass a JSON config file to skip the prompts.
 
 ```bash
 forge --config forge.json
 ```
 
-A config file only needs a name:
+Only `name` is required.
 
 ```json
 { "name": "Acme" }
 ```
 
-Every key you leave out takes the answer the wizard gives when you press Enter, which is also what `--yes` takes. Set a key to `none`, or a list to `[]`, to leave that part out:
+Omitted keys use the wizard defaults, just like `--yes`. Use `none` or an empty list to skip an option.
 
 ```json
 { "name": "Acme", "database": "none", "addons": [] }
 ```
 
-`forge schema` prints these keys as a JSON Schema (draft 2020-12). Save it as `forge.schema.json` and add `"$schema": "./forge.schema.json"` to the config file, and your editor checks the file as you write it.
+Run `forge schema > forge.schema.json` and add `"$schema": "./forge.schema.json"` to your config for editor validation.
 
-Pass `--no-install` to skip dependency installation and `--no-git` to skip Git initialization. Flags work too. `forge --name acme --web nextjs --yes` takes the wizard's default for every value you don't pass, and a choice flag takes `none` where the key does. Without a terminal and without `--yes`, Forge never prompts: it exits 1 with a sentence naming the flag to pass. A failed install or Git step keeps the project, prints a warning, and exits 1.
+You can also use flags. For example, `forge --name acme --web nextjs --yes` uses the defaults for all other options. Without a terminal, use `--yes` or `--config` to fill in missing answers. If Forge still needs an answer, it exits with code 1 and names the flag to pass.
 
-Config files accept these top level keys. Unknown keys are rejected. Choice values take an ID or display name, and `forge schema` lists the IDs.
+Use `--no-install` to skip dependency installation and `--no-git` to skip Git initialization. If either step fails, Forge keeps the project, prints a warning and exits with code 1.
+
+Forge rejects unknown keys. Choices accept an ID or display name. The table lists the IDs.
 
 | Key | Value |
 | --- | --- |
@@ -157,7 +141,7 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 
 ### Flags
 
-Every flag, and the commands that take it. A flag that sets a config key takes the values the key table lists.
+Run `forge --help` for flags by command. Flags that set config keys accept the same values as the keys above.
 
 | Flag | Commands | What it does |
 | --- | --- | --- |
@@ -194,11 +178,20 @@ Every flag, and the commands that take it. A flag that sets a config key takes t
 | `--yes` | `create`, `add`, and `remove` | Answers for you where it can. `create` takes the default for every value you don't pass and never prompts. `add` never asks for a web app name and stops when `--name` is missing. `remove` takes the web app over an addon of the same name and stops when several web apps match. |
 | `--json` | `create`, `add`, `remove`, `update`, `list`, and `info` | Prints one JSON document on stdout and never prompts. `list` and `info` print it only when they succeed. |
 
-Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. With `--json`, `create`, `add`, `remove`, and `update` print a result holding `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`. `list` prints `forgeListVersion: 1` with its `entries`, and `info` prints `forgeListVersion: 1` with one `entry`. Fields are only ever added to either.
+### Exit codes and JSON output
 
-## 🔄 Keeping a project current
+Forge exits with code 0 on success and 1 on error. It exits with code 2 if a conflict or an edited file blocks a change, or if `forge update --check` finds a pending update.
 
-Forge records the files it manages in `.forge/`. When a newer Forge changes what it would write, `forge update` brings your project in line. Commit your work first, so the update shows up as a diff you can review.
+With `--json`, Forge writes one JSON document to stdout. The versioned formats allow new fields.
+
+- `create`, `add`, `remove` and `update` return `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), `written`, `removed`, `moved`, `conflicts`, `refusals`, `next` and `message`.
+- On success, `list` and `info` return `forgeListVersion: 1` with `entries` or a single `entry`, respectively.
+
+## Keeping a project current
+
+Commit your changes before running `forge update` so you can review the diff. Keep `.forge/` and each `forge.json` in Git. Forge uses them to tell your edits apart from changes to its templates.
+
+The last three columns show exit codes in CI, with `--json` or without a terminal.
 
 | Command | What it does | Up to date | Changes waiting | Conflicting value |
 | --- | --- | --- | --- | --- |
@@ -208,17 +201,15 @@ Forge records the files it manages in `.forge/`. When a newer Forge changes what
 | `forge update --keep-user` | Applies the update and keeps your value in each conflict. | 0 | 0 | 0 |
 | `forge update --accept-forge` | Applies the update and takes Forge's value in each conflict. | 0 | 0 | 0 |
 
-The last three columns are the exit status without a terminal, as in CI or with `--json`. They cover a project that matches what Forge would write, one where Forge would change values you haven't touched, and one where your edit and Forge's change set the same value differently, such as a dependency version you lowered by hand that Forge raises. In a terminal, `forge update` asks how to settle a conflicting value instead of stopping, then applies the update. A conflict it can't settle by asking, such as a file of yours where Forge would write a new one, still stops it. An update also counts as waiting when it would only take over a starter file you edited or decline a change to a file you edited, so `--check` can exit 2 while the update writes no file.
+A value conflicts when you and Forge change it differently, for example by picking different versions of a dependency. In a terminal, Forge asks which value to keep. It still stops if it would overwrite an unrelated file. `--check` can also report a pending update when only Forge's record of who owns a file will change.
 
-Each file Forge writes follows one of three policies:
+- **Managed files** include `package.json` and project configs. Forge merges its changes with yours. If it can't merge an edited file, it keeps your copy and saves a diff under `.forge/declined`.
+- **Starter files** include the home page, UI components and project README. Forge stops updating a starter once you edit it. Delete it to restore the generated version. For grouped starters such as sign-in screens or email layouts, editing one file stops updates to the whole group. Delete all members to restore the group.
+- **Write-once files** include `routeTree.gen.ts` and the email package's `src/custom.ts`. Forge creates them once. It also creates `.env` if missing and never tracks its contents.
 
-- Managed files, such as `package.json` and the config files, stay current. An update merges Forge's change with your edits. When the two touch the same value, Forge asks which to keep in a terminal, and otherwise stops until you pass `--keep-user` or `--accept-forge`. When Forge can't merge a file you edited, it keeps your version and saves its own change as a diff under `.forge/declined`.
-- Starter files, such as the home page, the UI components, and the project README, are yours to change. Forge updates one only while it is untouched. Once you edit it, Forge leaves it alone for good, and deleting it is the way to get Forge's version back. Some starters only work together, such as the sign in screens and the email design. Editing one member hands the whole group to you, and Forge writes a deleted member back only while the rest of its group is untouched, so deleting every member gets the group back.
-- Write once files, such as TanStack Router's `routeTree.gen.ts` and the email package's `src/custom.ts`, are written when Forge adds them and never updated. `.env` is yours from the start: Forge never records it and leaves an existing one alone, and only writes it when it is missing.
+## Features
 
-## ✨ Features
-
-Every value below works today. Every project is strict TypeScript on Turborepo. `forge list` also shows what is announced and not built yet, under Coming Soon.
+Every project uses strict TypeScript and Turborepo. Run `forge list` to browse the catalog, including upcoming options marked Coming Soon.
 
 - **Package managers**: pnpm, npm, Yarn, and Bun.
 - **Runtimes**: Node.js.
@@ -238,43 +229,10 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Linters**: Biome and Oxc.
 - **Addons**: commitlint, GitHub CI, Lefthook, Shared Package, Vitest, VS Code, and Worker.
 
-## 📚 Documentation
+## Help and contributions
 
-The documentation site is not live yet. Until it is, this README covers usage, and [GitHub Discussions](https://github.com/ryuudotgg/forge/discussions) is the place for questions.
+Ask questions in [Discussions](https://github.com/ryuudotgg/forge/discussions) or on [Discord](https://discord.gg/YaarU42KxQ). [Report bugs](https://github.com/ryuudotgg/forge/issues) on GitHub and [report security issues privately](SECURITY.md).
 
-## 🤝 Contributing
+See the [contributing guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md).
 
-We welcome and highly appreciate contributions! However, before you jump right into it, we
-would like you to review our [Contributing Guidelines](CONTRIBUTING.md) to make sure you
-have a smooth experience.
-
-### Good First Issues
-
-We have a list of [good first issues](https://github.com/ryuudotgg/forge/issues?q=is:open+is:issue+label:%22good+first+issue%22) that have a relatively limited scope. This is a great place for newcomers to start, gain experience, and get familiar with our contribution process.
-
-## 🛡️ Code of Conduct
-
-We have a [Code of Conduct](CODE_OF_CONDUCT.md) in place to ensure a welcoming and inclusive environment for all contributors. You are **highly encouraged** to read and adhere to it.
-
-## 🔧 Support
-
-- 🌟 Star this repo to show support
-- 🎯 Report issues on [GitHub](https://github.com/ryuudotgg/forge/issues)
-- 💬 Ask questions in [GitHub Discussions](https://github.com/ryuudotgg/forge/discussions)
-- 🔊 Join our community on [Discord](https://discord.gg/YaarU42KxQ)
-
-## 📝 Versioning
-
-Forge follows [SemVer](https://semver.org). The CLI and its packages share one version number, and each release will be tagged `vx.y.z`. Once releases are published, every version and its changelog will be listed on the [releases page](https://github.com/ryuudotgg/forge/releases).
-
-## 👥 Authors
-
-- Ryuu ([@ryuudotgg](https://github.com/ryuudotgg))
-
-## 🔒 Security
-
-If you believe you have found a security vulnerability, please report it as described in our [Security Policy](SECURITY.md).
-
-## 📄 License
-
-This project is licensed under the MIT License. See [LICENSE.md](LICENSE.md) for details.
+[MIT license](LICENSE.md) · [Ryuu](https://github.com/ryuudotgg)

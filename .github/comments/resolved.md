@@ -1,5 +1,1 @@
-This issue has been resolved on a newer version of Ryuu's Forge, please update and test it out!
-
-If you think this issue was closed by mistake, or the issue still persists on the newest version, please open another issue.
-
-Thank you!
+Please try the latest version of Forge. If the problem persists, open a new issue with the output of `forge --version`, the steps to reproduce it and a link to this issue.
