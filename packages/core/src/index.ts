@@ -1,3 +1,9 @@
+export {
+	adoptedProject,
+	planAdoption,
+	readAdoption,
+	vscodePaths,
+} from "./adoption";
 export type {
 	ApplyChanges,
 	ApplyConflict,

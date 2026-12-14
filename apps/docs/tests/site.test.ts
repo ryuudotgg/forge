@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import { chromium, type Page } from "playwright-core";
@@ -88,8 +91,66 @@ function options(value: unknown, enabled: boolean): string[] {
 	);
 }
 
+async function verifyMapping(page: Page) {
+	const example = page.locator("#init-mapping pre code");
+	const [mapping, command] = await example.allTextContents();
+	assert(mapping && command);
+	assert.equal(command, "forge init --config mapping.json --dry-run");
+
+	const cwd = await mkdtemp(join(tmpdir(), "forge-docs-init-"));
+	try {
+		await writeFile(join(cwd, "mapping.json"), mapping);
+		await writeFile(
+			join(cwd, "package.json"),
+			JSON.stringify({
+				name: "@sample/long-project-name",
+				packageManager: "pnpm@10.0.0",
+			}),
+		);
+
+		await writeFile(
+			join(cwd, "pnpm-workspace.yaml"),
+			"packages: ['clients/*', 'services/*']\n",
+		);
+
+		for (const [path, dependency] of [
+			["clients/site", "next"],
+			["services/api", "hono"],
+		] satisfies [string, string][]) {
+			await mkdir(join(cwd, path), { recursive: true });
+			await writeFile(
+				join(cwd, path, "package.json"),
+				JSON.stringify({
+					name: path.replace("/", "-"),
+					dependencies: { [dependency]: "*" },
+				}),
+			);
+		}
+
+		const output = execFileSync(
+			process.execPath,
+			[
+				resolve("../../packages/cli/dist/index.mjs"),
+				...command.split(" ").slice(1),
+				"--json",
+			],
+			{ cwd, encoding: "utf8" },
+		);
+
+		const result = record(JSON.parse(output));
+		assert.equal(result.status, "preview");
+		assert.deepEqual(result.written, [
+			".forge/lock.json",
+			".forge/manifest.json",
+		]);
+	} finally {
+		await rm(cwd, { recursive: true, force: true });
+	}
+}
+
 async function verifyReference(page: Page, origin: string) {
 	await page.goto(`${origin}/commands/`);
+	await verifyMapping(page);
 	const help = forge("--help");
 	const commands = Array.from(
 		help.matchAll(/forge \[?(\w+)\]?(?: [<[][\w-]+[>\]])?\s{3,}/g),

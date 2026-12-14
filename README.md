@@ -94,12 +94,30 @@ edits it, so `forge add nextjs --name admin --client` prints the origin to add t
 | Command                   | What it does                                                |
 | ------------------------- | ----------------------------------------------------------- |
 | `forge` (`create`)        | Forge a new project from a framework, template, and addons. |
+| `forge init`              | Map existing Next.js and Hono packages in a pnpm workspace. |
 | `forge add [addon-id]`    | Add an addon to your project.                               |
 | `forge remove [addon-id]` | Remove an addon from your project.                          |
 | `forge update`            | Reconcile your installed addons and templates.              |
 | `forge list [query]`      | Browse the Forge catalog.                                   |
 | `forge info <id>`         | Show details for a catalog entry.                           |
 | `forge schema`            | Print the create config as a JSON Schema.                   |
+
+### Adopt an existing pnpm workspace
+
+In the workspace root, save the packages you want Forge to recognize in `mapping.json`.
+
+```json
+{
+  "modules": [
+    { "path": "clients/site", "framework": "nextjs" },
+    { "path": "services/api", "framework": "hono" }
+  ]
+}
+```
+
+Each path must point to a separate workspace package with a unique name and a direct dependency on `next` or `hono`. Preview the two state files with `forge init --config mapping.json --dry-run`. Run `forge init --config mapping.json` to record the mapping in `.forge/`. Repeating the same command leaves it unchanged.
+
+You keep control of your apps and dependencies. The only addon available in an adopted workspace is `vscode`. Run `forge add vscode` to add editor settings and extension recommendations at the root. Forge refuses to take over existing files.
 
 ### Non-interactive
 
@@ -167,7 +185,7 @@ Every flag, and the commands that take it. A flag that sets a config key takes t
 | `-h`, `--help`        | Every command                                           | Prints the help, which lists each command's flags.                                                                                                                                                                                                                                  |
 | `-v`, `--version`     | Every command                                           | Prints the version of Forge.                                                                                                                                                                                                                                                        |
 | `--kind`              | `list`                                                  | Lists only one kind of entry: `addon`, `framework`, or `template`.                                                                                                                                                                                                                  |
-| `-c`, `--config`      | `create`                                                | Reads the answers from a JSON config file.                                                                                                                                                                                                                                          |
+| `-c`, `--config`      | `create`, `init`                                        | Reads create options or an init mapping from a JSON file.                                                                                                                                                                                                                           |
 | `--name`              | `create` and `add`                                      | Sets `name`. With `forge add <framework>`, it names the new web app.                                                                                                                                                                                                                |
 | `--path`              | `create`                                                | Sets `path`.                                                                                                                                                                                                                                                                        |
 | `--runtime`           | `create`                                                | Sets `runtime`.                                                                                                                                                                                                                                                                     |
@@ -192,12 +210,12 @@ Every flag, and the commands that take it. A flag that sets a config key takes t
 | `--client`            | `add`                                                   | Marks the web app that `forge add <framework>` creates as an API client.                                                                                                                                                                                                            |
 | `--keep-user`         | `add`, `remove`, and `update`                           | Keeps your value in each conflicted cell while applying Forge's other changes.                                                                                                                                                                                                      |
 | `--accept-forge`      | `add`, `remove`, and `update`                           | Takes Forge's value in each conflicted cell and overwrites conflicting files. When the command removes files, it removes them even if you edited them.                                                                                                                              |
-| `--dry-run`           | `add`, `remove`, and `update`                           | Prints the files the command would write, remove, and move without writing anything, or the conflict that would stop it. A linter switch can't be previewed, since it also installs dependencies and reformats your files.                                                          |
+| `--dry-run`           | `init`, `add`, `remove`, and `update`                   | Prints the files the command would write, remove, and move without writing anything, or the conflict that would stop it. A linter switch can't be previewed, since it also installs dependencies and reformats your files.                                                          |
 | `--check`             | `update`                                                | Exits 2 when an update is waiting and 0 when the project is up to date, without writing anything.                                                                                                                                                                                   |
 | `--yes`               | `create`, `add`, and `remove`                           | Answers for you where it can. `create` takes the default for every value you don't pass and never prompts. `add` never asks for a web app name and stops when `--name` is missing. `remove` takes the web app over an addon of the same name and stops when several web apps match. |
-| `--json`              | `create`, `add`, `remove`, `update`, `list`, and `info` | Prints one JSON document on stdout and never prompts. `list` and `info` print it only when they succeed.                                                                                                                                                                            |
+| `--json`              | `create` `init` `add` `remove` `update` `list` `info`   | Prints one JSON document on stdout and never prompts. `list` and `info` print it only when they succeed.                                                                                                                                                                            |
 
-Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. With `--json`, `create`, `add`, `remove`, and `update` print a result holding `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`. `list` prints `forgeListVersion: 1` with its `entries`, and `info` prints `forgeListVersion: 1` with one `entry`. Fields are only ever added to either.
+Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. With `--json`, `create`, `init`, `add`, `remove`, and `update` print a result holding `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`. `list` prints `forgeListVersion: 1` with its `entries`, and `info` prints `forgeListVersion: 1` with one `entry`. Fields are only ever added to either.
 
 ## 🔄 Keeping a project current
 

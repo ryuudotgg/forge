@@ -1070,7 +1070,7 @@ describe("project state", () => {
 			const versionMessage =
 				"We can't read this project's metadata because it was saved by a different version of Forge.";
 
-			for (const schemaVersion of [undefined, "garbage", 3, 99]) {
+			for (const schemaVersion of [undefined, "garbage", 4, 99]) {
 				await writeJson(join(directory, ".forge/manifest.json"), {
 					modules: {},
 					schemaVersion,

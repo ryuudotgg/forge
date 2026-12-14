@@ -105,7 +105,10 @@ const leadingOptions = {
 	config: {
 		type: "string",
 		short: "c",
-		appliesTo: { create: "Use a JSON Config File." },
+		appliesTo: {
+			create: "Use a JSON Config File.",
+			init: "Read the required module mapping from a JSON file.",
+		},
 	},
 } as const satisfies Record<string, CLIOption>;
 
@@ -139,9 +142,12 @@ const trailingOptions = {
 
 	"dry-run": {
 		type: "boolean",
-		appliesTo: lifecycle(
-			"Print the files this would write, remove, and move, and change nothing.",
-		),
+		appliesTo: {
+			...lifecycle(
+				"Print the files this would write, remove, and move, and change nothing.",
+			),
+			init: "Preview the Forge state files without writing them.",
+		},
 	},
 
 	check: {
@@ -166,6 +172,7 @@ const trailingOptions = {
 		type: "boolean",
 		appliesTo: {
 			create: resultJson,
+			init: resultJson,
 			add: resultJson,
 			remove: resultJson,
 			update: resultJson,

@@ -44,6 +44,7 @@ beforeEach(() => {
 describe("command registry", () => {
 	it("exposes every subcommand through getSubcommand", () => {
 		expect(getSubcommand("create")).toBe(subcommands.create);
+		expect(getSubcommand("init")).toBe(subcommands.init);
 		expect(getSubcommand("update")).toBe(subcommands.update);
 		expect(getSubcommand("add")).toBe(subcommands.add);
 
@@ -56,7 +57,6 @@ describe("command registry", () => {
 		expect(getSubcommand("hasOwnProperty")).toBeUndefined();
 		expect(getSubcommand("toString")).toBeUndefined();
 		expect(getSubcommand("bogus")).toBeUndefined();
-		expect(getSubcommand("init")).toBeUndefined();
 	});
 
 	it("marks create as the default command", () => {

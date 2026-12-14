@@ -21,6 +21,7 @@ interface HelpSection {
 
 const helpOrder: ReadonlyArray<readonly [CommandName, string]> = [
 	["create", "forge [create] options"],
+	["init", "forge init options"],
 	["list", "forge list options"],
 	["info", "forge info options"],
 	["add", "forge add options"],

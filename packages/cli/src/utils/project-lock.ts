@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { log } from "@clack/prompts";
 import {
@@ -15,8 +15,12 @@ import { interruptedMessage } from "./interrupted";
 export async function holdProjectLock(
 	projectRoot: string,
 	command: ReadonlyArray<string>,
+	options?: { readonly create: boolean },
 ): Promise<() => void> {
-	const exit = await runCliEffect(ProjectLock.acquire(projectRoot, command));
+	const exit = await runCliEffect(
+		ProjectLock.acquire(projectRoot, command, options),
+	);
+
 	if (Exit.isFailure(exit)) fail(failureFromCause(exit.cause).message);
 
 	const acquisition = exit.value;
@@ -31,11 +35,20 @@ export async function holdProjectLock(
 	const release = () => {
 		process.off("exit", release);
 		const path = join(projectRoot, PROJECT_LOCK_PATH);
-		if (heldBy(path) === process.pid) rmSync(path, { force: true });
+		if (heldBy(path) !== process.pid) return;
+
+		rmSync(path, { force: true });
+
+		if (acquisition._tag === "Acquired" && acquisition.createdDirectory) {
+			try {
+				rmdirSync(join(projectRoot, ".forge"));
+			} catch {
+				return;
+			}
+		}
 	};
 
 	process.on("exit", release);
-	await runCliEffectValue(State.clearStaging(projectRoot));
 	return release;
 }
 

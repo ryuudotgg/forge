@@ -13,6 +13,7 @@ export async function finishInterrupted(
 	projectRoot: string,
 	command: ReadonlyArray<string>,
 ) {
+	await runCliEffectValue(State.clearStaging(projectRoot));
 	const journal = await runCliEffectValue(State.readStateBundle(projectRoot));
 	const resumed = await runCliEffectValue(Apply.resume(projectRoot, command));
 	if (resumed === undefined) return false;

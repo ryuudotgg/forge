@@ -25,6 +25,15 @@ export const subcommands = {
 		},
 	},
 
+	init: {
+		description: "Map existing Next.js and Hono packages in a pnpm workspace.",
+		result: true,
+		async run(positionals, values) {
+			const { runInit } = await import("./adoption");
+			await runInit(positionals, values);
+		},
+	},
+
 	update: {
 		description: "Reconcile your installed addons and templates.",
 		locksProject: true,

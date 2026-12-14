@@ -100,6 +100,7 @@ function writeAll(fd: number, text: string) {
 }
 
 const resultCommands: ReadonlyArray<ResultCommand> = [
+	"init",
 	"create",
 	"add",
 	"remove",
@@ -275,6 +276,15 @@ export async function runCli(
 					: undefined;
 
 				try {
+					if (
+						command.locksProject &&
+						subcommand &&
+						(await (
+							await import("./commands/adoption")
+						).runAdopted(subcommand, commandArgs, values))
+					)
+						return;
+
 					if (
 						locksProject &&
 						(await (
