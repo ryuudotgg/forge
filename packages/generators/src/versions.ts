@@ -39,7 +39,7 @@ export const catalogNames = {
 export const versions = {
 	biome: {
 		name: "@biomejs/biome",
-		version: "2.6.10",
+		version: "2.6.11",
 		group: "Tooling",
 	},
 	oxlint: {

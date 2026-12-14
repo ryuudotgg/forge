@@ -30,8 +30,7 @@ interface PlanIntentInstalled<ConfigValue> {
 }
 
 export type PlanIntent<ConfigValue> =
-	| PlanIntentCreate<ConfigValue>
-	| PlanIntentInstalled<ConfigValue>;
+	PlanIntentCreate<ConfigValue> | PlanIntentInstalled<ConfigValue>;
 
 export interface PlannedFile {
 	readonly artifactId: string;

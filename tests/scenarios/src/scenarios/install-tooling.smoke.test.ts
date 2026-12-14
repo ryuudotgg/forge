@@ -16,7 +16,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 				`smoke-switch-${from}-${to}`,
 				async (workspace) => {
 					await createProject(workspace, linterSwitchConfig(from));
-					await expectLinterSwitch(workspace, { to, surfaces });
+					await expectLinterSwitch(workspace, { from, to, surfaces });
 				},
 			);
 		},

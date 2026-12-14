@@ -18,12 +18,14 @@
 		"enabled": true,
 		"attributePosition": "auto",
 		"bracketSameLine": false,
-		"bracketSpacing": true,
 		"formatWithErrors": false,
 		"indentStyle": "tab",
 		"indentWidth": 2,
 		"lineEnding": "lf",
 		"lineWidth": 80
+	},
+	"markdown": {
+		"parser": { "frontmatter": true }
 	},
 	"linter": {
 		"enabled": true,

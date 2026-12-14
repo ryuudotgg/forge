@@ -63,9 +63,12 @@ function readmeKeyTable(): string | undefined {
 	const section = readme.split("### Non-interactive\n")[1]?.split("\n## ")[0];
 	const table = section
 		?.split("\n\n")
-		.find((block) => block.startsWith("| Key | Value |"));
+		.find((block) => /^\| Key +\| Value +\|/.test(block));
 
-	return table?.trim();
+	return table
+		?.trim()
+		.replace(/ +\|/g, " |")
+		.replace(/^\| -{3,} \| -{3,} \|$/m, "| --- | --- |");
 }
 
 const ansiPattern = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");

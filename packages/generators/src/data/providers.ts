@@ -27,15 +27,10 @@ export type DrizzleClientTemplate = DrizzleDriver | "turso";
 export type DrizzleKitDialect = "mysql" | "postgresql" | "sqlite" | "turso";
 
 export type DrizzleUsersSchemaTemplate =
-	| "users"
-	| "users.mysql"
-	| "users.sqlite";
+	"users" | "users.mysql" | "users.sqlite";
 
 export type DrizzleAuthSchemaTemplate =
-	| "auth"
-	| "auth.mysql"
-	| "auth.planetscale"
-	| "auth.sqlite";
+	"auth" | "auth.mysql" | "auth.planetscale" | "auth.sqlite";
 
 export interface DrizzleSupport {
 	readonly clientTemplate: DrizzleClientTemplate;
@@ -52,18 +47,10 @@ export interface DrizzleSupport {
 }
 
 export type PrismaClientTemplate =
-	| "better-sqlite3"
-	| "libsql"
-	| "mariadb"
-	| "neon"
-	| "pg"
-	| "planetscale";
+	"better-sqlite3" | "libsql" | "mariadb" | "neon" | "pg" | "planetscale";
 
 export type PrismaConfigTemplate =
-	| "database-url"
-	| "direct-url"
-	| "local-file"
-	| "turso";
+	"database-url" | "direct-url" | "local-file" | "turso";
 
 export type PrismaDatasourceProvider = "mysql" | "postgresql" | "sqlite";
 

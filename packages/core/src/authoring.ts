@@ -115,9 +115,7 @@ export interface TemplateModuleTarget<Id extends TemplateId = TemplateId> {
 }
 
 export type ModuleTarget =
-	| EnsuredModuleTarget
-	| ResolvedModuleTarget
-	| TemplateModuleTarget;
+	EnsuredModuleTarget | ResolvedModuleTarget | TemplateModuleTarget;
 
 export type TargetRef = ProjectTarget | ModuleTarget;
 
@@ -636,8 +634,7 @@ export interface ModuleDestination<Path extends string = string> {
 }
 
 export type TemplateAssetDestination =
-	| SourceRootDestination
-	| ModuleDestination;
+	SourceRootDestination | ModuleDestination;
 
 export function inSourceRoot<const Path extends string>(
 	relativePath: Path,
@@ -686,9 +683,7 @@ export interface SlotAssetDefinition<
 }
 
 export type TemplateAssetDefinition =
-	| SharedAssetDefinition
-	| VariantAssetDefinition
-	| SlotAssetDefinition;
+	SharedAssetDefinition | VariantAssetDefinition | SlotAssetDefinition;
 
 export function sharedAsset<
 	const Name extends string,

@@ -270,21 +270,21 @@ describe("the README", () => {
 			check: checkFlags,
 			plant: (text: string) =>
 				text.replace(
-					"| `--check` |",
-					"| `--force` | `update` | Overwrites. |\n| `--check` |",
+					/^\| `--check` /m,
+					"| `--force` | `update` | Overwrites. |\n$&",
 				),
 			reports: "The flags table names --force",
 		},
 		{
 			check: checkFlags,
 			plant: (text: string) =>
-				text.replace("| `--check` | `update` |", "| `--check` | `add` |"),
+				text.replace(/^\| `--check` +\| `update`/m, "| `--check` | `add`"),
 			reports: "The --check row",
 		},
 		{
 			check: checkFlags,
 			plant: (text: string) =>
-				text.replace("| `-h`, `--help` |", "| `-h`, `-x`, `--help` |"),
+				text.replace("| `-h`, `--help`", "| `-h`, `-x`, `--help`"),
 			reports: "gives --help the wrong short flag",
 		},
 		{

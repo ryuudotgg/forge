@@ -31,8 +31,7 @@ export type AuthFieldGroup = readonly [AuthField, ...ReadonlyArray<AuthField>];
 type AuthModel = "user" | "session";
 type AuthPluginSide = "server" | "client" | "expo";
 type AuthExtension =
-	| AuthPlugin
-	| Extract<AuthMethod, "passkey" | "email-otp" | "magic-link">;
+	AuthPlugin | Extract<AuthMethod, "passkey" | "email-otp" | "magic-link">;
 
 type AuthPackageSide = "auth" | "expo";
 

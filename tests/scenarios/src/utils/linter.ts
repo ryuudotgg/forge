@@ -79,6 +79,12 @@ async function expectStagedPreCommit(workspace: ScenarioProject) {
 	expect(unstagedFix.stdout).toBe("");
 }
 
+async function expectNoLinterFixes(workspace: ScenarioProject) {
+	await commitFixture(workspace);
+	await expectRun(workspace, "pnpm", ["check:fix"]);
+	await expectCleanTree(workspace);
+}
+
 export async function expectFreshLinterCheck(
 	workspace: ScenarioProject,
 	surfaces: LinterSurfaces,
@@ -86,17 +92,17 @@ export async function expectFreshLinterCheck(
 	await expectLinterSurfaces(workspace, surfaces);
 	await expectRun(workspace, "git", ["init", "-q"]);
 	await expectInstallAndTypecheck(workspace, "pnpm");
-	await commitFixture(workspace);
-
-	await expectRun(workspace, "pnpm", ["check:fix"]);
-	await expectCleanTree(workspace);
-
+	await expectNoLinterFixes(workspace);
 	await expectStagedPreCommit(workspace);
 }
 
 export async function expectLinterSwitch(
 	workspace: ScenarioProject,
-	options: { readonly to: string; readonly surfaces: LinterSurfaces },
+	options: {
+		readonly from: string;
+		readonly to: string;
+		readonly surfaces: LinterSurfaces;
+	},
 ) {
 	const probePath = join(workspace.projectRoot, "apps/web/app/switch-probe.ts");
 	const probe =
@@ -107,6 +113,8 @@ export async function expectLinterSwitch(
 
 	await expectRun(workspace, "git", ["init", "-q"]);
 	await expectInstallAndTypecheck(workspace, "pnpm");
+	if (options.from === "biome") await expectNoLinterFixes(workspace);
+
 	await writeFile(probePath, probe);
 	await commitFixture(workspace);
 
@@ -124,10 +132,7 @@ export async function expectLinterSwitch(
 	await expectRun(workspace, "pnpm", ["check"]);
 	expect(await readFile(probePath, "utf-8")).toBe(expected);
 
-	await commitFixture(workspace);
-
-	await expectRun(workspace, "pnpm", ["check:fix"]);
-	await expectCleanTree(workspace);
+	await expectNoLinterFixes(workspace);
 
 	await runForge(workspace.projectRoot, ["update", "--keep-user"], {
 		workspaceRoot: workspace.workspaceRoot,
