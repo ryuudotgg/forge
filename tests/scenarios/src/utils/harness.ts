@@ -12,14 +12,7 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import {
-	basename,
-	delimiter,
-	dirname,
-	join,
-	relative,
-	resolve,
-} from "node:path";
+import { basename, delimiter, dirname, join, relative } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { LockfileSchema, ManifestSchema } from "@ryuugg/core";
 import { createConfigJsonSchema, noneInput } from "@ryuugg/generators";
@@ -29,7 +22,7 @@ import { caseKeyOf } from "./install-snapshot";
 
 const turboCacheSummaryPattern = /^\s*Cached:\s+(\d+ cached, \d+ total)/m;
 
-export const repoRoot = resolve(process.cwd(), "..", "..");
+export const repoRoot = join(import.meta.dirname, "../../../..");
 
 export const forgeCliPath = join(
 	repoRoot,

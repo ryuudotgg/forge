@@ -3,7 +3,8 @@
 	"extends": ["//"],
 	"tasks": {
 		"build": {
-			"outputs": ["dist/**", "templates/**"]
+			"inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/README.md"],
+			"outputs": ["dist/**", "README.md", "templates/**"]
 		},
 		"typecheck": {
 			"dependsOn": ["build", "^build"]

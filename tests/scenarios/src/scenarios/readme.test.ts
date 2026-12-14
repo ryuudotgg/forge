@@ -10,6 +10,7 @@ import {
 	tryRunForge,
 	withScenarioWorkspace,
 } from "../utils/harness";
+import { packPackage } from "../utils/packed";
 import { plantVersion, readVersion } from "../utils/versions";
 
 const referenceConfig = {
@@ -76,10 +77,26 @@ function cells(line: string): ReadonlyArray<string> {
 }
 
 describe("the README", () => {
+	it("ships the repository README in the CLI tarball", async () => {
+		await withScenarioWorkspace("readme-pack", async ({ workspaceRoot }) => {
+			const { tarballPath } = await packPackage("cli", workspaceRoot);
+			const result = await runCommand(
+				"tar",
+				["-xOzf", tarballPath, "package/README.md"],
+				{ cwd: workspaceRoot },
+			);
+
+			expect(result.exitCode, result.stderr).toBe(0);
+			expect(result.stdout).toBe(
+				await readFile(join(repoRoot, "README.md"), "utf8"),
+			);
+		});
+	});
+
 	it("builds and runs the CLI from source as its install section says", async () => {
 		await withScenarioWorkspace("readme-source", async (workspace) => {
 			const section = await readmeSection("Install");
-			const block = /```bash\n([\s\S]*?)```/.exec(section)?.[1] ?? "";
+			const block = /```bash\n(git clone [\s\S]*?)```/.exec(section)?.[1] ?? "";
 			const url = "https://github.com/ryuudotgg/forge.git";
 			expect(block).toContain(`git clone ${url}\ncd forge\n`);
 

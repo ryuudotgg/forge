@@ -10,14 +10,14 @@ export default defineConfig({
 	platform: "node",
 	target: "esnext",
 
-	clean: ["dist", "templates"],
+	clean: ["dist", "README.md", "templates"],
 	dts: false,
 
 	minify: !isDev,
 	treeshake: true,
 
 	deps: { onlyBundle: false },
-	copy: { from: "../generators/templates", to: "." },
+	copy: { from: ["../../README.md", "../generators/templates"], to: "." },
 
 	onSuccess: isDev ? "pnpm start" : undefined,
 });

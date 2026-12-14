@@ -37,7 +37,7 @@
 	"scripts": {
 		"build": "tsdown",
 		"check": "biome check",
-		"clean": "git clean -xdf .turbo .cache coverage dist node_modules templates",
+		"clean": "git clean -xdf .turbo .cache coverage dist node_modules README.md templates",
 		"dev": "tsdown --watch",
 		"start": "node ./dist/index.mjs",
 		"test": "vitest run tests",
