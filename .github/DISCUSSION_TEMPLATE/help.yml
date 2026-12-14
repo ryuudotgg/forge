@@ -3,10 +3,10 @@ body:
     validations:
       required: true
     attributes:
-      label: What are you trying to do?
-      description: Include the Forge command you ran and where you got stuck.
+      label: Summary
+      description: What do you need help with?
 
   - type: textarea
     attributes:
-      label: Project details
-      description: Share the relevant config, versions and error output. Remove secrets.
+      label: Additional Information
+      description: Any screenshots, error messages, or dependency details that may be related?

@@ -1,109 +1,291 @@
-# Developing Forge
+# Development Guide
 
-Use the Node.js version in [.nvmrc](../.nvmrc) and the pnpm version in
-[package.json](../package.json). The full test suite also runs Git, npm, Bun
-and Yarn 4 or newer.
+## Project Overview
+
+Ryuu's Forge is a pnpm and Turborepo monorepo. The CLI scaffolds new monorepos
+from composable addon definitions.
+
+- `packages/cli` holds the CLI entry, its prompts and the lifecycle commands.
+- `packages/core` holds the planning and apply engine.
+- `packages/generators` holds the addon definitions and the templates they write.
+- `tests/scenarios` holds the end to end scenarios, which run the built CLI.
+- `tooling/*` holds the shared TypeScript config, the GitHub setup action and the Temper Report.
+
+## Prerequisites
+
+Ensure you have the following installed:
+
+- Git
+- [Node](https://nodejs.org)
+  - Version: [.nvmrc](../.nvmrc)
+- [PNPM](https://pnpm.io)
+  - Version: [package.json#packageManager](../package.json)
+- [Bun](https://bun.sh)
+- [Yarn](https://yarnpkg.com)
+  - Version: 4 or later, managed through `corepack`
+
+The full `pnpm test` command runs scenarios with real Bun, npm, and Yarn package managers, so they must be available locally.
+
+## Getting Started
+
+1. Clone the repository:
 
 ```bash
-git clone git@github.com:YOUR_USERNAME/forge.git
+git clone git@github.com:<YOUR_USERNAME>/forge.git
 cd forge
+```
+
+2. Install dependencies:
+
+```bash
 pnpm install
+```
+
+3. Build the CLI and run it:
+
+```bash
 pnpm build --filter=@ryuugg/forge
 node packages/cli/dist/index.mjs --help
 ```
 
-`pnpm dev` rebuilds the CLI on save and runs it in `packages/cli`. To try
-creating a project, run `node /path/to/forge/packages/cli/dist/index.mjs`
-from an empty directory.
+## Available Commands
 
-## Where to work
-
-| Directory | Contents |
+| Command | What it does |
 | --- | --- |
-| `packages/cli` | Commands, flags and prompts |
-| `packages/core` | Project state, planning, file merges and writes |
-| `packages/generators` | Frameworks, addons, templates and dependency versions |
-| `tests/scenarios` | Tests that run the built CLI |
-| `tooling` | Shared TypeScript config, CI setup and coverage reports |
+| `pnpm build` | Builds every package. |
+| `pnpm check` | Runs Biome's formatter and linter. |
+| `pnpm check:fix` | Fixes what Biome can fix. |
+| `pnpm check:ws` | Checks the workspace with Sherif. |
+| `pnpm clean` | Removes the root dependencies and build artifacts. |
+| `pnpm clean:workspaces` | Removes the dependencies and build artifacts of every package. |
+| `pnpm dev` | Rebuilds the packages on save and reruns the CLI. |
+| `pnpm start` | Runs the built CLI. |
+| `pnpm tegami note` | Writes a change file. |
+| `pnpm tegami version --dry-run` | Previews the next release. |
+| `pnpm test` | Runs the package tests and the scenarios. Install smoke and the release script tests run in CI. |
+| `pnpm test:unit` | Runs the package tests only. |
+| `pnpm test:coverage` | Runs the package tests with a coverage report. |
+| `pnpm typecheck` | Runs the type checks. |
 
-Use strict TypeScript without `any` or `as` casts. Use Effect for services
-(`Context.Service`), errors (`Schema.TaggedError`), validation and file access
-(`FileSystem`). Write CLI messages as sentences and format lists with
-`Intl.ListFormat`.
+## Code Style
 
-## Checks
+We use [Biome](https://biomejs.dev) for code formatting and linting, alongside strict TypeScript configurations.
 
-| Command | What it checks |
-| --- | --- |
-| `pnpm check` | Biome lint and formatting. Run `pnpm check:fix` to apply fixes. |
-| `pnpm check:ws` | Workspace dependencies and package metadata |
-| `pnpm typecheck` | TypeScript in each package |
-| `pnpm test:unit` | Package tests |
-| `pnpm test` | Package tests and CLI scenarios |
-| `pnpm test:coverage` | Package coverage for the Temper Report |
+### TypeScript
 
-Put tests in each package's `tests/` directory. Use Vitest for pure functions
-and `it.effect` for Effect programs. For tests that share services or temporary
-directories, see the layer helpers in `packages/core/tests/layers.ts`.
+- Enable strict mode for all TypeScript code
+- Proper type definitions for all variables, parameters, and return types
+- No `any` types and no `as` casts
+- Use TypeScript's utility types when appropriate
 
-To run just the CLI help tests, use `pnpm --filter @ryuugg/forge exec vitest run help.test.ts`.
-Run `node --test scripts/tegami.test.mts` from the root for release script changes.
+### Effect
 
-CI posts coverage on pull requests. The report includes coverage of changed
-lines and counts of changed tests and source lines. Coverage has no pass
-threshold. To preview the report, run `pnpm test:coverage` and then
-`node tooling/temper/src/report.ts`. Stage new files so the diff includes them.
+Services (`Context.Service`), typed errors (`Schema.TaggedError`), schema
+validation, and IO (`FileSystem`) use the `effect` library. Do not introduce
+`any` or `as` casts; prove types through Effect's type machinery instead.
+User-facing CLI messages are natural sentences (lists via `Intl.ListFormat`).
+Tooling and infra errors throw a Title Case prefix plus detail, e.g.
+`Addon Not Found: ${id}`.
 
-### Comparing generated projects
+## Testing
 
-For a refactor that should leave generated files unchanged, build the CLI
-on both your branch and its base in separate checkouts. Record successful
-scenario configs in an empty directory, then compare both builds.
+We use [Vitest](https://vitest.dev) for testing. To run tests:
+
+```bash
+pnpm test           # Run Tests
+pnpm test:coverage  # Run Tests With a Coverage Report
+```
+
+When writing tests:
+
+- Place test files in a directory outside `src`
+- Use descriptive test names that explain the expected behavior
+- Write both unit and integration tests where appropriate
+
+### Byte identity gate
+
+Record the scenario configs without running install smoke tests:
 
 ```bash
 FORGE_RECORD_CONFIGS=/tmp/forge-configs pnpm test --filter=@ryuugg/scenarios --env-mode=loose --force
+```
+
+Only successful creations are recorded, not intentionally rejected configs.
+Use an empty recording directory for each run. The extra flags pass it
+through Turbo and rerun cached tests. Build the base CLI from the commit your
+branch started from, in a separate checkout, with
+`pnpm build --filter=@ryuugg/forge`. Build the current CLI with the same command.
+Then compare projects generated by both CLIs:
+
+```bash
 node tests/scenarios/src/byte-identity.ts --configs /tmp/forge-configs --base-cli /path/to/base/packages/cli/dist/index.mjs --head-cli packages/cli/dist/index.mjs --scratch /tmp/forge-byte-identity
 ```
 
-The comparison skips secondary web apps and `.env`, normalizes generated IDs
-and hashes, and leaves both projects in the scratch directory. It fails on
-differences, CLI errors or zero comparable configs.
+The script checks configs with no secondary web apps. It skips `.env`,
+replaces module ids with their roots where the manifest, the lock and each
+module's `forge.json` record them as ids, and normalizes content hashes and base
+file names. It prints each differing file and exits nonzero on differences
+or CLI failures. Comparing zero configs also fails the gate. Generated
+projects remain in the scratch directory.
 
 ### Install smoke snapshots
 
-Install smoke runs only in CI. Check both **Install Smoke** jobs in
-[Smoke](../.depot/workflows/smoke.yml). The gate also passes when both jobs
-skip a change that doesn't affect generated projects.
+The install smoke in `.depot/workflows/smoke.yml` scaffolds real projects and
+installs them. On pull requests and `main` every install is pinned: it runs
+the package manager's frozen lockfile install against a lockfile committed
+under `tests/scenarios/snapshots`, one file per case and install. Rerunning an
+unchanged commit installs the same tree, so the gate fails only for what the
+commit changed. The timing report lists each case's lockfile hash.
 
-Each install uses a frozen lockfile from `tests/scenarios/snapshots`. If a
-template or dependency change makes the lockfile stale, CI resolves it again,
-commits the updated snapshots to the PR branch and fails the original run.
-Check the run on the new commit. For forks, download the updated files from
-the `install-smoke-pinned-*` artifacts and commit them yourself.
+When a change moves what a case installs (a bump in
+`packages/generators/src/versions.ts`, a new template dependency), the frozen
+install fails and the run resolves that case again from its old lockfile, so
+only the changed packages move. The case carries on against the moved
+lockfile, and the Install Snapshot job commits every moved file to the pull
+request's branch. That run's gate fails on purpose, and the run on the new
+commit gates. Pull requests from forks cannot be pushed to: the job summary
+lists the moved files, and the `install-smoke-pinned-*` artifacts hold them.
 
-To refresh a case's transitive dependencies, delete all its snapshots in
-your PR. Later installs in the same case reuse earlier lockfiles.
+To take newer transitive versions for a case, delete every one of its files
+under `tests/scenarios/snapshots` in your pull request: a later install
+reuses the lockfile an earlier one left in place. Its run resolves it fresh
+from the registry and commits the result.
 
-The nightly Smoke Drift workflow checks the live registry. It opens or
-updates the `Install smoke drift` issue for failures that pass with pinned
-dependencies. The tarball test always installs from the live registry.
+The Smoke Drift workflow runs the same cases nightly against the live
+registry. It never gates. A case that fails there but passes on the snapshot
+opens or updates the `Install smoke drift` issue, naming the packages whose
+versions moved, and the first fully green night closes it. The Tarball smoke
+step installs a freshly packed CLI, so it always resolves live.
+
+### Coverage & the Temper Report
+
+`pnpm test:coverage` runs the package tests and prints per-package coverage
+(vitest's v8 provider). It is a report only. There are no thresholds, and no
+coverage number fails the run. Scenario tests are e2e (they exercise the
+built CLI in child processes), so they are intentionally not measured.
+
+On pull requests, CI posts a single **⚒️ Temper Report** comment with each
+package's temper and the _fresh steel_ number: how much of the PR's changed
+lines are covered. The comment updates in place on new pushes. It is
+narration, and no check reads it.
+
+The comment ends with the _proof load_: the test cases and test lines the PR
+adds and removes, against the source lines it adds and removes. Only code
+files count (`.ts`, `.tsx`, `.js`, `.jsx` and their module variants), and every
+changed line in one counts, blank lines and comments included. A code file
+under a `tests/` or `fixtures/` folder, or named `*.test.*`, is test, so the
+scenario utilities and the smoke scripts are test. Every other code file is
+source, including the templates under `packages/generators/templates` and the
+test files they scaffold. Lockfile snapshots, docs and workflows are not code,
+so they count as neither. A test case is a changed line that opens an `it` or
+`test` call, which makes the case count an estimate: an `it.each` table counts
+once, and an edit to the line that opens a case counts as one added and one
+removed.
+
+To reproduce locally, run `pnpm test:coverage` and then
+`node tooling/temper/src/report.ts`; it prints the same report to stdout,
+including uncommitted changes (diffed against the merge base with
+`origin/main`). Stage a new file first, because the diff leaves untracked
+files out.
 
 ## Change files
 
-Releases are on hold. Leave `.tegami/` untouched until the maintainer starts
-the first release.
-
-After that, run `pnpm tegami note` for changes users will notice. The bare
-`pnpm tegami` command drafts a file that fails Forge's format checks.
-The note covers `@ryuugg/forge`, which bundles core and generators. Before 1.0,
-use a minor bump for features or breaking changes and a patch for fixes or
-improvements.
+A pull request that changes something a user of the CLI or the published
+packages would notice adds one change file under `.tegami/`. Tests, CI and
+refactors need none. Write it with `pnpm tegami note`, not Tegami's own
+`pnpm tegami` draft, which does not follow this format. In a terminal it asks
+for the category, the title, the bump and the body. Without one, pass all four
+as flags:
 
 ```bash
-pnpm tegami note --category new --title "Preview updates" --bump minor \
-  --body 'Run `forge update --dry-run` to see which files would change.'
+pnpm tegami note --category new --title "Yarn linker choice" --bump minor \
+  --body "\`forge create\` asks which Yarn linker to use and writes it to \`.yarnrc.yml\`."
 ```
 
-Use `heads-up`, `new`, `improved` or `fixed` and a single paragraph.
-Preview the release with `pnpm tegami version --dry-run`. CI writes package
-versions, changelogs and the publish lock.
+The category is `heads-up`, `new`, `improved` or `fixed`. The command names
+the file after the UTC day and the title, the topic in lowercase words joined
+by hyphens, such as `2026-10-03-yarn-linker-choice.md` under `.tegami`, and refuses
+anything the version run would refuse before writing it. The file it writes
+looks like this:
+
+```markdown
+---
+packages:
+  "@ryuugg/forge": minor
+---
+
+### ✨ Yarn linker choice
+
+`forge create` asks which Yarn linker to use and writes it to `.yarnrc.yml`.
+```
+
+The file holds one `###` heading, its category's emoji, a space and a short
+title with no asterisk, then one paragraph of plain text: no list, table,
+code block, quote, HTML, rule, second heading or second paragraph, and no
+line ending in a backslash. The categories, in changelog order:
+
+| emoji | category | for                                                     |
+| ----- | -------- | ------------------------------------------------------- |
+| 🚨    | Heads up | a change users must act on, such as a removed flag      |
+| ✨    | New      | a new capability, such as a framework, addon or command |
+| 🎨    | Improved | existing behaviour that works better or faster          |
+| 🐛    | Fixed    | a bug fix                                               |
+
+The changelog groups each release by category under its version and the UTC
+date of the version run, and links each entry to the pull request whose
+commit added its change file, or to that commit when its title names no
+pull request. `pnpm tegami version` and `pnpm tegami version --dry-run` refuse a
+change file outside this format and name it.
+
+`@ryuugg/forge` is the only published package. It bundles `@ryuugg/core`
+and `@ryuugg/generators`, which stay private, so a change to either is
+released by naming `@ryuugg/forge`. Each release gets one `v` tag. Under 1.0
+the bump follows the change, not the commit type: a new capability or a
+breaking change is a minor, extending or correcting existing behaviour is a
+patch. A major is a deliberate choice.
+
+`pnpm tegami version --dry-run` previews the bump without writing anything.
+
+Releases are on hold until the framework and addon catalog is complete.
+Do not add a change file to `.tegami/` until the hold is lifted. The first
+one is the maintainer's call.
+
+### Cutting a release
+
+1. Run the Release workflow on `main`. It versions the pending change
+   files, opens the `chore: release x.y.z` pull request from
+   `tegami/version-packages` and requests review from the maintainer.
+2. Review and merge that pull request. It carries the bumped versions, the
+   changelogs and the publish lock Tegami keeps under `.tegami`.
+3. Publishing runs from `main` in CI, never from a laptop.
+
+Never edit a `CHANGELOG.md`, the publish lock or a package version by hand.
+Tegami writes all three.
+
+## Debugging
+
+Forge is a terminal CLI. `pnpm dev` runs `tsdown --watch`, which rebuilds on
+save and re-runs the CLI after each successful build (via the `onSuccess`
+hook in `packages/cli/tsdown.config.ts`), so a single `pnpm dev` gives you a
+build-and-run loop for iterating on the prompt flow.
+
+That auto-run executes in `packages/cli`, so to exercise a clean scaffold
+into a fresh target, invoke the built CLI from a scratch directory instead:
+
+```bash
+cd /tmp/forge-scratch
+node /path/to/forge/packages/cli/dist/index.mjs
+```
+
+For a tight feedback loop inside a single package, use `vitest run <file>`
+directly within that package's directory.
+
+## Pull Requests
+
+Before submitting a PR, please read our [Pull Request Guidelines](./PULL_REQUESTS.md) for detailed information about our PR process, including conventional commit formats and the review process.
+
+## Need Help?
+
+- Ask for help on [GitHub Discussions](https://github.com/ryuudotgg/forge/discussions)
+- Check existing issues on [GitHub Issues](https://github.com/ryuudotgg/forge/issues)
+- Review the [README](../README.md)

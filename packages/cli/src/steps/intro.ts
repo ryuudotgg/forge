@@ -4,6 +4,8 @@ import { version } from "../../package.json" with { type: "json" };
 import { asks } from "../run";
 import { defineStep, SKIP } from "./types";
 
+// We use this function to dynamically insert the version number into the banner
+// while maintaining proper alignment of the ASCII Art.
 function banner() {
 	const snout = "| |                               '\\Y/'";
 
