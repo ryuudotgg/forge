@@ -28,6 +28,7 @@ const githubCi = defineAddon<ResolvedForgeConfig, "github-ci">({
 						: "",
 					CHECK_WS_COMMAND: pmRun(pm, "check:ws"),
 					TYPECHECK_COMMAND: pmRun(pm, "typecheck"),
+					TEST_COMMAND: `${pm} run test`,
 				}),
 			),
 			leafTextFile(

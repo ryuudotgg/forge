@@ -3,7 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	addAddon,
+	commitFixture,
 	createProject,
+	expectCleanTree,
+	expectRun,
 	pathExists,
 	readJson,
 	removeAddon,
@@ -50,6 +53,46 @@ interface AddonsManifest {
 }
 
 describe("addons", () => {
+	it("leaves GitHub CI unchanged when adding and removing Vitest", async () => {
+		await withScenarioWorkspace("addons-ci-tests", async (workspace) => {
+			await createProject(workspace, {
+				addons: ["github-ci"],
+				linter: "biome",
+				packageManager: "pnpm",
+				web: "nextjs",
+			});
+
+			const root = workspace.projectRoot;
+			const workflow = join(root, ".github/workflows/ci.yml");
+			const ci = await readFile(workflow, "utf8");
+			const testScript = async () =>
+				(await readJson<PackageJson>(join(root, "package.json"))).scripts?.test;
+
+			expect(await testScript()).toBeUndefined();
+			expect(ci).toContain("run: pnpm check\n");
+			expect(ci).toContain("run: pnpm check:ws");
+			expect(ci).toContain("run: pnpm typecheck");
+			expect(ci).toContain("pnpm run test");
+			expect(
+				await readFile(join(root, "tooling/github/setup/action.yml"), "utf8"),
+			).toContain("pnpm install --frozen-lockfile");
+
+			await addAddon(root, "vitest");
+			expect(await testScript()).toBe("turbo run test");
+			expect(await readFile(workflow, "utf8")).toBe(ci);
+
+			await removeAddon(root, "vitest");
+			expect(await testScript()).toBeUndefined();
+			expect(await readFile(workflow, "utf8")).toBe(ci);
+
+			await updateProject(root);
+			await expectRun(workspace, "git", ["init", "-q"]);
+			await commitFixture(workspace);
+			await updateProject(root);
+			await expectCleanTree(workspace);
+		});
+	}, 240_000);
+
 	it("generates opt-in tooling and the shared package when selected", async () => {
 		await withScenarioWorkspace("addons-full", async (workspace) => {
 			await createProject(workspace, {
@@ -89,6 +132,7 @@ describe("addons", () => {
 			expect(root.scripts?.prepare).toBe(
 				"node -e \"try{require.resolve('lefthook/package.json');process.exit(1)}catch{}\" || lefthook install",
 			);
+
 			expect(root.devDependencies?.lefthook).toBe("catalog:");
 			expect(root.devDependencies?.["@commitlint/cli"]).toBe("catalog:");
 
