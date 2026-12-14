@@ -190,12 +190,14 @@ files out.
 
 ## Change files
 
-A pull request that changes something a user of the CLI or the published
-packages would notice adds one change file under `.tegami/`. Tests, CI and
-refactors need none. Write it with `pnpm tegami note`, not Tegami's own
-`pnpm tegami` draft, which does not follow this format. In a terminal it asks
-for the category, the title, the bump and the body. Without one, pass all four
-as flags:
+If your pull request changes what Forge users see or can do, add one change
+file under `.tegami/`. Skip it for changes limited to tests, internal
+refactors or CI.
+
+Use `pnpm tegami note` to write the file. The draft from `pnpm tegami` alone
+does not follow the required format. In a terminal, `pnpm tegami note` asks
+for the category, title, bump and body. Without a terminal, pass all four
+as flags.
 
 ```bash
 pnpm tegami note --category new --title "Yarn linker choice" --bump minor \
@@ -239,25 +241,27 @@ change file outside this format and name it.
 
 `@ryuugg/forge` is the only published package. It bundles `@ryuugg/core`
 and `@ryuugg/generators`, which stay private, so a change to either is
-released by naming `@ryuugg/forge`. Each release gets one `v` tag. Under 1.0
-the bump follows the change, not the commit type: a new capability or a
-breaking change is a minor, extending or correcting existing behaviour is a
-patch. A major is a deliberate choice.
+released by naming `@ryuugg/forge`. Each release gets one `v` tag.
+
+Before 1.0, choose the bump based on the effect on users. The commit type
+does not determine the bump.
+
+- Use `minor` for a new capability or a breaking change.
+- Use `patch` for a backward-compatible fix or improvement.
+- Reserve `major` for a deliberate move to 1.0.
 
 `pnpm tegami version --dry-run` previews the bump without writing anything.
 
-Releases are on hold until the framework and addon catalog is complete.
-Do not add a change file to `.tegami/` until the hold is lifted. The first
-one is the maintainer's call.
-
 ### Cutting a release
 
-1. Run the Release workflow on `main`. It versions the pending change
-   files, opens the `chore: release x.y.z` pull request from
-   `tegami/version-packages` and requests review from the maintainer.
-2. Review and merge that pull request. It carries the bumped versions, the
-   changelogs and the publish lock Tegami keeps under `.tegami`.
-3. Publishing runs from `main` in CI, never from a laptop.
+1. Manually run the Release workflow on `main`. Tegami uses the pending
+   change files to open or update the `chore: release x.y.z` pull request
+   from `tegami/version-packages`. It requests the maintainer's review.
+2. The maintainer reviews the version changes, changelogs and publish lock
+   before merging the pull request into `main`.
+3. The merge starts the Publish workflow. If the publish lock changed,
+   CI tests the tarball and waits for the maintainer to approve publication
+   in the `npm` environment. Publishing runs only in CI from `main`.
 
 Never edit a `CHANGELOG.md`, the publish lock or a package version by hand.
 Tegami writes all three.

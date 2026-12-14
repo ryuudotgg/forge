@@ -56,12 +56,10 @@ gates. The Install smoke snapshots section of
 
 ## Releases
 
-Releases go through Tegami (`scripts/tegami.mts`). When to add a change
-file, its format and which bump to pick are in the Change files section of
-`contributing/DEVELOPMENT.md`.
+Releases go through Tegami (`scripts/tegami.mts`). Follow
+[Change files](contributing/DEVELOPMENT.md#change-files) to decide when to
+run `pnpm tegami note`, which bump to pick and how to format the note.
 
-- Releases are on hold: add no change file under `.tegami/` until the
-  maintainer lifts it.
 - Never edit a `CHANGELOG.md` or `.tegami/publish-lock.yaml` by hand.
 - Never change a package version by hand. The Release workflow bumps it in
   the version pull request.
