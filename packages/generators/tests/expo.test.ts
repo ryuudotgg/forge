@@ -206,8 +206,9 @@ describe("Expo mobile framework", () => {
 					"nativewind-env.d.ts",
 				]);
 
-				expect(writeContent(plan, "pnpm-workspace.yaml")).toContain(
-					"overrides:\n  lightningcss: 1.30.1\n",
+				const workspace = writeContent(plan, "pnpm-workspace.yaml");
+				expect(workspace.split("\noverrides:\n")[1]).toContain(
+					"  lightningcss: 1.30.1\n",
 				);
 			}
 

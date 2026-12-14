@@ -471,6 +471,7 @@ const expoReactDom = {
 const typesNode = { name: "@types/node", group: "Types" } as const;
 
 export const lightningcssReactNativeCssCompiles = "1.30.1";
+export const expoFingerprintMinimatch = "^11.0.13";
 export const effectCoreLastPublished = "4.0.0-rc.113";
 
 interface Variant {

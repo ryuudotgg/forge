@@ -1,72 +1,50 @@
 import type { PackageManager } from "@ryuugg/core";
-import { describe, expect, it, vi } from "vitest";
+import sdkModules from "expo/bundledNativeModules.json";
+import expo from "expo/package.json";
+import { describe, expect, it } from "vitest";
 import { catalogRef, versions } from "../src/versions";
 import { readPnpmCatalog } from "../src/workspace/pnpm-workspace-file";
 import { plannedProject } from "./planner-harness";
 
-const sdkModules = vi.hoisted(() => ({
-	"expo-constants": "~58.0.1",
-	"expo-linking": "~58.0.2",
-	"expo-router": "~58.0.3",
-	"expo-secure-store": "~58.0.4",
-	react: "20.0.0",
-	"react-dom": "20.0.0",
-	"react-native": "0.88.0",
-	"react-native-reanimated": "5.0.0",
-	"react-native-safe-area-context": "~6.0.0",
-	"react-native-screens": "~5.0.0",
-	"react-native-worklets": "0.15.0",
-}));
-
-vi.mock(import("expo/package.json"), async (importOriginal) => {
-	const original = await importOriginal();
-	return {
-		...original,
-		default: { ...original.default, version: "58.0.0" },
-	};
-});
-
-vi.mock(import("expo/bundledNativeModules.json"), async (importOriginal) => {
-	const original = await importOriginal();
-	return {
-		...original,
-		default: { ...original.default, ...sdkModules },
-	};
-});
-
 describe("SDK catalog updates", () => {
-	it("uses every updated Expo version in the mobile catalog", async () => {
+	it("matches the installed Expo SDK and its bundled native modules", async () => {
 		const plan = await plannedProject({
+			authentication: "better-auth",
+			backend: "hono",
+			database: "sqlite",
 			mobile: "expo",
-			platforms: ["mobile"],
+			nativeStyleFramework: "nativewind",
+			orm: "drizzle",
+			platforms: ["web", "mobile"],
+			web: "nextjs",
 		});
 
 		const yaml = plan.writes.find(
 			(write) => write.path === "pnpm-workspace.yaml",
 		)?.content;
 
-		const mobile = plan.writes.find(
-			(write) => write.path === "apps/mobile/package.json",
-		)?.content;
+		if (yaml === undefined)
+			throw new Error("Missing Expo Workspace: pnpm-workspace.yaml");
 
-		if (yaml === undefined || mobile === undefined)
-			throw new Error("Missing Expo Workspace: apps/mobile");
-
-		const catalog = new Map(
+		const catalog = Object.fromEntries(
 			readPnpmCatalog(yaml).map((entry) => [entry.name, entry.version]),
 		);
 
-		const manifest: { dependencies: Record<string, string> } =
-			JSON.parse(mobile);
-
-		const declared = Object.keys(manifest.dependencies);
-		const updated = Object.entries({ expo: "58.0.0", ...sdkModules }).filter(
-			([name]) => declared.includes(name),
-		);
-
-		expect(updated.map(([name]) => name)).toContain("expo");
-		for (const [name, version] of updated)
-			expect(catalog.get(name), name).toBe(version);
+		expect(catalog).toMatchObject({
+			expo: expo.version,
+			"expo-constants": sdkModules["expo-constants"],
+			"expo-linking": sdkModules["expo-linking"],
+			"expo-router": sdkModules["expo-router"],
+			"expo-secure-store": sdkModules["expo-secure-store"],
+			react: sdkModules.react,
+			"react-dom": sdkModules["react-dom"],
+			"react-native": sdkModules["react-native"],
+			"react-native-reanimated": sdkModules["react-native-reanimated"],
+			"react-native-safe-area-context":
+				sdkModules["react-native-safe-area-context"],
+			"react-native-screens": sdkModules["react-native-screens"],
+			"react-native-worklets": sdkModules["react-native-worklets"],
+		});
 	});
 
 	it("preserves independently updated React versions for web-only projects", () => {
@@ -97,7 +75,9 @@ describe("SDK catalog updates", () => {
 				web: "nextjs",
 			});
 
-			const specifier = packageManager === "pnpm" ? "catalog:" : "20.0.0";
+			const specifier = (name: "react" | "react-dom") =>
+				packageManager === "pnpm" ? "catalog:" : sdkModules[name];
+
 			for (const path of [
 				"apps/mobile/package.json",
 				"apps/web/package.json",
@@ -109,12 +89,12 @@ describe("SDK catalog updates", () => {
 
 				const packageJson: unknown = JSON.parse(write.content);
 				expect(packageJson).toMatchObject({
-					dependencies: { react: specifier },
+					dependencies: { react: specifier("react") },
 				});
 
 				if (path !== "apps/mobile/package.json")
 					expect(packageJson).toMatchObject({
-						dependencies: { "react-dom": specifier },
+						dependencies: { "react-dom": specifier("react-dom") },
 					});
 			}
 
@@ -123,8 +103,10 @@ describe("SDK catalog updates", () => {
 					(entry) => entry.path === "pnpm-workspace.yaml",
 				);
 
-				expect(workspace?.content).toContain("  react: 20.0.0\n");
-				expect(workspace?.content).toContain("  react-dom: 20.0.0\n");
+				expect(workspace?.content).toContain(`  react: ${sdkModules.react}\n`);
+				expect(workspace?.content).toContain(
+					`  react-dom: ${sdkModules["react-dom"]}\n`,
+				);
 			}
 		},
 	);

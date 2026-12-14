@@ -260,7 +260,7 @@ describe("package overrides", () => {
 		expect(pnpmYaml({ orm: "drizzle" })).not.toContain("overrides:");
 	});
 
-	it("appends the pnpm override without changing the Expo catalog", () => {
+	it("limits the pnpm minimatch override to Expo fingerprinting", () => {
 		const workspace: WorkspaceDependencies = {
 			catalog: [entry("expo", "58.0.0"), entry("nativewind", "5.0.0-rc.0")],
 			referenced: new Set(["expo", "nativewind"]),
@@ -273,8 +273,12 @@ describe("package overrides", () => {
 		);
 
 		expect(base).toContain("  expo: 58.0.0\n");
-		expect(base).not.toContain("overrides:");
-		expect(selected).toBe(`${base}\noverrides:\n  lightningcss: 1.30.1\n`);
+		expect(base).toContain(
+			'overrides:\n  "@expo/fingerprint>minimatch@^10": ^11.0.13\n',
+		);
+
+		expect(selected).toBe(`${base}  lightningcss: 1.30.1\n`);
+		expect(pnpmYaml({}, workspace)).not.toContain("overrides:");
 		expect(pnpmYaml({ nativeStyleFramework: "nativewind" }, workspace)).toBe(
 			pnpmYaml({}, workspace),
 		);
