@@ -244,6 +244,7 @@ export const optionalAddons = defineChoices({
 	"github-ci": "GitHub CI",
 	"github-updates": "GitHub Updates",
 	lefthook: "Lefthook",
+	"production-check": "Production Check",
 	shared: "Shared Package",
 	vitest: "Vitest",
 	vscode: "VS Code",

@@ -35,6 +35,7 @@ const visibleAddonIds = [
 	"oxc",
 	"pnpm",
 	"prisma",
+	"production-check",
 	"shared",
 	"tailwind",
 	"trpc",

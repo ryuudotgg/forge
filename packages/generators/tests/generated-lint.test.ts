@@ -239,7 +239,9 @@ describe("generated lint", () => {
 					authentication: "better-auth",
 					authMethods: [...methods],
 					authPlugins: [...plugins],
-					...(web === "tanstack-router" ? { backend: "hono" } : {}),
+					...(web === "tanstack-router"
+						? { addons: ["production-check"], backend: "hono" }
+						: {}),
 					database: "sqlite",
 					emailProvider: "resend",
 					linter,

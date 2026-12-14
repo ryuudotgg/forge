@@ -3,6 +3,13 @@ import {
 	type ForgeConfig,
 	type WebFramework,
 } from "./config";
+import {
+	envSchema,
+	httpProtocol,
+	type RequiredEnv,
+	serverField,
+	webUrl,
+} from "./required-env";
 import type { ResolvedForgeConfig } from "./resolved-config";
 import { type WebAppInstance, webAppPlacements } from "./web-apps";
 
@@ -81,7 +88,7 @@ const originListSource = [
 	"",
 	"function toWebOrigin(name: string, value: string) {",
 	"  const url = URL.canParse(value) ? new URL(value) : undefined;",
-	'  if (url?.protocol === "http:" || url?.protocol === "https:")',
+	`  if (${httpProtocol("url")})`,
 	"    return url.origin;",
 	"",
 	"  throw new Error(`${name} holds ${value}, which is not an http or https URL.`);",
@@ -115,6 +122,7 @@ export function authEnvOrigins(config: ForgeConfig): string {
 export function serverEnvOriginValues(config: ResolvedForgeConfig) {
 	if (webOriginsOwner(config)?.kind === "auth-env")
 		return {
+			WEB_URL_SCHEMA: serverField(webUrl),
 			WEB_URLS_SCHEMA: "",
 			WEB_ORIGINS: `\nexport { webOrigins } from "@${config.slug}/auth/env";\n`,
 		};
@@ -128,6 +136,7 @@ export function serverEnvOriginValues(config: ResolvedForgeConfig) {
 		: [["WEB_URL", "env.WEB_URL"]];
 
 	return {
+		WEB_URL_SCHEMA: serverField(webUrl),
 		WEB_URLS_SCHEMA: secondary ? "    WEB_URLS: z.string().optional(),\n" : "",
 		WEB_ORIGINS: `\n${webOriginsDeclaration("export const", sources)}`,
 	};
@@ -170,16 +179,27 @@ function clientApiOrigin(
 	return instance.primary ? standaloneApiOrigin(config) : undefined;
 }
 
+export function clientServerUrl(
+	config: ForgeConfig,
+	framework: WebFramework,
+): RequiredEnv {
+	return {
+		name: framework === "nextjs" ? "NEXT_PUBLIC_SERVER_URL" : "VITE_SERVER_URL",
+		format: config.authentication === "better-auth" ? "http-url" : "url",
+	};
+}
+
 export function viteServerEnvMarkers(
 	config: ForgeConfig,
 	instance: WebAppInstance,
 ) {
 	const origin = clientApiOrigin(config, instance);
+	const field = clientServerUrl(config, instance.framework);
 	return {
 		SERVER_ENV:
 			origin === undefined
 				? "  client: {},\n"
-				: `  client: {\n    VITE_SERVER_URL:\n      import.meta.env?.PROD || processEnv.NODE_ENV === "production"\n        ? z.url()\n        : z.url().default("${origin}"),\n  },\n`,
+				: `  client: {\n    ${field.name}:\n      import.meta.env?.PROD || processEnv.NODE_ENV === "production"\n        ? ${envSchema(field)}\n        : ${envSchema(field)}.default("${origin}"),\n  },\n`,
 	};
 }
 
@@ -188,14 +208,15 @@ export function nextServerEnvMarkers(
 	instance: WebAppInstance,
 ) {
 	const origin = clientApiOrigin(config, instance);
+	const field = clientServerUrl(config, instance.framework);
 	return {
 		SERVER_ENV:
 			origin === undefined
 				? ""
-				: `  client: {\n    NEXT_PUBLIC_SERVER_URL:\n      process.env.NODE_ENV === "production"\n        ? z.url()\n        : z.url().default("${origin}"),\n  },\n`,
+				: `  client: {\n    ${field.name}:\n      process.env.NODE_ENV === "production"\n        ? ${envSchema(field)}\n        : ${envSchema(field)}.default("${origin}"),\n  },\n`,
 		SERVER_RUNTIME:
 			origin === undefined
 				? "  experimental__runtimeEnv: process.env,\n"
-				: "  experimental__runtimeEnv: {\n    NEXT_PUBLIC_SERVER_URL: process.env.NEXT_PUBLIC_SERVER_URL,\n    NODE_ENV: process.env.NODE_ENV,\n  },\n",
+				: `  experimental__runtimeEnv: {\n    ${field.name}: process.env.${field.name},\n    NODE_ENV: process.env.NODE_ENV,\n  },\n`,
 	};
 }

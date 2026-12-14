@@ -236,7 +236,7 @@ export const productionHonoConfig = {
 	...productionConfig,
 	web: "tanstack-router",
 	backend: "hono",
-	addons: ["lefthook"],
+	addons: ["lefthook", "production-check"],
 	orm: "drizzle",
 };
 
@@ -253,7 +253,7 @@ export const productionNextWorkerConfig = {
 	web: "nextjs",
 	backend: "self",
 	orm: "prisma",
-	addons: ["worker"],
+	addons: ["worker", "production-check"],
 };
 
 const authPluginConfig = {

@@ -5,13 +5,14 @@ import {
 	type ForgeConfig,
 	type Orm,
 } from "../config";
+import { serverField } from "../required-env";
 import type { VersionKey } from "../versions";
 
 export interface ProviderEnvVar {
 	readonly name: string;
 	readonly value: string;
 	readonly example: string;
-	readonly format: "url" | "string";
+	readonly format: "url" | "string" | "sqlite";
 }
 
 export type DrizzleDriver =
@@ -88,13 +89,14 @@ export function drizzleAdapterProvider(
 	return drizzleAdapterProviders[dialect];
 }
 
+export function databaseEnvVars(provider: DatabaseProviderProfile, orm: Orm) {
+	return orm === "prisma"
+		? (provider.prisma.envVars ?? provider.envVars)
+		: provider.envVars;
+}
+
 export function envServerLines(envVars: ReadonlyArray<ProviderEnvVar>): string {
-	return envVars
-		.map(
-			({ name, format }) =>
-				`    ${name}: ${format === "url" ? "z.url()" : "z.string()"},`,
-		)
-		.join("\n");
+	return envVars.map((field) => `    ${serverField(field)}`).join("\n");
 }
 
 export function envRuntimeLines(
@@ -339,7 +341,7 @@ export const localSqlite: DatabaseProviderProfile = {
 			name: "DATABASE_URL",
 			value: "file:./local.db",
 			example: "file:./local.db",
-			format: "string",
+			format: "sqlite",
 		},
 	],
 	drizzle: libsqlFile,

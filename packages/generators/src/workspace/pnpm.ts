@@ -1,4 +1,5 @@
 import { catalogFile, defineAddon } from "@ryuugg/core";
+import { hasAddon } from "../config";
 import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { approvedBuilds } from "../versions";
@@ -23,6 +24,7 @@ const pnpm = defineAddon<ResolvedForgeConfig, "pnpm">({
 					catalog,
 					allowBuilds: approvedBuilds(referenced),
 					overrides: packageOverrides(config),
+					offlineScripts: hasAddon(config, "production-check"),
 				}),
 		}),
 	],

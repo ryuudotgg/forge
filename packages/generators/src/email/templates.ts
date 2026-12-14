@@ -2,7 +2,12 @@ import { defineRecipe, marker } from "@ryuugg/core";
 
 export const emailRecipes = {
 	"packages/email/env.ts": defineRecipe("email/packages/email/env.ts", {
-		markers: { KEY: marker.tokens(3) },
+		markers: {
+			KEY: marker.tokens(3),
+			SENDER: marker.tokens(3),
+			KEY_SCHEMA: marker.token,
+			SENDER_SCHEMA: marker.token,
+		},
 	}),
 	"packages/email/src/custom.ts": defineRecipe(
 		"email/packages/email/src/custom.ts",

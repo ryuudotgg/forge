@@ -37,7 +37,12 @@ describe("forge schema", () => {
 				additionalProperties: false,
 				properties: {
 					addons: {
-						items: { enum: expect.arrayContaining(["github-updates"]) },
+						items: {
+							enum: expect.arrayContaining([
+								"github-updates",
+								"production-check",
+							]),
+						},
 					},
 				},
 			});

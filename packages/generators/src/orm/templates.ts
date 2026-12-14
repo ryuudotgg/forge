@@ -1,4 +1,5 @@
 import { defineRecipe, marker } from "@ryuugg/core";
+import { templates } from "../template";
 
 export const ormRecipes = {
 	"drizzle/packages/db/drizzle.config.ts": defineRecipe(
@@ -216,5 +217,29 @@ export const ormRecipes = {
 		"orm/prisma/packages/db/src/index.ts",
 		{ markers: { SLUG: marker.tokens(2) } },
 	),
-	"sqlite.ts": defineRecipe("orm/sqlite.ts"),
+	"sqlite-path": defineRecipe("orm/sqlite-path", {
+		markers: {
+			ROOT: marker.token,
+			OUTSIDE: marker.token,
+			INSIDE: marker.token,
+		},
+	}),
+	"sqlite.ts": defineRecipe("orm/sqlite.ts", {
+		markers: { PATH_CHECK: marker.span("  __PATH_CHECK__\n") },
+	}),
 };
+
+export function sqliteResolver() {
+	const pathCheck = templates.render(ormRecipes["sqlite-path"], {
+		ROOT: "workspaceRoot(process.cwd())",
+		OUTSIDE: `    throw new Error(
+      \`DATABASE_URL points outside the repository: \${url} resolves to \${file}. Relative SQLite paths resolve against the repository root, for example file:./local.db.\`,
+    );`,
+		INSIDE: `  mkdirSync(dirname(file), { recursive: true });
+  return file;`,
+	});
+
+	return templates.render(ormRecipes["sqlite.ts"], {
+		PATH_CHECK: `\n${pathCheck}`,
+	});
+}

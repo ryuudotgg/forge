@@ -8,6 +8,7 @@ import {
 } from "../versions";
 
 export interface PnpmWorkspace {
+	readonly offlineScripts?: boolean;
 	readonly packages: ReadonlyArray<string>;
 	readonly catalog: ReadonlyArray<WorkspaceCatalogEntry>;
 	readonly allowBuilds: ReadonlyArray<string>;
@@ -110,6 +111,9 @@ export function renderPnpmWorkspace(workspace: PnpmWorkspace): string {
 
 	const sections = [
 		["packages:", ...workspace.packages.map((pattern) => `  - "${pattern}"`)],
+		workspace.offlineScripts
+			? ["verifyDepsBeforeRun: false", "pmOnFail: ignore"]
+			: [],
 		flat.length === 0 ? [] : ["catalog:", ...groupedLines(flat)],
 		named.length === 0 ? [] : ["catalogs:", ...namedLines(named)],
 		workspace.allowBuilds.length === 0

@@ -9,7 +9,7 @@ export const env = createEnv({
 
     PORT: z.coerce.number().int().positive().default(8080),
 
-    WORKER_SECRET: z.string().min(1),
+    __WORKER_SECRET_SCHEMA__
   },
 
   runtimeEnv: process.env,

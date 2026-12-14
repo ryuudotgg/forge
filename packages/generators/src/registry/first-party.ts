@@ -78,6 +78,7 @@ import githubCi from "../tooling/github-ci";
 import githubUpdates from "../tooling/github-updates";
 import gitignore from "../tooling/gitignore";
 import lefthook from "../tooling/lefthook";
+import productionCheck from "../tooling/production-check";
 import typescript from "../tooling/typescript";
 import vitest from "../tooling/vitest";
 import vscode from "../tooling/vscode";
@@ -128,6 +129,7 @@ const addons = [
 	vscode,
 	githubCi,
 	githubUpdates,
+	productionCheck,
 	shared,
 	email,
 	ui,

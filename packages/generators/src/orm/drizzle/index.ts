@@ -17,6 +17,7 @@ import {
 import type { Database } from "../../config";
 import {
 	type DrizzleAuthSchemaTemplate,
+	databaseEnvVars,
 	drizzleForeignKeys,
 	drizzleKitCredentials,
 	envFileLine,
@@ -34,7 +35,7 @@ import {
 	databaseHostContributions,
 	hostDriverDependencies,
 } from "../host-drivers";
-import { ormRecipes } from "../templates";
+import { ormRecipes, sqliteResolver } from "../templates";
 import {
 	drizzleAuthSchemaValues,
 	drizzleTableRelations,
@@ -108,6 +109,7 @@ const drizzle = defineAddon<ResolvedForgeConfig, "drizzle", "nextjs">({
 
 		const pm = config.pm;
 		const provider = resolveDatabaseProvider(config);
+		const envVars = databaseEnvVars(provider, "drizzle");
 
 		const usesAuth = config.authentication === "better-auth";
 		const userFields = authPluginFields(config, "user");
@@ -122,8 +124,8 @@ const drizzle = defineAddon<ResolvedForgeConfig, "drizzle", "nextjs">({
 			AUTH_TABLE_RELATIONS: drizzleTableRelations(tables),
 			DATABASE_TYPE: provider.drizzle.databaseType,
 			DRIZZLE_DRIVER: provider.drizzle.driver,
-			ENV_RUNTIME: envRuntimeLines(provider.envVars),
-			ENV_SERVER: envServerLines(provider.envVars),
+			ENV_RUNTIME: envRuntimeLines(envVars),
+			ENV_SERVER: envServerLines(envVars),
 			KIT_CREDENTIALS: drizzleKitCredentials(provider.drizzle),
 			KIT_DIALECT: provider.drizzle.kitDialect,
 			USER_PLUGIN_FIELDS: drizzleAuthFields(userFields, provider.dialect, "  "),
@@ -219,7 +221,7 @@ const drizzle = defineAddon<ResolvedForgeConfig, "drizzle", "nextjs">({
 						leafTextFile(
 							ensuredModuleTarget("db"),
 							"sqlite.ts",
-							templates.render(ormRecipes["sqlite.ts"], {}),
+							sqliteResolver(),
 						),
 					]
 				: []),
@@ -285,13 +287,13 @@ const drizzle = defineAddon<ResolvedForgeConfig, "drizzle", "nextjs">({
 			surfaceLines(
 				projectTarget(),
 				"rootEnv",
-				provider.envVars.map(({ name, value }) => envFileLine(name, value)),
+				envVars.map(({ name, value }) => envFileLine(name, value)),
 				{ section: "Database" },
 			),
 			surfaceLines(
 				projectTarget(),
 				"rootEnvExample",
-				provider.envVars.map(({ name, example }) => envFileLine(name, example)),
+				envVars.map(({ name, example }) => envFileLine(name, example)),
 				{ section: "Database" },
 			),
 			...(localFile

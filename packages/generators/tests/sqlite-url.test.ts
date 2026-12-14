@@ -5,8 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ormRecipes } from "../src/orm/templates";
-import { templates } from "../src/template";
+import { sqliteResolver } from "../src/orm/templates";
 
 type Resolver = (url: string) => string;
 
@@ -30,10 +29,7 @@ beforeEach(async () => {
 	scratch = await mkdtemp(join(tmpdir(), "forge-sqlite-url-"));
 
 	const path = join(scratch, "sqlite.mjs");
-	await writeFile(
-		path,
-		stripTypeScriptTypes(templates.render(ormRecipes["sqlite.ts"], {})),
-	);
+	await writeFile(path, stripTypeScriptTypes(sqliteResolver()));
 
 	const module: unknown = await import(pathToFileURL(path).href);
 	sqliteFile = exported(module, "sqliteFile");

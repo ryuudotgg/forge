@@ -1,6 +1,7 @@
 import {
 	getCatalogEntry,
 	type OptionalAddon,
+	optionalAddonIssue,
 	optionalAddons,
 	recommendedAddons,
 } from "@ryuugg/generators";
@@ -27,8 +28,11 @@ const addonsStep = defineStep({
 
 	shouldRun: () => true,
 
-	async execute() {
-		const options = optionalAddons.ids.flatMap(addonOption);
+	async execute(config) {
+		const options = optionalAddons.ids
+			.filter((id) => optionalAddonIssue(id, config) === undefined)
+			.flatMap(addonOption);
+
 		if (options.length === 0) return SKIP;
 
 		const visible = new Set(options.map((option) => option.value));

@@ -16,6 +16,8 @@ export const authRecipes = {
 		"auth/better-auth/packages/auth/env.ts",
 		{
 			markers: {
+				APP_ORIGIN_SCHEMA: marker.span("__APP_ORIGIN_SCHEMA__,"),
+				AUTH_SECRET_SCHEMA: marker.span("__AUTH_SECRET_SCHEMA__,"),
 				PLUGIN_RUNTIME: marker.span("\n    __PLUGIN_RUNTIME__\n"),
 				PLUGIN_SCHEMA: marker.span("\n    __PLUGIN_SCHEMA__\n"),
 				SLUG: marker.token,

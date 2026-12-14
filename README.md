@@ -153,10 +153,18 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `style`                | Web styling framework. Takes `tailwind` or `none`.                                                                                                                  |
 | `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`.                                                                                                             |
 | `uiLibrary`            | Primitive library for the shared UI components. Takes `base-ui` or `radix`.                                                                                         |
-| `addons`               | Optional addons. A list of `commitlint`, `github-ci`, `github-updates`, `lefthook`, `shared`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
+| `addons`               | Optional addons. A list of `commitlint`, `github-ci`, `github-updates`, `lefthook`, `production-check`, `shared`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
 | `emailProvider`        | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`.                                                                                                      |
 | `installDeps`          | Whether to install dependencies.                                                                                                                                    |
 | `gitInit`              | Whether to initialize Git, or the message for its first commit.                                                                                                     |
+
+### Check production settings
+
+Run `forge add production-check` in a project with one Next.js or TanStack Router app backed by Hono, or one self-hosted Next.js app. Both setups can include a worker.
+
+Supply your deployment environment and run `pnpm check:production` from the project root. The command ignores local `.env` files. It exits with code 1 and lists each module and missing or invalid required key without printing values. A successful check covers required settings only. It does not build the project or contact services.
+
+For pnpm projects, the addon disables automatic dependency installation before scripts and automatic pnpm version switching across the workspace. Run `pnpm install` explicitly when dependencies change. To bypass package managers that load local environment files, run `node scripts/check-production.mjs` directly.
 
 ### Flags
 
@@ -239,7 +247,7 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Styling**: Tailwind CSS and NativeWind.
 - **UI primitives**: Base UI and Radix UI.
 - **Linters**: Biome and Oxc.
-- **Addons**: commitlint, GitHub CI, GitHub Updates, Lefthook, Shared Package, Vitest, VS Code, and Worker.
+- **Addons**: commitlint, GitHub CI, GitHub Updates, Lefthook, Production Check, Shared Package, Vitest, VS Code, and Worker.
 
 ## 📚 Documentation
 

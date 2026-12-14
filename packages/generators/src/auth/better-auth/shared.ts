@@ -15,6 +15,7 @@ import {
 	hasSecondaryClients,
 	standaloneApiOrigin,
 } from "../../origins";
+import { authRequiredFields, serverField } from "../../required-env";
 import type { ResolvedForgeConfig } from "../../resolved-config";
 import { templates } from "../../template";
 import {
@@ -100,6 +101,7 @@ function authClientCall(
 function betterAuthTemplateVars(config: ResolvedForgeConfig) {
 	const slug = config.slug;
 	const standalone = standaloneApiOrigin(config) !== undefined;
+	const { authSecret, appOriginUrl, webUrl } = authRequiredFields(standalone);
 	const providers = authSocialProviders(config);
 	const pluginEnv = authPluginEnvEntries(config);
 	const secondaryPasskeys =
@@ -126,8 +128,10 @@ function betterAuthTemplateVars(config: ResolvedForgeConfig) {
 				? `\ndeclare global {\n  interface ImportMetaEnv {\n    readonly ${clientEnvPrefix(config)}SERVER_URL: string;\n  }\n\n  interface ImportMeta {\n    readonly env: ImportMetaEnv;\n  }\n}\n`
 				: "",
 		CLIENT_OPTIONS: authClientCall(config, standalone),
-		WEB_URL_SCHEMA: `${standalone ? "    WEB_URL: z.url(),\n" : ""}${hasSecondaryClients(config) ? "    WEB_URLS: z.string().optional(),\n" : ""}${secondaryPasskeys ? "    PASSKEY_RP_ID: z.string().trim().min(1).optional(),\n" : ""}`,
-		WEB_URL_RUNTIME: `${standalone ? "    WEB_URL: process.env.WEB_URL,\n" : ""}${hasSecondaryClients(config) ? "    WEB_URLS: process.env.WEB_URLS,\n" : ""}${secondaryPasskeys ? "    PASSKEY_RP_ID: process.env.PASSKEY_RP_ID,\n" : ""}`,
+		APP_ORIGIN_SCHEMA: serverField(appOriginUrl),
+		AUTH_SECRET_SCHEMA: serverField(authSecret),
+		WEB_URL_SCHEMA: `${webUrl ? `    ${serverField(webUrl)}\n` : ""}${hasSecondaryClients(config) ? "    WEB_URLS: z.string().optional(),\n" : ""}${secondaryPasskeys ? "    PASSKEY_RP_ID: z.string().trim().min(1).optional(),\n" : ""}`,
+		WEB_URL_RUNTIME: `${webUrl ? "    WEB_URL: process.env.WEB_URL,\n" : ""}${hasSecondaryClients(config) ? "    WEB_URLS: process.env.WEB_URLS,\n" : ""}${secondaryPasskeys ? "    PASSKEY_RP_ID: process.env.PASSKEY_RP_ID,\n" : ""}`,
 		SOCIAL_SCHEMA: providers
 			.map(({ envStem }) =>
 				[

@@ -36,6 +36,13 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 			await expectProductionInstall(workspace);
 
 			const env = await readGeneratedEnv(workspace.projectRoot);
+			const check = await runCommand("pnpm", ["check:production"], {
+				cwd: workspace.projectRoot,
+				env,
+			});
+
+			expect(check.exitCode, check.stderr).toBe(0);
+
 			const origin = env.VITE_SERVER_URL;
 			if (origin === undefined)
 				throw new Error("Missing Server Origin: VITE_SERVER_URL");
@@ -98,6 +105,13 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 				await expectProductionInstall(workspace);
 
 				const env = await readGeneratedEnv(workspace.projectRoot);
+				const check = await runCommand("pnpm", ["check:production"], {
+					cwd: workspace.projectRoot,
+					env,
+				});
+
+				expect(check.exitCode, check.stderr).toBe(0);
+
 				const origin = env.APP_ORIGIN;
 				if (origin === undefined)
 					throw new Error("Missing Web Origin: APP_ORIGIN");

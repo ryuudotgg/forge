@@ -9,13 +9,13 @@ export const env = createEnv({
   },
 
   server: {
-    EMAIL_FROM: z.string().trim().min(1).optional(),
-    __KEY__: z.string().trim().min(1).optional(),
+    __SENDER__: __SENDER_SCHEMA__.optional(),
+    __KEY__: __KEY_SCHEMA__.optional(),
   },
 
   runtimeEnvStrict: {
     NODE_ENV: process.env.NODE_ENV,
-    EMAIL_FROM: process.env.EMAIL_FROM,
+    __SENDER__: process.env.__SENDER__,
     __KEY__: process.env.__KEY__,
   },
 

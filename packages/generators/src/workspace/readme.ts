@@ -357,6 +357,22 @@ function otherCommandsSection(
 		.filter(({ script }) => scripts[script] !== undefined)
 		.map(({ script, purpose }) => `- \`${pmRun(pm, script)}\` ${purpose}`);
 
+	if (scripts["check:production"] !== undefined) {
+		const command =
+			pm === "pnpm"
+				? pmRun(pm, "check:production")
+				: scripts["check:production"];
+
+		const setup =
+			pm === "pnpm"
+				? " This workspace disables automatic pnpm version switching and dependency installation before scripts. Use the pinned pnpm version and run `pnpm install` when dependencies change."
+				: "";
+
+		lines.push(
+			`- \`${command}\` checks required production settings in the process environment. It ignores local \`.env\` files and makes no network or database calls.${setup}`,
+		);
+	}
+
 	if (lines.length === 0) return undefined;
 
 	return ["## Other commands", lines.join("\n")].join("\n\n");

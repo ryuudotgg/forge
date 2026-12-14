@@ -12,10 +12,7 @@ export const env = createEnv({
   },
 
   server: {
-    AUTH_SECRET: z
-      .string()
-      .trim()
-      .min(32, "AUTH_SECRET must be at least 32 characters"),
+    __AUTH_SECRET_SCHEMA__,
     AUTH_COOKIE_DOMAIN: z.string().trim().min(1).optional(),
     AUTH_TRUSTED_PROXIES: z
       .string()
@@ -30,7 +27,7 @@ export const env = createEnv({
       .regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/, "Expected an HTTP header token")
       .optional(),
 
-    APP_ORIGIN: z.url(),
+    __APP_ORIGIN_SCHEMA__,
     // __WEB_URL_SCHEMA__
 
     // __SOCIAL_SCHEMA__
