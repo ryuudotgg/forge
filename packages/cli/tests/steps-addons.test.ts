@@ -6,6 +6,7 @@ import { SKIP } from "../src/steps/types";
 
 const promptMocks = vi.hoisted(() => ({
 	multiselect: vi.fn(),
+	warn: vi.fn(),
 }));
 
 const catalogMocks = vi.hoisted(() => ({
@@ -14,6 +15,7 @@ const catalogMocks = vi.hoisted(() => ({
 
 vi.mock("@clack/prompts", () => ({
 	isCancel: () => false,
+	log: { warn: promptMocks.warn },
 	multiselect: promptMocks.multiselect,
 }));
 
@@ -40,6 +42,7 @@ beforeEach(() => {
 	);
 
 	promptMocks.multiselect.mockReset();
+	promptMocks.warn.mockReset();
 	catalogMocks.getCatalogEntry.mockReset();
 	catalogMocks.getCatalogEntry.mockImplementation(generators.getCatalogEntry);
 });
@@ -124,6 +127,27 @@ describe("addons step", () => {
 					expect.objectContaining({ value: "docker-api" }),
 				]),
 			}),
+		);
+	});
+
+	it("lets users correct incompatible addons without losing their selections", async () => {
+		const conflict = ["vscode", "docker-api", "worker"];
+		const corrected = ["vscode", "worker"];
+		promptMocks.multiselect
+			.mockResolvedValueOnce(conflict)
+			.mockResolvedValueOnce(corrected);
+
+		await expect(
+			addonsStep.execute({ web: "tanstack-router", backend: "hono" }),
+		).resolves.toEqual(corrected);
+
+		expect(promptMocks.warn).toHaveBeenCalledWith(
+			expect.stringMatching(/docker-api.*worker/),
+		);
+
+		expect(promptMocks.multiselect).toHaveBeenNthCalledWith(
+			2,
+			expect.objectContaining({ initialValues: conflict }),
 		);
 	});
 

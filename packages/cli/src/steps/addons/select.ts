@@ -1,3 +1,4 @@
+import { log } from "@clack/prompts";
 import { CommandProbe } from "@ryuugg/core";
 import {
 	getCatalogEntry,
@@ -48,15 +49,28 @@ const addonsStep = defineStep({
 		if (options.length === 0) return SKIP;
 
 		const visible = new Set(options.map((option) => option.value));
-		const selectedAddons = await multiselect({
-			message: "Which addons do you want to include?",
-			required: false,
-			initialValues: recommendedAddons.filter((addon) => visible.has(addon)),
 
-			options,
-		});
+		let initialValues = recommendedAddons.filter((addon) => visible.has(addon));
+		for (;;) {
+			const selection = await multiselect({
+				message: "Which addons do you want to include?",
+				required: false,
+				initialValues,
+				options,
+			});
 
-		return selectedAddons.length === 0 ? SKIP : selectedAddons;
+			if (selection.length === 0) return SKIP;
+
+			const next = { ...config, addons: selection };
+			const issue = selection
+				.map((id) => optionalAddonIssue(id, next, node))
+				.find((message) => message !== undefined);
+
+			if (issue === undefined) return selection;
+
+			log.warn(issue);
+			initialValues = selection;
+		}
 	},
 });
 
