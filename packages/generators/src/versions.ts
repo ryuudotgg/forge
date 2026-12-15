@@ -115,10 +115,10 @@ export const versions = {
 	},
 	isbot: { name: "isbot", version: "5.2.5", group: "Framework" },
 	serverOnly: { name: "server-only", version: "^0.0.1", group: "Framework" },
-	hono: { name: "hono", version: "5.0.2", group: "Framework" },
+	hono: { name: "hono", version: "5.0.3", group: "Framework" },
 	honoNodeServer: {
 		name: "@hono/node-server",
-		version: "2.1.11",
+		version: "2.1.12",
 		group: "Framework",
 	},
 	honoTrpcServer: {
