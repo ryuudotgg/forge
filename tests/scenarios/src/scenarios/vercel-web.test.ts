@@ -61,6 +61,8 @@ describe("vercel-web", () => {
 
 				const readme = await readFile(join(root, "README.md"), "utf8");
 				const section = readme.split("## Vercel")[1]?.split("\n## ")[0];
+				expect(section).not.toMatch(/AUTH_GOOGLE_|AUTH_APPLE_|POLAR_/);
+
 				for (const setting of [
 					"Root Directory",
 					`apps/${name}`,
@@ -81,6 +83,43 @@ describe("vercel-web", () => {
 			});
 		},
 	);
+
+	it("separates social sign-in and Polar settings from required deployment settings", async () => {
+		await withScenarioWorkspace("vercel-features", async (workspace) => {
+			await createProject(workspace, {
+				...plain,
+				addons: ["vercel-web"],
+				authentication: "better-auth",
+				orm: "drizzle",
+				database: "postgresql",
+				authMethods: ["google", "apple"],
+				authPlugins: ["polar"],
+			});
+
+			const readme = await readFile(
+				join(workspace.projectRoot, "README.md"),
+				"utf8",
+			);
+
+			const section = readme.split("## Vercel")[1]?.split("\n## ")[0];
+			const [required, optional = ""] =
+				section?.split("**Optional features**") ?? [];
+
+			expect(required).toContain("AUTH_SECRET");
+			expect(required).not.toMatch(/AUTH_GOOGLE_|AUTH_APPLE_|POLAR_/);
+
+			for (const setting of [
+				"AUTH_GOOGLE_CLIENT_ID",
+				"AUTH_GOOGLE_CLIENT_SECRET",
+				"AUTH_APPLE_CLIENT_ID",
+				"AUTH_APPLE_CLIENT_SECRET",
+				"POLAR_ACCESS_TOKEN",
+				"POLAR_WEBHOOK_SECRET",
+				"POLAR_SERVER",
+			])
+				expect(optional).toContain(setting);
+		});
+	});
 
 	it("takes repeated addon flags and fills in PostgreSQL defaults", async () => {
 		await withScenarioWorkspace(

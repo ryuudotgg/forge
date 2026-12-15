@@ -9,8 +9,8 @@ import {
 } from "@ryuugg/core";
 import { Effect, Schema } from "effect";
 import { authSocialProviders } from "../auth/methods";
-import { authPluginEnvEntries } from "../auth/plugins";
-import { type ForgeConfig, hasAddon } from "../config";
+import { authPluginEnvEntries, resolveAuthPlugins } from "../auth/plugins";
+import { authMethods, type ForgeConfig, hasAddon } from "../config";
 import { resolveDatabaseProvider } from "../data/providers";
 import {
 	standaloneApiOrigin,
@@ -464,6 +464,23 @@ function githubUpdatesSection(pm: PackageManagerId) {
 	].join("\n\n");
 }
 
+function vercelFeatureSettings(config: ResolvedForgeConfig) {
+	if (config.authentication !== "better-auth") return;
+
+	const features = authSocialProviders(config).map(
+		({ id, envStem }) =>
+			`- For ${authMethods.label(id)} sign-in, set \`${envStem}_CLIENT_ID\` and \`${envStem}_CLIENT_SECRET\`.`,
+	);
+
+	if (resolveAuthPlugins(config).includes("polar"))
+		features.push(
+			"- For Polar checkout and customer requests, set `POLAR_ACCESS_TOKEN`. For webhooks, set `POLAR_WEBHOOK_SECRET`. Set `POLAR_SERVER` to `production` for live payments. It defaults to `sandbox`.",
+		);
+
+	if (features.length > 0)
+		return ["**Optional features**", "", ...features].join("\n");
+}
+
 function vercelSection(config: ResolvedForgeConfig, project: PlannedProject) {
 	const app = project.modules.find(
 		({ key }) => key === primaryWebAppName(config),
@@ -489,6 +506,7 @@ function vercelSection(config: ResolvedForgeConfig, project: PlannedProject) {
 		hasAddon(config, "production-check")
 			? "Run `pnpm check:production` at the workspace root with the same environment to check required settings offline."
 			: undefined,
+		vercelFeatureSettings(config),
 	]
 		.filter((line) => line !== undefined)
 		.join("\n\n");

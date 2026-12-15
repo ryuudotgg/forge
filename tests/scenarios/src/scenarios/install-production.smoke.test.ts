@@ -58,6 +58,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 				};
 
 				const cwd = join(checkout, app.root);
+				const origin = `http://localhost:${app.port}`;
 				const settings = await readJson<{
 					installCommand: string;
 					buildCommand: string;
@@ -66,7 +67,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 				const env = scriptEnvironment(
 					"authentication" in config
 						? {
-								APP_ORIGIN: `http://localhost:${app.port}`,
+								APP_ORIGIN: origin,
 								AUTH_SECRET: randomBytes(32).toString("hex"),
 								DATABASE_URL: smokeDatabaseUrl(),
 								DATABASE_DIRECT_URL: smokeDatabaseUrl(),
@@ -100,8 +101,14 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 					checkout,
 					app,
 					async (output) => {
-						const response = await fetch(`http://localhost:${app.port}/`);
+						const response = await fetch(`${origin}/`);
 						expect(response.status, output()).toBe(200);
+
+						if ("authentication" in config) {
+							const session = await fetch(`${origin}/api/auth/get-session`);
+							expect(session.status, output()).toBe(200);
+							expect(await session.json()).toBeNull();
+						}
 					},
 					env,
 				);
