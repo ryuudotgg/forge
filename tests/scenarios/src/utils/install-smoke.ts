@@ -2355,7 +2355,7 @@ async function expectPortFree(port: number) {
 	await new Promise<void>((resolveClose) => probe.close(() => resolveClose()));
 }
 
-async function reservePort() {
+export async function reservePort() {
 	const reservation = createServer();
 
 	await new Promise<void>((resolveListen, rejectListen) => {
