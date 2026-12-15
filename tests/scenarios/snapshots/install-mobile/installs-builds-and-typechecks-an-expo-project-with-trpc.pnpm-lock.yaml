@@ -193,8 +193,8 @@ catalogs:
       specifier: 2.6.11
       version: 2.6.11
     '@hono/node-server':
-      specifier: 2.1.11
-      version: 2.1.11
+      specifier: 2.1.12
+      version: 2.1.12
     '@hono/trpc-server':
       specifier: 0.4.2
       version: 0.4.2
@@ -274,8 +274,8 @@ catalogs:
       specifier: ~58.0.4
       version: 58.0.4
     hono:
-      specifier: 5.0.2
-      version: 5.0.2
+      specifier: 5.0.3
+      version: 5.0.3
     input-otp:
       specifier: ^1.4.2
       version: 1.5.0
@@ -480,10 +480,10 @@ importers:
         version: link:../../packages/trpc
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@5.0.2)
+        version: 2.1.12(hono@5.0.3)
       '@hono/trpc-server':
         specifier: 'catalog:'
-        version: 0.4.2(@trpc/server@11.36.8(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2))(hono@5.0.2)
+        version: 0.4.2(@trpc/server@11.36.8(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2))(hono@5.0.3)
       '@libsql/client':
         specifier: 'catalog:'
         version: 0.18.0
@@ -501,7 +501,7 @@ importers:
         version: 11.1.0
       hono:
         specifier: 'catalog:'
-        version: 5.0.2
+        version: 5.0.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -1892,8 +1892,8 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@hono/node-server@2.1.11':
-    resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
+  '@hono/node-server@2.1.12':
+    resolution: {integrity: sha512-OgjlUO5pFUPNRYfymDdtefyUZyzD8cEf5PspbyL/zypoJpQnJVpkllrVA52JUhIM4te4f7atommq9hqij4MqHQ==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -4330,8 +4330,8 @@ packages:
   hermes-parser@0.36.1:
     resolution: {integrity: sha512-GApNk4zLHi2UWoWZZkx7LNCOSzLSc5lB55pZ/PhK7ycFeg7u5LcF88p/WbpIi1XUDtE0MpHE3uRR3u3KB7TjSQ==}
 
-  hono@5.0.2:
-    resolution: {integrity: sha512-vaAqPgcBs82Oe037YZbFX8gzufCZ6iUQWuRRbAdOI1Gw2CWXaJ0Ytdi0BAFyiKfMn6t7HimkOWtpldE9ne547w==}
+  hono@5.0.3:
+    resolution: {integrity: sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw==}
     engines: {node: '>=22.12.0'}
 
   hookable@6.1.2:
@@ -7146,14 +7146,14 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@hono/node-server@2.1.11(hono@5.0.2)':
+  '@hono/node-server@2.1.12(hono@5.0.3)':
     dependencies:
-      hono: 5.0.2
+      hono: 5.0.3
 
-  '@hono/trpc-server@0.4.2(@trpc/server@11.36.8(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2))(hono@5.0.2)':
+  '@hono/trpc-server@0.4.2(@trpc/server@11.36.8(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2))(hono@5.0.3)':
     dependencies:
       '@trpc/server': 11.36.8(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)
-      hono: 5.0.2
+      hono: 5.0.3
 
   '@img/colour@1.1.0':
     optional: true
@@ -9223,7 +9223,7 @@ snapshots:
     dependencies:
       hermes-estree: 0.36.1
 
-  hono@5.0.2: {}
+  hono@5.0.3: {}
 
   hookable@6.1.2: {}
 

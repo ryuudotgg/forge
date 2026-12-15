@@ -190,8 +190,8 @@ catalogs:
       specifier: 2.6.11
       version: 2.6.11
     '@hono/node-server':
-      specifier: 2.1.11
-      version: 2.1.11
+      specifier: 2.1.12
+      version: 2.1.12
     '@t3-oss/env-core':
       specifier: ^0.13.11
       version: 0.13.11
@@ -229,8 +229,8 @@ catalogs:
       specifier: ^11.0.0
       version: 11.1.0
     hono:
-      specifier: 5.0.2
-      version: 5.0.2
+      specifier: 5.0.3
+      version: 5.0.3
     input-otp:
       specifier: ^1.4.2
       version: 1.5.0
@@ -362,7 +362,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@5.0.2)
+        version: 2.1.12(hono@5.0.3)
       '@t3-oss/env-core':
         specifier: 'catalog:'
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
@@ -371,7 +371,7 @@ importers:
         version: 11.1.0
       hono:
         specifier: 'catalog:'
-        version: 5.0.2
+        version: 5.0.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -857,8 +857,8 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@hono/node-server@2.1.11':
-    resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
+  '@hono/node-server@2.1.12':
+    resolution: {integrity: sha512-OgjlUO5pFUPNRYfymDdtefyUZyzD8cEf5PspbyL/zypoJpQnJVpkllrVA52JUhIM4te4f7atommq9hqij4MqHQ==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -1755,8 +1755,8 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
-  hono@5.0.2:
-    resolution: {integrity: sha512-vaAqPgcBs82Oe037YZbFX8gzufCZ6iUQWuRRbAdOI1Gw2CWXaJ0Ytdi0BAFyiKfMn6t7HimkOWtpldE9ne547w==}
+  hono@5.0.3:
+    resolution: {integrity: sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw==}
     engines: {node: '>=22.12.0'}
 
   hookable@6.1.2:
@@ -3017,9 +3017,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@hono/node-server@2.1.11(hono@5.0.2)':
+  '@hono/node-server@2.1.12(hono@5.0.3)':
     dependencies:
-      hono: 5.0.2
+      hono: 5.0.3
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -3752,7 +3752,7 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
-  hono@5.0.2: {}
+  hono@5.0.3: {}
 
   hookable@6.1.2: {}
 
