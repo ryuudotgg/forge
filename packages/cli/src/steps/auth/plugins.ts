@@ -3,6 +3,7 @@ import {
 	type AuthPlugin,
 	authPluginRequirementMessage,
 	authPlugins,
+	backendSupport,
 	createFields,
 	twoFactorSkippedMessage,
 	twoFactorSkippingMethods,
@@ -21,12 +22,17 @@ const authPluginsStep = defineStep({
 	shouldRun: (config) => config.authentication === "better-auth",
 
 	async execute(config) {
+		const allowed = backendSupport(config)?.authPlugins;
+		if (allowed?.length === 0) return SKIP;
+
 		let initialValues: AuthPlugin[] = [];
 		for (;;) {
 			const selection = await multiselect({
 				message: "Which Better Auth plugins do you want?",
 				required: false,
-				options: choiceOptions(authPlugins),
+				options: choiceOptions(authPlugins).filter(
+					({ value }) => !allowed || allowed.includes(value),
+				),
 				initialValues,
 			});
 

@@ -3,6 +3,7 @@ import {
 	authenticationProviders,
 	authPasskeyIssue,
 	authPluginRequirementMessage,
+	backendIssue,
 	createConfigSchema,
 	createFields,
 	databaseProviderIdsFor,
@@ -205,6 +206,11 @@ export function configIssue(data: Record<string, unknown>): string | undefined {
 
 		const skipping = twoFactorSkippingMethods(data);
 		if (skipping.length !== 0) return twoFactorSkippedMessage(skipping);
+	}
+
+	if (Schema.is(createConfigSchema)(data)) {
+		const issue = backendIssue(data);
+		if (issue !== undefined) return issue;
 	}
 
 	const platforms = Array.isArray(data.platforms) ? data.platforms : undefined;

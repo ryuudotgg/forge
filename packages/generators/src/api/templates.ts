@@ -56,6 +56,9 @@ export const apiRecipes = {
 	"orpc/request/server.ts": defineRecipe("api/orpc/request/server.ts", {
 		markers: { SLUG: marker.token },
 	}),
+	"orpc/routes/elysia/orpc.ts": defineRecipe("api/orpc/routes/elysia/orpc.ts", {
+		markers: { SLUG: marker.token },
+	}),
 	"orpc/routes/express/orpc.ts": defineRecipe(
 		"api/orpc/routes/express/orpc.ts",
 		{
@@ -159,6 +162,13 @@ export const apiRecipes = {
 		},
 	),
 	"trpc/request/server.ts": defineRecipe("api/trpc/request/server.ts", {
+		markers: {
+			AUTH_ARG: marker.span("/* __AUTH_ARG__ */ "),
+			AUTH_IMPORT: marker.span("// __AUTH_IMPORT__\n"),
+			SLUG: marker.token,
+		},
+	}),
+	"trpc/routes/elysia/trpc.ts": defineRecipe("api/trpc/routes/elysia/trpc.ts", {
 		markers: {
 			AUTH_ARG: marker.span("/* __AUTH_ARG__ */ "),
 			AUTH_IMPORT: marker.span("// __AUTH_IMPORT__\n"),

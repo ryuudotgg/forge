@@ -2,6 +2,8 @@ import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	elysiaConfig,
+	elysiaRpcs,
 	expressNextjsConfig,
 	expressSpaConfig,
 	fastifyNextjsConfig,
@@ -22,11 +24,15 @@ import {
 	withScenarioWorkspace,
 } from "../utils/harness";
 import {
+	expectAuthBodyLimitOnServer,
 	expectClientIpRateLimit,
 	expectCredentialedGeneratedServer,
+	expectElysiaServer,
+	expectOrpcBodyLimitOnServer,
 	expectOtpSendTiming,
 	expectProductionOriginsRequired,
 	scriptEnvironment,
+	writeTrpcClientProbe,
 } from "../utils/install-smoke";
 
 async function pointTursoAtLocalFile(projectRoot: string) {
@@ -195,6 +201,27 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 			await expectInstallBuildAndTypecheck(workspace, "pnpm");
 		});
 	}, 600_000);
+
+	it.each(elysiaRpcs)(
+		"starts Elysia with two web clients and RPC set to %s",
+		async (rpc) => {
+			await withScenarioWorkspace(`smoke-elysia-${rpc}`, async (workspace) => {
+				await createProject(workspace, elysiaConfig(rpc));
+				if (rpc === "trpc") await writeTrpcClientProbe(workspace.projectRoot);
+
+				await expectInstallBuildAndTypecheck(workspace, "pnpm");
+				await expectElysiaServer(workspace.projectRoot, rpc);
+				if (rpc === "orpc")
+					await expectOrpcBodyLimitOnServer(workspace.projectRoot);
+
+				if (rpc === "none") {
+					await expectAuthBodyLimitOnServer(workspace.projectRoot);
+					await expectClientIpRateLimit(workspace.projectRoot, "server");
+				}
+			});
+		},
+		600_000,
+	);
 
 	it("installs, builds, and typechecks Next.js with a Fastify API host", async () => {
 		await withScenarioWorkspace("smoke-fastify-nextjs", async (workspace) => {

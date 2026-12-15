@@ -3,6 +3,7 @@ import {
 	announcedBackends,
 	defineChoices,
 } from "../config";
+import { elysia } from "../frameworks/elysia";
 import { express } from "../frameworks/express";
 import { fastify } from "../frameworks/fastify";
 import { hono } from "../frameworks/hono";
@@ -17,7 +18,7 @@ export const backendRows: ReadonlyArray<BackendRow> = [
 	{ _tag: "SameApp" },
 	{ _tag: "Announced", id: "convex" },
 	{ _tag: "Standalone", backend: hono },
-	{ _tag: "Announced", id: "elysia" },
+	{ _tag: "Standalone", backend: elysia },
 	{ _tag: "Announced", id: "uwebsockets" },
 	{ _tag: "Standalone", backend: fastify },
 	{ _tag: "Standalone", backend: express },

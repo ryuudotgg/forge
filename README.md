@@ -160,7 +160,7 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `webApps`              | Secondary web apps, each an object with a name no other web app uses, a framework, and an optional client boolean and port number. An empty list leaves it out.     |
 | `desktop`              | Desktop framework, for when the desktop platform arrives. Takes `electron` or `tauri`.                                                                              |
 | `mobile`               | Mobile framework. Takes `expo`.                                                                                                                                     |
-| `backend`              | Backend framework, or the same app as the web framework. Takes `self`, `hono`, `fastify`, `express`, or `none`.                                                     |
+| `backend`              | Backend framework, or the same app as the web framework. Takes `self`, `hono`, `elysia`, `fastify`, `express`, or `none`.                                                     |
 | `rpc`                  | RPC provider. Takes `trpc`, `orpc`, or `none`.                                                                                                                      |
 | `database`             | Database. Takes `mysql`, `postgresql`, `sqlite`, or `none`.                                                                                                         |
 | `orm`                  | ORM. Takes `drizzle`, `prisma`, or `none`.                                                                                                                          |
@@ -253,7 +253,7 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Runtimes**: Node.js.
 - **Web frameworks**: Next.js, React Router, TanStack Router, and TanStack Start.
 - **Mobile frameworks**: Expo.
-- **Backends**: Hono, Fastify, and Express.
+- **Backends**: Hono, Elysia, Fastify, and Express.
 - **RPC**: tRPC and oRPC.
 - **Databases**: MySQL, PostgreSQL, and SQLite.
 - **ORMs**: Drizzle ORM and Prisma.
@@ -266,6 +266,8 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **UI primitives**: Base UI and Radix UI.
 - **Linters**: Biome and Oxc.
 - **Addons**: commitlint, GitHub CI, GitHub Updates, Lefthook, Production Check, Shared Package, Vitest, VS Code, and Worker.
+
+Elysia supports TanStack Router and Next.js clients. With Better Auth, Elysia supports email and password without plugins.
 
 ## 📚 Documentation
 

@@ -7,6 +7,8 @@
 		"addon": "available,capabilities,category,description,experimental,frameworks,id,keywords,kind,name,requiredSlots,source,summary,targetMode"
 	},
 	"entries": {
+		"elysia": "framework",
+		"elysia/base": "template",
 		"expo": "framework",
 		"expo/base": "template",
 		"express": "framework",
@@ -46,7 +48,6 @@
 		"better-auth": "addon",
 		"worker": "addon",
 		"convex": "framework",
-		"elysia": "framework",
 		"uwebsockets": "framework",
 		"react-native": "framework",
 		"authjs": "addon",

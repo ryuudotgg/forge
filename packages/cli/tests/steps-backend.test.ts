@@ -60,7 +60,7 @@ describe("backend step", () => {
 				{ label: "Same app (Recommended)", value: "self" },
 				{ label: "Convex", value: "convex", hint: "coming soon" },
 				{ label: "Hono", value: "hono" },
-				{ label: "Elysia", value: "elysia", hint: "coming soon" },
+				{ label: "Elysia", value: "elysia" },
 				{ label: "µWebSockets", value: "uwebsockets", hint: "coming soon" },
 				{ label: "Fastify", value: "fastify" },
 				{ label: "Express", value: "express" },

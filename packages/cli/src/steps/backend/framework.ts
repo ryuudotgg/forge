@@ -1,5 +1,10 @@
 import { log } from "@clack/prompts";
-import { backends, builtins, resolveApiHost } from "@ryuugg/generators";
+import {
+	backendIssue,
+	backends,
+	builtins,
+	resolveApiHost,
+} from "@ryuugg/generators";
 import { select } from "../../prompt";
 import { choiceOptions, unsupportedMessage } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
@@ -30,11 +35,16 @@ export default defineStep<string>({
 				message: "What is your preferred backend framework?",
 				initialValue: recommended,
 				options: [
-					...choiceOptions(backends).map((option) =>
-						recommended === option.value
-							? { ...option, label: `${option.label} (Recommended)` }
-							: option,
-					),
+					...choiceOptions(backends)
+						.filter(
+							({ value }) =>
+								backendIssue({ ...config, backend: value }) === undefined,
+						)
+						.map((option) =>
+							recommended === option.value
+								? { ...option, label: `${option.label} (Recommended)` }
+								: option,
+						),
 					{ label: "None", value: "none" as const },
 				],
 			});

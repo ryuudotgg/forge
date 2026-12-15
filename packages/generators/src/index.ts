@@ -169,6 +169,7 @@ export {
 	loadAddonDefinition,
 	loadDefinitionRegistry,
 } from "./registry";
+export { backendIssue, backendSupport } from "./registry/backend-support";
 export type { RemovalBlockers } from "./registry/loader";
 export {
 	mobileAppFrameworkIds,

@@ -117,7 +117,6 @@ export type WebFramework = keyof typeof webFrameworks.definitions;
 
 export const announcedBackends = {
 	convex: "Convex",
-	elysia: "Elysia",
 	uwebsockets: "µWebSockets",
 } as const;
 

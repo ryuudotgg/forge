@@ -7,6 +7,7 @@ import {
 	leafTextFile,
 	type PackageManagerId,
 	projectTarget,
+	Refusal,
 	surfaceDependencies,
 	surfaceJson,
 	surfaceLines,
@@ -24,6 +25,7 @@ import {
 	webDevOrigin,
 } from "../origins";
 import { pmRun } from "../pm";
+import { backendIssue } from "../registry/backend-support";
 import {
 	type Catalogued,
 	catalogued,
@@ -167,6 +169,9 @@ function contributions<Id extends string>(
 	config: ResolvedForgeConfig,
 	commandVersions: Readonly<Record<string, string>>,
 ) {
+	const message = backendIssue(config);
+	if (message !== undefined) throw new Refusal({ message });
+
 	const slug = config.slug;
 	const usesAuth = config.authentication === "better-auth";
 

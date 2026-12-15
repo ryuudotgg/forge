@@ -62,6 +62,7 @@ describe("catalog", () => {
 		const addons = await listCatalogEntries("addon");
 
 		expect(frameworks.map((entry) => entry.id)).toEqual([
+			"elysia",
 			"expo",
 			"express",
 			"fastify",
@@ -71,12 +72,12 @@ describe("catalog", () => {
 			"tanstack-router",
 			"tanstack-start",
 			"convex",
-			"elysia",
 			"uwebsockets",
 			"react-native",
 		]);
 
 		expect(templates.map((entry) => entry.id)).toEqual([
+			"elysia/base",
 			"expo/base",
 			"express/base",
 			"fastify/base",
@@ -133,6 +134,7 @@ describe("catalog", () => {
 			"react-router",
 			"tanstack-start",
 			"hono",
+			"elysia",
 			"fastify",
 			"express",
 		];
@@ -148,6 +150,7 @@ describe("catalog", () => {
 				"react-router",
 				"tanstack-start",
 				"hono",
+				"elysia",
 				"fastify",
 				"express",
 			],

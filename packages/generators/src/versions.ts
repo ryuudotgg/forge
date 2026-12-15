@@ -126,6 +126,13 @@ export const versions = {
 		version: "0.4.2",
 		group: "Framework",
 	},
+	typebox: {
+		name: "@sinclair/typebox",
+		version: "0.34.52",
+		group: "Framework",
+	},
+	elysia: { name: "elysia", version: "1.4.32", group: "Framework" },
+	elysiaNode: { name: "@elysiajs/node", version: "1.4.5", group: "Framework" },
 	fastify: { name: "fastify", version: "5.12.9", group: "Framework" },
 	fastifyCors: {
 		name: "@fastify/cors",

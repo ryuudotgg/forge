@@ -24,8 +24,8 @@ import {
 	trpcExpressAssets,
 	trpcFastifyAdapters,
 	trpcFastifyAssets,
-	trpcHonoAdapters,
-	trpcHonoAssets,
+	trpcFetchAdapters,
+	trpcFetchAssets,
 } from "../api/trpc/recipe";
 import betterAuth from "../auth/better-auth";
 import {
@@ -36,8 +36,8 @@ import {
 	betterAuthExpressAssets,
 	betterAuthFastifyAdapters,
 	betterAuthFastifyAssets,
-	betterAuthHonoAdapters,
-	betterAuthHonoAssets,
+	betterAuthFetchAdapters,
+	betterAuthFetchAssets,
 } from "../auth/better-auth/recipe";
 import {
 	announcedBackends,
@@ -160,11 +160,11 @@ export function forgeRegistry(
 		...defineRegistry<ResolvedForgeConfig>({
 			adapters: [
 				...trpcAdapters,
-				...trpcHonoAdapters,
+				...trpcFetchAdapters,
 				...trpcFastifyAdapters,
 				...trpcExpressAdapters,
 				...betterAuthAdapters,
-				...betterAuthHonoAdapters,
+				...betterAuthFetchAdapters,
 				...betterAuthFastifyAdapters,
 				...betterAuthExpressAdapters,
 				...uiAdapters,
@@ -183,12 +183,12 @@ export function forgeRegistry(
 				orpcExpoAssets,
 				trpcAssets,
 				trpcExpoAssets,
-				trpcHonoAssets,
+				trpcFetchAssets,
 				trpcFastifyAssets,
 				trpcExpressAssets,
 				betterAuthAssets,
 				betterAuthExpoAssets,
-				betterAuthHonoAssets,
+				betterAuthFetchAssets,
 				betterAuthFastifyAssets,
 				betterAuthExpressAssets,
 				uiAssets,

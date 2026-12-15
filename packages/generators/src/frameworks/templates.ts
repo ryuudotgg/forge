@@ -1,6 +1,29 @@
 import { defineRecipe, marker } from "@ryuugg/core";
 
 export const frameworkRecipes = {
+	"elysia/env.ts": defineRecipe("frameworks/elysia/env.ts", {
+		markers: {
+			WEB_URL_SCHEMA: marker.token,
+			WEB_URLS_SCHEMA: marker.span("    // __WEB_URLS_SCHEMA__\n"),
+			WEB_ORIGINS: marker.span("// __WEB_ORIGINS__\n"),
+		},
+	}),
+	"elysia/src/app.ts": defineRecipe("frameworks/elysia/src/app.ts", {
+		markers: {
+			ALLOWED_HEADERS: marker.token,
+			AUTH_IMPORT: marker.span("// __AUTH_IMPORT__\n"),
+			AUTH_ROUTE: marker.span("// __AUTH_ROUTE__\n"),
+			TRPC_IMPORT: marker.span("// __TRPC_IMPORT__\n"),
+			TRPC_ROUTE: marker.span("// __TRPC_ROUTE__\n"),
+		},
+	}),
+	"elysia/src/index.ts": defineRecipe("frameworks/elysia/src/index.ts"),
+	"elysia/tsdown.config.ts": defineRecipe(
+		"frameworks/elysia/tsdown.config.ts",
+		{
+			markers: { SLUG: marker.token },
+		},
+	),
 	"expo/app.json": defineRecipe("frameworks/expo/app.json", {
 		markers: { SCHEME: marker.token, SLUG: marker.tokens(2) },
 	}),
