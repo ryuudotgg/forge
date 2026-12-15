@@ -12,6 +12,12 @@ export const toolingRecipes = {
 	"commitlint/commitlint.config.ts": defineRecipe(
 		"tooling/commitlint/commitlint.config.ts",
 	),
+	"Dockerfile.api": defineRecipe("tooling/Dockerfile.api", {
+		markers: { MODULE_MANIFESTS: marker.token, NODE_IMAGE: marker.token },
+	}),
+	"Dockerfile.api.dockerignore": defineRecipe(
+		"tooling/Dockerfile.api.dockerignore",
+	),
 	"github/ci.adopted.yml": defineRecipe("tooling/github/ci.adopted.yml", {
 		markers: { SCRIPTS: marker.token },
 	}),

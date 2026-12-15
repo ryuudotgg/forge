@@ -9,7 +9,7 @@ import {
 } from "@ryuugg/core";
 import { Effect } from "effect";
 import { authSendsEmail } from "../auth/plugins";
-import { type ForgeConfig, hasAddon, type OptionalAddon } from "../config";
+import { hasAddon } from "../config";
 import { databaseEnvVars, resolveDatabaseProvider } from "../data/providers";
 import { emailFields } from "../email";
 import {
@@ -29,29 +29,8 @@ import {
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { templates } from "../template";
 import { primaryWebAppName } from "../web-apps";
+import { optionalAddonIssue } from "./availability";
 import { toolingRecipes } from "./templates";
-
-function supportsProductionCheck(config: ForgeConfig) {
-	if (
-		config.mobile !== undefined ||
-		config.desktop !== undefined ||
-		config.webApps?.length
-	)
-		return false;
-
-	if (config.backend === "hono")
-		return config.web === "nextjs" || config.web === "tanstack-router";
-
-	return (
-		config.web === "nextjs" &&
-		(config.backend === "self" || config.backend === undefined)
-	);
-}
-
-export function optionalAddonIssue(addon: OptionalAddon, config: ForgeConfig) {
-	if (addon === "production-check" && !supportsProductionCheck(config))
-		return "production-check supports one Next.js or TanStack Router app with Hono, or one self-hosted Next.js app. You can include a worker. Remove production-check to use a different setup.";
-}
 
 function productionFields(
 	config: ResolvedForgeConfig,

@@ -9,7 +9,8 @@ const emailProviderStep = defineStep({
 	configKey: "emailProvider",
 	shouldRun: (config) =>
 		config.emailProvider !== undefined ||
-		resolveApiHost(config, "api", builtins.frameworks) !== undefined ||
+		(!config.addons?.includes("docker-api") &&
+			resolveApiHost(config, "api", builtins.frameworks) !== undefined) ||
 		config.addons?.includes("worker") === true,
 	async execute(config) {
 		const provider = await select({

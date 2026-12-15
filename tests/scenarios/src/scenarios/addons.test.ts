@@ -56,7 +56,7 @@ interface AddonsManifest {
 }
 
 describe("addons", () => {
-	it.each(["github-updates", "production-check"])(
+	it.each(["docker-api", "github-updates", "production-check"])(
 		"lists %s as an available tooling addon",
 		async (id) => {
 			await withScenarioWorkspace(
@@ -97,6 +97,7 @@ describe("addons", () => {
 			const cli = { cliPath: join(pkg, "dist/index.mjs") };
 			const template = join(pkg, "templates/tooling/github/forge-update.yml");
 			const current = await readFile(template, "utf8");
+
 			const workflow = join(root, ".github/workflows/forge-update.yml");
 			const readme = join(root, "README.md");
 			const ciFiles = [
@@ -125,6 +126,7 @@ describe("addons", () => {
 			);
 
 			expect(await readFile(workflow, "utf8")).toContain("name: Old update");
+
 			for (const file of ciFiles)
 				expect(await pathExists(join(root, file))).toBe(false);
 
@@ -135,6 +137,7 @@ describe("addons", () => {
 			await writeFile(template, current);
 			await updateProject(root, cli);
 			const upgraded = await readFile(workflow, "utf8");
+
 			expect(upgraded).toContain("name: Forge update");
 			expect(upgraded).toContain("resolveForge().then(prepare)");
 			expect(upgraded).toContain("  report:");

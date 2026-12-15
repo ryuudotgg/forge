@@ -25,6 +25,7 @@ const visibleAddonIds = [
 	"biome",
 	"bun",
 	"commitlint",
+	"docker-api",
 	"drizzle",
 	"github-ci",
 	"github-updates",
@@ -314,6 +315,7 @@ describe("catalog", () => {
 			const text: unknown = Reflect.get(definition, "catalog");
 
 			expect(text, definition.id).toHaveProperty("summary");
+
 			for (const field of ["id", "name", "kind"])
 				expect(text, definition.id).not.toHaveProperty(field);
 		}

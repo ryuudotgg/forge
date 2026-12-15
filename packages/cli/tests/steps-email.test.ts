@@ -30,6 +30,9 @@ describe("email provider step", () => {
 
 		expect(emailProviderStep.shouldRun({ web: "nextjs" })).toBe(true);
 		expect(emailProviderStep.shouldRun({ backend: "hono" })).toBe(true);
+		expect(
+			emailProviderStep.shouldRun({ backend: "hono", addons: ["docker-api"] }),
+		).toBe(false);
 
 		expect(emailProviderStep.shouldRun({ addons: ["worker"] })).toBe(true);
 		expect(emailProviderStep.shouldRun({ addons: ["shared"] })).toBe(false);

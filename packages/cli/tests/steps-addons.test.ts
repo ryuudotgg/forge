@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CommandProbe, CommandProbeError } from "@ryuugg/core";
+import { Effect } from "effect";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import addonsStep from "../src/steps/addons/select";
 import { SKIP } from "../src/steps/types";
 
@@ -28,7 +30,15 @@ const generators =
 		"@ryuugg/generators",
 	);
 
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
 beforeEach(() => {
+	vi.spyOn(CommandProbe, "readVersion").mockReturnValue(
+		Effect.succeed("24.24.0"),
+	);
+
 	promptMocks.multiselect.mockReset();
 	catalogMocks.getCatalogEntry.mockReset();
 	catalogMocks.getCatalogEntry.mockImplementation(generators.getCatalogEntry);
@@ -94,6 +104,56 @@ describe("addons step", () => {
 			],
 			required: false,
 		});
+	});
+
+	it("offers docker-api on pnpm Hono projects without selecting it by default", async () => {
+		promptMocks.multiselect.mockResolvedValue(["docker-api"]);
+
+		await expect(
+			addonsStep.execute({
+				web: "tanstack-router",
+				backend: "hono",
+				packageManager: "pnpm",
+			}),
+		).resolves.toEqual(["docker-api"]);
+
+		expect(promptMocks.multiselect).toHaveBeenCalledWith(
+			expect.objectContaining({
+				initialValues: expect.not.arrayContaining(["docker-api"]),
+				options: expect.arrayContaining([
+					expect.objectContaining({ value: "docker-api" }),
+				]),
+			}),
+		);
+	});
+
+	it.each([
+		{
+			reason: "the Node version has no digest",
+			probe: Effect.succeed("0.0.0"),
+		},
+		{
+			reason: "the Node probe fails",
+			probe: Effect.fail(
+				new CommandProbeError({
+					command: "node",
+					reason: "probe-failed",
+					detail: "Node unavailable",
+				}),
+			),
+		},
+	])("hides docker-api when $reason", async ({ probe }) => {
+		vi.mocked(CommandProbe.readVersion).mockReturnValue(probe);
+		promptMocks.multiselect.mockResolvedValue([]);
+
+		await addonsStep.execute({ web: "tanstack-router", backend: "hono" });
+		expect(promptMocks.multiselect).toHaveBeenCalledWith(
+			expect.objectContaining({
+				options: expect.not.arrayContaining([
+					expect.objectContaining({ value: "docker-api" }),
+				]),
+			}),
+		);
 	});
 
 	it("hides hidden catalog entries from the options and preselection", async () => {

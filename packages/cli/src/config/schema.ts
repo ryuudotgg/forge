@@ -114,16 +114,6 @@ export function droppedValueIssue(
 	)
 		return "pnpm Catalogs need pnpm.";
 
-	if (
-		Schema.is(createConfigSchema)(data) &&
-		data.web !== undefined &&
-		data.backend !== undefined
-	)
-		for (const addon of data.addons ?? []) {
-			const issue = optionalAddonIssue(addon, data);
-			if (issue !== undefined) return issue;
-		}
-
 	if (data.desktop !== undefined && !platforms.available("desktop"))
 		return unsupportedMessage(platforms, ["desktop"]);
 
@@ -173,6 +163,16 @@ export function configIssue(data: Record<string, unknown>): string | undefined {
 
 	const droppedIssue = droppedValueIssue(data);
 	if (droppedIssue !== undefined) return droppedIssue;
+
+	if (
+		Schema.is(createConfigSchema)(data) &&
+		data.web !== undefined &&
+		data.backend !== undefined
+	)
+		for (const addon of data.addons ?? []) {
+			const issue = optionalAddonIssue(addon, data);
+			if (issue !== undefined) return issue;
+		}
 
 	if (Schema.is(webAppsConfigSchema)(data)) {
 		if (data.web === undefined && (data.webApps?.length ?? 0) !== 0)

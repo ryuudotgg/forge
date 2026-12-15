@@ -1,5 +1,10 @@
 import { note } from "@clack/prompts";
-import { Planner, packageManagerCommand, runtimeCommand } from "@ryuugg/core";
+import {
+	CommandProbe,
+	Planner,
+	packageManagerCommand,
+	runtimeCommand,
+} from "@ryuugg/core";
 import {
 	backends,
 	type ForgeConfig,
@@ -17,10 +22,10 @@ function formatLine(label: string, value: string) {
 	return `${label}: ${value}`;
 }
 
-function summaryCommandVersions(config: ForgeConfig) {
+function summaryCommandVersions(config: ForgeConfig, node: string) {
 	const runtime = runtimeCommand(config.runtime ?? "Node.js");
 	const packageManager = packageManagerCommand(config.packageManager ?? "pnpm");
-	return { node: "0", [packageManager]: "0", [runtime]: "0" };
+	return { [packageManager]: "0", [runtime]: "0", node };
 }
 
 const summaryStep = defineStep({
@@ -76,11 +81,15 @@ const summaryStep = defineStep({
 		const planExit = await runCliEffect(
 			Effect.gen(function* () {
 				const planner = yield* Planner;
+				const node = forgeConfig.addons?.includes("docker-api")
+					? yield* CommandProbe.readVersion("node")
+					: process.versions.node;
+
 				return yield* planner.planCreate(
 					config.path ?? ".",
 					forgeConfig,
 					loadedRegistry.registry,
-					summaryCommandVersions(forgeConfig),
+					summaryCommandVersions(forgeConfig, node),
 				);
 			}),
 		);

@@ -1,3 +1,4 @@
+import { CommandProbe } from "@ryuugg/core";
 import {
 	getCatalogEntry,
 	type OptionalAddon,
@@ -5,7 +6,9 @@ import {
 	optionalAddons,
 	recommendedAddons,
 } from "@ryuugg/generators";
+import { Effect } from "effect";
 import { multiselect } from "../../prompt";
+import { runCliEffectValue } from "../../runtime";
 import { defineStep, SKIP } from "../types";
 
 function addonOption(addon: OptionalAddon) {
@@ -29,8 +32,17 @@ const addonsStep = defineStep({
 	shouldRun: () => true,
 
 	async execute(config) {
+		const node =
+			optionalAddonIssue("docker-api", config) === undefined
+				? await runCliEffectValue(
+						CommandProbe.readVersion("node").pipe(
+							Effect.orElseSucceed(() => ""),
+						),
+					)
+				: undefined;
+
 		const options = optionalAddons.ids
-			.filter((id) => optionalAddonIssue(id, config) === undefined)
+			.filter((id) => optionalAddonIssue(id, config, node) === undefined)
 			.flatMap(addonOption);
 
 		if (options.length === 0) return SKIP;

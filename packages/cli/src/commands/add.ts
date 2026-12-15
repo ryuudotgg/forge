@@ -13,6 +13,7 @@ import {
 	addWebAppConfig,
 	authChoice,
 	configWithInstall,
+	dockerApiFiles,
 	type ForgeConfig,
 	hasUiPackage,
 	installChange,
@@ -426,6 +427,22 @@ export async function runAdd(
 	if (coversInstall(project.manifest.installs, record)) {
 		remark(`${addon.name} is already installed.`);
 		return;
+	}
+
+	if (
+		addon.id === "docker-api" &&
+		!resumesCommand(project, ["add", resolvedAddonId], resolution[0])
+	) {
+		const collision = await runCliEffectValue(
+			Effect.gen(function* () {
+				const fs = yield* FileSystem.FileSystem;
+				for (const file of dockerApiFiles)
+					if (yield* fs.exists(resolve(project.projectRoot, file))) return file;
+			}),
+		);
+
+		if (collision)
+			fail(`We can't add docker-api because ${collision} already exists.`);
 	}
 
 	if (change._tag === "Switch") {

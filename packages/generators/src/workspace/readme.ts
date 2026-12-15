@@ -8,9 +8,15 @@ import {
 	type PlannedProjectModule,
 } from "@ryuugg/core";
 import { Effect, Schema } from "effect";
+import { authSocialProviders } from "../auth/methods";
+import { authPluginEnvEntries } from "../auth/plugins";
 import { type ForgeConfig, hasAddon } from "../config";
 import { resolveDatabaseProvider } from "../data/providers";
-import { standaloneApiOrigin, standaloneBackendKey } from "../origins";
+import {
+	standaloneApiOrigin,
+	standaloneBackendDevPort,
+	standaloneBackendKey,
+} from "../origins";
 import { pmDlx, pmRun, pmRunIn } from "../pm";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { webAppPlacements } from "../web-apps";
@@ -179,6 +185,7 @@ function renderReadme(
 		environmentSection(project.files.get(".env.example")),
 		firstCommandsSection(config),
 		otherCommandsSection(pm, packages.root.scripts ?? {}),
+		hasAddon(config, "docker-api") ? dockerApiSection(config) : undefined,
 		forgeSection(),
 		hasAddon(config, "github-updates") ? githubUpdatesSection(pm) : undefined,
 	];
@@ -376,6 +383,42 @@ function otherCommandsSection(
 	if (lines.length === 0) return undefined;
 
 	return ["## Other commands", lines.join("\n")].join("\n\n");
+}
+
+function dockerApiSection(config: ForgeConfig) {
+	const port = standaloneBackendDevPort;
+	const auth = config.authentication === "better-auth";
+	const variables = auth
+		? [
+				"APP_ORIGIN",
+				"DATABASE_URL",
+				"DATABASE_DIRECT_URL",
+				"AUTH_SECRET",
+				"AUTH_COOKIE_DOMAIN",
+				"AUTH_TRUSTED_PROXIES",
+				"AUTH_CLIENT_IP_HEADER",
+				...authSocialProviders(config).flatMap(({ envStem }) => [
+					`${envStem}_CLIENT_ID`,
+					`${envStem}_CLIENT_SECRET`,
+				]),
+				...authPluginEnvEntries(config).map(({ name }) => name),
+			]
+		: [];
+
+	const flags = variables.map((name) => ` -e ${name}`).join("");
+	return [
+		"## Run the API in Docker",
+		"Run `pnpm install` and commit `pnpm-lock.yaml`. With BuildKit enabled, build the API from the project root with `docker build -f Dockerfile.api -t forge-api-test .`. The build uses the frozen lockfile and excludes the web app and local environment files.",
+		"Export `WEB_URL` with the web app's public origin. Pass secrets at runtime only.",
+		...(auth
+			? [
+					"Set `APP_ORIGIN` to the API's public origin and `AUTH_SECRET` to a random secret of at least 32 characters. Export both along with `DATABASE_URL` and `DATABASE_DIRECT_URL` for PostgreSQL. Export credentials for each enabled sign-in provider and plugin listed in `.env.example`. Apply migrations separately.",
+				]
+			: []),
+		`${hasAddon(config, "production-check") ? "Run" : "For a preflight check, run `forge add production-check`, then run"} \`pnpm check:production\` with the full deployment environment, including \`VITE_SERVER_URL\` for the web app.`,
+		`Start the container with \`docker run --rm --name api -p ${port}:${port} -e WEB_URL${flags} forge-api-test\`. To change the port, set \`PORT\` in the container and adjust the port mapping.`,
+		`Check \`GET /\` with \`curl http://localhost:${port}/\`. Expect HTTP 200 and \`{"ok":true}\`. Stop the API with \`docker stop -t 10 api\`.`,
+	].join("\n\n");
 }
 
 function forgeSection() {

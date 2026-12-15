@@ -111,6 +111,15 @@ const bases: ReadonlyArray<ForgeConfig> = [
 	web,
 	withoutProvider,
 	{
+		name: "Acme",
+		slug: "acme",
+		runtime: "Node.js",
+		packageManager: "pnpm",
+		web: "tanstack-router",
+		backend: "hono",
+		platforms: ["web"],
+	},
+	{
 		...web,
 		platforms: ["web", "mobile"],
 		mobile: "expo",
@@ -121,7 +130,7 @@ const bases: ReadonlyArray<ForgeConfig> = [
 const commandVersions = {
 	bun: "1.2.0",
 	deno: "2.0.0",
-	node: "24.0.0",
+	node: "24.24.0",
 	npm: "10.0.0",
 	pnpm: "10.0.0",
 	yarn: "4.0.0",
