@@ -418,6 +418,7 @@ async function ciFixture(workspace: ScenarioProject) {
 		"check:ws": "echo workspace >> ran",
 		build: "exit 1",
 	});
+
 	await writeFile(join(root, ".nvmrc"), process.versions.node);
 	for (const [path, dependency] of [
 		[site.path, "next"],
@@ -427,6 +428,7 @@ async function ciFixture(workspace: ScenarioProject) {
 			name: `${dependency}-app`,
 			dependencies: { [dependency]: `link:../../local/${dependency}` },
 		});
+
 		await writeJson(join(root, "local", dependency, "package.json"), {
 			name: dependency,
 		});
@@ -438,6 +440,7 @@ async function ciFixture(workspace: ScenarioProject) {
 		"--lockfile-only",
 		"--offline",
 	]);
+
 	await expectRun(workspace, "git", ["init", "-q"]);
 	await commitFixture(workspace);
 	await run(init);
@@ -461,6 +464,7 @@ it("limits CI to the workflow and setup action and removes them independently of
 						hash !== "directory" && !path.startsWith("project/.forge/"),
 				),
 			);
+
 		expect(outside(after)).toEqual({
 			...outside(original),
 			[`project/${workflow}`]: expect.any(String),
@@ -475,6 +479,7 @@ it("limits CI to the workflow and setup action and removes them independently of
 		expect(outside(await projectTree(workspaceRoot))).toEqual(
 			outside(original),
 		);
+
 		await run(["update", "--check"]);
 
 		const { tarballPath } = await packPackage("cli", workspaceRoot);
@@ -484,6 +489,7 @@ it("limits CI to the workflow and setup action and removes them independently of
 			"-C",
 			workspaceRoot,
 		]);
+
 		const pkg = join(workspaceRoot, "package");
 		const template = join(pkg, "templates/tooling/github/ci.adopted.yml");
 		const current = await readFile(template, "utf8");
@@ -494,12 +500,14 @@ it("limits CI to the workflow and setup action and removes them independently of
 		const custom =
 			(await readFile(path, "utf8")) +
 			"      - name: Extra step\n        run: echo custom\n";
+
 		expect(custom).toContain("name: Old CI");
 		await writeFile(path, custom);
 		await run(["update"]);
 		expect(await readFile(path, "utf8")).toBe(
 			custom.replace("name: Old CI", "name: CI"),
 		);
+
 		await run(["update", "--check"]);
 		await run(removeCi, /\.github\/workflows\/ci\.yml/, 2);
 	});
@@ -510,6 +518,7 @@ const Steps = Schema.Struct({
 		Schema.Struct({
 			run: Schema.optional(Schema.String),
 			uses: Schema.optional(Schema.String),
+			with: Schema.optional(Schema.Unknown),
 		}),
 	),
 });
@@ -522,15 +531,24 @@ it("runs the current root checks once with a frozen install and fails on a broke
 		const action = Schema.decodeUnknownSync(Schema.Struct({ runs: Steps }))(
 			parse(await readFile(join(root, setup), "utf8")),
 		);
+
 		const ci = Schema.decodeUnknownSync(
 			Schema.Struct({ jobs: Schema.Struct({ check: Steps }) }),
 		)(parse(await readFile(join(root, workflow), "utf8")));
+
+		expect(ci.jobs.check.steps).toContainEqual({
+			uses: expect.stringMatching(/^actions\/checkout@/),
+			with: { "persist-credentials": false },
+		});
+
 		expect(ci.jobs.check.steps).toContainEqual({
 			uses: "./tooling/github/setup",
 		});
+
 		expect(action.runs.steps).toContainEqual({
 			run: "pnpm install --frozen-lockfile",
 		});
+
 		for (const step of action.runs.steps)
 			if (step.run) await expectRun(workspace, "bash", ["-ec", step.run]);
 
@@ -538,12 +556,14 @@ it("runs the current root checks once with a frozen install and fails on a broke
 			.map((step) => step.run)
 			.filter(Boolean)
 			.join("\n");
+
 		await expectRun(workspace, "bash", ["-ec", commands]);
 		await scripts({
 			typecheck: "echo typecheck >> ran",
 			test: "echo test >> ran",
 			check: " ",
 		});
+
 		await expectRun(workspace, "bash", ["-ec", commands]);
 		expect(await readFile(join(root, "ran"), "utf8")).toBe(
 			"check\nworkspace\ntypecheck\ntest\n",
@@ -578,12 +598,14 @@ it("refuses missing CI inputs, path collisions and redirected setup directories 
 			...pinned,
 			scripts: { build: "exit 0", test: " " },
 		});
+
 		await run(addCi, /check:ws/);
 
 		await writeJson(pkg, { ...pinned, scripts: { test: "exit 0" } });
 		await mkdir(join(root, ".GitHub"));
 		if (await pathExists(join(root, ".github")))
 			await run(addCi, /capitalization/);
+
 		await rmdir(join(root, ".GitHub"));
 
 		for (const path of [
@@ -605,6 +627,7 @@ it("refuses missing CI inputs, path collisions and redirected setup directories 
 		await writeJson(join(root, "tooling/github/package.json"), {
 			name: "unmapped",
 		});
+
 		await run(addCi, /tooling\/github/);
 		await unlink(join(root, "tooling/github/package.json"));
 
@@ -612,11 +635,13 @@ it("refuses missing CI inputs, path collisions and redirected setup directories 
 		await writeJson(join(root, "tooling/github/package.json"), {
 			name: "later",
 		});
+
 		await run(["update", "--check"]);
 		await run(removeCi);
 		expect(await readJson(join(root, "tooling/github/package.json"))).toEqual({
 			name: "later",
 		});
+
 		await unlink(join(root, "tooling/github/package.json"));
 
 		await run(addCi);
@@ -624,10 +649,12 @@ it("refuses missing CI inputs, path collisions and redirected setup directories 
 		const lock = await readJson<{ artifacts: Record<string, unknown> }>(
 			lockPath,
 		);
+
 		lock.artifacts[`project:file:${workflow}`] = {
 			definitionIds: ["vscode"],
 			hash: "wrong",
 		};
+
 		await writeJson(lockPath, lock);
 		await run(["update", "--accept-forge"], /lock.json/);
 	});
