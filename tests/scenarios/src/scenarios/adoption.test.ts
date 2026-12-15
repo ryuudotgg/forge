@@ -126,12 +126,12 @@ it("adopts only explicit packages and limits lifecycle writes to selected root t
 		const adopted = await projectTree(workspaceRoot);
 		await run(
 			["add", "--from", "mapping.json", "--dry-run"],
-			/Adopted workspaces/,
+			/forge add vscode or forge add github-ci/,
 		);
 
 		await run(
 			["add", "--from", "mapping.json", "--sha256", "0".repeat(64)],
-			/Adopted workspaces/,
+			/forge add vscode or forge add github-ci/,
 		);
 
 		expect(await run([...init, "--dry-run"])).toMatchObject({
