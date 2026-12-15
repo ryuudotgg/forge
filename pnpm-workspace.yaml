@@ -34,7 +34,7 @@ catalogs:
     playwright-core: 1.66.0
 
     # Git Hooks & Development Workflow
-    lefthook: ^2.3.2
+    lefthook: ^2.3.3
 
     # TypeScript & Compilation
     "@types/node": 26.6.12
