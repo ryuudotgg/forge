@@ -1239,12 +1239,12 @@ export async function expectRelocatedPasskeyCeremony(projectRoot: string) {
 const trpcProbe = `import { renderToString } from "react-dom/server";
 import { api, TRPCReactProvider } from "./trpc/react";
 
-declare function reportResult(result: { status: "ok" }): void;
+declare function reportResult(result: [{ status: "ok" }, string]): void;
 declare function reportError(error: unknown): void;
 
 function Probe() {
   const { client } = api.useUtils();
-  void client.health.query().then(reportResult, reportError);
+  void Promise.all([client.health.query(), client.echo.mutate("Hello, 世界!")]).then(reportResult, reportError);
   return null;
 }
 
@@ -1252,6 +1252,19 @@ renderToString(<TRPCReactProvider><Probe /></TRPCReactProvider>);
 `;
 
 export async function writeTrpcClientProbe(projectRoot: string) {
+	const path = join(projectRoot, "packages/trpc/src/root.ts");
+	const router = await readFile(path, "utf8");
+	const start = "export const appRouter = createTRPCRouter({";
+	expect(router).toContain(start);
+
+	await writeFile(
+		path,
+		`import { z } from "zod";\n${router.replace(
+			start,
+			`${start}\n  echo: publicProcedure.input(z.string()).mutation(({ input }) => input),`,
+		)}`,
+	);
+
 	for (const directory of ["apps/web/src", "apps/admin"])
 		await writeFile(join(projectRoot, directory, "trpc-probe.tsx"), trpcProbe);
 }
@@ -1330,8 +1343,17 @@ export async function expectElysiaServer(
 						directory === "admin",
 					);
 
-					expect(await probe(cookie)).toEqual({ status: "ok" });
+					expect(await probe(cookie)).toEqual([
+						{ status: "ok" },
+						"Hello, 世界!",
+					]);
 				}
+
+				await expectOversizedPosts(
+					`${serverOrigin}/api/trpc/echo`,
+					{ "Content-Type": "application/json", Origin: primary },
+					output,
+				);
 			}
 
 			if (rpc === "orpc") {
@@ -1793,6 +1815,29 @@ function uploadSlices(body: string) {
 	return { length: encoded.length, slices };
 }
 
+async function expectOversizedPosts(
+	url: string,
+	headers: Readonly<Record<string, string>>,
+	output: () => string,
+) {
+	const { length, slices } = uploadSlices(
+		JSON.stringify({ json: "a".repeat(2 * 1024 * 1024) }),
+	);
+
+	const declared = await uploadStatus(
+		url,
+		{ ...headers, "Content-Length": String(length) },
+		slices,
+	);
+
+	expect(declared, output()).toBe(413);
+
+	const chunked = await uploadStatus(url, headers, slices);
+	expect(chunked, output()).toBe(413);
+
+	return slices;
+}
+
 async function expectOrpcBodyLimit(origin: string, output: () => string) {
 	const url = `${origin}/api/orpc/health`;
 	const headers = {
@@ -1811,24 +1856,7 @@ async function expectOrpcBodyLimit(origin: string, output: () => string) {
 	expect(accepted.status, output()).toBe(200);
 	expect(await accepted.json()).toEqual({ json: { status: "ok" } });
 
-	const { length, slices } = uploadSlices(
-		JSON.stringify({ json: "a".repeat(2 * 1024 * 1024) }),
-	);
-
-	const declared = await uploadStatus(
-		url,
-		{
-			...headers,
-			"Content-Length": String(length),
-		},
-		slices,
-	);
-
-	expect(declared, output()).toBe(413);
-
-	const chunked = await uploadStatus(url, headers, slices);
-
-	expect(chunked, output()).toBe(413);
+	const slices = await expectOversizedPosts(url, headers, output);
 
 	const unmatched = await uploadStatus(
 		`${origin}/api/orpc/missing`,
@@ -2210,6 +2238,7 @@ export async function signUpSession(
 				value.startsWith("__Secure-better-auth.session_token="),
 			),
 		).toBe(true);
+
 		expect(
 			cookies.some((value) =>
 				value.startsWith("__Secure-better-auth.session_data="),
@@ -2220,6 +2249,7 @@ export async function signUpSession(
 	const cookie = cookies
 		.find((value) => /^(?:__Secure-)?better-auth\.session_token=/.test(value))
 		?.split(";", 1)[0];
+
 	if (cookie === undefined)
 		throw new Error("Missing Session Cookie: Better Auth sign-up");
 
@@ -2843,7 +2873,7 @@ async function buildClientProbe(
 	const result = await build({
 		configFile: false,
 		root: webRoot,
-		oxc: { jsx: { runtime: "automatic" } },
+		oxc: { jsx: { runtime: "automatic", development: false } },
 		resolve: { alias: { "react-dom/server": "react-dom/server.edge" } },
 		logLevel: "error",
 		define: {
@@ -2919,6 +2949,7 @@ async function buildClientProbe(
 						expect(new URL(request.url).origin).toBe(
 							generatedEnv.VITE_SERVER_URL,
 						);
+
 					request.headers.set("Origin", generatedEnv.WEB_URL ?? "");
 					if (sessionCookie) request.headers.set("Cookie", sessionCookie);
 

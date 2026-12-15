@@ -6,13 +6,12 @@ import type { Elysia } from "elysia";
 export function registerTrpcRoutes(app: Elysia) {
   app.all(
     "/api/trpc/*",
-    ({ request }) =>
+    ({ request: req }) =>
       fetchRequestHandler({
-        req: request,
+        req,
         router: appRouter,
         endpoint: "/api/trpc",
-        createContext: () =>
-          createTRPCContext({ /* __AUTH_ARG__ */ headers: request.headers }),
+        createContext: () => createTRPCContext({ /* __AUTH_ARG__ */ headers: req.headers }),
       }),
     { parse: "none" },
   );

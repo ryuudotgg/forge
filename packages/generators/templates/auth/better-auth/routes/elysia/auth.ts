@@ -7,7 +7,9 @@ export function registerAuthRoutes(app: Elysia) {
     "/api/auth/*",
     ({ request }) => {
       const address =
-        "ip" in request && typeof request.ip === "string" ? request.ip : undefined;
+        "ip" in request && typeof request.ip === "string"
+          ? request.ip
+          : undefined;
 
       return auth.handler(withClientAddress(request, address));
     },

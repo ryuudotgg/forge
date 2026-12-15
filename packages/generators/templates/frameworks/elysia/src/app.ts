@@ -63,10 +63,18 @@ export async function handleRequest(request: Request): Promise<Response> {
   }
 
   if (preflight) {
-    headers.set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS");
+    headers.set(
+      "Access-Control-Allow-Methods",
+      "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS",
+    );
+
     headers.set("Access-Control-Allow-Headers", allowedHeaders.join(", "));
     headers.set("Access-Control-Max-Age", "600");
   }
 
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
