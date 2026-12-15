@@ -439,7 +439,7 @@ export const versions = {
 	},
 	workosNode: {
 		name: "@workos-inc/node",
-		version: "12.6.0",
+		version: "12.5.0",
 		group: "Framework",
 	},
 	betterAuth: {
