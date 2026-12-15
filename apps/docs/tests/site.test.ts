@@ -17,6 +17,7 @@ const routes = [
 	"/configuration/",
 	"/catalog/",
 	"/builder/",
+	"/recipes/",
 	"/404.html",
 ];
 
@@ -358,7 +359,7 @@ test("the static site documents the packaged CLI", async (t) => {
 		});
 
 	await t.test(
-		"compare builder exports and run examples via the local registry",
+		"verify builder exports, recipes, updates and conflict recovery via the local registry",
 		async () => {
 			await page.goto(`${origin}/getting-started/`);
 			const label = await page.locator(".version").innerText();

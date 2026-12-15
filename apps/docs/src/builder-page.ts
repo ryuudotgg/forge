@@ -1,5 +1,6 @@
 import { builtinModules } from "node:module";
 import { escapeHtml, type Page } from "./pages.ts";
+import { recipes } from "./recipes.ts";
 import type { Reference } from "./reference.ts";
 
 const labels: Record<string, string> = {
@@ -107,7 +108,7 @@ export function builderPage(ref: Reference): Page {
 			{
 				id: "project",
 				title: "Project",
-				body: `
+				body: `<template id="presets" data-configs="${escapeHtml(JSON.stringify(recipes.map(({ config }) => config)))}"></template>
 				<div class="fields">
 				<label>Project name<input name="name" value="my-app" required data-limit="${field("name").maxLength}"></label>
 				${select("packageManager", "Package manager", false)}

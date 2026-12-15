@@ -14,6 +14,7 @@ import {
 	pages,
 	type Section,
 } from "./pages.ts";
+import { recipePage } from "./recipes.ts";
 import { readReference } from "./reference.ts";
 import { verifyExamples } from "./registry.ts";
 
@@ -59,7 +60,11 @@ const { reference, bytes } = await Effect.runPromise(
 	load.pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
 );
 
-const routes = pages(reference, builderPage(reference));
+const routes = [
+	...pages(reference, builderPage(reference)),
+	recipePage(reference),
+];
+
 const repository = "https://github.com/ryuudotgg/forge";
 const missing: Page = {
 	path: "/404.html",
@@ -171,6 +176,9 @@ const build = Effect.gen(function* () {
 
 	for (const asset of ["site.css", "site.js", "layers.svg"])
 		yield* fs.copyFile(`src/${asset}`, `${output}/${asset}`);
+
+	for (const file of ["portal-vite.tar.gz", "studio-0.1.1.tar.gz"])
+		yield* fs.copyFile(`tests/fixtures/${file}`, join(output, "recipes", file));
 
 	const source = yield* fs.readFileString("src/builder.ts");
 	yield* fs.writeFileString(

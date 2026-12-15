@@ -1,3 +1,5 @@
+import type { Preset } from "./recipes.ts";
+
 interface App {
 	name: string;
 	framework: string;
@@ -466,7 +468,7 @@ function update() {
 	group?.append(feedback);
 }
 
-add.addEventListener("click", () => {
+function addApp() {
 	const template = element<HTMLTemplateElement>("#app");
 	emptyApps.checked = false;
 	secondary.append(template.content.cloneNode(true));
@@ -478,7 +480,11 @@ add.addEventListener("click", () => {
 		update();
 	});
 
-	control("appName", row).focus();
+	return row;
+}
+
+add.addEventListener("click", () => {
+	control("appName", addApp()).focus();
 	update();
 });
 
@@ -502,4 +508,37 @@ element("#reset-stack").addEventListener("click", () => {
 	update();
 });
 
+function loadRecipe(name: string) {
+	const presets: Preset[] = JSON.parse(
+		element("#presets").dataset.configs ?? "[]",
+	);
+
+	const preset = presets.find((config) => config.name === name);
+	if (!preset) return;
+
+	const { webApps, addons, ...values } = preset;
+	for (const input of form.querySelectorAll<HTMLInputElement>(
+		'[name="platforms"]',
+	))
+		input.checked = input.value === "web" ? !!values.web : !!values.mobile;
+
+	for (const [key, value] of Object.entries(values)) control(key).value = value;
+
+	element<HTMLInputElement>('[data-default="addons"]').checked = false;
+
+	for (const input of form.querySelectorAll<HTMLInputElement>(
+		'[name="addons"]',
+	))
+		input.checked = addons.includes(input.value);
+
+	for (const app of webApps ?? []) {
+		const row = addApp();
+		control("appName", row).value = app.name;
+		control("webApps[].framework", row).value = app.framework;
+		element<HTMLInputElement>('[name="client"]', row).checked = app.client;
+	}
+}
+
+const recipe = new URLSearchParams(location.search).get("recipe");
+if (recipe) loadRecipe(recipe);
 update();
