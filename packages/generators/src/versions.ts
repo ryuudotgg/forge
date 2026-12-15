@@ -45,10 +45,10 @@ export const versions = {
 	},
 	oxlint: {
 		name: "oxlint",
-		version: "1.97.0",
+		version: "1.98.0",
 		group: "Tooling",
 	},
-	oxfmt: { name: "oxfmt", version: "0.82.0", group: "Tooling" },
+	oxfmt: { name: "oxfmt", version: "0.83.0", group: "Tooling" },
 	commitlintCli: {
 		name: "@commitlint/cli",
 		version: "^21.0.2",
@@ -195,7 +195,7 @@ export const versions = {
 
 	vite: {
 		name: "vite",
-		version: "8.4.2",
+		version: "8.4.3",
 		group: "Tooling",
 		builds: ["esbuild"],
 	},
