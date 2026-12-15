@@ -55,7 +55,7 @@ describe("vercel-web", () => {
 				expect(settings).toEqual({
 					$schema: source,
 					framework: "nextjs",
-					installCommand: "pnpm -w install --frozen-lockfile",
+					installCommand: "pnpm --recursive install --frozen-lockfile",
 					buildCommand: "pnpm run build",
 				});
 
@@ -65,7 +65,7 @@ describe("vercel-web", () => {
 					"Root Directory",
 					`apps/${name}`,
 					"outside the root directory",
-					"pnpm -w install --frozen-lockfile",
+					"pnpm --recursive install --frozen-lockfile",
 					"pnpm run build",
 					...("authentication" in config
 						? [

@@ -13,7 +13,7 @@ import { optionalAddonIssue } from "./availability";
 export const vercelConfig = {
 	$schema: "https://openapi.vercel.sh/vercel.json",
 	framework: "nextjs",
-	installCommand: "pnpm -w install --frozen-lockfile",
+	installCommand: "pnpm --recursive install --frozen-lockfile",
 	buildCommand: "pnpm run build",
 };
 
