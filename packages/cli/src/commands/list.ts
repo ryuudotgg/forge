@@ -7,6 +7,7 @@ import {
 } from "@ryuugg/generators";
 import color from "picocolors";
 import { listOr } from "../utils/list";
+import { addonSummary, importedEntry } from "./import-addon";
 import { guardDiscovery } from "./lifecycle";
 
 const groupOrder: ReadonlyArray<readonly [CatalogKind, string]> = [
@@ -114,6 +115,7 @@ function formatRow(entry: CatalogEntry, widths: ColumnWidths, summary: string) {
 export function buildListOutput(
 	entries: ReadonlyArray<CatalogEntry>,
 	options: ListOptions,
+	local: readonly string[] = [],
 ) {
 	const selected = selectListEntries(entries, options);
 	const sections: string[] = [];
@@ -150,8 +152,11 @@ export function buildListOutput(
 			),
 		);
 
-	const noun = selected.length === 1 ? "entry" : "entries";
-	sections.push(`${selected.length} ${noun}. Run forge info <id> for details.`);
+	if (local.length) sections.push(["Local addons", ...local].join("\n"));
+
+	const count = selected.length + local.length;
+	const noun = count === 1 ? "entry" : "entries";
+	sections.push(`${count} ${noun}. Run forge info <id> for details.`);
 
 	return `${sections.join("\n\n")}\n`;
 }
@@ -160,7 +165,7 @@ export async function runList(
 	query: string | undefined,
 	values: Record<string, string | boolean | string[] | undefined>,
 ) {
-	await guardDiscovery(".");
+	const installed = await guardDiscovery(".");
 	const { catalog } = loadDefinitionRegistry();
 
 	const options = {
@@ -168,13 +173,27 @@ export async function runList(
 		query: query ?? "",
 	};
 
+	const local = installed.filter(
+		(addon) =>
+			(options.kind === undefined || options.kind === "addon") &&
+			addon.name.includes(options.query.toLowerCase()),
+	);
+
 	if (values.json === true) {
+		const envelope = buildListEnvelope(catalog, options);
 		console.log(
-			JSON.stringify(buildListEnvelope(catalog, options), null, "\t"),
+			JSON.stringify(
+				{
+					...envelope,
+					entries: [...envelope.entries, ...local.map(importedEntry)],
+				},
+				null,
+				"\t",
+			),
 		);
 
 		return;
 	}
 
-	log.message(buildListOutput(catalog, options));
+	log.message(buildListOutput(catalog, options, local.map(addonSummary)));
 }

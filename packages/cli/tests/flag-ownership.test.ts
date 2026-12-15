@@ -75,7 +75,10 @@ describe("flag ownership", () => {
 		),
 	)("forge $command accepts --$key", async ({ command, key }) => {
 		const test = stubCli();
-		await runCli([command, ...flagArgs(key)], test.cli);
+		const source =
+			key === "sha256" || key === "replace" ? ["--from", "addon.json"] : [];
+
+		await runCli([command, ...source, ...flagArgs(key)], test.cli);
 
 		expect(test.error).not.toHaveBeenCalled();
 		expect(test.run).toHaveBeenCalledOnce();

@@ -49,6 +49,7 @@ export interface StagedWrite {
 }
 
 export interface Transaction {
+	readonly imported?: Publication["imported"];
 	readonly writes: ReadonlyArray<StagedWrite>;
 	readonly removals: ReadonlyArray<string>;
 	readonly moves: ReadonlyArray<DirectoryMove>;

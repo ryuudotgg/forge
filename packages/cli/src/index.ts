@@ -12,6 +12,7 @@ import {
 	parseCliArgs,
 	runModeOf,
 } from "./cli";
+import { importArguments } from "./commands/import-addon";
 import {
 	defaultCommand,
 	getSubcommand,
@@ -258,6 +259,9 @@ export async function runCli(
 			return;
 		}
 
+		if (values.from !== undefined && commandArgs.length)
+			throw new Error("Use --from without an addon name.");
+
 		const locksProject = command.locksProject === true && mode === "apply";
 		await withCliRuntime(
 			async () => {
@@ -265,6 +269,7 @@ export async function runCli(
 					[
 						subcommand ?? "",
 						...commandArgs,
+						...importArguments(values),
 						...(typeof values.name === "string" ? ["--name", values.name] : []),
 						...(values.client === true ? ["--client"] : []),
 					],

@@ -342,6 +342,14 @@ export async function runAdd(
 	addonId: string | undefined,
 	values: Record<string, string | boolean | string[] | undefined>,
 ) {
+	if (typeof values.from === "string") {
+		const { runAddon } = await import("./import-addon");
+		return runAddon(
+			{ action: "add", from: values.from, replace: values.replace === true },
+			values,
+		);
+	}
+
 	if (addonId?.startsWith("@")) fail(THIRD_PARTY_REGISTRIES_MESSAGE);
 
 	const resolution = resolutionArguments(values);

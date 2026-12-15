@@ -1,5 +1,5 @@
 import { log } from "@clack/prompts";
-import type { ApplyChanges, ApplyRefused } from "@ryuugg/core";
+import type { AddonDetails, ApplyChanges, ApplyRefused } from "@ryuugg/core";
 import { resolutionFlag } from "./commands/resolution";
 import {
 	activeRun,
@@ -12,6 +12,7 @@ import {
 export type ResultCommand = "init" | "create" | "add" | "remove" | "update";
 
 export interface ResultEnvelope {
+	readonly addon?: AddonDetails;
 	readonly forgeResultVersion: 1;
 	readonly command: ResultCommand;
 	readonly status: "done" | "preview" | "refused" | "error";
@@ -111,6 +112,7 @@ export function resultEnvelope(
 
 	return {
 		forgeResultVersion: 1,
+		...(report.addon ? { addon: report.addon } : {}),
 		command,
 		status,
 		written: changes.written,

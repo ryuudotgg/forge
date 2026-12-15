@@ -152,7 +152,7 @@ describe("json", () => {
 			expected: [
 				"schemaVersion: We can't read this project's metadata because it was saved by a different version of Forge.",
 			],
-			input: { modules: {}, schemaVersion: 4 },
+			input: { modules: {}, schemaVersion: 5 },
 			name: "custom schema-version sentence",
 			schema: ManifestSchema,
 		},
