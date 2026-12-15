@@ -1,15 +1,17 @@
 import { basename, dirname, join, posix, resolve, win32 } from "node:path";
-import { Effect, FileSystem, Schema } from "effect";
+import { Effect, FileSystem, Predicate, Schema } from "effect";
 import { minimatch } from "minimatch";
 import { parse } from "yaml";
 import type { ApplyPlan } from "./apply";
 import { hashContent } from "./apply/disk";
 import { stagedDeclinedPath } from "./apply/publish";
 import { artifactId } from "./artifact-id";
+import { parseSemver } from "./cli-version";
 import { CommandInterrupted, ForgeError } from "./errors";
-import { State } from "./state";
+import { State, validBaseHash } from "./state";
 import {
 	type Adoption,
+	type ArtifactBase,
 	type Lockfile,
 	type Manifest,
 	MappingSchema,
@@ -27,6 +29,7 @@ const Workspace = Schema.Struct({
 const Package = Schema.Struct({
 	name: Schema.optional(Schema.NonEmptyString.check(Schema.isTrimmed())),
 	packageManager: Schema.optional(Schema.String),
+	scripts: Schema.optional(Schema.Unknown),
 	dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
 
@@ -274,7 +277,139 @@ export const vscodePaths = {
 	settings: ".vscode/settings.json",
 };
 
-const editors = Object.values(vscodePaths);
+export const githubCiPaths = {
+	workflow: ".github/workflows/ci.yml",
+	setup: "tooling/github/setup/action.yml",
+};
+
+export const adoptedCiScripts = ["check", "check:ws", "typecheck", "test"];
+
+const checkCiInputs = Effect.fn("Adoption.checkCiInputs")(function* (
+	root: string,
+) {
+	const { packageManager, scripts } = yield* readPackage(root, "package.json");
+	if (
+		!packageManager?.startsWith("pnpm@") ||
+		!parseSemver(packageManager.slice("pnpm@".length))
+	)
+		return yield* invalid(
+			"package.json",
+			"Pin packageManager to an exact pnpm version, such as pnpm@10.0.0.",
+		);
+
+	if (
+		(yield* entry(root, ".nvmrc")) !== "File" ||
+		!(yield* read(join(root, ".nvmrc"))).replace(/#.*$/gm, "").trim()
+	)
+		return yield* invalid(
+			".nvmrc",
+			"Specify the Node.js version for GitHub CI.",
+		);
+
+	if ((yield* entry(root, "pnpm-lock.yaml")) !== "File")
+		return yield* invalid(
+			"pnpm-lock.yaml",
+			"Commit the pnpm lockfile for frozen installs.",
+		);
+
+	if (
+		!Predicate.isObject(scripts) ||
+		!adoptedCiScripts.some((name) => {
+			const script = scripts[name];
+			return typeof script === "string" && script.trim();
+		})
+	) {
+		const names = new Intl.ListFormat("en", { type: "disjunction" });
+		return yield* invalid(
+			"package.json",
+			`Define at least one root script for GitHub CI. Use ${names.format(adoptedCiScripts)}.`,
+		);
+	}
+});
+
+const tooling = {
+	vscode: {
+		paths: Object.values(vscodePaths),
+		enroll: undefined,
+		base: () => undefined,
+	},
+	"github-ci": {
+		paths: Object.values(githubCiPaths),
+		enroll: checkCiInputs,
+		base: (hash: string): ArtifactBase => ({
+			hash,
+			mergeKind: "yaml",
+		}),
+	},
+};
+
+type AdoptedAddon = keyof typeof tooling;
+
+export function isAdoptedAddon(id: string): id is AdoptedAddon {
+	return Object.hasOwn(tooling, id);
+}
+
+function parents(path: string) {
+	const directories = [];
+	for (let dir = dirname(path); dir !== "."; dir = dirname(dir))
+		directories.unshift(dir);
+
+	return directories;
+}
+
+const checkOutput = Effect.fn("Adoption.checkOutput")(function* (
+	root: string,
+	path: string,
+	adding: boolean,
+	journal: StateBundle | undefined,
+) {
+	const fs = yield* FileSystem.FileSystem;
+	for (const dir of parents(path)) {
+		const type = yield* entry(root, dir);
+		if (!type) break;
+		if (type !== "Directory")
+			return yield* invalid(dir, "This path must be a directory.");
+
+		const entries = yield* fs
+			.readDirectory(join(root, dirname(dir)))
+			.pipe(
+				Effect.mapError(() =>
+					invalid(dir, "Forge couldn't check the directory name."),
+				),
+			);
+		if (!entries.includes(basename(dir)))
+			return yield* invalid(
+				dir,
+				"Use a directory with this exact capitalization.",
+			);
+
+		if (adding && (yield* entry(root, join(dir, "package.json"))))
+			return yield* invalid(
+				dir,
+				"Forge can't add workspace tooling inside an existing package.",
+			);
+	}
+
+	const existing = yield* entry(root, path);
+	if (!adding) return;
+
+	const collision = (file: string) =>
+		invalid(
+			file,
+			"This file already exists. Forge won't take ownership of it.",
+		);
+
+	if (
+		existing &&
+		!journal?.publication?.writes.some((write) => write.path === path)
+	)
+		return yield* collision(path);
+
+	if (path.endsWith(".yml")) {
+		const alternate = path.replace(/\.yml$/, ".yaml");
+		if (yield* entry(root, alternate)) return yield* collision(alternate);
+	}
+});
 
 function mappingIdentity({ name, modules }: Adoption) {
 	return JSON.stringify({
@@ -288,44 +423,74 @@ function mappingIdentity({ name, modules }: Adoption) {
 }
 
 const state = ".forge/manifest.json";
-const editorId = (path: string) =>
-	artifactId({ kind: "project" }, "file", path);
+const fileId = (path: string) => artifactId({ kind: "project" }, "file", path);
 
-function checkOwnership(manifest: Manifest, lock: Lockfile) {
-	const [install] = manifest.installs;
-	const artifacts = Object.entries(lock.artifacts);
-
+const checkOwnership = Effect.fn("Adoption.checkOwnership")(function* (
+	root: string,
+	manifest: Manifest,
+	lock: Lockfile,
+) {
 	if (
 		Object.keys(manifest.modules).length ||
-		Object.keys(manifest.config).length ||
-		manifest.installs.length > 1 ||
-		(install &&
-			(install.definitionId !== "vscode" ||
-				install.targets.length !== 1 ||
-				install.targets[0]?.kind !== "project"))
+		Object.keys(manifest.config).length
 	)
-		return invalid(
+		return yield* invalid(
 			state,
-			"Adopted projects can only manage VS Code at the workspace root.",
+			"Adopted projects can only manage workspace tooling.",
 		);
 
+	const installed = new Set<AdoptedAddon>();
+	const expected = new Map<string, AdoptedAddon>();
+	for (const { definitionId, targets } of manifest.installs) {
+		if (
+			!isAdoptedAddon(definitionId) ||
+			installed.has(definitionId) ||
+			targets.length !== 1 ||
+			targets[0]?.kind !== "project"
+		)
+			return yield* invalid(
+				state,
+				"Check the installed addons and their workspace targets.",
+			);
+
+		installed.add(definitionId);
+		for (const path of tooling[definitionId].paths)
+			expected.set(path, definitionId);
+	}
+
+	const artifacts = Object.entries(lock.artifacts);
 	if (
-		artifacts.length !== (install ? editors.length : 0) ||
+		artifacts.length !== expected.size ||
 		artifacts.some(
 			([id, file]) =>
-				!editors.includes(file.path) ||
-				id !== editorId(file.path) ||
+				id !== fileId(file.path) ||
+				file.kind !== "file" ||
 				file.definitionIds.length !== 1 ||
-				file.definitionIds[0] !== "vscode",
+				expected.get(file.path) !== file.definitionIds[0] ||
+				file.owner ||
+				file.generated ||
+				file.update ||
+				file.base?.origin,
 		)
 	)
-		return invalid(
+		return yield* invalid(
 			".forge/lock.json",
-			"The editor files don't match this project's installed addons.",
+			"The workspace files don't match this project's installed addons.",
 		);
 
-	return undefined;
-}
+	for (const [, { base }] of artifacts) {
+		if (!base) continue;
+		if (!validBaseHash(base.hash))
+			return yield* invalid(
+				".forge/lock.json",
+				"The workspace file base hash is invalid.",
+			);
+
+		yield* entry(root, `.forge/bases/${base.hash}`);
+	}
+
+	return installed;
+});
 
 export const adoptedProject = Effect.fn("Adoption.adoptedProject")(function* (
 	root: string,
@@ -360,10 +525,11 @@ export const adoptedProject = Effect.fn("Adoption.adoptedProject")(function* (
 		yield* entry(root, path);
 
 	const adoptionHash = yield* hashContent(mappingIdentity(adoption));
-	if (manifest.adoption) {
-		const issue = checkOwnership(manifest, lock);
-		if (issue) return yield* issue;
+	const installed = manifest.adoption
+		? yield* checkOwnership(root, manifest, lock)
+		: new Set<AdoptedAddon>();
 
+	if (manifest.adoption) {
 		if (lock.adoptionHash !== adoptionHash)
 			return yield* invalid(
 				state,
@@ -415,9 +581,8 @@ export const adoptedProject = Effect.fn("Adoption.adoptedProject")(function* (
 	return {
 		adoption,
 		adoptionHash,
-		ownedEditors: manifest.adoption
-			? editors.filter((path) => Object.hasOwn(lock.artifacts, editorId(path)))
-			: [],
+		installed,
+		artifacts: lock.artifacts,
 		initialized: !!manifest.adoption,
 		journal,
 	};
@@ -446,7 +611,7 @@ const checkRecovery = Effect.fn("Adoption.checkRecovery")(function* (
 		(declined !== undefined && declined !== stagedDeclinedPath(staging)) ||
 		bases.some(
 			({ hash, staged }) =>
-				!/^[a-f0-9]{64}$/.test(hash) || staged !== join(staging, "bases", hash),
+				!validBaseHash(hash) || staged !== join(staging, "bases", hash),
 		) ||
 		writes.some(
 			(write) =>
@@ -463,7 +628,9 @@ const checkRecovery = Effect.fn("Adoption.checkRecovery")(function* (
 		publication.manifest,
 		publication.lockfile,
 		join(staging, "files"),
-		join(staging, "files/.vscode"),
+		...writes.flatMap(({ path }) =>
+			parents(path).map((dir) => join(staging, "files", dir)),
+		),
 		stagedDeclinedPath(staging),
 		join(staging, "bases"),
 		...bases.flatMap(({ staged, hash }) => [staged, `.forge/bases/${hash}`]),
@@ -472,60 +639,90 @@ const checkRecovery = Effect.fn("Adoption.checkRecovery")(function* (
 		yield* entry(root, path);
 });
 
+export type AdoptionChanges = Partial<
+	Record<AdoptedAddon, Readonly<Record<string, string>> | null>
+>;
+
 export const planAdoption = Effect.fn("Adoption.plan")(function* (
 	root: string,
 	project: AdoptedProject,
-	files: Readonly<Record<string, string>> | undefined,
+	changes: AdoptionChanges = {},
 ) {
-	const { adoption, adoptionHash, ownedEditors, journal } = project;
-	const manifest: Manifest = {
-		config: {},
-		modules: {},
-		adoption,
-		installs: files
-			? [{ definitionId: "vscode", targets: [{ kind: "project" }] }]
-			: [],
-	};
-
+	const { adoption, adoptionHash, installed, journal } = project;
+	const desired = new Set(installed);
 	const writes = [];
+	const removals = [];
+	const baseContents: Record<string, string> = {};
 	const artifacts: Record<string, Lockfile["artifacts"][string]> = {};
-	if (ownedEditors.length || files) {
-		yield* entry(root, ".vscode");
 
-		for (const path of editors) {
-			const exists = yield* entry(root, path);
-			if (
-				exists &&
-				!ownedEditors.includes(path) &&
-				!journal?.publication?.writes.some((write) => write.path === path)
-			)
-				return yield* invalid(
-					path,
-					"This file already exists. Forge won't take ownership of it.",
-				);
+	for (const [id, file] of Object.entries(project.artifacts)) {
+		const [owner] = file.definitionIds;
+		if (!owner || !isAdoptedAddon(owner) || changes[owner] !== undefined)
+			continue;
 
-			if (!files) continue;
+		artifacts[id] = file;
+		if (file.base)
+			baseContents[id] = yield* State.readBase(root, file.base.hash).pipe(
+				Effect.mapError(() =>
+					invalid(
+						file.path,
+						"Restore the missing or damaged merge base in .forge/bases/.",
+					),
+				),
+			);
+	}
+
+	for (const addon of Object.keys(changes).filter(isAdoptedAddon)) {
+		const files = changes[addon];
+		if (files === undefined || (files === null && !installed.has(addon)))
+			continue;
+
+		if (files === null) desired.delete(addon);
+		else desired.add(addon);
+
+		const adding = !installed.has(addon);
+		const definition = tooling[addon];
+		if (adding && definition.enroll) yield* definition.enroll(root);
+
+		for (const path of definition.paths) {
+			yield* checkOutput(root, path, adding, journal);
+			if (files === null) {
+				removals.push(path);
+				continue;
+			}
 
 			const content = files[path];
 			if (content === undefined)
-				return yield* invalid(path, "The VS Code template is missing.");
+				return yield* invalid(path, `The ${addon} template is missing.`);
 
-			const id = editorId(path);
+			const id = fileId(path);
+			const hash = yield* hashContent(content);
+			const base = definition.base(hash);
 			writes.push({ path, content, artifactId: id });
 			artifacts[id] = {
 				path,
 				kind: "file",
-				hash: yield* hashContent(content),
-				definitionIds: ["vscode"],
+				definitionIds: [addon],
+				hash,
+				...(base ? { base } : {}),
 			};
 		}
 	}
 
 	const plan: ApplyPlan = {
-		manifest,
+		manifest: {
+			config: {},
+			modules: {},
+			adoption,
+			installs: Array.from(desired, (definitionId) => ({
+				definitionId,
+				targets: [{ kind: "project" }],
+			})),
+		},
 		lockfile: { adoptionHash, artifacts },
+		baseContents,
 		writes,
-		removals: files ? [] : ownedEditors,
+		removals,
 	};
 
 	if (journal) yield* checkRecovery(root, journal, plan);

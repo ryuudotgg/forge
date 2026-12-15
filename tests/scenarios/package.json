@@ -17,6 +17,7 @@
 		"effect": "catalog:effect",
 		"typescript": "catalog:dev",
 		"vite": "catalog:dev",
-		"vitest": "catalog:dev"
+		"vitest": "catalog:dev",
+		"yaml": "catalog:dev"
 	}
 }

@@ -1,4 +1,10 @@
-import { defineAddon, leafTextFile, projectTarget } from "@ryuugg/core";
+import {
+	adoptedCiScripts,
+	defineAddon,
+	githubCiPaths,
+	leafTextFile,
+	projectTarget,
+} from "@ryuugg/core";
 import { hasAddon } from "../config";
 import { toolingFor } from "../linters/tooling";
 import { pmRun } from "../pm";
@@ -6,6 +12,21 @@ import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { templates } from "../template";
 import { toolingRecipes } from "./templates";
+
+export function adoptedCiFiles() {
+	return {
+		[githubCiPaths.workflow]: templates.render(
+			toolingRecipes["github/ci.adopted.yml"],
+			{
+				SCRIPTS: JSON.stringify(adoptedCiScripts),
+			},
+		),
+		[githubCiPaths.setup]: templates.render(
+			toolingRecipes["github/setup-action.pnpm.yml"],
+			{},
+		),
+	};
+}
 
 const githubCi = defineAddon<ResolvedForgeConfig, "github-ci">({
 	id: "github-ci",
@@ -21,7 +42,7 @@ const githubCi = defineAddon<ResolvedForgeConfig, "github-ci">({
 		return [
 			leafTextFile(
 				projectTarget(),
-				".github/workflows/ci.yml",
+				githubCiPaths.workflow,
 				templates.render(toolingRecipes["github/ci.yml"], {
 					CHECK_STEP: toolingFor(config)
 						? `      - name: Format & Lint\n        run: ${pmRun(pm, "check")}\n\n`
@@ -33,7 +54,7 @@ const githubCi = defineAddon<ResolvedForgeConfig, "github-ci">({
 			),
 			leafTextFile(
 				projectTarget(),
-				"tooling/github/setup/action.yml",
+				githubCiPaths.setup,
 				templates.render(toolingRecipes[`github/setup-action.${pm}.yml`], {}),
 			),
 			leafTextFile(

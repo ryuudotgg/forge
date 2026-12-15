@@ -13,7 +13,7 @@ interface Semver {
 	readonly prerelease: ReadonlyArray<string>;
 }
 
-function parseSemver(version: string): Semver | undefined {
+export function parseSemver(version: string): Semver | undefined {
 	const match = SEMVER_PATTERN.exec(version);
 	if (match === null) return undefined;
 

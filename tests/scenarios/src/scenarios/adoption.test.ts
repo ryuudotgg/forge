@@ -1,16 +1,32 @@
-import { mkdir, symlink, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { expect, it } from "vitest";
 import {
+	appendFile,
+	mkdir,
+	readFile,
+	rmdir,
+	symlink,
+	unlink,
+	writeFile,
+} from "node:fs/promises";
+import { join } from "node:path";
+import { Schema } from "effect";
+import { expect, it } from "vitest";
+import { parse } from "yaml";
+import {
+	addAddon,
+	commitFixture,
+	expectRun,
 	pathExists,
 	projectTree,
 	readJson,
 	readManifest,
+	repoRoot,
+	runCommand,
 	type ScenarioProject,
 	tryRunForge,
 	withScenarioWorkspace,
 	writeJson,
 } from "../utils/harness";
+import { packPackage } from "../utils/packed";
 
 const site = { path: "clients/site", framework: "nextjs" };
 const api = { path: "services/api", framework: "hono" };
@@ -55,7 +71,7 @@ async function fixture({ projectRoot: root, workspaceRoot }: ScenarioProject) {
 		dependencies: { next: "16" },
 	});
 
-	async function run(args: string[], problem?: RegExp) {
+	async function run(args: string[], problem?: RegExp, exitCode?: number) {
 		const before = await projectTree(workspaceRoot);
 		const result = await tryRunForge(root, [...args, "--json"], {
 			workspaceRoot,
@@ -67,6 +83,7 @@ async function fixture({ projectRoot: root, workspaceRoot }: ScenarioProject) {
 		if (problem) {
 			expect(result.exitCode, result.stderr).not.toBe(0);
 			expect(output.message).toMatch(problem);
+			if (exitCode !== undefined) expect(result.exitCode).toBe(exitCode);
 		} else expect(result.exitCode, result.stderr).toBe(0);
 
 		if (problem || args.includes("--check") || args.includes("--dry-run"))
@@ -373,5 +390,245 @@ require("node:module").syncBuiltinESMExports();
 		});
 
 		expect(await projectTree(workspaceRoot)).toEqual(after);
+	});
+});
+
+const workflow = ".github/workflows/ci.yml";
+const setup = "tooling/github/setup/action.yml";
+const addCi = ["add", "github-ci"];
+const removeCi = ["remove", "github-ci"];
+
+async function ciFixture(workspace: ScenarioProject) {
+	const run = await fixture(workspace);
+	const { projectRoot: root } = workspace;
+	const { packageManager } = await readJson<{ packageManager: string }>(
+		join(repoRoot, "package.json"),
+	);
+
+	async function scripts(commands: Record<string, string>) {
+		await writeJson(join(root, "package.json"), {
+			name,
+			packageManager,
+			scripts: commands,
+		});
+	}
+
+	await scripts({
+		check: "echo check >> ran",
+		"check:ws": "echo workspace >> ran",
+		build: "exit 1",
+	});
+	await writeFile(join(root, ".nvmrc"), process.versions.node);
+	for (const [path, dependency] of [
+		[site.path, "next"],
+		[api.path, "hono"],
+	] satisfies [string, string][]) {
+		await writeJson(join(root, path, "package.json"), {
+			name: `${dependency}-app`,
+			dependencies: { [dependency]: `link:../../local/${dependency}` },
+		});
+		await writeJson(join(root, "local", dependency, "package.json"), {
+			name: dependency,
+		});
+	}
+
+	await appendFile(join(root, "pnpm-workspace.yaml"), "pmOnFail: ignore\n");
+	await expectRun(workspace, "pnpm", [
+		"install",
+		"--lockfile-only",
+		"--offline",
+	]);
+	await expectRun(workspace, "git", ["init", "-q"]);
+	await commitFixture(workspace);
+	await run(init);
+	return { run, scripts };
+}
+
+it("limits CI to the workflow and setup action and removes them independently of VS Code", async () => {
+	await withScenarioWorkspace("adopt-ci", async (workspace) => {
+		const { run } = await ciFixture(workspace);
+		const { projectRoot: root, workspaceRoot } = workspace;
+		const original = await projectTree(workspaceRoot);
+		const expected = { written: [workflow, setup], removed: [], moved: [] };
+		expect(await run([...addCi, "--dry-run"])).toMatchObject(expected);
+		expect(await run(addCi)).toMatchObject(expected);
+
+		const after = await projectTree(workspaceRoot);
+		const outside = (tree: Record<string, string>) =>
+			Object.fromEntries(
+				Object.entries(tree).filter(
+					([path, hash]) =>
+						hash !== "directory" && !path.startsWith("project/.forge/"),
+				),
+			);
+		expect(outside(after)).toEqual({
+			...outside(original),
+			[`project/${workflow}`]: expect.any(String),
+			[`project/${setup}`]: expect.any(String),
+		});
+
+		await run(["update", "--check"]);
+		await run(["add", "vscode"]);
+		await run(["remove", "vscode"]);
+		expect(await projectTree(workspaceRoot)).toEqual(after);
+		expect(await run(removeCi)).toMatchObject({ removed: [workflow, setup] });
+		expect(outside(await projectTree(workspaceRoot))).toEqual(
+			outside(original),
+		);
+		await run(["update", "--check"]);
+
+		const { tarballPath } = await packPackage("cli", workspaceRoot);
+		await expectRun(workspace, "tar", [
+			"-xzf",
+			tarballPath,
+			"-C",
+			workspaceRoot,
+		]);
+		const pkg = join(workspaceRoot, "package");
+		const template = join(pkg, "templates/tooling/github/ci.adopted.yml");
+		const current = await readFile(template, "utf8");
+		await writeFile(template, current.replace("name: CI", "name: Old CI"));
+		await addAddon(root, "github-ci", { cliPath: join(pkg, "dist/index.mjs") });
+
+		const path = join(root, workflow);
+		const custom =
+			(await readFile(path, "utf8")) +
+			"      - name: Extra step\n        run: echo custom\n";
+		expect(custom).toContain("name: Old CI");
+		await writeFile(path, custom);
+		await run(["update"]);
+		expect(await readFile(path, "utf8")).toBe(
+			custom.replace("name: Old CI", "name: CI"),
+		);
+		await run(["update", "--check"]);
+		await run(removeCi, /\.github\/workflows\/ci\.yml/, 2);
+	});
+});
+
+const Steps = Schema.Struct({
+	steps: Schema.Array(
+		Schema.Struct({
+			run: Schema.optional(Schema.String),
+			uses: Schema.optional(Schema.String),
+		}),
+	),
+});
+
+it("runs the current root checks once with a frozen install and fails on a broken script", async () => {
+	await withScenarioWorkspace("adopt-ci-run", async (workspace) => {
+		const { run, scripts } = await ciFixture(workspace);
+		await run(addCi);
+		const root = workspace.projectRoot;
+		const action = Schema.decodeUnknownSync(Schema.Struct({ runs: Steps }))(
+			parse(await readFile(join(root, setup), "utf8")),
+		);
+		const ci = Schema.decodeUnknownSync(
+			Schema.Struct({ jobs: Schema.Struct({ check: Steps }) }),
+		)(parse(await readFile(join(root, workflow), "utf8")));
+		expect(ci.jobs.check.steps).toContainEqual({
+			uses: "./tooling/github/setup",
+		});
+		expect(action.runs.steps).toContainEqual({
+			run: "pnpm install --frozen-lockfile",
+		});
+		for (const step of action.runs.steps)
+			if (step.run) await expectRun(workspace, "bash", ["-ec", step.run]);
+
+		const commands = ci.jobs.check.steps
+			.map((step) => step.run)
+			.filter(Boolean)
+			.join("\n");
+		await expectRun(workspace, "bash", ["-ec", commands]);
+		await scripts({
+			typecheck: "echo typecheck >> ran",
+			test: "echo test >> ran",
+			check: " ",
+		});
+		await expectRun(workspace, "bash", ["-ec", commands]);
+		expect(await readFile(join(root, "ran"), "utf8")).toBe(
+			"check\nworkspace\ntypecheck\ntest\n",
+		);
+
+		await scripts({ test: "exit 9" });
+		const execute = () => runCommand("bash", ["-ec", commands], { cwd: root });
+		expect((await execute()).exitCode).not.toBe(0);
+		await scripts({ build: "exit 0" });
+		expect((await execute()).exitCode).not.toBe(0);
+	});
+});
+
+it("refuses missing CI inputs, path collisions and redirected setup directories without writes", async () => {
+	await withScenarioWorkspace("adopt-ci-invalid", async (workspace) => {
+		const run = await fixture(workspace);
+		const { projectRoot: root, workspaceRoot } = workspace;
+		await run(init);
+		const pkg = join(root, "package.json");
+		for (const packageManager of [undefined, "pnpm@latest"]) {
+			await writeJson(pkg, { name, packageManager });
+			await run(addCi, /packageManager/);
+		}
+
+		const pinned = { name, packageManager: "pnpm@10.0.0" };
+		await writeJson(pkg, pinned);
+		await run(addCi, /\.nvmrc/);
+		await writeFile(join(root, ".nvmrc"), "22.0.0");
+		await run(addCi, /pnpm-lock.yaml/);
+		await writeFile(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+		await writeJson(pkg, {
+			...pinned,
+			scripts: { build: "exit 0", test: " " },
+		});
+		await run(addCi, /check:ws/);
+
+		await writeJson(pkg, { ...pinned, scripts: { test: "exit 0" } });
+		await mkdir(join(root, ".GitHub"));
+		if (await pathExists(join(root, ".github")))
+			await run(addCi, /capitalization/);
+		await rmdir(join(root, ".GitHub"));
+
+		for (const path of [
+			workflow,
+			setup,
+			".github/workflows/ci.yaml",
+			"tooling/github/setup/action.yaml",
+		]) {
+			await writeJson(join(root, path), {});
+			await run([...addCi, "--accept-forge"], new RegExp(path));
+			await unlink(join(root, path));
+		}
+
+		const directory = join(root, "tooling/github/setup");
+		await rmdir(directory);
+		await symlink(join(workspaceRoot, "outside"), directory);
+		await run(addCi, /symlink/);
+		await unlink(directory);
+		await writeJson(join(root, "tooling/github/package.json"), {
+			name: "unmapped",
+		});
+		await run(addCi, /tooling\/github/);
+		await unlink(join(root, "tooling/github/package.json"));
+
+		await run(addCi);
+		await writeJson(join(root, "tooling/github/package.json"), {
+			name: "later",
+		});
+		await run(["update", "--check"]);
+		await run(removeCi);
+		expect(await readJson(join(root, "tooling/github/package.json"))).toEqual({
+			name: "later",
+		});
+		await unlink(join(root, "tooling/github/package.json"));
+
+		await run(addCi);
+		const lockPath = join(root, ".forge/lock.json");
+		const lock = await readJson<{ artifacts: Record<string, unknown> }>(
+			lockPath,
+		);
+		lock.artifacts[`project:file:${workflow}`] = {
+			definitionIds: ["vscode"],
+			hash: "wrong",
+		};
+		await writeJson(lockPath, lock);
+		await run(["update", "--accept-forge"], /lock.json/);
 	});
 });

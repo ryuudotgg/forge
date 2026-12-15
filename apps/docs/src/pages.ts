@@ -60,7 +60,12 @@ function commands(ref: Reference, check: string): Section[] {
 }</code></pre>
  <p>Forge uses each package's unique name as its ID. The site must depend directly on <code>next</code> and the API on <code>hono</code>.</p>
  ${shell("forge init --config mapping.json --dry-run")}
- <p>Remove <code>--dry-run</code> to save the mapping in <code>.forge/</code>. Forge leaves your apps and dependencies alone. The only supported addon is <code>vscode</code>. It adds settings and extension recommendations at the root and refuses to overwrite existing files.</p>`,
+ <p>Remove <code>--dry-run</code> to save the mapping in <code>.forge/</code>. Forge leaves your apps and dependencies alone. Forge refuses to take over existing files.</p>
+ <p>To add editor settings and extension recommendations at the root, run this command.</p>
+ ${shell("forge add vscode")}
+ <p>To run root scripts in GitHub Actions, pin pnpm in <code>packageManager</code>, specify Node.js in <code>.nvmrc</code>, and commit <code>pnpm-lock.yaml</code>. Define at least one of <code>check</code>, <code>check:ws</code>, <code>typecheck</code>, or <code>test</code> in the root <code>package.json</code>.</p>
+ ${shell("forge add github-ci")}
+ <p>Each run installs dependencies with the frozen lockfile and runs the supported scripts it finds.</p>`,
 			});
 
 		if (command.name === "update")
