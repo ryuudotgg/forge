@@ -1,16 +1,19 @@
 import {
+	type AdoptionChanges,
 	Apply,
 	type ApplyPlan,
 	adoptedProject,
+	isAdoptedAddon,
 	planAdoption,
 	readAdoption,
 } from "@ryuugg/core";
-import { vscodeFiles } from "@ryuugg/generators";
+import { adoptedCiFiles, vscodeFiles } from "@ryuugg/generators";
 import { Exit } from "effect";
 import { fail, recordChanges, remark, succeed } from "../outcome";
 import { runMode } from "../run";
 import { failureFromCause, runCliEffect, runCliEffectValue } from "../runtime";
 import { interruptedMessage } from "../utils/interrupted";
+import { listOr } from "../utils/list";
 import { holdProjectLock } from "../utils/project-lock";
 import {
 	applyLifecyclePlan,
@@ -79,12 +82,17 @@ export async function runInit(positionals: string[], values: ParsedValues) {
 			return;
 		}
 
-		const plan = await runCliEffectValue(planAdoption(".", project, undefined));
+		const plan = await runCliEffectValue(planAdoption(".", project));
 		await execute(plan, command, values);
 	} finally {
 		release?.();
 	}
 }
+
+const tooling = {
+	vscode: { name: "VS Code", render: () => vscodeFiles({}) },
+	"github-ci": { name: "GitHub CI", render: adoptedCiFiles },
+};
 
 export async function runAdopted(
 	action: string,
@@ -107,32 +115,41 @@ export async function runAdopted(
 	if (action === "update" && args.length)
 		fail("Run forge update without an addon name.");
 
-	const [addon] = args;
-	if (
-		action !== "update" &&
-		(args.length !== 1 ||
-			addon !== "vscode" ||
+	const changes: AdoptionChanges = {};
+	if (action === "update") {
+		for (const addon of project.installed)
+			changes[addon] = tooling[addon].render();
+	} else {
+		const [addon] = args;
+		if (
+			args.length !== 1 ||
+			!addon ||
+			!isAdoptedAddon(addon) ||
 			values.name !== undefined ||
-			values.client === true)
-	)
-		fail(
-			`Adopted workspaces only support VS Code at the root.${addon ? ` Forge can't ${action} ${addon} with these arguments.` : ""} Run forge ${action} vscode.`,
-		);
+			values.client === true
+		) {
+			const commands = Object.keys(tooling).map(
+				(id) => `forge ${action} ${id}`,
+			);
+			const detail = addon
+				? `Forge can't ${action} ${addon} with these arguments. `
+				: "";
+			fail(`${detail}At the workspace root, run ${listOr.format(commands)}.`);
+		}
 
-	const installed = project.ownedEditors.length > 0;
-	const install = action === "update" ? installed : action === "add";
-	if (!project.journal && action !== "update" && install === installed) {
-		remark(
-			install ? "VS Code is already installed." : "VS Code isn't installed.",
-		);
+		const install = action === "add";
+		const { name, render } = tooling[addon];
+		if (!project.journal && install === project.installed.has(addon)) {
+			remark(
+				install ? `${name} is already installed.` : `${name} isn't installed.`,
+			);
+			return true;
+		}
 
-		return true;
+		changes[addon] = install ? render() : null;
 	}
 
-	const plan = await runCliEffectValue(
-		planAdoption(".", project, install ? vscodeFiles({}) : undefined),
-	);
-
+	const plan = await runCliEffectValue(planAdoption(".", project, changes));
 	const command = [action, ...args];
 	await execute(plan, command, values);
 	return true;

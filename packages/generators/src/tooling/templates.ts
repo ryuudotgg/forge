@@ -12,6 +12,9 @@ export const toolingRecipes = {
 	"commitlint/commitlint.config.ts": defineRecipe(
 		"tooling/commitlint/commitlint.config.ts",
 	),
+	"github/ci.adopted.yml": defineRecipe("tooling/github/ci.adopted.yml", {
+		markers: { SCRIPTS: marker.token },
+	}),
 	"github/ci.yml": defineRecipe("tooling/github/ci.yml", {
 		markers: {
 			CHECK_STEP: marker.token,

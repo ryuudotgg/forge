@@ -117,7 +117,10 @@ In the workspace root, save the packages you want Forge to recognize in `mapping
 
 Each path must point to a separate workspace package with a unique name and a direct dependency on `next` or `hono`. Preview the two state files with `forge init --config mapping.json --dry-run`. Run `forge init --config mapping.json` to record the mapping in `.forge/`. Repeating the same command leaves it unchanged.
 
-You keep control of your apps and dependencies. The only addon available in an adopted workspace is `vscode`. Run `forge add vscode` to add editor settings and extension recommendations at the root. Forge refuses to take over existing files.
+Forge leaves your apps and dependencies alone. You can add either or both of these addons at the workspace root. Forge refuses to take over existing files.
+
+- Run `forge add vscode` to add editor settings and extension recommendations.
+- Run `forge add github-ci` to run your root scripts in GitHub Actions. Pin pnpm in the root `package.json` with `packageManager`, specify Node.js in `.nvmrc`, and commit `pnpm-lock.yaml`. Define at least one of `check`, `check:ws`, `typecheck`, or `test`. Each run installs with the frozen lockfile and runs the supported scripts it finds.
 
 ### Non-interactive
 

@@ -77,6 +77,7 @@ describe("GitHub Actions templates", () => {
 
 		const templateActions = new Map([
 			["ci.yml", ["actions/checkout"]],
+			["ci.adopted.yml", ["actions/checkout"]],
 			["setup-action.pnpm.yml", ["pnpm/action-setup", "actions/setup-node"]],
 			["setup-action.npm.yml", ["actions/setup-node"]],
 			["setup-action.bun.yml", ["oven-sh/setup-bun", "actions/setup-node"]],

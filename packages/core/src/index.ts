@@ -1,5 +1,9 @@
 export {
+	type AdoptionChanges,
+	adoptedCiScripts,
 	adoptedProject,
+	githubCiPaths,
+	isAdoptedAddon,
 	planAdoption,
 	readAdoption,
 	vscodePaths,

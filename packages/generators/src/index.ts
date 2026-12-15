@@ -189,6 +189,7 @@ export { default as shared } from "./shared";
 export { default as nativewind } from "./style/nativewind";
 export { default as tailwind } from "./style/tailwind";
 export { templates } from "./template";
+export { adoptedCiFiles } from "./tooling/github-ci";
 export { default as gitignore } from "./tooling/gitignore";
 export { optionalAddonIssue } from "./tooling/production-check";
 export { forgeUpdateProducer } from "./tooling/templates";

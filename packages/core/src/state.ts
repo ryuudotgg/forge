@@ -55,7 +55,7 @@ function basePath(projectRoot: string, hash: string) {
 	return join(basesPath(projectRoot), hash);
 }
 
-function validBaseHash(hash: string): boolean {
+export function validBaseHash(hash: string): boolean {
 	return /^[a-f0-9]{64}$/.test(hash);
 }
 
