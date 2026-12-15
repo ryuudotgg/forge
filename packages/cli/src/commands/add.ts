@@ -339,6 +339,23 @@ async function addWebApp(
 	if (values.client === true) log.info(addedClientEnvMessage(nextConfig, name));
 }
 
+function existingNextProxy(root: string) {
+	return Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem;
+		for (const directory of ["", "src/"]) {
+			const path = resolve(root, directory);
+			if (!(yield* fs.exists(path))) continue;
+
+			const entries = yield* fs.readDirectory(path);
+			const file = entries.find((name) =>
+				/^(proxy|middleware)\.[jt]sx?$/.test(name),
+			);
+
+			if (file) return directory + file;
+		}
+	});
+}
+
 export async function runAdd(
 	addonId: string | undefined,
 	values: Record<string, string | boolean | string[] | undefined>,
@@ -451,6 +468,26 @@ export async function runAdd(
 
 		if (collision)
 			fail(`We can't add docker-api because ${collision} already exists.`);
+	}
+
+	if (
+		addon.id === "workos" &&
+		!resumesCommand(project, ["add", resolvedAddonId], resolution[0])
+	) {
+		const app = project.modules.find(
+			(module) => module.type === "app" && module.framework === "nextjs",
+		);
+
+		if (app) {
+			const existing = await runCliEffectValue(
+				existingNextProxy(resolve(project.projectRoot, app.root)),
+			);
+
+			if (existing)
+				fail(
+					`WorkOS needs its own Next.js proxy. Your app already has ${existing}.`,
+				);
+		}
 	}
 
 	if (change._tag === "Switch") {

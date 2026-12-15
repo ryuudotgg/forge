@@ -1,5 +1,3 @@
-import { authenticationProviders } from "@ryuugg/generators";
-import { listAnd } from "../utils/list";
 import addonSelect from "./addons/select";
 import authMethods from "./auth/methods";
 import authPlugins from "./auth/plugins";
@@ -75,12 +73,10 @@ export const steps: Step[] = [
 	outro,
 ];
 
-const customUIProviders = ["workos", "clerk"] as const;
-
 const announcements: ReadonlyMap<string, string> = new Map([
 	[
 		"authenticationCustomUI",
-		`It only applies to ${listAnd.format(customUIProviders.map((id) => authenticationProviders.label(id)))}, and we don't support them yet.`,
+		"WorkOS uses hosted sign-in. Custom authentication screens are unavailable.",
 	],
 ]);
 

@@ -4,8 +4,10 @@ import {
 	authenticationProviders,
 	builtins,
 	resolveApiHost,
+	workosIssue,
 } from "@ryuugg/generators";
 import { select } from "../../prompt";
+import { asks } from "../../run";
 import { choiceOptions, unsupportedMessage } from "../../utils/choices";
 import { defineStep, SKIP } from "../types";
 
@@ -16,12 +18,20 @@ const authenticationStep = defineStep({
 
 	dependencies: ["orm"],
 	shouldRun: (config) =>
-		!!config.orm &&
-		config.backend !== "convex" &&
-		(config.authentication !== undefined ||
-			resolveApiHost(config, "auth", builtins.frameworks) !== undefined),
+		config.authentication === "workos" ||
+		(asks() && workosIssue(config) === undefined) ||
+		(!!config.orm &&
+			config.backend !== "convex" &&
+			(config.authentication !== undefined ||
+				resolveApiHost(config, "auth", builtins.frameworks) !== undefined)),
 
-	validate: (_value, config) => {
+	validate: (value, config) => {
+		if (value === "workos") {
+			const issue = workosIssue(config);
+			if (issue !== undefined) throw new Error(issue);
+			return;
+		}
+
 		const failure = apiHostError(
 			config,
 			{ id: "better-auth", name: "Better Auth", slot: "auth" },
@@ -31,14 +41,17 @@ const authenticationStep = defineStep({
 		if (failure !== undefined) throw failure;
 	},
 
-	async execute() {
+	async execute(config) {
+		const hosted = workosIssue(config) === undefined;
+		const options = choiceOptions(authenticationProviders).filter(
+			({ value }) => (hosted ? value === "workos" : value !== "workos"),
+		);
+
 		for (;;) {
 			const authentication = await select({
 				message: "What is your preferred way to handle authentication?",
-				options: [
-					...choiceOptions(authenticationProviders),
-					{ label: "None", value: "none" as const },
-				],
+				...(hosted ? { initialValue: "none" as const } : {}),
+				options: [...options, { label: "None", value: "none" as const }],
 			});
 
 			if (authentication === "none") return SKIP;

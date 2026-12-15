@@ -30,6 +30,7 @@ export {
 	twoFactorSkippingMethods,
 	unmetAuthPluginRequirements,
 } from "./auth/plugins";
+export { workosIssue } from "./auth/workos";
 export type {
 	AddonCatalogEntry,
 	CatalogEntry,

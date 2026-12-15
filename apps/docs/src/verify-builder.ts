@@ -435,6 +435,32 @@ async function exercise(
 		/add an ORM/,
 	);
 
+	if (await field("authentication").locator('option[value="workos"]').count()) {
+		const workos = {
+			backend: "self",
+			database: "none",
+			orm: "none",
+			rpc: "none",
+			authentication: "workos",
+		};
+
+		for (const [key, value] of Object.entries(workos))
+			await field(key).selectOption(value);
+
+		await compare({ name: "my-app", web: "nextjs", ...workos }, "my-app");
+		await page.locator('[data-default="authPlugins"]').press("Space");
+		await checkCreate({ ...workos, authPlugins: [] });
+
+		await stack({ authentication: "workos" }, "database", /WorkOS/i);
+		await stack({ ...workos, rpc: "trpc" }, "rpc", /WorkOS/i);
+		await stack({ ...workos, backend: "hono" }, "backend", /WorkOS/i);
+		await stack(
+			{ ...workos, web: "tanstack-start" },
+			"authentication",
+			/WorkOS/i,
+		);
+	}
+
 	await stack(
 		{ web: "tanstack-router", backend: "none", rpc: "trpc" },
 		"rpc",

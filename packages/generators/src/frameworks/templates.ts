@@ -133,7 +133,10 @@ export const frameworkRecipes = {
 		},
 	}),
 	"nextjs/next.config.ts": defineRecipe("frameworks/nextjs/next.config.ts", {
-		markers: { TRANSPILE_PACKAGES: marker.token },
+		markers: {
+			LOGGING: marker.span("  __LOGGING__,\n"),
+			TRANSPILE_PACKAGES: marker.token,
+		},
 	}),
 	"nextjs/proxy.ts": defineRecipe("frameworks/nextjs/proxy.ts", {
 		markers: { RPC_ID: marker.token },

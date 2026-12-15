@@ -21,10 +21,12 @@ import { ormRecipes } from "../orm/templates";
 import { catalogued } from "../registry/types";
 import {
 	authRequiredFields,
+	callbackUrl,
 	httpProtocol,
 	type RequiredEnv,
 	webUrl,
 	workerSecret,
+	workosFields,
 } from "../required-env";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { templates } from "../template";
@@ -68,7 +70,9 @@ function productionFields(
 				break;
 
 			case primaryWebAppName(config):
-				if (config.web !== undefined && standalone)
+				if (config.authentication === "workos")
+					modules[key] = Object.values(workosFields);
+				else if (config.web !== undefined && standalone)
 					modules[key] = [clientServerUrl(config, config.web)];
 
 				break;
@@ -91,6 +95,10 @@ const productionCheck = defineAddon<ResolvedForgeConfig, "production-check">({
 		if (message !== undefined) throw new Refusal({ message });
 
 		const script = templates.render(toolingRecipes["check-production.mjs"], {
+			CALLBACK_URL:
+				config.authentication === "workos"
+					? `\n    case "callback-url":\n      return (\n        ${callbackUrl()}\n      );\n`
+					: "",
 			HTTP_PROTOCOL: httpProtocol("url"),
 			SQLITE_PATH: templates.render(ormRecipes["sqlite-path"], {
 				ROOT: 'resolve(import.meta.dirname, "..")',

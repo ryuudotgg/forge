@@ -17,6 +17,7 @@ import {
 	unmetAuthPluginRequirements,
 	webAppNamesIssue,
 	webAppPortIssue,
+	workosIssue,
 } from "@ryuugg/generators";
 import { Result, Schema, Struct } from "effect";
 import { unsupportedMessage } from "../utils/choices";
@@ -184,6 +185,11 @@ export function configIssue(data: Record<string, unknown>): string | undefined {
 
 		const portIssue = webAppPortIssue(data);
 		if (portIssue !== undefined) return portIssue;
+	}
+
+	if (data.authentication === "workos" && Schema.is(createConfigSchema)(data)) {
+		const issue = workosIssue(data);
+		if (issue !== undefined) return issue;
 	}
 
 	if (data.authMethods !== undefined && data.authentication !== "better-auth")

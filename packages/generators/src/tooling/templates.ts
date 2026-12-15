@@ -5,6 +5,7 @@ import { versions } from "../versions";
 export const toolingRecipes = {
 	"check-production.mjs": defineRecipe("tooling/check-production.mjs", {
 		markers: {
+			CALLBACK_URL: marker.span("    __CALLBACK_URL__\n"),
 			HTTP_PROTOCOL: marker.token,
 			SQLITE_PATH: marker.span("  __SQLITE_PATH__\n"),
 		},

@@ -33,7 +33,7 @@ const packagesByBin: Readonly<Record<string, string>> = {
 };
 
 const presenceGuard =
-	/^node -e "try\{require\.resolve\('([^']+)\/package\.json'(?:,\{paths:\['([^']+)'\]\})?\);process\.exit\(1\)\}catch\{\}" \|\| (.+)$/;
+	/^node -e "try\{require\.resolve\('([^']+)\/package\.json'(?:,\{paths:\['([^']+)'\]\})?\);(?:if\(require\('node:fs'\)\.existsSync\('\.git'\)\))?process\.exit\(1\)\}catch\{\}" \|\| (.+)$/;
 
 function stringRecord(value: unknown): Readonly<Record<string, string>> {
 	if (typeof value !== "object" || value === null) return {};

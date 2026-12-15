@@ -9,6 +9,7 @@ import {
 	secondaryClientRpcs,
 	secondaryClientSelfConfig,
 	webAppsStartedConfig,
+	workosConfig,
 } from "../smoke-configs";
 import {
 	commitFixture,
@@ -33,8 +34,16 @@ import {
 	withGeneratedServer,
 	withWebApp,
 } from "../utils/install-smoke";
+import { expectWorkosSession } from "../utils/workos";
 
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
+	it("signs in and out of a protected Next.js account through WorkOS AuthKit", async () => {
+		await withScenarioWorkspace("smoke-workos", async (workspace) => {
+			await createProject(workspace, workosConfig);
+			await expectWorkosSession(workspace);
+		});
+	}, 600_000);
+
 	it("passes its own check for a workspace scope that sorts after @hono", async () => {
 		await withScenarioWorkspace("smoke-scope-order", async (workspace) => {
 			await createProject(workspace, scopeOrderConfig);

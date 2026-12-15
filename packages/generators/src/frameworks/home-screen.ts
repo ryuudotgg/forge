@@ -16,7 +16,11 @@ function renderHome(
 	shape: { readonly declaration: string; readonly components: string },
 ) {
 	const rpc = homeRpc(config, instance);
-	const signsIn = instance.primary && config.authentication === "better-auth";
+	const signsIn =
+		instance.primary &&
+		(config.authentication === "better-auth" ||
+			config.authentication === "workos");
+
 	const sections = [
 		...(rpc === undefined ? [] : ["      <ApiStatus />\n"]),
 		...(signsIn

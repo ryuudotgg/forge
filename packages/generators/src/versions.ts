@@ -432,6 +432,16 @@ export const versions = {
 	sonner: { name: "sonner", version: "^2.0.7", group: "UI" },
 	inputOtp: { name: "input-otp", version: "^1.4.2", group: "UI" },
 
+	workosAuthkit: {
+		name: "@workos-inc/authkit-nextjs",
+		version: "4.6.4",
+		group: "Framework",
+	},
+	workosNode: {
+		name: "@workos-inc/node",
+		version: "12.6.0",
+		group: "Framework",
+	},
 	betterAuth: {
 		name: "better-auth",
 		version: "^1.7.2",

@@ -35,6 +35,10 @@ describe("forge info builders", () => {
 		const addon = buildInfoOutput(requireEntry("trpc"));
 		const framework = buildInfoOutput(requireEntry("nextjs"));
 		const template = buildInfoOutput(requireEntry("nextjs/base"));
+		const hosted = buildInfoOutput(requireEntry("workos"));
+
+		expect(hosted).toContain("Frameworks:  nextjs");
+		expect(hosted).toContain("Hosted sign-in");
 
 		expect(addon).toContain("Category:        addon");
 		expect(addon).toContain("Targets:         Single target");

@@ -18,6 +18,7 @@ import {
 	frameworksInPlay,
 } from "../registry/frameworks-in-play";
 import { catalogued } from "../registry/types";
+import { workosFields } from "../required-env";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { packageOverrides } from "./overrides";
 import { readmeFile } from "./readme";
@@ -111,6 +112,11 @@ function buildContributions(
 		typecheck: "turbo run typecheck",
 	};
 
+	const workosEnv =
+		config.authentication === "workos"
+			? Object.values(workosFields).map(({ name }) => name)
+			: undefined;
+
 	const dbEnv =
 		config.orm !== undefined
 			? resolveDatabaseProvider(config).envVars.map(({ name }) => name)
@@ -121,7 +127,8 @@ function buildContributions(
 		inputs: ["$TURBO_DEFAULT$", ".env*", "$TURBO_ROOT$/.env"],
 	};
 
-	if (dbEnv.length > 0) buildTask.env = dbEnv;
+	if (workosEnv) buildTask.env = workosEnv;
+	else if (dbEnv.length > 0) buildTask.env = dbEnv;
 
 	const outputs = frameworkBuildOutputs(frameworksInPlay(config, frameworks));
 	if (outputs.length > 0) buildTask.outputs = outputs;
@@ -144,7 +151,11 @@ function buildContributions(
 			tasks: {
 				build: buildTask,
 				typecheck: { dependsOn: ["^typecheck"] },
-				dev: { cache: false, persistent: true },
+				dev: {
+					cache: false,
+					persistent: true,
+					...(workosEnv && { env: workosEnv }),
+				},
 			},
 		}),
 		leafTextFile(projectTarget(), ".nvmrc", `v${nodeVersion}\n`),

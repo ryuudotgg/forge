@@ -254,7 +254,7 @@ describe("create command", () => {
 
 					expect(promptMocks.logError.mock.calls).toEqual([
 						[
-							'Your config file sets "authenticationCustomUI". It only applies to WorkOS and Clerk, and we don\'t support them yet.',
+							'Your config file sets "authenticationCustomUI". WorkOS uses hosted sign-in. Custom authentication screens are unavailable.',
 						],
 					]);
 

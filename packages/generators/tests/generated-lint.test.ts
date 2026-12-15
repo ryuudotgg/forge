@@ -80,6 +80,25 @@ async function expectLintClean(config: ForgeConfig, linter: "biome" | "oxc") {
 }
 
 describe("generated lint", () => {
+	it.each(["biome", "oxc"] as const)(
+		"passes %s with WorkOS and production checks",
+		async (linter) => {
+			await expectLintClean(
+				{
+					authentication: "workos",
+					web: "nextjs",
+					backend: "self",
+					addons: ["production-check"],
+					linter,
+					packageManager: "pnpm",
+					name: "hosted",
+					slug: "hosted",
+				},
+				linter,
+			);
+		},
+	);
+
 	it.each([
 		{ slug: "meisai", linter: "biome" },
 		{ slug: "meisai", linter: "oxc" },

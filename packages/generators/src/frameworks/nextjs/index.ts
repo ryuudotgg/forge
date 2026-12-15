@@ -11,6 +11,7 @@ import {
 	surfaceText,
 	type TemplateDefinition,
 } from "@ryuugg/core";
+import { authRecipes } from "../../auth/templates";
 import { selfHostedCorsContributions } from "../../client-cors";
 import { deps } from "../../deps";
 import {
@@ -20,6 +21,7 @@ import {
 } from "../../origins";
 import { installHook, pmRun } from "../../pm";
 import { type Catalogued, catalogued } from "../../registry/types";
+import { serverField, workosFields } from "../../required-env";
 import type { ResolvedForgeConfig } from "../../resolved-config";
 import { rpcDescriptor } from "../../rpc";
 import { stringContent, templates } from "../../template";
@@ -148,6 +150,10 @@ function buildContributions(
 	const nextConfig = templates.render(
 		frameworkRecipes["nextjs/next.config.ts"],
 		{
+			LOGGING:
+				config.authentication === "workos"
+					? "  logging: { incomingRequests: { ignore: [/^\\/callback/] } },\n"
+					: "",
 			TRANSPILE_PACKAGES:
 				`  transpilePackages: ${transpileInline},`.length <= 80
 					? transpileInline
@@ -155,10 +161,17 @@ function buildContributions(
 		},
 	);
 
-	const webEnv = templates.render(
-		frameworkRecipes["nextjs/env.ts"],
-		nextServerEnvMarkers(config, instance),
-	);
+	const webEnv =
+		config.authentication === "workos"
+			? templates.render(authRecipes["workos/env.ts"], {
+					CLIENT_ID: serverField(workosFields.clientId),
+					COOKIE_PASSWORD: serverField(workosFields.password),
+					REDIRECT_URI: serverField(workosFields.redirect),
+				})
+			: templates.render(
+					frameworkRecipes["nextjs/env.ts"],
+					nextServerEnvMarkers(config, instance),
+				);
 
 	const webPackageJson: Record<string, unknown> = {
 		name: instance.packageName,

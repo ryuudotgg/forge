@@ -30,6 +30,7 @@ function valid(field, value) {
 
     case "http-url":
       return httpUrl(value.trim());
+    __CALLBACK_URL__
 
     case "web-origin":
       return (

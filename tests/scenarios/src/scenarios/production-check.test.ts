@@ -65,6 +65,35 @@ async function check(
 }
 
 describe("production-check", () => {
+	it("checks the WorkOS callback and credentials by key on the named app", async () => {
+		await withScenarioWorkspace("check-workos", async (workspace) => {
+			await createProject(workspace, {
+				...plain,
+				webName: "store",
+				authentication: "workos",
+			});
+
+			const env = {
+				WORKOS_CLIENT_ID: "client_test",
+				WORKOS_COOKIE_PASSWORD: sentinel.repeat(2),
+				NEXT_PUBLIC_WORKOS_REDIRECT_URI: "https://store.example.com/callback",
+			};
+
+			await check(workspace.projectRoot, env);
+			await check(
+				workspace.projectRoot,
+				{
+					WORKOS_CLIENT_ID: undefined,
+					WORKOS_COOKIE_PASSWORD: sentinel,
+					NEXT_PUBLIC_WORKOS_REDIRECT_URI: `https://store.example.com/${sentinel}?next=/callback`,
+				},
+				"store: WORKOS_CLIENT_ID",
+				"store: WORKOS_COOKIE_PASSWORD",
+				"store: NEXT_PUBLIC_WORKOS_REDIRECT_URI",
+			);
+		});
+	});
+
 	it("reports every affected Hono module under CI without reading local values", async () => {
 		await withScenarioWorkspace("check-hono", async (workspace) => {
 			await createProject(workspace, productionHonoConfig);

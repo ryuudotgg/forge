@@ -44,7 +44,7 @@ const configSteps = steps.filter((step) => !actionSteps.has(step.id));
 
 const namePrompt = "What is the name of your project?";
 
-async function wizardWithEnter() {
+async function wizardWithEnter(selectPrevious: string[] = []) {
 	const input = new PassThrough();
 	const output = new PassThrough();
 	terminal.input = input;
@@ -59,6 +59,12 @@ async function wizardWithEnter() {
 		if (!named && terminal.screen.includes(namePrompt)) {
 			named = true;
 			input.write("x");
+		}
+
+		const prompt = selectPrevious[0];
+		if (prompt && terminal.screen.includes(prompt)) {
+			input.write("\u001b[A");
+			selectPrevious.shift();
 		}
 
 		input.write("\r");
@@ -98,6 +104,30 @@ describe("the canonical default", () => {
 		process.chdir(previous);
 		await rm(directory, { force: true, recursive: true });
 	});
+
+	it("chooses hosted WorkOS through the wizard without an ORM or RPC", async () => {
+		const wizard = await wizardWithEnter([
+			"Do you want to use an RPC API",
+			"What is your preferred database?",
+			"What is your preferred way to handle authentication?",
+		]);
+
+		const flags = await unattended(
+			readFlags({
+				name: "x",
+				web: "nextjs",
+				backend: "self",
+				auth: "workos",
+				database: "none",
+				orm: "none",
+				rpc: "none",
+				yes: true,
+			}),
+		);
+
+		expect(wizard).toEqual(flags);
+		expect(wizard.authentication).toBe("workos");
+	}, 30_000);
 
 	it("is the same from the wizard's Enter, a name only config and --yes", async () => {
 		const fromWizard = await wizardWithEnter();

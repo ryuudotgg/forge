@@ -1,6 +1,23 @@
 import { defineRecipe, marker } from "@ryuugg/core";
 
 export const authRecipes = {
+	"workos/env.ts": defineRecipe("auth/workos/env.ts", {
+		markers: {
+			CLIENT_ID: marker.span("__CLIENT_ID__,"),
+			COOKIE_PASSWORD: marker.span("__COOKIE_PASSWORD__,"),
+			REDIRECT_URI: marker.span("__REDIRECT_URI__,"),
+		},
+	}),
+	"workos/proxy.ts": defineRecipe("auth/workos/proxy.ts"),
+	"workos/app/sign-in/route.ts": defineRecipe(
+		"auth/workos/app/sign-in/route.ts",
+	),
+	"workos/app/callback/route.ts": defineRecipe(
+		"auth/workos/app/callback/route.ts",
+	),
+	"workos/app/account/page.tsx": defineRecipe(
+		"auth/workos/app/account/page.tsx",
+	),
 	"better-auth/expo/auth-client.ts": defineRecipe(
 		"auth/better-auth/expo/auth-client.ts",
 		{

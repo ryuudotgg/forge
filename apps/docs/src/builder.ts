@@ -392,6 +392,35 @@ function validate(draft: Draft, facts: Facts) {
 			};
 	}
 
+	if (v.authentication === "workos") {
+		if (v.web !== "nextjs" || v.mobile || draft.apps?.length)
+			return {
+				field: "authentication",
+				message: "WorkOS requires a single Next.js web app without mobile.",
+			};
+
+		if (lists.addons?.includes("worker"))
+			return { field: "addons", message: "Remove the worker to use WorkOS." };
+
+		if (standalone)
+			return {
+				field: "backend",
+				message: "Choose Same app so Next.js can host WorkOS.",
+			};
+
+		if (database && database !== "none")
+			return { field: "database", message: "Set Database to None for WorkOS." };
+
+		if (v.rpc !== "none" && (v.rpc || v.backend !== "none"))
+			return { field: "rpc", message: "Set RPC to None for WorkOS." };
+
+		if (lists.authMethods || lists.authPlugins?.length)
+			return {
+				field: lists.authMethods ? "authMethods" : "authPlugins",
+				message: "Use the default sign-in methods and plugins for WorkOS.",
+			};
+	}
+
 	const auth = host && orm && orm !== "none";
 	if (v.authentication === "better-auth" && !auth)
 		return {

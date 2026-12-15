@@ -16,6 +16,7 @@ import {
 	standaloneApiOrigin,
 	standaloneBackendDevPort,
 	standaloneBackendKey,
+	webDevOrigin,
 } from "../origins";
 import { pmDlx, pmRun, pmRunIn } from "../pm";
 import type { ResolvedForgeConfig } from "../resolved-config";
@@ -183,6 +184,7 @@ function renderReadme(
 		appsSection(config, frameworks, project.modules),
 		packagesSection(project.modules, packages.modules),
 		environmentSection(project.files.get(".env.example")),
+		config.authentication === "workos" ? workosSection(config) : undefined,
 		firstCommandsSection(config),
 		otherCommandsSection(pm, packages.root.scripts ?? {}),
 		hasAddon(config, "docker-api") ? dockerApiSection(config) : undefined,
@@ -340,6 +342,16 @@ function environmentSection(envExample: string | undefined) {
 		"## Environment",
 		`${intro} The template leaves these variables empty. Forge already wrote the ones it could generate into \`.env\`, so set the rest your setup needs there:`,
 		lines.join("\n"),
+	].join("\n\n");
+}
+
+function workosSection(config: ForgeConfig) {
+	const origin = webDevOrigin(config);
+	return [
+		"## Set up WorkOS AuthKit",
+		"Set `WORKOS_CLIENT_ID` in the root `.env` to your application's client ID. Forge generated a private `WORKOS_COOKIE_PASSWORD` for local use. Generate a separate production password with `openssl rand -hex 32` and keep it on the server. Leave the WorkOS API key unset to use PKCE.",
+		`In the WorkOS dashboard, open **Redirects**. Register \`${origin}/callback\` as a redirect URI and \`${origin}/\` as the default sign-out URI. Set the initiate login URI to \`${origin}/sign-in\`.`,
+		"Open `/account` to sign in. For production, register the same paths on your HTTPS origin and set `NEXT_PUBLIC_WORKOS_REDIRECT_URI` to the full callback URL before building.",
 	].join("\n\n");
 }
 

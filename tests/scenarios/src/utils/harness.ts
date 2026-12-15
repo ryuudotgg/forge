@@ -667,6 +667,7 @@ export async function expectInstallAndBuild(
 	workspace: ScenarioProject,
 	pm: "pnpm" | "npm" | "yarn" | "bun",
 	installEnv?: NodeJS.ProcessEnv,
+	buildEnv?: NodeJS.ProcessEnv,
 ) {
 	const installResult = await runCommand(pm, installArgsFor[pm], {
 		cwd: workspace.projectRoot,
@@ -683,6 +684,7 @@ export async function expectInstallAndBuild(
 	const buildResult = await runCommand(pm, buildArgsFor[pm], {
 		cwd: workspace.projectRoot,
 		env: {
+			...buildEnv,
 			...forgeEnvironment(workspace.workspaceRoot),
 			...(await replayableTurboEnvironment(workspace)),
 		},
@@ -728,8 +730,14 @@ export async function expectInstallBuildAndTypecheck(
 	workspace: ScenarioProject,
 	pm: "pnpm" | "npm" | "yarn" | "bun",
 	installEnv?: NodeJS.ProcessEnv,
+	buildEnv?: NodeJS.ProcessEnv,
 ) {
-	const installResult = await expectInstallAndBuild(workspace, pm, installEnv);
+	const installResult = await expectInstallAndBuild(
+		workspace,
+		pm,
+		installEnv,
+		buildEnv,
+	);
 
 	const typecheckResult = await runCommand(pm, typecheckArgsFor[pm], {
 		cwd: workspace.projectRoot,
