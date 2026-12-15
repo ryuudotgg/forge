@@ -121,9 +121,12 @@ const authBases: ReadonlyArray<ForgeConfig> = [
 	},
 ];
 
+const { rpc: _rpc, ...withoutRpc } = web;
+
 const bases: ReadonlyArray<ForgeConfig> = [
 	web,
 	withoutProvider,
+	{ ...withoutRpc, backend: "self" },
 	{
 		name: "Acme",
 		slug: "acme",

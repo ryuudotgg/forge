@@ -246,6 +246,7 @@ export const optionalAddons = defineChoices({
 	lefthook: "Lefthook",
 	"production-check": "Production Check",
 	shared: "Shared Package",
+	"vercel-web": "Vercel Web",
 	vitest: "Vitest",
 	vscode: "VS Code",
 	worker: "Worker",

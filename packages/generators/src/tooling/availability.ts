@@ -1,7 +1,16 @@
 import { authUsesEmail } from "../auth/methods";
 import { workosAddonIssue } from "../auth/workos";
-import { type ForgeConfig, hasAddon, type OptionalAddon } from "../config";
+import {
+	authenticationProviders,
+	databases,
+	type ForgeConfig,
+	hasAddon,
+	type OptionalAddon,
+	orms,
+} from "../config";
 import { nodeBookwormSlimDigests } from "../versions";
+
+const listAnd = new Intl.ListFormat("en", { type: "conjunction" });
 
 function supportsDockerApi(config: ForgeConfig) {
 	if (
@@ -71,5 +80,59 @@ export function optionalAddonIssue(
 	if (addon === "production-check" && !supportsProductionCheck(config))
 		return "production-check supports one Next.js or TanStack Router app with Hono, or one self-hosted Next.js app. You can include a worker. Remove production-check to use a different setup.";
 
+	if (addon === "vercel-web") return vercelWebIssue(config);
+
 	if (config.authentication === "workos") return workosAddonIssue(addon);
+}
+
+function vercelWebIssue(config: ForgeConfig) {
+	if (config.packageManager !== undefined && config.packageManager !== "pnpm")
+		return `vercel-web needs pnpm. You selected ${config.packageManager}.`;
+
+	if (config.web !== "nextjs")
+		return `vercel-web needs Next.js. You selected ${config.web ?? "no web app"}.`;
+
+	if (config.backend !== undefined && config.backend !== "self")
+		return `vercel-web can't run a standalone ${config.backend} API. Host the API in Next.js.`;
+
+	const secondary = config.webApps?.[0];
+	if (secondary !== undefined)
+		return `vercel-web supports one app. Remove the secondary app ${secondary.name}.`;
+
+	if (config.rpc !== undefined)
+		return `vercel-web doesn't support ${config.rpc}. Choose None for RPC or pass --rpc none.`;
+
+	const extra =
+		config.mobile ??
+		config.desktop ??
+		(hasAddon(config, "worker") ? "worker" : undefined);
+
+	if (extra !== undefined)
+		return `vercel-web doesn't support ${extra}. Choose one or the other.`;
+
+	const { authentication, orm, database } = config;
+	if (
+		authentication === undefined &&
+		orm === undefined &&
+		database === undefined &&
+		config.databaseProvider === undefined
+	)
+		return;
+
+	if (
+		authentication === "better-auth" &&
+		orm === "drizzle" &&
+		database === "postgresql"
+	)
+		return;
+
+	const selected = listAnd.format([
+		authentication === undefined
+			? "no auth"
+			: authenticationProviders.label(authentication),
+		orm === undefined ? "no ORM" : orms.label(orm),
+		database === undefined ? "no database" : databases.label(database),
+	]);
+
+	return `vercel-web needs Better Auth, Drizzle and PostgreSQL together, or no auth or database. You selected ${selected}. Remove vercel-web before changing stacks and add it back afterward.`;
 }

@@ -16,6 +16,7 @@
 		"@ryuugg/tsconfig": "workspace:*",
 		"@types/node": "catalog:dev",
 		"effect": "catalog:effect",
+		"jsonschema": "catalog:dev",
 		"typescript": "catalog:dev",
 		"vite": "catalog:dev",
 		"vitest": "catalog:dev",

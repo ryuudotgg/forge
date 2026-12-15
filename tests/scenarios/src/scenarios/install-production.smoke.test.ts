@@ -1,13 +1,20 @@
+import { randomBytes } from "node:crypto";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	productionHonoConfig,
 	productionNextWorkerConfig,
 	productionWebAppsConfig,
+	vercelApps,
 } from "../smoke-configs";
 import {
+	commitFixture,
 	createProject,
 	expectInstallAndBuild,
 	expectProductionInstall,
+	expectRun,
+	pathExists,
+	readJson,
 	runCommand,
 	withScenarioWorkspace,
 } from "../utils/harness";
@@ -15,13 +22,94 @@ import {
 	expectDrainingWorker,
 	expectSchemaPush,
 	readGeneratedEnv,
+	scriptEnvironment,
 	signUpSession,
+	smokeDatabaseUrl,
 	webAppsOf,
 	withGeneratedServer,
 	withWebApp,
 } from "../utils/install-smoke";
 
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
+	it.each(vercelApps)(
+		"builds and starts apps/$name from its Vercel settings",
+		async ({ name, config }) => {
+			await withScenarioWorkspace("smoke-vercel", async (workspace) => {
+				await createProject(workspace, config);
+				await expectRun(workspace, "pnpm", ["install", "--ignore-scripts"]);
+				await expectRun(workspace, "git", ["init", "-q"]);
+				await commitFixture(workspace);
+
+				const checkout = join(workspace.workspaceRoot, "checkout");
+				await expectRun(workspace, "git", [
+					"checkout-index",
+					"--all",
+					`--prefix=${checkout}/`,
+				]);
+
+				expect(await pathExists(join(checkout, ".env"))).toBe(false);
+				expect(await pathExists(join(checkout, "node_modules"))).toBe(false);
+
+				const app = {
+					root: `apps/${name}`,
+					framework: "nextjs",
+					port: 3000,
+					primary: true,
+				};
+
+				const cwd = join(checkout, app.root);
+				const settings = await readJson<{
+					installCommand: string;
+					buildCommand: string;
+				}>(join(cwd, "vercel.json"));
+
+				const env = scriptEnvironment(
+					"authentication" in config
+						? {
+								APP_ORIGIN: `http://localhost:${app.port}`,
+								AUTH_SECRET: randomBytes(32).toString("hex"),
+								DATABASE_URL: smokeDatabaseUrl(),
+								DATABASE_DIRECT_URL: smokeDatabaseUrl(),
+							}
+						: {},
+				);
+
+				if (config.addons.includes("production-check")) {
+					const check = await runCommand(
+						"node",
+						["scripts/check-production.mjs"],
+						{ cwd: checkout, env },
+					);
+
+					expect(check.exitCode, check.stdout + check.stderr).toBe(0);
+				}
+
+				for (const command of [
+					settings.installCommand,
+					settings.buildCommand,
+				]) {
+					const [binary, ...args] = command.split(" ");
+					if (binary !== "pnpm")
+						throw new Error(`Unexpected Vercel Command: ${command}`);
+
+					const result = await runCommand(binary, args, { cwd, env });
+					expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+				}
+
+				await withWebApp(
+					checkout,
+					app,
+					async (output) => {
+						const response = await fetch(`http://localhost:${app.port}/`);
+						expect(response.status, output()).toBe(200);
+					},
+					env,
+				);
+			});
+		},
+		600_000,
+	);
+
 	it("starts Hono after a production install with routes and Lefthook", async () => {
 		await withScenarioWorkspace("smoke-production-hono", async (workspace) => {
 			await createProject(workspace, productionHonoConfig);

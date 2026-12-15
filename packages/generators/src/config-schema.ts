@@ -329,6 +329,11 @@ export const createFields = {
 	}),
 	addons: choiceList(optionalAddons, {
 		description: "Optional addons.",
+		flag: {
+			name: "addon",
+			multiple: true,
+			help: "Include an optional addon. Repeat for each addon.",
+		},
 		none: "empty",
 	}),
 	emailProvider: choice(emailProviders, {

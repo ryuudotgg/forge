@@ -34,7 +34,7 @@ import { primaryWebAppName } from "../web-apps";
 import { optionalAddonIssue } from "./availability";
 import { toolingRecipes } from "./templates";
 
-function productionFields(
+export function productionFields(
 	config: ResolvedForgeConfig,
 	project: PlannedProject,
 ) {
