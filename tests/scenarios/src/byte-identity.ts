@@ -31,7 +31,7 @@ function textContent(content: Uint8Array): string | undefined {
 	}
 }
 
-async function projectFiles(
+export async function projectFiles(
 	root: string,
 	prefix = "",
 ): Promise<Map<string, Buffer>> {

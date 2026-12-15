@@ -7,6 +7,7 @@ import { chromium, type Page } from "playwright-core";
 import { normalizedProject } from "../../../tests/scenarios/src/byte-identity.ts";
 import { listen } from "./registry.ts";
 import { staticServer } from "./server.ts";
+import { verifyRecipes } from "./verify-recipes.ts";
 
 const run = promisify(execFile);
 const switches = ["--no-git", "--no-install", "--json"];
@@ -44,6 +45,7 @@ export async function verifyBuilder(
 		page.setDefaultTimeout(5000);
 		await page.goto(`${origin}/builder/`);
 		await exercise(page, version, root, env);
+		await verifyRecipes(page, version, root, env);
 	} finally {
 		await browser.close();
 	}

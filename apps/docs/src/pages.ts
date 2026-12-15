@@ -22,8 +22,8 @@ export function escapeHtml(text: string) {
 		.replaceAll('"', "&quot;");
 }
 
-function shell(command: string) {
-	return `<div class="terminal"><div><span>Terminal</span><button type="button">Copy</button></div><pre tabindex="0"><code>${escapeHtml(command)}</code></pre></div>`;
+export function shell(command: string, label = "Terminal") {
+	return `<div class="terminal"><div><span>${escapeHtml(label)}</span><button type="button">Copy</button></div><pre tabindex="0"><code>${escapeHtml(command)}</code></pre></div>`;
 }
 
 function flags(options: Reference["globals"]) {
