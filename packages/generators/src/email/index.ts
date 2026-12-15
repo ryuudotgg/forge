@@ -16,6 +16,7 @@ import type { EmailProvider, ForgeConfig } from "../config";
 import { deps } from "../deps";
 import { emailPreviewPort } from "../origins";
 import { catalogued } from "../registry/types";
+import { envSchema, type RequiredEnv } from "../required-env";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { templates } from "../template";
 import vitest from "../tooling/vitest";
@@ -73,6 +74,15 @@ const providers: Record<
 		],
 	},
 };
+
+export function emailFields(
+	provider: EmailProvider,
+): readonly [RequiredEnv, RequiredEnv] {
+	return [
+		{ name: "EMAIL_FROM", format: "trimmed" },
+		{ name: providers[provider].keyVar, format: "trimmed" },
+	];
+}
 
 const messageTemplates = [
 	{
@@ -186,7 +196,8 @@ const email = defineAddon<ResolvedForgeConfig, "email">({
 
 		const slug = config.slug;
 		const provider = providers[config.emailProvider];
-		const lines = ['EMAIL_FROM=""', `${provider.keyVar}=""`];
+		const [sender, credential] = emailFields(config.emailProvider);
+		const lines = [sender, credential].map(({ name }) => `${name}=""`);
 		return [
 			ensurePackageModule("email", "packages/email", {
 				packageType: "library",
@@ -230,7 +241,10 @@ const email = defineAddon<ResolvedForgeConfig, "email">({
 				ensuredModuleTarget("email"),
 				"env.ts",
 				templates.render(emailRecipes["packages/email/env.ts"], {
-					KEY: provider.keyVar,
+					KEY: credential.name,
+					SENDER: sender.name,
+					KEY_SCHEMA: envSchema(credential),
+					SENDER_SCHEMA: envSchema(sender),
 				}),
 			),
 			leafTextFile(

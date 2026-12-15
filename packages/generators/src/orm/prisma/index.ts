@@ -16,6 +16,7 @@ import {
 	authPluginTables,
 } from "../../auth/plugins";
 import {
+	databaseEnvVars,
 	envFileLine,
 	envRuntimeLines,
 	envServerLines,
@@ -32,7 +33,7 @@ import {
 	databaseHostContributions,
 	hostDriverDependencies,
 } from "../host-drivers";
-import { ormRecipes } from "../templates";
+import { ormRecipes, sqliteResolver } from "../templates";
 import { prismaUserRelations, renderPrismaAuthTables } from "./auth-schema";
 
 const authFieldTypes: Record<AuthField["type"], string> = {
@@ -130,9 +131,10 @@ const prisma = defineAddon<ResolvedForgeConfig, "prisma", "nextjs">({
 		const provider = resolveDatabaseProvider(config);
 
 		const usesAuth = config.authentication === "better-auth";
-		const envVars = provider.prisma.envVars ?? provider.envVars;
+		const envVars = databaseEnvVars(provider, "prisma");
 		const emulatesRelations = provider.prisma.relationMode !== undefined;
 		const localFile = provider.prisma.configTemplate === "local-file";
+
 		const tables = authPluginTables(config);
 		const native = prismaNativeTypes(provider.prisma.datasourceProvider);
 		const vars = {
@@ -239,7 +241,7 @@ const prisma = defineAddon<ResolvedForgeConfig, "prisma", "nextjs">({
 						leafTextFile(
 							ensuredModuleTarget("db"),
 							"sqlite.ts",
-							templates.render(ormRecipes["sqlite.ts"], {}),
+							sqliteResolver(),
 						),
 					]
 				: []),

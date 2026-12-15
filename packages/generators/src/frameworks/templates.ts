@@ -68,6 +68,7 @@ export const frameworkRecipes = {
 	}),
 	"hono/env.ts": defineRecipe("frameworks/hono/env.ts", {
 		markers: {
+			WEB_URL_SCHEMA: marker.token,
 			WEB_URLS_SCHEMA: marker.span("    // __WEB_URLS_SCHEMA__\n"),
 			WEB_ORIGINS: marker.span("// __WEB_ORIGINS__\n"),
 		},

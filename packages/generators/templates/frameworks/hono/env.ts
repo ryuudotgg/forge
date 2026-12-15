@@ -8,7 +8,7 @@ export const env = createEnv({
       .default("production"),
 
     PORT: z.coerce.number().int().positive().default(3001),
-    WEB_URL: z.url(),
+    __WEB_URL_SCHEMA__
     // __WEB_URLS_SCHEMA__
   },
 

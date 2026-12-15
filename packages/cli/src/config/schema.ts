@@ -8,6 +8,7 @@ import {
 	databaseProviderIdsFor,
 	databaseProviders,
 	databases,
+	optionalAddonIssue,
 	orms,
 	platforms,
 	twoFactorSkippedMessage,
@@ -112,6 +113,16 @@ export function droppedValueIssue(
 		data.packageManager !== "pnpm"
 	)
 		return "pnpm Catalogs need pnpm.";
+
+	if (
+		Schema.is(createConfigSchema)(data) &&
+		data.web !== undefined &&
+		data.backend !== undefined
+	)
+		for (const addon of data.addons ?? []) {
+			const issue = optionalAddonIssue(addon, data);
+			if (issue !== undefined) return issue;
+		}
 
 	if (data.desktop !== undefined && !platforms.available("desktop"))
 		return unsupportedMessage(platforms, ["desktop"]);

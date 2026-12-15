@@ -56,32 +56,31 @@ interface AddonsManifest {
 }
 
 describe("addons", () => {
-	it("lists GitHub Updates as an available tooling addon", async () => {
-		await withScenarioWorkspace(
-			"updates-catalog",
-			async ({ workspaceRoot }) => {
-				const listed = await runForge(workspaceRoot, ["list", "--json"]);
-				const info = await runForge(workspaceRoot, [
-					"info",
-					"github-updates",
-					"--json",
-				]);
+	it.each(["github-updates", "production-check"])(
+		"lists %s as an available tooling addon",
+		async (id) => {
+			await withScenarioWorkspace(
+				`${id}-catalog`,
+				async ({ workspaceRoot }) => {
+					const listed = await runForge(workspaceRoot, ["list", "--json"]);
+					const info = await runForge(workspaceRoot, ["info", id, "--json"]);
 
-				const entry = expect.objectContaining({
-					id: "github-updates",
-					kind: "addon",
-					category: "tooling",
-					available: true,
-				});
+					const entry = expect.objectContaining({
+						id,
+						kind: "addon",
+						category: "tooling",
+						available: true,
+					});
 
-				expect(JSON.parse(listed.stdout)).toMatchObject({
-					entries: expect.arrayContaining([entry]),
-				});
+					expect(JSON.parse(listed.stdout)).toMatchObject({
+						entries: expect.arrayContaining([entry]),
+					});
 
-				expect(JSON.parse(info.stdout)).toMatchObject({ entry });
-			},
-		);
-	});
+					expect(JSON.parse(info.stdout)).toMatchObject({ entry });
+				},
+			);
+		},
+	);
 
 	it("upgrades and removes the packaged update workflow independently of CI", async () => {
 		await withScenarioWorkspace("github-updates", async (workspace) => {
@@ -163,6 +162,7 @@ describe("addons", () => {
 			expect(instructions).toContain(
 				"pnpm dlx @ryuugg/forge@latest update --check",
 			);
+
 			expect(instructions).toContain("GITHUB_TOKEN");
 			expect(instructions).toContain("manual CI run");
 		});

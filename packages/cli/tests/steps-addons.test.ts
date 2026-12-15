@@ -38,7 +38,9 @@ describe("addons step", () => {
 	it("preselects the recommended addons and returns the interactive choice", async () => {
 		promptMocks.multiselect.mockResolvedValue(["github-updates"]);
 
-		await expect(addonsStep.execute({})).resolves.toEqual(["github-updates"]);
+		await expect(
+			addonsStep.execute({ web: "nextjs", backend: "self" }),
+		).resolves.toEqual(["github-updates"]);
 
 		expect(promptMocks.multiselect).toHaveBeenCalledWith({
 			initialValues: ["commitlint", "github-ci", "lefthook", "vscode"],
@@ -63,6 +65,11 @@ describe("addons step", () => {
 					hint: "Add lefthook git hooks.",
 					label: "Lefthook",
 					value: "lefthook",
+				},
+				{
+					hint: "Check required production settings offline.",
+					label: "Production Check",
+					value: "production-check",
 				},
 				{
 					hint: "Create a shared utilities package.",

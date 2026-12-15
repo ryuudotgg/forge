@@ -14,6 +14,7 @@ import { envFileLine } from "../data/providers";
 import { deps } from "../deps";
 import { pmRun } from "../pm";
 import { catalogued } from "../registry/types";
+import { serverField, workerSecret } from "../required-env";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { templates } from "../template";
 import { typesNodeRef } from "../versions";
@@ -96,7 +97,9 @@ const worker = defineAddon<ResolvedForgeConfig, "worker">({
 			leafTextFile(
 				ensuredModuleTarget("worker"),
 				"env.ts",
-				templates.render(workerRecipes["env.ts"], {}),
+				templates.render(workerRecipes["env.ts"], {
+					WORKER_SECRET_SCHEMA: serverField(workerSecret),
+				}),
 			),
 			leafTextFile(
 				ensuredModuleTarget("worker"),

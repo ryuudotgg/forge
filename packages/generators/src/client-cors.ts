@@ -8,6 +8,7 @@ import { apiRecipes } from "./api/templates";
 import type { ForgeConfig, WebFramework } from "./config";
 import { envFileLine } from "./data/providers";
 import {
+	clientServerUrl,
 	hasSecondaryClients,
 	secondaryClientOrigins,
 	selfHostedOriginsSource,
@@ -41,7 +42,7 @@ export function selfHostedCorsContributions(
 		...new Set(
 			webAppPlacements(config)
 				.filter((client) => client.client === true)
-				.map((client) => serverUrlVariables[client.framework]),
+				.map((client) => clientServerUrl(config, client.framework).name),
 		),
 	].map((name) => envFileLine(name, webDevOrigin(config)));
 
@@ -69,13 +70,6 @@ export function selfHostedCorsContributions(
 		}),
 	];
 }
-
-const serverUrlVariables: Readonly<Record<WebFramework, string>> = {
-	nextjs: "NEXT_PUBLIC_SERVER_URL",
-	"react-router": "VITE_SERVER_URL",
-	"tanstack-router": "VITE_SERVER_URL",
-	"tanstack-start": "VITE_SERVER_URL",
-};
 
 const selfHostedCorsPaths: Readonly<Record<WebFramework, string>> = {
 	nextjs: "lib/api-cors.ts",

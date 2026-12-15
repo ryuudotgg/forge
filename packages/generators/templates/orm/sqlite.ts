@@ -28,24 +28,7 @@ export function sqliteUrl(url: string) {
 function repositoryFile(url: string) {
   // CI skips env validation, so DATABASE_URL can be unset when this module loads.
   if (!url) return undefined;
-
-  const scheme = /^([a-z][a-z0-9+.-]+):/i.exec(url)?.[1]?.toLowerCase();
-  if (scheme !== undefined && scheme !== "file") return undefined;
-
-  const path = url.replace(/^file:/i, "");
-  const memory = path === ":memory:" || path.startsWith(":memory:?");
-  if (memory || isAbsolute(path)) return undefined;
-
-  const root = workspaceRoot(process.cwd());
-  const file = resolve(root, path);
-  const inside = relative(root, file);
-  if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside))
-    throw new Error(
-      `DATABASE_URL points outside the repository: ${url} resolves to ${file}. Relative SQLite paths resolve against the repository root, for example file:./local.db.`,
-    );
-
-  mkdirSync(dirname(file), { recursive: true });
-  return file;
+  __PATH_CHECK__
 }
 
 function workspaceRoot(directory: string): string {

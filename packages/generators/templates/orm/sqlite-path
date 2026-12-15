@@ -1,0 +1,14 @@
+  const scheme = /^([a-z][a-z0-9+.-]+):/i.exec(url)?.[1]?.toLowerCase();
+  if (scheme !== undefined && scheme !== "file") return undefined;
+
+  const path = url.replace(/^file:/i, "");
+  const memory = path === ":memory:" || path.startsWith(":memory:?");
+  if (memory || isAbsolute(path)) return undefined;
+
+  const root = __ROOT__;
+  const file = resolve(root, path);
+  const inside = relative(root, file);
+  if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside))
+__OUTSIDE__
+
+__INSIDE__

@@ -3,6 +3,12 @@ import { templates } from "../template";
 import { versions } from "../versions";
 
 export const toolingRecipes = {
+	"check-production.mjs": defineRecipe("tooling/check-production.mjs", {
+		markers: {
+			HTTP_PROTOCOL: marker.token,
+			SQLITE_PATH: marker.span("  __SQLITE_PATH__\n"),
+		},
+	}),
 	"commitlint/commitlint.config.ts": defineRecipe(
 		"tooling/commitlint/commitlint.config.ts",
 	),
