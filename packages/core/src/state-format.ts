@@ -14,13 +14,18 @@ import {
 } from "./json";
 
 const STATE_SCHEMA_VERSION = 2;
+const ADOPTED_VERSION = 3;
 
 const knownStateVersion = {
 	message: UNKNOWN_STATE_VERSION_MESSAGE,
 	messageMissingKey: UNKNOWN_STATE_VERSION_MESSAGE,
 };
 
-const StateSchemaVersion = Schema.Literals([1, STATE_SCHEMA_VERSION])
+const StateSchemaVersion = Schema.Literals([
+	1,
+	STATE_SCHEMA_VERSION,
+	ADOPTED_VERSION,
+])
 	.annotate(knownStateVersion)
 	.pipe(
 		Schema.annotateKey({
@@ -164,6 +169,7 @@ export function artifactMatchesId(
 
 const LockfileModelSchema = Schema.toType(
 	Schema.Struct({
+		adoptionHash: Schema.optional(Schema.String),
 		artifacts: Schema.Record(Schema.String, LockfileArtifactSchema).check(
 			Schema.makeFilter(
 				(artifacts) =>
@@ -242,8 +248,7 @@ function storedArtifactFits(id: string, artifact: StoredArtifact): boolean {
 		: artifact.path === undefined || artifact.path === parts.rest;
 }
 
-const LockfileV2Schema = Schema.Struct({
-	schemaVersion: Schema.Literal(STATE_SCHEMA_VERSION),
+const storedLockFields = {
 	artifacts: Schema.Record(Schema.String, StoredArtifactSchema)
 		.check(
 			Schema.makeFilter(
@@ -258,9 +263,21 @@ const LockfileV2Schema = Schema.Struct({
 			),
 		)
 		.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+};
+
+const LockfileV2Schema = Schema.Struct({
+	schemaVersion: Schema.Literal(STATE_SCHEMA_VERSION),
+	...storedLockFields,
 });
 
-type StoredLockfile = typeof LockfileV2Schema.Type;
+const AdoptedLockfileSchema = Schema.Struct({
+	schemaVersion: Schema.Literal(ADOPTED_VERSION),
+	adoptionHash: Schema.String,
+	...storedLockFields,
+});
+
+type StoredLockfile =
+	typeof LockfileV2Schema.Type | typeof AdoptedLockfileSchema.Type;
 
 function storedArtifact(
 	id: string,
@@ -319,7 +336,12 @@ function byId<T>(
 
 export function encodeLockfile(lockfile: Lockfile): StoredLockfile {
 	return {
-		schemaVersion: STATE_SCHEMA_VERSION,
+		...(lockfile.adoptionHash === undefined
+			? { schemaVersion: STATE_SCHEMA_VERSION }
+			: {
+					schemaVersion: ADOPTED_VERSION,
+					adoptionHash: lockfile.adoptionHash,
+				}),
 		artifacts: Object.fromEntries(
 			Object.entries(lockfile.artifacts)
 				.sort(byId)
@@ -344,6 +366,9 @@ function migrateLockfileV1(lockfile: typeof LockfileV1Schema.Type): Lockfile {
 
 function lockfileFromStored(lockfile: StoredLockfile): Lockfile {
 	return {
+		...("adoptionHash" in lockfile
+			? { adoptionHash: lockfile.adoptionHash }
+			: {}),
 		artifacts: Object.fromEntries(
 			Object.entries(lockfile.artifacts).map(([id, artifact]) => [
 				id,
@@ -356,6 +381,7 @@ function lockfileFromStored(lockfile: StoredLockfile): Lockfile {
 export const LockfileSchema = Schema.Union([
 	LockfileV1Schema,
 	LockfileV2Schema,
+	AdoptedLockfileSchema,
 ]).pipe(
 	Schema.decodeTo(
 		LockfileModelSchema,
@@ -420,7 +446,22 @@ function settledConfig(
 	);
 }
 
+export const MappingSchema = Schema.Struct({
+	path: Schema.String,
+	framework: Schema.Literals(["nextjs", "hono"]),
+});
+
+const AdoptionSchema = Schema.Struct({
+	name: Schema.NullOr(Schema.String),
+	modules: Schema.NonEmptyArray(
+		Schema.Struct({ ...MappingSchema.fields, id: Schema.String }),
+	),
+});
+
+export type Adoption = typeof AdoptionSchema.Type;
+
 const manifestFields = {
+	adoption: Schema.optional(AdoptionSchema),
 	cliVersion: Schema.optional(Schema.String),
 	config: ConfigSnapshotSchema.pipe(
 		Schema.withDecodingDefault(Effect.succeed({})),
@@ -444,13 +485,24 @@ const ManifestFileSchema = Schema.Struct({
 	...manifestFields,
 	schemaVersion: StateSchemaVersion,
 	registries: Schema.optional(Schema.Array(Schema.String)),
-});
+}).check(
+	Schema.makeFilter(
+		({ schemaVersion, adoption }) =>
+			(schemaVersion === ADOPTED_VERSION) === (adoption !== undefined),
+		{
+			message:
+				"Version 3 requires an adoption mapping. Earlier versions can't contain one.",
+		},
+	),
+);
 
 export function encodeManifest(
 	manifest: Manifest,
 ): typeof ManifestFileSchema.Type {
 	return {
-		schemaVersion: STATE_SCHEMA_VERSION,
+		schemaVersion:
+			manifest.adoption === undefined ? STATE_SCHEMA_VERSION : ADOPTED_VERSION,
+		...(manifest.adoption === undefined ? {} : { adoption: manifest.adoption }),
 		...(manifest.cliVersion === undefined
 			? {}
 			: { cliVersion: manifest.cliVersion }),

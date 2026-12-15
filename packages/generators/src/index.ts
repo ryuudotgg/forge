@@ -192,6 +192,7 @@ export { templates } from "./template";
 export { default as gitignore } from "./tooling/gitignore";
 export { forgeUpdateProducer } from "./tooling/templates";
 export { default as typescript } from "./tooling/typescript";
+export { vscodeFiles } from "./tooling/vscode";
 export { default as ui } from "./ui";
 export { hasUiPackage, recordsUnstyledUi } from "./ui/web";
 export { catalogRef, type VersionKey } from "./versions";

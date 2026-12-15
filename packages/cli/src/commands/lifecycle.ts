@@ -39,7 +39,7 @@ import {
 	projectRuntimes,
 	recordsUnstyledUi,
 } from "@ryuugg/generators";
-import { Effect, Exit, FileSystem, Result, Schema } from "effect";
+import { Effect, Exit, FileSystem, Result } from "effect";
 import type { RunMode } from "../cli";
 import {
 	webAppConfigShapeIssue,
@@ -134,7 +134,7 @@ async function runLifecycleEffect<A, E extends { readonly message: string }>(
 	return reportLifecycleFailure(failureFromCause(exit.cause), failureMessage);
 }
 
-function reportLifecycleFailure(
+export function reportLifecycleFailure(
 	failure: { readonly message: string },
 	failureMessage: string,
 ): never {
@@ -280,7 +280,7 @@ function withoutLocalEnv(preview: ApplyPreview): ApplyPreview {
 	return { ...preview, written, result: { ...preview.result, written } };
 }
 
-function endWithPreview(
+export function endWithPreview(
 	command: ReadonlyArray<string>,
 	planned: ApplyPreview,
 	mode: Exclude<RunMode, "apply">,

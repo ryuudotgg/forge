@@ -22,7 +22,9 @@
 		"typecheck": "tsc"
 	},
 	"dependencies": {
-		"effect": "catalog:effect"
+		"effect": "catalog:effect",
+		"minimatch": "catalog:node",
+		"yaml": "catalog:dev"
 	},
 	"devDependencies": {
 		"@effect/platform-node": "catalog:effect",

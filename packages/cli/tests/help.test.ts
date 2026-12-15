@@ -35,6 +35,7 @@ describe("printHelp", () => {
 				"",
 				"  Commands",
 				"    forge [create]                     Forge a new project from a framework, template, and addons.",
+				"    forge init                         Map existing Next.js and Hono packages in a pnpm workspace.",
 				"    forge update                       Reconcile your installed addons and templates.",
 				"    forge list [query]                 Browse the Forge catalog.",
 				"    forge info <id>                    Show details for a catalog entry.",
@@ -71,6 +72,11 @@ describe("printHelp", () => {
 				"        --no-install                   Do not install dependencies.",
 				"        --no-git                       Do not initialize a Git repository.",
 				"        --yes                          Never ask. Take the default for every value you don't pass.",
+				"        --json                         Print one version 1 result envelope and never ask; fields are added only.",
+				"",
+				"  forge init options",
+				"    -c, --config <value>               Read the required module mapping from a JSON file.",
+				"        --dry-run                      Preview the Forge state files without writing them.",
 				"        --json                         Print one version 1 result envelope and never ask; fields are added only.",
 				"",
 				"  forge list options",
@@ -185,7 +191,7 @@ describe("printHelp", () => {
 		expect(output).toContain("PlanetScale · Neon · Nile · Supabase");
 	});
 
-	it("lists the registry's commands in the README and offers no adoption", () => {
+	it("lists the registry's commands in the README and requires explicit adoption", () => {
 		const readme = readFileSync(
 			new URL("../../../README.md", import.meta.url),
 			"utf-8",
@@ -200,8 +206,9 @@ describe("printHelp", () => {
 		expect(new Set(documented)).toEqual(new Set(Object.keys(subcommands)));
 		expect(documented).toHaveLength(Object.keys(subcommands).length);
 
-		for (const text of [readme, captureHelp().join("\n")])
-			for (const pattern of [/\bforge init\b/, /--reconcile/, /\badopt/i])
-				expect(text).not.toMatch(pattern);
+		for (const text of [readme, captureHelp().join("\n")]) {
+			expect(text).toContain("forge init");
+			expect(text).not.toContain("--reconcile");
+		}
 	});
 });

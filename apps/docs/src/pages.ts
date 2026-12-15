@@ -47,6 +47,22 @@ function commands(ref: Reference, check: string): Section[] {
 			body: `<p>${escapeHtml(command.description)}</p>${command.name === "create" ? '<p>See <a href="/configuration/">Configuration</a> for JSON keys and accepted values.</p>' : ""}${flags(command.flags)}`,
 		});
 
+		if (command.name === "init")
+			sections.push({
+				id: "init-mapping",
+				title: "Map an existing workspace",
+				body: `<p>Save this example as <code>mapping.json</code> in the root of a pnpm workspace. Each path must match a separate package in <code>pnpm-workspace.yaml</code>.</p>
+ <pre tabindex="0"><code>{
+  "modules": [
+    { "path": "clients/site", "framework": "nextjs" },
+    { "path": "services/api", "framework": "hono" }
+  ]
+}</code></pre>
+ <p>Forge uses each package's unique name as its ID. The site must depend directly on <code>next</code> and the API on <code>hono</code>.</p>
+ ${shell("forge init --config mapping.json --dry-run")}
+ <p>Remove <code>--dry-run</code> to save the mapping in <code>.forge/</code>. Forge leaves your apps and dependencies alone. The only supported addon is <code>vscode</code>. It adds settings and extension recommendations at the root and refuses to overwrite existing files.</p>`,
+			});
+
 		if (command.name === "update")
 			sections.push({
 				id: "update-check",

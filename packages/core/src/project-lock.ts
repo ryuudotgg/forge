@@ -22,7 +22,7 @@ const decodeHolder = Schema.decodeUnknownOption(
 
 export type LockAcquisition =
 	| { readonly _tag: "Unmanaged" }
-	| { readonly _tag: "Acquired" }
+	| { readonly _tag: "Acquired"; readonly createdDirectory?: boolean }
 	| { readonly _tag: "TookOver"; readonly previous: LockHolder };
 
 type LockClaim = LockAcquisition | { readonly _tag: "Contended" };
@@ -192,14 +192,32 @@ const makeProjectLock = Effect.gen(function* () {
 	const acquire = Effect.fn("ProjectLock.acquire")(function* (
 		projectRoot: string,
 		command: ReadonlyArray<string>,
+		options?: { readonly create: boolean },
 	) {
 		const failed = lockFailed(projectRoot);
-		if (
-			!(yield* fs
-				.exists(join(projectRoot, ".forge"))
-				.pipe(Effect.mapError(failed)))
-		)
-			return { _tag: "Unmanaged" } satisfies LockAcquisition;
+		const directory = join(projectRoot, ".forge");
+		const info = yield* fs
+			.lstat(directory)
+			.pipe(
+				Effect.catchTag("PlatformError", (error) =>
+					error.reason._tag === "NotFound"
+						? Effect.undefined
+						: Effect.fail(failed(error)),
+				),
+			);
+
+		if (info?.type === "SymbolicLink")
+			return yield* new ForgeError({
+				path: directory,
+				message: "Forge can't lock a symlinked .forge directory.",
+			});
+
+		if (!info) {
+			if (!options?.create)
+				return { _tag: "Unmanaged" } satisfies LockAcquisition;
+
+			yield* fs.makeDirectory(directory).pipe(Effect.mapError(failed));
+		}
 
 		const holder = {
 			pid: process.pid,
@@ -209,6 +227,9 @@ const makeProjectLock = Effect.gen(function* () {
 
 		for (let attempt = 0; attempt < CLAIM_ATTEMPTS; attempt++) {
 			const claimed = yield* claim(projectRoot, holder);
+			if (claimed._tag === "Acquired")
+				return { ...claimed, createdDirectory: !info };
+
 			if (claimed._tag !== "Contended") return claimed;
 		}
 

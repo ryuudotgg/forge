@@ -708,6 +708,10 @@ const stageFiles = Effect.fn("Apply.stageFiles")(function* (
 	return { writes, bases, removals };
 });
 
+export function stagedDeclinedPath(staging: string) {
+	return `${staging}/declined`;
+}
+
 const stagePublication = Effect.fn("Apply.stagePublication")(function* (
 	projectRoot: string,
 	staging: string,
@@ -753,7 +757,7 @@ const stagePublication = Effect.fn("Apply.stagePublication")(function* (
 		lockfileHash: yield* hashContent(lockfile),
 		...(transaction.declined.length === 0
 			? {}
-			: { declined: `${staging}/declined` }),
+			: { declined: stagedDeclinedPath(staging) }),
 		...(transaction.followUp === undefined
 			? {}
 			: { followUp: transaction.followUp }),

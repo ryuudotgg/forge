@@ -9,7 +9,7 @@ import {
 	type RunContext,
 } from "./run";
 
-export type ResultCommand = "create" | "add" | "remove" | "update";
+export type ResultCommand = "init" | "create" | "add" | "remove" | "update";
 
 export interface ResultEnvelope {
 	readonly forgeResultVersion: 1;

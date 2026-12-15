@@ -114,6 +114,7 @@ const identifyRun = Effect.fn("Apply.identifyRun")(function* (plan: ApplyPlan) {
 	return yield* hashContent(
 		JSON.stringify({
 			config: encodeManifest(plan.manifest).config,
+			adoption: plan.manifest.adoption,
 			installs: plan.manifest.installs,
 		}),
 	);

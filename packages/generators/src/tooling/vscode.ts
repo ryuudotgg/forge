@@ -1,10 +1,47 @@
-import { defineAddon, leafTextFile, projectTarget } from "@ryuugg/core";
-import { hasAddon } from "../config";
+import {
+	defineAddon,
+	leafTextFile,
+	projectTarget,
+	vscodePaths,
+} from "@ryuugg/core";
+import { type ForgeConfig, hasAddon } from "../config";
 import { toolingFor } from "../linters/tooling";
 import { catalogued } from "../registry/types";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { templates } from "../template";
 import { toolingRecipes } from "./templates";
+
+export function vscodeFiles(config: ForgeConfig) {
+	const editor = toolingFor(config)?.editor;
+	const editorSettings = editor
+		? [
+				`  "editor.defaultFormatter": "${editor.formatter}",`,
+				...Object.entries(editor.proseOverrides).map(
+					([language, formatter]) =>
+						`  "[${language}]": { "editor.defaultFormatter": "${formatter}" },`,
+				),
+				"",
+			].join("\n")
+		: "";
+
+	return {
+		[vscodePaths.settings]: templates.render(
+			toolingRecipes["vscode/settings.json"],
+			{
+				EDITOR_SETTINGS: editorSettings,
+				FIX_ALL_SETTING: editor
+					? `  "editor.codeActionsOnSave": { "${editor.fixAllAction}": "explicit" },\n`
+					: "",
+			},
+		),
+		[vscodePaths.extensions]: templates.render(
+			toolingRecipes["vscode/extensions.json"],
+			{
+				LINTER_EXTENSION: editor ? `    "${editor.extension}",\n` : "",
+			},
+		),
+	};
+}
 
 const vscode = defineAddon<ResolvedForgeConfig, "vscode">({
 	id: "vscode",
@@ -15,37 +52,9 @@ const vscode = defineAddon<ResolvedForgeConfig, "vscode">({
 	targetMode: "single",
 	when: (config) => hasAddon(config, "vscode"),
 	contribute: ({ config }) => {
-		const editor = toolingFor(config)?.editor;
-		const editorSettings = editor
-			? [
-					`  "editor.defaultFormatter": "${editor.formatter}",`,
-					...Object.entries(editor.proseOverrides).map(
-						([language, formatter]) =>
-							`  "[${language}]": { "editor.defaultFormatter": "${formatter}" },`,
-					),
-					"",
-				].join("\n")
-			: "";
-
-		return [
-			leafTextFile(
-				projectTarget(),
-				".vscode/settings.json",
-				templates.render(toolingRecipes["vscode/settings.json"], {
-					EDITOR_SETTINGS: editorSettings,
-					FIX_ALL_SETTING: editor
-						? `  "editor.codeActionsOnSave": { "${editor.fixAllAction}": "explicit" },\n`
-						: "",
-				}),
-			),
-			leafTextFile(
-				projectTarget(),
-				".vscode/extensions.json",
-				templates.render(toolingRecipes["vscode/extensions.json"], {
-					LINTER_EXTENSION: editor ? `    "${editor.extension}",\n` : "",
-				}),
-			),
-		];
+		return Object.entries(vscodeFiles(config)).map(([path, content]) =>
+			leafTextFile(projectTarget(), path, content),
+		);
 	},
 });
 

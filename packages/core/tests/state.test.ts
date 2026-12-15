@@ -6,6 +6,7 @@ import { Effect, FileSystem, Layer, PlatformError, Schema } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	Apply,
+	adoptedProject,
 	CliVersion,
 	ConfigStore,
 	CoreLive,
@@ -13,6 +14,7 @@ import {
 	LockfileSchema,
 	type Manifest,
 	ManifestSchema,
+	readAdoption,
 	State,
 } from "../src/index";
 import { buildArtifactIndex } from "../src/state";
@@ -67,6 +69,73 @@ function fillModuleId(letterIndex: number) {
 		return array;
 	};
 }
+
+describe("adopted workspace state", () => {
+	it("uses recursive membership only for pnpm versions that default to it", async () => {
+		await withTempDir("adoption-patterns", async (root) => {
+			const yaml = join(root, "pnpm-workspace.yaml");
+			const pkg = join(root, "package.json");
+			const select = async (path: string) => {
+				await writeJson(join(root, path, "package.json"), {
+					name: "api",
+					dependencies: { hono: "4" },
+				});
+
+				await writeJson(join(root, "mapping.json"), {
+					modules: [{ path, framework: "hono" }],
+				});
+			};
+
+			const resolve = () =>
+				Effect.runPromise(
+					readAdoption(root, "mapping.json").pipe(Effect.provide(projectLayer)),
+				);
+
+			await select("vendor/services/api");
+			await writeText(yaml, "{}");
+			await writeJson(pkg, { packageManager: "pnpm@10.0.0" });
+			await expect(resolve()).resolves.toMatchObject({
+				modules: [{ id: "api" }],
+			});
+
+			await writeText(yaml, "packages: []");
+			await expect(resolve()).rejects.toThrow(/pnpm-workspace.yaml/);
+
+			await writeText(yaml, "{}");
+			await writeJson(pkg, { packageManager: "pnpm@10.5.0" });
+			await expect(resolve()).rejects.toThrow(/pnpm-workspace.yaml/);
+
+			await writeText(yaml, "packages: ['vendor/*/*']");
+			await expect(resolve()).resolves.toMatchObject({
+				modules: [{ id: "api" }],
+			});
+
+			await select("vendor/bower_components/api");
+			await expect(resolve()).rejects.toThrow(/bower_components/);
+		});
+	});
+
+	it("keeps an empty adoption hash distinct from a legacy lock", async () => {
+		await withTempDir("adoption-empty-hash", async (root) => {
+			const load = () =>
+				Effect.runPromise(
+					adoptedProject(root).pipe(Effect.provide(projectLayer)),
+				);
+
+			const lock = join(root, ".forge/lock.json");
+			await writeJson(lock, { schemaVersion: 2, artifacts: {} });
+			await expect(load()).resolves.toBeUndefined();
+
+			await writeJson(lock, {
+				schemaVersion: 3,
+				adoptionHash: "",
+				artifacts: {},
+			});
+
+			await expect(load()).rejects.toThrow(/mapping is missing/);
+		});
+	});
+});
 
 describe("project state", () => {
 	it("refuses a manifest without a lockfile before applying files", async () => {
@@ -1070,7 +1139,7 @@ describe("project state", () => {
 			const versionMessage =
 				"We can't read this project's metadata because it was saved by a different version of Forge.";
 
-			for (const schemaVersion of [undefined, "garbage", 3, 99]) {
+			for (const schemaVersion of [undefined, "garbage", 4, 99]) {
 				await writeJson(join(directory, ".forge/manifest.json"), {
 					modules: {},
 					schemaVersion,

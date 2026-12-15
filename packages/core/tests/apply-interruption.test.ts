@@ -216,6 +216,61 @@ async function killAt(root: string, snapshot: string, step: number) {
 }
 
 describe("interrupted commits", () => {
+	it("resumes an interrupted init only for its original mapping", async () => {
+		await withTempDir("init-retry", async (root) => {
+			const command = ["init", "--config", "mapping.json"];
+			const adoption = {
+				name: "sample",
+				modules: [{ id: "site", path: "clients/site", framework: "nextjs" }],
+			} satisfies NonNullable<ApplyPlan["manifest"]["adoption"]>;
+
+			const initial: ApplyPlan = {
+				manifest: { config: {}, modules: {}, installs: [], adoption },
+				lockfile: {
+					artifacts: {},
+					adoptionHash: await hashContent(JSON.stringify(adoption)),
+				},
+				writes: [],
+				removals: [],
+			};
+
+			const interrupted = await run(
+				root,
+				initial,
+				command,
+				watchedLayer(() => Effect.die("killed")),
+			);
+
+			expect(Exit.isFailure(interrupted)).toBe(true);
+
+			const before = await tree(root);
+			expect(before[".forge/state.json"]).toBeDefined();
+			const changed = await run(
+				root,
+				{
+					...initial,
+					manifest: {
+						...initial.manifest,
+						adoption: { ...adoption, name: "other" },
+					},
+				},
+				command,
+			);
+
+			expect(
+				Exit.isFailure(changed) && Cause.squash(changed.cause),
+			).toBeInstanceOf(CommandInterrupted);
+
+			expect(await tree(root)).toEqual(before);
+
+			await succeed(root, initial, command);
+			await expectConsistent(root);
+			expect((await readLockfile(root)).adoptionHash).toBe(
+				initial.lockfile.adoptionHash,
+			);
+		});
+	});
+
 	it("recovers from a kill after every step of the commit", async () => {
 		await withTempDir("apply-kill", async (directory) => {
 			const reference = join(directory, "reference");
