@@ -32,7 +32,6 @@ const namedByGeneratorDeclarations = [
 
 const builtByConsumerTests = [
 	"CommandProbeError",
-	"GITIGNORED_MODULE_DIRS",
 	"GitError",
 	"Renderer",
 	"SubprocessError",

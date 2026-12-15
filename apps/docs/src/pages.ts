@@ -11,6 +11,7 @@ export interface Page {
 	title: string;
 	intro: string;
 	sections: Section[];
+	form?: { id: string; script: string; output: Section };
 }
 
 export function escapeHtml(text: string) {
@@ -93,10 +94,11 @@ export function examples(ref: Reference) {
 	return { run, create, check };
 }
 
-export function pages(ref: Reference): Page[] {
+export function pages(ref: Reference, builder: Page): Page[] {
 	const { run, create, check } = examples(ref);
 	const prerequisites =
 		"Use Node.js 22 or later and pnpm 10 or later. On Windows, run Forge inside WSL.";
+
 	return [
 		{
 			path: "/",
@@ -154,6 +156,7 @@ export function pages(ref: Reference): Page[] {
 				},
 			],
 		},
+		builder,
 		{
 			path: "/commands/",
 			title: "Commands",

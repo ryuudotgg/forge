@@ -1,7 +1,7 @@
 import { leafTextFile } from "@ryuugg/core";
 import { selfHostedCorsContributions, viteCorsValues } from "../../client-cors";
 import { deps } from "../../deps";
-import { templates } from "../../template";
+import { stringContent, templates } from "../../template";
 import { webRootMarkers } from "../../ui/web";
 import { tanstackScripts, tanstackShared } from "../tanstack";
 import { frameworkRecipes } from "../templates";
@@ -50,7 +50,7 @@ export const tanstackStart = defineViteWebFramework({
 	},
 	layout: (app) =>
 		templates.render(frameworkRecipes["tanstack-start/src/routes/__root.tsx"], {
-			PROJECT_NAME: app.config.name,
+			PROJECT_NAME: stringContent(app.config.name),
 			...webRootMarkers(app.config)["tanstack-start"],
 		}),
 	page: () =>

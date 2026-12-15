@@ -22,7 +22,7 @@ import { installHook, pmRun } from "../../pm";
 import { type Catalogued, catalogued } from "../../registry/types";
 import type { ResolvedForgeConfig } from "../../resolved-config";
 import { rpcDescriptor } from "../../rpc";
-import { templates } from "../../template";
+import { stringContent, templates } from "../../template";
 import {
 	webRootMarkers,
 	webUiDependencies,
@@ -124,7 +124,7 @@ function buildContributions(
 ) {
 	const renderConfig = webAppRenderConfig(config, instance);
 	const slug = config.slug;
-	const projectName = config.name;
+	const projectName = stringContent(config.name);
 
 	const pm = config.pm;
 

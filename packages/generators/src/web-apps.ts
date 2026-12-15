@@ -1,4 +1,4 @@
-import { formatSchemaError } from "@ryuugg/core";
+import { formatSchemaError, GITIGNORED_MODULE_DIRS } from "@ryuugg/core";
 import { Schema } from "effect";
 import { type ForgeConfig, type WebFramework, webFrameworks } from "./config";
 import {
@@ -16,6 +16,8 @@ export interface WebAppConfig {
 	readonly port?: number;
 }
 
+const appName = /^[a-z][a-z0-9-]*$/;
+
 export const reservedWebAppNames = [
 	"server",
 	"mobile",
@@ -30,13 +32,14 @@ export const reservedWebAppNames = [
 	"shared",
 	"tsconfig",
 	"github",
+	...GITIGNORED_MODULE_DIRS.filter((name) => appName.test(name)),
 ] as const;
 
 const reservedNames = new Set<string>(reservedWebAppNames);
 export function webAppNameRuleIssue(name: string): string | undefined {
 	if (name === "") return "Give this web app a name.";
 
-	if (!/^[a-z][a-z0-9-]*$/.test(name))
+	if (!appName.test(name))
 		return `${name} isn't a valid web app name. Start with a lowercase letter and use only lowercase letters, numbers and hyphens.`;
 
 	if (reservedNames.has(name))

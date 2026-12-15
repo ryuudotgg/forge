@@ -5,7 +5,7 @@ import { selfHostedCorsContributions, viteCorsValues } from "../../client-cors";
 import type { RpcProvider } from "../../config";
 import { deps } from "../../deps";
 import { installHook, pmRun } from "../../pm";
-import { templates } from "../../template";
+import { stringContent, templates } from "../../template";
 import { webRootMarkers } from "../../ui/web";
 import { frameworkRecipes } from "../templates";
 import {
@@ -116,7 +116,7 @@ export const reactRouter = defineViteWebFramework({
 		),
 	page: (app) =>
 		templates.render(frameworkRecipes["react-router/app/routes/home.tsx"], {
-			PROJECT_NAME: app.config.name,
+			PROJECT_NAME: stringContent(app.config.name),
 		}),
 	scripts: ({ config, instance }) => ({
 		build: pmRun(config.pm, "with-env", "react-router build"),

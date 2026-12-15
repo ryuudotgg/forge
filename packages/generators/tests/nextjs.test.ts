@@ -73,6 +73,23 @@ function leafFile(contributions: ReadonlyArray<Contribution>, path: string) {
 }
 
 describe("nextjs/base template", () => {
+	it("keeps quoted project names literal in metadata and JSX", () => {
+		const name = 'Ada "Example" {demo} <app>';
+		const contributions = contributionsFor({
+			name,
+			slug: "ada",
+			web: "nextjs",
+		});
+
+		expect(textSurface(contributions, "layout").content).toContain(
+			`title: ${JSON.stringify(name)},`,
+		);
+
+		expect(textSurface(contributions, "page").content).toContain(
+			'Ada "Example" &#123;demo&#125; &#60;app&#62;',
+		);
+	});
+
 	it("activates only for the nextjs web framework", () => {
 		expect(template.when(resolveForgeConfig({ web: "nextjs" }))).toBe(true);
 		expect(template.when(resolveForgeConfig({ web: "react-router" }))).toBe(
