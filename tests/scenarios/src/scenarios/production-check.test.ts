@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { appendFile, readFile } from "node:fs/promises";
 import { join, parse } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -299,6 +299,82 @@ describe("production-check", () => {
 				"db: TURSO_AUTH_TOKEN",
 				"store: NEXT_PUBLIC_SERVER_URL",
 			);
+		});
+	});
+
+	it("checks Redis settings only while installed and preserves local credentials", async () => {
+		await withScenarioWorkspace("check-redis", async (workspace) => {
+			await createProject(workspace, {
+				...plain,
+				web: "tanstack-router",
+				backend: "hono",
+			});
+			const root = workspace.projectRoot;
+			const read = (path: string) => readFile(join(root, path), "utf8");
+			const env = {
+				WEB_URL: "https://web.example.com",
+				VITE_SERVER_URL: valid.APP_ORIGIN,
+				REDIS_URL: undefined,
+			};
+
+			const url = `redis://:${sentinel}@127.0.0.1:6379/2`;
+			await appendFile(join(root, ".env"), `\nREDIS_URL="${url}"\n`);
+			const local = await read(".env");
+			const original = await read("apps/server/src/index.ts");
+			const routes = await read("apps/server/src/app.ts");
+			expect(await read("apps/server/package.json")).not.toContain("redis");
+			expect(original).not.toContain("cache");
+			await check(root, env);
+
+			const added = await addAddon(root, "redis-cache");
+			expect(added.stdout + added.stderr).not.toContain(sentinel);
+			expect(await read(".env.example")).toContain('REDIS_URL=""');
+			expect(await read("apps/server/package.json")).toContain('"redis"');
+			expect(await read("apps/web/package.json")).not.toContain("redis");
+			expect(await read("apps/web/env.ts")).not.toContain("REDIS_URL");
+			expect(await read("apps/server/src/app.ts")).toBe(routes);
+			expect(await read("apps/server/src/cache.ts")).toContain('from "redis"');
+			expect(
+				await pathExists(join(root, "apps/server/src/cache-example.ts")),
+			).toBe(true);
+
+			await check(root, env, "server: REDIS_URL is missing");
+			for (const invalid of [
+				`https://${sentinel}`,
+				`redis:///${sentinel}`,
+				`${url}bad`,
+				`redis://:%xy@${sentinel}`,
+			])
+				await check(
+					root,
+					{ ...env, REDIS_URL: invalid },
+					"server: REDIS_URL is invalid",
+				);
+
+			await check(root, { ...env, REDIS_URL: url });
+			await updateProject(root);
+			const updated = await projectTree(root);
+			await updateProject(root);
+			expect(await projectTree(root)).toEqual(updated);
+			await check(root, {
+				...env,
+				REDIS_URL: `rediss://user:${sentinel}@example.org`,
+			});
+
+			const removed = await removeAddon(root, "redis-cache");
+			expect(removed.stdout + removed.stderr).not.toContain(sentinel);
+			expect(await read(".env")).toBe(local);
+			expect(await read(".env.example")).not.toContain("REDIS_URL");
+			expect(await read("apps/server/src/index.ts")).toBe(original);
+			expect(await pathExists(join(root, "apps/server/src/cache.ts"))).toBe(
+				false,
+			);
+			expect(await read("apps/server/package.json")).not.toContain("redis");
+			expect(await read("pnpm-workspace.yaml")).not.toContain("redis:");
+			expect(
+				await pathExists(join(root, "apps/server/src/cache-example.ts")),
+			).toBe(false);
+			await check(root, env);
 		});
 	});
 

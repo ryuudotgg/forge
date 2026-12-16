@@ -119,7 +119,10 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 	it("starts Hono after a production install with routes and Lefthook", async () => {
 		await withScenarioWorkspace("smoke-production-hono", async (workspace) => {
-			await createProject(workspace, productionHonoConfig);
+			await createProject(workspace, {
+				...productionHonoConfig,
+				addons: [...productionHonoConfig.addons, "redis-cache"],
+			});
 
 			const git = await runCommand("git", ["init", "-q"], {
 				cwd: workspace.projectRoot,
@@ -131,6 +134,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 			await expectProductionInstall(workspace);
 
 			const env = await readGeneratedEnv(workspace.projectRoot);
+			env.REDIS_URL = "redis://127.0.0.1:1";
 			const check = await runCommand("pnpm", ["check:production"], {
 				cwd: workspace.projectRoot,
 				env,
@@ -144,7 +148,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 
 			await withGeneratedServer(
 				workspace.projectRoot,
-				{},
+				{ REDIS_URL: env.REDIS_URL },
 				origin,
 				async (output) => {
 					const response = await fetch(`${origin}/`);

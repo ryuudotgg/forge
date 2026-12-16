@@ -42,6 +42,7 @@ describe("forge schema", () => {
 								"docker-api",
 								"github-updates",
 								"production-check",
+								"redis-cache",
 								"vercel-web",
 							]),
 						},

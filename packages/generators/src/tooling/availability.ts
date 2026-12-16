@@ -80,6 +80,13 @@ export function optionalAddonIssue(
 	if (addon === "production-check" && !supportsProductionCheck(config))
 		return "production-check supports one Next.js or TanStack Router app with Hono, or one self-hosted Next.js app. You can include a worker. Remove production-check to use a different setup.";
 
+	if (
+		addon === "redis-cache" &&
+		(config.backend !== "hono" ||
+			(config.runtime !== undefined && config.runtime !== "Node.js"))
+	)
+		return "redis-cache needs a Hono backend running on Node.js. Choose Hono and Node.js or remove redis-cache.";
+
 	if (addon === "vercel-web") return vercelWebIssue(config);
 
 	if (config.authentication === "workos") return workosAddonIssue(addon);

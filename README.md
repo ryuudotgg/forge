@@ -217,7 +217,7 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `style`                | Web styling framework. Takes `tailwind` or `none`.                                                                                                                  |
 | `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`.                                                                                                             |
 | `uiLibrary`            | Primitive library for the shared UI components. Takes `base-ui` or `radix`.                                                                                         |
-| `addons`               | Optional addons. A list of `commitlint`, `docker-api`, `github-ci`, `github-updates`, `lefthook`, `production-check`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
+| `addons`               | Optional addons. A list of `commitlint`, `docker-api`, `github-ci`, `github-updates`, `lefthook`, `production-check`, `redis-cache`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
 | `emailProvider`        | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`.                                                                                                      |
 | `installDeps`          | Whether to install dependencies.                                                                                                                                    |
 | `gitInit`              | Whether to initialize Git, or the message for its first commit.                                                                                                     |
@@ -227,6 +227,21 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 Run `forge add docker-api` in a pnpm project with one TanStack Router app and Hono. Use either no authentication or database, or Better Auth with Drizzle and PostgreSQL. Leave RPC, workers, email and hosted database providers off. Forge has pinned Debian slim images for Node 22.24.0, 24.24.0 and 26.15.0.
 
 Use Docker with BuildKit enabled. Commit `pnpm-lock.yaml` and run `docker build -f Dockerfile.api -t forge-api-test .`. The image runs the API as the `node` user. The generated README lists the runtime variables and the health check. Keep credentials out of the build context and pass them at runtime.
+
+### Cache values on the Hono server
+
+Run `forge add redis-cache` in a Node.js project with Hono, or pass `--addon redis-cache` when you create it. Set `REDIS_URL` in the root `.env` for local development and in the server environment for production. Use `redis://127.0.0.1:6379` for local Redis or `rediss://` for TLS. Keep credentials out of the client and `.env.example`.
+
+Import `cachedExample` from `apps/server/src/cache-example.ts` in server code. The helper calls your loader on a miss or when Redis is unavailable. It adds no route. Use a separate namespace for each set of keys.
+
+```ts
+const title = await cachedExample(
+	{ namespace: "articles", key: id, ttlSeconds: 60 },
+	() => loadTitle(id),
+);
+```
+
+In development, omit `REDIS_URL` to run without a cache. Production requires the URL. The optional `production-check` addon checks its format offline. Removing `redis-cache` leaves your local `.env` and Redis data intact.
 
 ### Configure Next.js for Vercel
 
@@ -329,7 +344,7 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Styling**: Tailwind CSS and NativeWind.
 - **UI primitives**: Base UI and Radix UI.
 - **Linters**: Biome and Oxc.
-- **Addons**: commitlint, Docker API, GitHub CI, GitHub Updates, Lefthook, Production Check, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
+- **Addons**: commitlint, Docker API, GitHub CI, GitHub Updates, Lefthook, Production Check, Redis Cache, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
 
 Elysia supports TanStack Router and Next.js clients. With Better Auth, Elysia supports email and password without plugins.
 

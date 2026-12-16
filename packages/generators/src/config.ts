@@ -245,6 +245,7 @@ export const optionalAddons = defineChoices({
 	"github-updates": "GitHub Updates",
 	lefthook: "Lefthook",
 	"production-check": "Production Check",
+	"redis-cache": "Redis Cache",
 	shared: "Shared Package",
 	"vercel-web": "Vercel Web",
 	vitest: "Vitest",

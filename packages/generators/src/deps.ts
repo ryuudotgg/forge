@@ -27,6 +27,7 @@ export const deps = {
 	expoSecureStore: dep("expoSecureStore"),
 	isbot: dep("isbot"),
 	serverOnly: dep("serverOnly"),
+	redis: dep("redis"),
 	hono: dep("hono"),
 	honoNodeServer: dep("honoNodeServer"),
 	honoTrpcServer: dep("honoTrpcServer"),

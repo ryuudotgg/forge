@@ -19,6 +19,7 @@ import {
 	webDevOrigin,
 } from "../origins";
 import { pmDlx, pmRun, pmRunIn } from "../pm";
+import { redisUrl } from "../required-env";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { productionFields } from "../tooling/production-check";
 import { vercelConfig } from "../tooling/vercel-web";
@@ -189,6 +190,9 @@ function renderReadme(
 		config.authentication === "workos" ? workosSection(config) : undefined,
 		firstCommandsSection(config),
 		otherCommandsSection(pm, packages.root.scripts ?? {}),
+		hasAddon(config, "redis-cache")
+			? "## Redis cache\n\nSet `REDIS_URL` in the root `.env` for local development and in the Hono server environment for production. Use `redis://127.0.0.1:6379` for local Redis or `rediss://` for TLS. Production requires the URL. In development you can leave it unset to skip caching.\n\nCall `cachedExample({ namespace, key, ttlSeconds }, load)` from `apps/server/src/cache-example.ts` in server code. The first call opens the connection. On a miss or an outage, `load` supplies a fresh string. The example adds no route."
+			: undefined,
 		hasAddon(config, "docker-api") ? dockerApiSection(config) : undefined,
 		hasAddon(config, "vercel-web") ? vercelSection(config, project) : undefined,
 		forgeSection(),
@@ -428,6 +432,8 @@ function dockerApiSection(config: ForgeConfig) {
 				...authPluginEnvEntries(config).map(({ name }) => name),
 			]
 		: [];
+
+	if (hasAddon(config, "redis-cache")) variables.push(redisUrl.name);
 
 	const flags = variables.map((name) => ` -e ${name}`).join("");
 	return [

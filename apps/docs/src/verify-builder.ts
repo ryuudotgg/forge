@@ -174,6 +174,17 @@ async function exercise(
 	assert.equal(await command.textContent(), defaults);
 
 	await page.locator('[data-default="addons"]').press("Space");
+	await page.getByLabel("Redis Cache", { exact: true }).check();
+	await blocked("addons");
+	await field("backend").selectOption("hono");
+	await compare(
+		{ name: "my-app", web: "nextjs", backend: "hono", addons: ["redis-cache"] },
+		"my-app",
+		true,
+	);
+
+	await reset.click();
+	await page.locator('[data-default="addons"]').press("Space");
 	await page.getByLabel("Docker API", { exact: true }).check();
 	await blocked("addons");
 

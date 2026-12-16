@@ -5,6 +5,7 @@ export type RequiredEnv =
 				| "url"
 				| "http-url"
 				| "callback-url"
+				| "redis-url"
 				| "string"
 				| "sqlite"
 				| "web-origin"
@@ -26,6 +27,29 @@ export const workosFields = {
 const callbackPattern = String.raw`/^https?:\/\/[^/?#@\\\s]+\/callback$/.test(value)`;
 export function callbackUrl(separator = " ") {
 	return `URL.canParse(value) &&${separator}${callbackPattern}`;
+}
+
+export const redisUrl: RequiredEnv = { name: "REDIS_URL", format: "redis-url" };
+
+const redisUrlCheck = String.raw`try {
+  const url = new URL(value);
+  decodeURIComponent(url.username);
+  decodeURIComponent(url.password);
+
+  return (
+    (url.protocol === "redis:" || url.protocol === "rediss:") &&
+    url.hostname !== "" &&
+    !url.hostname.includes("%") &&
+    url.port !== "0" &&
+    !/\s/.test(value) &&
+    /^\/?\d*$/.test(url.pathname)
+  );
+} catch {
+  return false;
+}`;
+
+export function redisValidation(indent: string) {
+	return redisUrlCheck.replaceAll(/\n(?!\n)/g, `\n${indent}`);
 }
 
 const authSecret: RequiredEnv = {
@@ -51,6 +75,17 @@ export function httpProtocol(url: string) {
 
 export function envSchema(field: RequiredEnv): string {
 	switch (field.format) {
+		case "redis-url":
+			return `z
+.string()
+.optional()
+.refine((value) => {
+  if (value === undefined)
+    return ["development", "test"].includes(process.env.NODE_ENV ?? "");
+
+  ${redisValidation("  ")}
+})`;
+
 		case "callback-url":
 			return `z
 .string()
@@ -83,5 +118,5 @@ export function envSchema(field: RequiredEnv): string {
 }
 
 export function serverField(field: RequiredEnv): string {
-	return `${field.name}: ${envSchema(field).replaceAll("\n", "\n      ")},`;
+	return `${field.name}: ${envSchema(field).replaceAll(/\n(?!\n)/g, "\n      ")},`;
 }

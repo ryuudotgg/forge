@@ -91,6 +91,7 @@ export const frameworkRecipes = {
 	}),
 	"hono/env.ts": defineRecipe("frameworks/hono/env.ts", {
 		markers: {
+			REDIS_SCHEMA: marker.span("    __REDIS_SCHEMA__\n"),
 			WEB_URL_SCHEMA: marker.token,
 			WEB_URLS_SCHEMA: marker.span("    // __WEB_URLS_SCHEMA__\n"),
 			WEB_ORIGINS: marker.span("// __WEB_ORIGINS__\n"),
@@ -104,7 +105,12 @@ export const frameworkRecipes = {
 			TRPC_ROUTE: marker.span("// __TRPC_ROUTE__\n"),
 		},
 	}),
-	"hono/src/index.ts": defineRecipe("frameworks/hono/src/index.ts"),
+	"hono/src/index.ts": defineRecipe("frameworks/hono/src/index.ts", {
+		markers: {
+			CACHE_IMPORT: marker.span("__CACHE_IMPORT__\n"),
+			CLOSE_CACHE: marker.span("  __CLOSE_CACHE__\n"),
+		},
+	}),
 	"hono/tsdown.config.ts": defineRecipe("frameworks/hono/tsdown.config.ts", {
 		markers: { SLUG: marker.token },
 	}),

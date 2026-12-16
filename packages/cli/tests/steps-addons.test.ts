@@ -114,7 +114,7 @@ describe("addons step", () => {
 		});
 	});
 
-	it("offers docker-api on pnpm Hono projects without selecting it by default", async () => {
+	it("offers Docker and Redis on pnpm Hono projects without selecting either", async () => {
 		promptMocks.multiselect.mockResolvedValue(["docker-api"]);
 
 		await expect(
@@ -125,11 +125,14 @@ describe("addons step", () => {
 			}),
 		).resolves.toEqual(["docker-api"]);
 
+		expect(generators.recommendedAddons).not.toContain("docker-api");
+		expect(generators.recommendedAddons).not.toContain("redis-cache");
 		expect(promptMocks.multiselect).toHaveBeenCalledWith(
 			expect.objectContaining({
-				initialValues: expect.not.arrayContaining(["docker-api"]),
+				initialValues: generators.recommendedAddons,
 				options: expect.arrayContaining([
 					expect.objectContaining({ value: "docker-api" }),
+					expect.objectContaining({ value: "redis-cache" }),
 				]),
 			}),
 		);
