@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 
 const script = fileURLToPath(new URL("./tegami.mts", import.meta.url));
 
@@ -847,6 +848,195 @@ function pendingRelease() {
 
 	return cwd;
 }
+
+interface Workflow {
+	on: unknown;
+	jobs: Record<
+		string,
+		{
+			steps: { name?: string; run?: string; env?: Record<string, string> }[];
+		}
+	>;
+}
+
+function workflow(name: string): Workflow {
+	const path = new URL(`../.github/workflows/${name}.yml`, import.meta.url);
+	return parse(readFileSync(path, "utf8"));
+}
+
+function workflowStep(
+	cwd: string,
+	job: Workflow["jobs"][string],
+	name: string,
+	variables: Record<string, string> = {},
+) {
+	const step = job.steps.find((step) => step.name === name);
+	assert.ok(step?.run, name);
+
+	const output = join(cwd, ".git", "output");
+	writeFileSync(output, "");
+	const github = 'gh() { echo "$*" >&2; echo "$RESPONSE"; }';
+	const result = run(
+		cwd,
+		"bash",
+		["-eo", "pipefail", "-c", `${github}\n${step.run}`],
+		{
+			...step.env,
+			GITHUB_OUTPUT: output,
+			GITHUB_REPOSITORY: "ryuudotgg/forge",
+			...variables,
+		},
+	);
+
+	return { ...result, outputs: readFileSync(output, "utf8").trim() };
+}
+
+describe("release workflows", () => {
+	test("versions pending notes on main only after the current CLI release", () => {
+		const { on, jobs } = workflow("version");
+		assert.deepEqual(on, {
+			push: {
+				branches: ["main"],
+				paths: [".tegami/*.md", ".github/workflows/version.yml"],
+			},
+			workflow_dispatch: null,
+		});
+
+		assert.partialDeepStrictEqual(jobs.version, {
+			needs: "pending",
+			if: "github.ref == 'refs/heads/main' && needs.pending.outputs.version == 'true'",
+			permissions: { contents: "write", "pull-requests": "write" },
+		});
+
+		const cwd = pendingRelease();
+		function decide(release: { isDraft: boolean } | null, event = "push") {
+			const result = workflowStep(cwd, jobs.pending, "Check Notes", {
+				GITHUB_EVENT_NAME: event,
+				RESPONSE: JSON.stringify({ data: { repository: { release } } }),
+			});
+
+			assert.equal(result.status, 0, result.output);
+			return result;
+		}
+
+		const published = decide({ isDraft: false });
+		assert.match(published.output, /tag=v0\.0\.0\b/);
+		assert.equal(published.outputs, "version=true");
+		assert.equal(decide(null).outputs, "version=false");
+		assert.equal(decide({ isDraft: true }).outputs, "version=false");
+		assert.equal(decide(null, "workflow_dispatch").outputs, "version=true");
+
+		git(cwd, "rm", "-q", ".tegami/2026-10-01-yarn-hang.md");
+		git(cwd, "commit", "-qm", "chore: consume notes");
+		assert.equal(decide({ isDraft: false }).outputs, "version=false");
+	});
+
+	test("a publish retry must run on the commit that set the lock", () => {
+		const { pending } = workflow("publish").jobs;
+		const cwd = pendingRelease();
+		function retry() {
+			return workflowStep(cwd, pending, "Check Publish Lock", {
+				GITHUB_EVENT_NAME: "workflow_dispatch",
+				GITHUB_SHA: git(cwd, "rev-parse", "HEAD"),
+			});
+		}
+
+		assert.equal(retry().outputs, "publish=false");
+		const result = tegami(cwd, "version");
+		assert.equal(result.status, 0, result.output);
+		git(cwd, "add", "-A");
+		git(cwd, "commit", "-qm", "chore: release 0.0.1");
+		assert.equal(retry().outputs, "publish=true");
+
+		git(cwd, "commit", "--allow-empty", "-qm", "chore: later change");
+		const stale = retry();
+		assert.equal(stale.status, 1);
+		assert.equal(stale.outputs, "");
+	});
+
+	test("only a merged version PR in this repository can publish its lock", () => {
+		const { on, jobs } = workflow("publish");
+		assert.deepEqual(on, {
+			push: { branches: ["main"], paths: [".tegami/publish-lock.yaml"] },
+			workflow_dispatch: null,
+		});
+
+		assert.partialDeepStrictEqual(jobs, {
+			pending: { if: "github.ref == 'refs/heads/main'" },
+			smoke: {
+				needs: "pending",
+				if: "needs.pending.outputs.publish == 'true'",
+			},
+			publish: {
+				environment: "npm",
+				needs: "smoke",
+				permissions: { "id-token": "write" },
+			},
+		});
+
+		const cwd = fixtureRepo();
+		const sha = git(cwd, "rev-parse", "HEAD");
+		const release = {
+			base: { ref: "main" },
+			head: { ref: versionBranch, repo: { full_name: "ryuudotgg/forge" } },
+			merged_at: "2026-12-14T11:09:11Z",
+			merge_commit_sha: sha,
+		};
+
+		function check(pulls: unknown[]) {
+			const result = workflowStep(
+				cwd,
+				jobs.pending,
+				"Require Version Pull Request",
+				{
+					GITHUB_SHA: sha,
+					RESPONSE: JSON.stringify(pulls),
+				},
+			);
+
+			assert.ok(
+				result.output.includes(`repos/ryuudotgg/forge/commits/${sha}/pulls`),
+			);
+			return result.status;
+		}
+
+		assert.equal(check([release]), 0);
+		assert.equal(check([]), 1);
+		assert.equal(check([{ ...release, merged_at: null }]), 1);
+		assert.equal(check([{ ...release, merge_commit_sha: "other" }]), 1);
+		assert.equal(check([{ ...release, base: { ref: "other" } }]), 1);
+		assert.equal(
+			check([{ ...release, head: { ...release.head, ref: "other" } }]),
+			1,
+		);
+		assert.equal(
+			check([
+				{
+					...release,
+					head: { ...release.head, repo: { full_name: "fork/forge" } },
+				},
+			]),
+			1,
+		);
+	});
+
+	test("warns about late notes before publishing and leaves them for the next release", () => {
+		const { publish } = workflow("publish").jobs;
+		const cwd = pendingRelease();
+		const result = workflowStep(cwd, publish, "Warn About Late Notes");
+
+		assert.equal(result.status, 0, result.output);
+		assert.match(
+			result.stdout,
+			/::warning file=\.tegami\/2026-10-01-yarn-hang\.md::/,
+		);
+		assert.equal(git(cwd, "status", "--porcelain"), "");
+		assert.ok(
+			publish.steps.findIndex((step) => step.name === "Warn About Late Notes") <
+				publish.steps.findIndex((step) => step.run === "pnpm tegami publish"),
+		);
+	});
+});
 
 function restore(cwd: string) {
 	git(cwd, "reset", "--quiet", "--hard", "HEAD");

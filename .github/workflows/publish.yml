@@ -3,7 +3,7 @@ name: Publish
 on:
   push:
     branches: ["main"]
-
+    paths: [".tegami/publish-lock.yaml"]
   workflow_dispatch:
 
 permissions:
@@ -16,11 +16,12 @@ env:
 jobs:
   pending:
     name: Check Publish Lock
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read
+      pull-requests: read
 
     outputs:
       publish: ${{ steps.lock.outputs.publish }}
@@ -33,39 +34,31 @@ jobs:
 
       - name: Check Publish Lock
         id: lock
-        env:
-          BEFORE: ${{ github.event.before }}
         run: |
           publish=false
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            if [ "$GITHUB_REF" = refs/heads/main ] && [ -f .tegami/publish-lock.yaml ]; then
-              locked=$(git log -1 --first-parent --format=%H -- .tegami/publish-lock.yaml)
-              if [ "$locked" = "$GITHUB_SHA" ]; then
-                publish=true
-              else
-                echo "::error::main has moved past the commit that set the publish lock, rerun the failed jobs of that commit's run instead"
-                exit 1
-              fi
+          if [ -f .tegami/publish-lock.yaml ]; then
+            locked=$(git log -1 --first-parent --format=%H -- .tegami/publish-lock.yaml)
+            if [ "$locked" != "$GITHUB_SHA" ]; then
+              echo "::error::main has moved past the commit that set the publish lock. Rerun the failed jobs on that commit."
+              exit 1
             fi
-          elif [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
-            changed=$(git diff --name-only --diff-filter=AM "$BEFORE" "$GITHUB_SHA" -- .tegami/publish-lock.yaml)
-            if [ -n "$changed" ]; then
-              publish=true
-            fi
+            publish=true
           fi
 
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
-          if [ "$publish" = false ]; then
-            echo "No publish lock change on $GITHUB_SHA, nothing to publish."
-          fi
 
-      - name: Require Approval in npm Environment
+      - name: Require Version Pull Request
         if: steps.lock.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! approved=$(gh api "repos/$GITHUB_REPOSITORY/environments/npm" --jq 'any(.protection_rules[]?; .type == "required_reviewers" and .prevent_self_review == false and any(.reviewers[]?; .type == "User" and .reviewer.login == "ryuudotgg"))') || [ "$approved" != true ]; then
-            echo "::error::The npm environment must exist with ryuudotgg as required reviewer and prevent self review off before publishing"
+          pulls=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls")
+          if ! jq -e 'map(select(
+            .merged_at != null and .merge_commit_sha == env.GITHUB_SHA and
+            .base.ref == "main" and .head.ref == "tegami/version-packages" and
+            .head.repo.full_name == env.GITHUB_REPOSITORY
+          )) | length == 1' > /dev/null <<< "$pulls"; then
+            echo "::error::The publish lock must come from a merged tegami/version-packages pull request in $GITHUB_REPOSITORY."
             exit 1
           fi
 
@@ -124,6 +117,13 @@ jobs:
             echo "::error::npm 11.5.1 or newer is required for trusted publishing"
             exit 1
           fi
+
+      - name: Warn About Late Notes
+        run: |
+          for note in .tegami/*.md; do
+            [ -f "$note" ] || continue
+            echo "::warning file=$note::This change ships in this release. Its note will appear in the next changelog."
+          done
 
       - name: Publish
         env:

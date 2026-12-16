@@ -27,7 +27,8 @@
 		"sherif": "catalog:lint",
 		"tegami": "catalog:release",
 		"turbo": "catalog:monorepo",
-		"typescript": "catalog:dev"
+		"typescript": "catalog:dev",
+		"yaml": "catalog:dev"
 	},
 	"packageManager": "pnpm@12.29.0",
 	"engines": {
