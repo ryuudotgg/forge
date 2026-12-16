@@ -24,6 +24,8 @@ import {
 	callbackUrl,
 	httpProtocol,
 	type RequiredEnv,
+	redisUrl,
+	redisValidation,
 	webUrl,
 	workerSecret,
 	workosFields,
@@ -43,7 +45,9 @@ export function productionFields(
 	for (const { key } of project.modules) {
 		switch (key) {
 			case standaloneBackendKey:
-				modules[key] = [webUrl];
+				modules[key] = hasAddon(config, "redis-cache")
+					? [webUrl, redisUrl]
+					: [webUrl];
 				break;
 
 			case "db":
@@ -99,6 +103,9 @@ const productionCheck = defineAddon<ResolvedForgeConfig, "production-check">({
 				config.authentication === "workos"
 					? `\n    case "callback-url":\n      return (\n        ${callbackUrl()}\n      );\n`
 					: "",
+			REDIS_URL: hasAddon(config, "redis-cache")
+				? `\n    case "redis-url":\n      ${redisValidation("      ")}\n`
+				: "",
 			HTTP_PROTOCOL: httpProtocol("url"),
 			SQLITE_PATH: templates.render(ormRecipes["sqlite-path"], {
 				ROOT: 'resolve(import.meta.dirname, "..")',

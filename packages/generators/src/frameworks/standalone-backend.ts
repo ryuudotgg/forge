@@ -14,6 +14,7 @@ import {
 	surfaceScripts,
 	type TemplateDefinition,
 } from "@ryuugg/core";
+import { hasAddon } from "../config";
 import { envFileLine } from "../data/providers";
 import { deps } from "../deps";
 import {
@@ -32,6 +33,7 @@ import {
 	type FrameworkCatalogText,
 	type FrameworkCell,
 } from "../registry/types";
+import { redisUrl, serverField } from "../required-env";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { templates } from "../template";
 import { type catalogRef, typesNodeRef } from "../versions";
@@ -173,6 +175,7 @@ function contributions<Id extends string>(
 	if (message !== undefined) throw new Refusal({ message });
 
 	const slug = config.slug;
+	const cache = hasAddon(config, "redis-cache");
 	const usesAuth = config.authentication === "better-auth";
 
 	const webOrigin = webDevOrigin(config);
@@ -261,12 +264,18 @@ function contributions<Id extends string>(
 		leafTextFile(
 			target,
 			"src/index.ts",
-			templates.render(spec.recipes.index, {}),
+			templates.render(spec.recipes.index, {
+				CACHE_IMPORT: cache ? 'import { closeCache } from "./cache.js";\n' : "",
+				CLOSE_CACHE: cache ? "  closeCache();\n" : "",
+			}),
 		),
 		leafTextFile(
 			target,
 			"env.ts",
-			templates.render(spec.recipes.env, serverEnvOriginValues(config)),
+			templates.render(spec.recipes.env, {
+				...serverEnvOriginValues(config),
+				REDIS_SCHEMA: cache ? `    ${serverField(redisUrl)}\n` : "",
+			}),
 		),
 		leafTextFile(
 			target,

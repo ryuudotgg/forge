@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { appendFile, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -11,6 +11,7 @@ import {
 	projectTree,
 	readJson,
 	removeAddon,
+	runCommand,
 	runForge,
 	updateProject,
 	withScenarioWorkspace,
@@ -56,29 +57,113 @@ interface AddonsManifest {
 }
 
 describe("addons", () => {
-	it.each(["docker-api", "github-updates", "production-check", "vercel-web"])(
-		"lists %s as an available tooling addon",
-		async (id) => {
-			await withScenarioWorkspace(
-				`${id}-catalog`,
-				async ({ workspaceRoot }) => {
-					const listed = await runForge(workspaceRoot, ["list", "--json"]);
-					const info = await runForge(workspaceRoot, ["info", id, "--json"]);
+	it.each([
+		"docker-api",
+		"github-updates",
+		"production-check",
+		"redis-cache",
+		"vercel-web",
+	])("lists %s as an available tooling addon", async (id) => {
+		await withScenarioWorkspace(`${id}-catalog`, async ({ workspaceRoot }) => {
+			const listed = await runForge(workspaceRoot, ["list", "--json"]);
+			const info = await runForge(workspaceRoot, ["info", id, "--json"]);
 
-					const entry = expect.objectContaining({
-						id,
-						kind: "addon",
-						category: "tooling",
-						available: true,
-					});
+			const entry = expect.objectContaining({
+				id,
+				kind: "addon",
+				category: "tooling",
+				available: true,
+			});
 
-					expect(JSON.parse(listed.stdout)).toMatchObject({
-						entries: expect.arrayContaining([entry]),
-					});
+			expect(JSON.parse(listed.stdout)).toMatchObject({
+				entries: expect.arrayContaining([entry]),
+			});
 
-					expect(JSON.parse(info.stdout)).toMatchObject({ entry });
-				},
-			);
+			expect(JSON.parse(info.stdout)).toMatchObject({ entry });
+		});
+	});
+
+	it("keeps Redis credentials out of the generated browser environment", async () => {
+		await withScenarioWorkspace(
+			"redis-browser",
+			async ({ workspaceRoot, projectRoot: root }) => {
+				const sentinel = "private-redis-sentinel";
+				const url = `redis://:${sentinel}@localhost:6379`;
+				const created = await runForge(
+					workspaceRoot,
+					[
+						"create",
+						"--yes",
+						"--name",
+						"project",
+						"--web",
+						"tanstack-router",
+						"--backend",
+						"hono",
+						"--rpc",
+						"none",
+						"--database",
+						"none",
+						"--style",
+						"none",
+						"--email",
+						"none",
+						"--addon",
+						"redis-cache",
+						"--no-install",
+						"--no-git",
+					],
+					{ env: { REDIS_URL: url } },
+				);
+
+				expect(created.stdout + created.stderr).not.toContain(sentinel);
+				expect(await readFile(join(root, ".env.example"), "utf8")).toContain(
+					'REDIS_URL=""',
+				);
+				await appendFile(join(root, ".env"), `\nREDIS_URL="${url}"\n`);
+
+				await expectRun({ workspaceRoot, projectRoot: root }, "pnpm", [
+					"install",
+					"--no-frozen-lockfile",
+				]);
+				const build = await runCommand("pnpm", ["build"], {
+					cwd: join(root, "apps/web"),
+					env: { REDIS_URL: url },
+				});
+
+				expect(build.stdout + build.stderr).not.toContain(sentinel);
+				expect(build.exitCode, build.stderr).toBe(0);
+				const dist = join(root, "apps/web/dist");
+				const files = await readdir(dist, {
+					recursive: true,
+					withFileTypes: true,
+				});
+				expect(files.some((file) => file.name.endsWith(".js"))).toBe(true);
+				for (const file of files)
+					if (file.isFile())
+						expect(
+							(await readFile(join(file.parentPath, file.name))).includes(
+								sentinel,
+							),
+						).toBe(false);
+			},
+		);
+	}, 120_000);
+
+	it.each(["express", "fastify", "elysia", "self", "none"])(
+		"rejects redis-cache with %s before writing",
+		async (backend) => {
+			await withScenarioWorkspace("redis-refused", async (workspace) => {
+				await expect(
+					createProject(workspace, {
+						web: backend === "self" ? "nextjs" : "tanstack-router",
+						backend,
+						addons: ["redis-cache"],
+					}),
+				).rejects.toThrow(/redis-cache.*Hono/);
+
+				expect(await projectTree(workspace.projectRoot)).toEqual({});
+			});
 		},
 	);
 

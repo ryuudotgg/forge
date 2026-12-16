@@ -360,6 +360,12 @@ function validate(draft: Draft, facts: Facts) {
 	const orm =
 		v.orm ?? (database && database !== "none" ? "drizzle" : undefined);
 
+	if (lists.addons?.includes("redis-cache") && v.backend !== "hono")
+		return {
+			field: "addons",
+			message: "Choose Hono as the backend to use Redis Cache.",
+		};
+
 	if (lists.addons?.includes("docker-api")) {
 		const plain =
 			database === "none" && (!v.authentication || v.authentication === "none");

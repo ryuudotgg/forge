@@ -294,6 +294,7 @@ export const versions = {
 	},
 	superjson: { name: "superjson", version: "^2.2.5", group: "Utilities" },
 
+	redis: { name: "redis", version: "6.4.0", group: "Database" },
 	drizzleOrm: {
 		name: "drizzle-orm",
 		version: "1.0.0-rc.5-ab785fc",
