@@ -136,20 +136,20 @@ export async function runInfo(
 	id: string,
 	values: Record<string, string | boolean | string[] | undefined>,
 ) {
-	const local = (
+	const imported = (
 		await guardDiscovery(".", id.startsWith("@") ? "import" : "first-party")
 	).find((addon) => addon.name === id);
 
-	if (local) {
+	if (imported) {
 		if (values.json === true)
 			console.log(
 				JSON.stringify(
-					{ forgeListVersion: 1, entry: importedEntry(local) },
+					{ forgeListVersion: 1, entry: importedEntry(imported) },
 					null,
 					"\t",
 				),
 			);
-		else log.message(addonSummary(local));
+		else log.message(addonSummary(imported));
 
 		return;
 	}

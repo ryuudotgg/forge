@@ -1,0 +1,9 @@
+{
+	"schemaVersion": 1,
+	"name": "@acme/guide",
+	"version": "1.0.0",
+	"files": {
+		"guide.md": "Hello\n",
+		"intro.txt": "Start here.\n"
+	}
+}

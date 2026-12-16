@@ -145,6 +145,36 @@ the new version. Forge leaves directories in place. If a directory blocks a new 
 check its contents and remove it only if empty. For a descriptor under a symlinked
 directory, pass its real path.
 
+### Import an addon from npm
+
+Use a scoped package and an exact stable version from the public npm registry.
+The package must include the same descriptor format as a local addon, named
+`forge-addon.json` at the package root. Its name and version must match the package.
+
+```sh
+forge add --from npm:@acme/guide@1.0.0 --dry-run --json
+forge add --from npm:@acme/guide@1.0.0 --sha256 <reviewed-digest>
+```
+
+Replace the example pin with your package. Review the exact JSON text in `addon.descriptor`
+and confirm its SHA-256 from `addon.sha256`. Forge checks
+npm's SHA-512 integrity, reads the archive in memory, and runs no package scripts.
+It never adds the package as a dependency. The download limit is 5 MiB.
+Use a gzip compressed USTAR archive of regular files that expands to at most 16 MiB.
+Start each archive path with `package/`. Paths over 100 bytes must split at a
+slash into a prefix of up to 155 bytes and a name of up to 100 bytes.
+Use ASCII letters, digits, dots, underscores, hyphens, `@`, and `+` in each path component.
+Forge rejects links, duplicate names, directory entries, and extended headers.
+
+To upgrade, preview the newer pin with `--replace --dry-run --json`.
+Compare `addon.previous` with the proposed version and review `addon.added`,
+`addon.edited`, and the top-level `removed` list. Repeat the command with `--replace --sha256 <reviewed-digest>`.
+Forge refuses downgrades and changes to a published version. Remove the addon
+before switching between local and npm sources. Commit the saved descriptor
+with the Forge state. `forge update` uses that copy offline.
+
+[Try the private example locally](https://github.com/ryuudotgg/forge/tree/main/tests/scenarios/fixtures/guide-addon).
+
 ### Adopt an existing pnpm workspace
 
 In the workspace root, save the packages you want Forge to recognize in `mapping.json`.
@@ -291,7 +321,7 @@ Every flag, and the commands that take it. A flag that sets a config key takes t
 | `--email`             | `create`                                                | Sets `emailProvider`.                                                                                                                                                                                                                                                               |
 | `--no-install`        | `create` and `add`                                      | Sets `installDeps` to false. With `forge add`, it skips the install and reformat when the addon replaces your linter.                                                                                                                                                               |
 | `--no-git`            | `create`                                                | Sets `gitInit` to false.                                                                                                                                                                                                                                                            |
-| `--from`              | `add`                                                   | Reads a local JSON addon descriptor.                                                                                                                                                                                                                                                |
+| `--from`              | `add`                                                   | Reads a local JSON descriptor or an exact npm pin.                                                                                                                                                                                                                                  |
 | `--sha256`            | `add`                                                   | Confirms the exact descriptor bytes for `--from`.                                                                                                                                                                                                                                   |
 | `--replace`           | `add`                                                   | Allows `--from` to replace an installed addon after you confirm the new digest.                                                                                                                                                                                                     |
 | `--client`            | `add`                                                   | Marks the web app that `forge add <framework>` creates as an API client.                                                                                                                                                                                                            |

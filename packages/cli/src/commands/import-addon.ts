@@ -16,18 +16,18 @@ export function importArguments(values: ParsedValues) {
 
 export function addonSummary(addon: AddonDetails) {
 	return [
-		`${addon.name} ${addon.version} (local)`,
+		`${addon.name} ${addon.version} (${addon.origin})`,
 		`SHA-256 ${addon.sha256}`,
 		...addon.outputs,
 	].join("\n");
 }
 
 export function importedEntry(addon: AddonDetails) {
-	const summary = `Local addon ${addon.version}`;
+	const summary = `${addon.origin === "npm" ? "npm" : "Local"} addon ${addon.version}`;
 	return {
 		id: addon.name,
 		kind: "addon",
-		source: "local",
+		source: addon.origin,
 		category: "tooling",
 		targetMode: "single",
 		summary,
@@ -49,29 +49,39 @@ export async function runAddon(request: AddonRequest, values: ParsedValues) {
 	const summary = addonSummary(details);
 	log.info(summary);
 
+	if (details.previous) {
+		log.info(
+			`Previous version: ${details.previous.version} (SHA-256 ${details.previous.sha256})`,
+		);
+
+		if (details.added?.length)
+			log.info(["Files to add", ...details.added].join("\n"));
+
+		if (details.edited?.length)
+			log.info(["Files to edit", ...details.edited].join("\n"));
+	}
+
 	if (changes.removed.length)
 		log.info(["Files to remove", ...changes.removed].join("\n"));
 
-	const command =
-		request.action === "add"
-			? ["add", ...importArguments({ ...values, sha256: details.sha256 })]
-			: ["remove", request.name];
-
 	if (values.sha256 !== undefined && values.sha256 !== details.sha256)
 		fail(
-			"The SHA-256 doesn't match this descriptor. Preview it again with --dry-run.",
+			"The SHA-256 doesn't match this descriptor. Preview it again with --dry-run --json.",
 		);
 
 	if (runMode() === "preview") {
+		if (plan.descriptor)
+			activeRun().report.addon = { ...details, descriptor: plan.descriptor };
+
 		recordChanges(changes);
 		succeed("Nothing was written.");
 		return;
 	}
 
 	if (request.action === "add" && values.sha256 === undefined) {
-		if (!asks() || values.yes === true)
+		if (details.origin === "npm" || !asks() || values.yes === true)
 			fail(
-				"Preview the addon with --dry-run and pass its SHA-256 with --sha256 to confirm.",
+				"Preview the addon with --dry-run --json and pass its SHA-256 with --sha256 to confirm.",
 			);
 
 		if (
@@ -82,6 +92,11 @@ export async function runAddon(request: AddonRequest, values: ParsedValues) {
 		)
 			fail("Forge didn't import the addon.");
 	}
+
+	const command =
+		request.action === "add"
+			? ["add", ...importArguments({ ...values, sha256: details.sha256 })]
+			: ["remove", request.name];
 
 	await runCliEffectValue(plan.apply(command));
 	recordChanges(changes);

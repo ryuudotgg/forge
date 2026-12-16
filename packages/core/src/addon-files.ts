@@ -68,8 +68,9 @@ export const addonFile = Effect.fn("Addon.file")(function* (
 const addonBytes = Effect.fn("Addon.bytes")(function* (
 	root: string,
 	path: string,
+	kind: "addon" | "state" = "addon",
 ) {
-	const absolute = yield* addonFile(root, path);
+	const absolute = yield* addonFile(root, path, kind);
 	if (!absolute) return undefined;
 
 	const fs = yield* FileSystem.FileSystem;
@@ -83,8 +84,9 @@ const addonBytes = Effect.fn("Addon.bytes")(function* (
 export const addonHash = Effect.fn("Addon.hash")(function* (
 	root: string,
 	path: string,
+	kind: "addon" | "state" = "addon",
 ) {
-	const bytes = yield* addonBytes(root, path);
+	const bytes = yield* addonBytes(root, path, kind);
 	if (!bytes) return undefined;
 
 	const text = yield* Effect.try({
@@ -127,7 +129,7 @@ export const installedAddons = Effect.fn("Addon.installed")(function* (
 				"The saved descriptor doesn't match the manifest.",
 			);
 
-		addons.push(addon);
+		addons.push({ ...addon, record });
 	}
 
 	return addons;

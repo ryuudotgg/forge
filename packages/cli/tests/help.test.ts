@@ -91,7 +91,7 @@ describe("printHelp", () => {
 				"  forge add options",
 				"        --name <value>                 Name the web app that forge add <framework> creates.",
 				"        --no-install                   Skip the install and reformat when the addon replaces your linter.",
-				"        --from <value>                 Import a local JSON addon descriptor.",
+				"        --from <value>                 Import a local descriptor or npm:@scope/name@1.0.0.",
 				"        --sha256 <value>               Confirm the SHA-256 of the descriptor passed to --from.",
 				"        --replace                      Replace a previously imported addon with the confirmed descriptor.",
 				"        --client                       Mark the web app that forge add <framework> creates as an API client.",

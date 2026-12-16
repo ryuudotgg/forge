@@ -1,0 +1,11 @@
+{
+	"name": "@acme/guide",
+	"version": "1.0.0",
+	"private": true,
+	"files": [
+		"forge-addon.json"
+	],
+	"scripts": {
+		"postinstall": "node -e \"require('node:fs').writeFileSync(process.env.GUIDE_SENTINEL, 'ran')\""
+	}
+}

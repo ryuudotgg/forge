@@ -125,7 +125,7 @@ const sharedOptions: Readonly<Record<string, Partial<CLIOption["appliesTo"]>>> =
 const trailingOptions = {
 	from: {
 		type: "string",
-		appliesTo: { add: "Import a local JSON addon descriptor." },
+		appliesTo: { add: "Import a local descriptor or npm:@scope/name@1.0.0." },
 	},
 	sha256: {
 		type: "string",

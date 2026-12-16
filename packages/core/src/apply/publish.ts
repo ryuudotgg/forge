@@ -326,6 +326,24 @@ const stateFiles = (publication: Publication) =>
 		]
 	>;
 
+const checkLiveState = Effect.fn("Apply.checkLiveState")(function* (
+	root: string,
+	publication: Publication,
+	path: string,
+) {
+	const before = publication.imported?.before;
+	if (!before) return;
+
+	const expected =
+		path === ".forge/manifest.json" ? before.manifest : before.lockfile;
+
+	if ((yield* addonHash(root, path, "state")) !== expected)
+		return yield* addonError(
+			path,
+			"This file changed after Forge planned the addon. Restore it before retrying.",
+		);
+});
+
 const publishState = Effect.fn("Apply.publishState")(function* ({
 	projectRoot,
 	publication,
@@ -345,6 +363,7 @@ const publishState = Effect.fn("Apply.publishState")(function* ({
 		if (resuming && (yield* currentHash(projectRoot, stagedPath)) !== expected)
 			return yield* changed(stagedPath);
 
+		yield* checkLiveState(projectRoot, publication, path);
 		yield* fs
 			.rename(source, yield* ensureContained(projectRoot, path))
 			.pipe(
@@ -448,6 +467,7 @@ export const publish = Effect.fn("Apply.publish")(function* (
 		for (const [stagedPath, expected, path] of stateFiles(publication)) {
 			yield* addonFile(projectRoot, path, "state");
 			const pending = yield* addonFile(projectRoot, stagedPath, "state");
+			if (pending) yield* checkLiveState(projectRoot, publication, path);
 			if (
 				(yield* currentHash(projectRoot, pending ? stagedPath : path)) !==
 				expected
@@ -856,7 +876,10 @@ export const commit = Effect.fn("Apply.commit")(function* (
 
 		yield* recheck(projectRoot, transaction.guards);
 
-		if (transaction.imported)
+		if (transaction.imported) {
+			for (const [, , path] of stateFiles(publication))
+				yield* checkLiveState(projectRoot, publication, path);
+
 			for (const [path, approval] of transaction.approvals)
 				if (
 					approval._tag !== "Hash" ||
@@ -866,6 +889,7 @@ export const commit = Effect.fn("Apply.commit")(function* (
 						path,
 						"This file changed before Forge could finish.",
 					);
+		}
 
 		const saved = yield* Effect.uninterruptible(
 			journalAndPublish(projectRoot, stagedJournal, publication, command),
