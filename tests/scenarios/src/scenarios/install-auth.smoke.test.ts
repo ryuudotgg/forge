@@ -28,6 +28,7 @@ import {
 	expectRelocatedPasskeyCeremony,
 	expectSchemaPush,
 	readGeneratedEnv,
+	reservePort,
 	scriptEnvironment,
 	signUpSession,
 	webAppsOf,
@@ -252,7 +253,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 				await expectInstallBuildAndTypecheck(workspace, "pnpm");
 				await expectSchemaPush(workspace.projectRoot);
 
-				const origin = "http://localhost:47400";
+				const origin = `http://localhost:${await reservePort()}`;
 				const generatedEnv = {
 					...(await readGeneratedEnv(workspace.projectRoot)),
 					APP_ORIGIN: origin,

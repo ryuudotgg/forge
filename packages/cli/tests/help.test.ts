@@ -68,6 +68,8 @@ describe("printHelp", () => {
 				"        --auth <value>                 Better Auth · Auth.js (soon) · WorkOS · Clerk (soon) · None",
 				"        --style <value>                Tailwind CSS · UnoCSS (soon) · None",
 				"        --native-style <value>         NativeWind · Tamagui (soon) · Unistyles (soon) · None",
+				"        --addon <value>                Include an optional addon. Repeat for each addon.",
+				"                                       commitlint · Docker API · GitHub CI · GitHub Updates · Lefthook · Production Check · Shared Package · Vercel Web · Vitest · VS Code · Worker",
 				"        --email <value>                Resend · Postmark · SMTP · None",
 				"        --no-install                   Do not install dependencies.",
 				"        --no-git                       Do not initialize a Git repository.",

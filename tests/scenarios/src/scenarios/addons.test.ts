@@ -56,7 +56,7 @@ interface AddonsManifest {
 }
 
 describe("addons", () => {
-	it.each(["docker-api", "github-updates", "production-check"])(
+	it.each(["docker-api", "github-updates", "production-check", "vercel-web"])(
 		"lists %s as an available tooling addon",
 		async (id) => {
 			await withScenarioWorkspace(

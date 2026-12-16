@@ -1,1 +1,2 @@
 packages/core/tests/fixtures/** -text
+tests/scenarios/src/fixtures/vercel.json.fixture -text

@@ -217,7 +217,7 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `style`                | Web styling framework. Takes `tailwind` or `none`.                                                                                                                  |
 | `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`.                                                                                                             |
 | `uiLibrary`            | Primitive library for the shared UI components. Takes `base-ui` or `radix`.                                                                                         |
-| `addons`               | Optional addons. A list of `commitlint`, `docker-api`, `github-ci`, `github-updates`, `lefthook`, `production-check`, `shared`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
+| `addons`               | Optional addons. A list of `commitlint`, `docker-api`, `github-ci`, `github-updates`, `lefthook`, `production-check`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
 | `emailProvider`        | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`.                                                                                                      |
 | `installDeps`          | Whether to install dependencies.                                                                                                                                    |
 | `gitInit`              | Whether to initialize Git, or the message for its first commit.                                                                                                     |
@@ -227,6 +227,14 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 Run `forge add docker-api` in a pnpm project with one TanStack Router app and Hono. Use either no authentication or database, or Better Auth with Drizzle and PostgreSQL. Leave RPC, workers, email and hosted database providers off. Forge has pinned Debian slim images for Node 22.24.0, 24.24.0 and 26.15.0.
 
 Use Docker with BuildKit enabled. Commit `pnpm-lock.yaml` and run `docker build -f Dockerfile.api -t forge-api-test .`. The image runs the API as the `node` user. The generated README lists the runtime variables and the health check. Keep credentials out of the build context and pass them at runtime.
+
+### Configure Next.js for Vercel
+
+Run `forge add vercel-web` in a pnpm project with one self-hosted Next.js app. For a new project without auth or a database, run `forge create --yes --name demo --web nextjs --rpc none --database none --addon vercel-web`. Repeat `--addon` for each addon you want.
+
+Choose no auth and no database, or use Better Auth with Drizzle and PostgreSQL. Leave out RPC, workers, mobile apps and separate APIs.
+
+Forge writes `vercel.json` in the app directory. Set Vercel's Root Directory to that directory (usually `apps/web`) and include files outside it. Commit `pnpm-lock.yaml` and use the pnpm version pinned by the workspace. For the auth stack, set `APP_ORIGIN`, `AUTH_SECRET`, `DATABASE_URL`, `DATABASE_DIRECT_URL` and any required email settings in Vercel. Forge also writes these instructions to the project README until you edit it. Forge does not link an account or deploy the app.
 
 ### Check production settings
 
@@ -264,6 +272,7 @@ Every flag, and the commands that take it. A flag that sets a config key takes t
 | `--auth`              | `create`                                                | Sets `authentication`.                                                                                                                                                                                                                                                              |
 | `--style`             | `create`                                                | Sets `style`.                                                                                                                                                                                                                                                                       |
 | `--native-style`      | `create`                                                | Sets `nativeStyleFramework`.                                                                                                                                                                                                                                                        |
+| `--addon`             | `create`                                                | Sets `addons`. Repeat it for each addon.                                                                                                                                                                                                                                            |
 | `--email`             | `create`                                                | Sets `emailProvider`.                                                                                                                                                                                                                                                               |
 | `--no-install`        | `create` and `add`                                      | Sets `installDeps` to false. With `forge add`, it skips the install and reformat when the addon replaces your linter.                                                                                                                                                               |
 | `--no-git`            | `create`                                                | Sets `gitInit` to false.                                                                                                                                                                                                                                                            |
@@ -320,7 +329,7 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Styling**: Tailwind CSS and NativeWind.
 - **UI primitives**: Base UI and Radix UI.
 - **Linters**: Biome and Oxc.
-- **Addons**: commitlint, Docker API, GitHub CI, GitHub Updates, Lefthook, Production Check, Shared Package, Vitest, VS Code, and Worker.
+- **Addons**: commitlint, Docker API, GitHub CI, GitHub Updates, Lefthook, Production Check, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
 
 Elysia supports TanStack Router and Next.js clients. With Better Auth, Elysia supports email and password without plugins.
 

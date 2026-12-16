@@ -2355,7 +2355,7 @@ async function expectPortFree(port: number) {
 	await new Promise<void>((resolveClose) => probe.close(() => resolveClose()));
 }
 
-async function reservePort() {
+export async function reservePort() {
 	const reservation = createServer();
 
 	await new Promise<void>((resolveListen, rejectListen) => {
@@ -2515,6 +2515,7 @@ export async function withWebApp(
 	projectRoot: string,
 	app: WebApp,
 	exercise: (output: () => string) => Promise<void>,
+	env: NodeJS.ProcessEnv = {},
 ) {
 	return withPortLock(async () => {
 		const cwd = join(projectRoot, app.root);
@@ -2534,7 +2535,7 @@ export async function withWebApp(
 		const child = spawn("pnpm", args, {
 			cwd,
 			detached: true,
-			env: { ...process.env, ...scriptEnvironment({}) },
+			env: { ...process.env, ...scriptEnvironment(env) },
 		});
 
 		const server = launchedServer(

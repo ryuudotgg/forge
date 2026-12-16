@@ -921,3 +921,26 @@ export const smokeConfigs: ReadonlyArray<NamedSmokeConfig> = [
 		config: selfHostConfig(cell),
 	})),
 ];
+
+const vercelNext = {
+	web: "nextjs",
+	backend: "self",
+	packageManager: "pnpm",
+	addons: ["vercel-web"],
+};
+
+export const vercelApps = [
+	{ name: "web", config: vercelNext },
+	{
+		name: "store",
+		config: {
+			...vercelNext,
+			webName: "store",
+			authentication: "better-auth",
+			authMethods: ["email-password"],
+			orm: "drizzle",
+			database: "postgresql",
+			addons: ["vercel-web", "production-check"],
+		},
+	},
+];

@@ -9,8 +9,8 @@ import {
 } from "@ryuugg/core";
 import { Effect, Schema } from "effect";
 import { authSocialProviders } from "../auth/methods";
-import { authPluginEnvEntries } from "../auth/plugins";
-import { type ForgeConfig, hasAddon } from "../config";
+import { authPluginEnvEntries, resolveAuthPlugins } from "../auth/plugins";
+import { authMethods, type ForgeConfig, hasAddon } from "../config";
 import { resolveDatabaseProvider } from "../data/providers";
 import {
 	standaloneApiOrigin,
@@ -20,7 +20,9 @@ import {
 } from "../origins";
 import { pmDlx, pmRun, pmRunIn } from "../pm";
 import type { ResolvedForgeConfig } from "../resolved-config";
-import { webAppPlacements } from "../web-apps";
+import { productionFields } from "../tooling/production-check";
+import { vercelConfig } from "../tooling/vercel-web";
+import { primaryWebAppName, webAppPlacements } from "../web-apps";
 
 const listAnd = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -188,6 +190,7 @@ function renderReadme(
 		firstCommandsSection(config),
 		otherCommandsSection(pm, packages.root.scripts ?? {}),
 		hasAddon(config, "docker-api") ? dockerApiSection(config) : undefined,
+		hasAddon(config, "vercel-web") ? vercelSection(config, project) : undefined,
 		forgeSection(),
 		hasAddon(config, "github-updates") ? githubUpdatesSection(pm) : undefined,
 	];
@@ -459,4 +462,52 @@ function githubUpdatesSection(pm: PackageManagerId) {
 		"Pull requests that Forge opens or updates with `GITHUB_TOKEN` may need a manual CI run. If checks don't start, close and reopen the pull request.",
 		`If Forge opens an issue, run \`${update} --check\` locally. Resolve conflicts and run \`${update}\` to apply the changes. Workflow files always need a local update. If dependencies changed, run \`${pm} install\` to refresh the lockfile. Review and commit your changes. Once they reach the default branch, rerun **Forge update** there to close the issue.`,
 	].join("\n\n");
+}
+
+function vercelFeatureSettings(config: ResolvedForgeConfig) {
+	if (config.authentication !== "better-auth") return;
+
+	const features = authSocialProviders(config).map(
+		({ id, envStem }) =>
+			`- For ${authMethods.label(id)} sign-in, set \`${envStem}_CLIENT_ID\` and \`${envStem}_CLIENT_SECRET\`.`,
+	);
+
+	if (resolveAuthPlugins(config).includes("polar"))
+		features.push(
+			"- For Polar checkout and customer requests, set `POLAR_ACCESS_TOKEN`. For webhooks, set `POLAR_WEBHOOK_SECRET`. Set `POLAR_SERVER` to `production` for live payments. It defaults to `sandbox`.",
+		);
+
+	if (features.length > 0)
+		return ["**Optional features**", "", ...features].join("\n");
+}
+
+function vercelSection(config: ResolvedForgeConfig, project: PlannedProject) {
+	const app = project.modules.find(
+		({ key }) => key === primaryWebAppName(config),
+	);
+
+	if (app === undefined) return;
+
+	const root = app.root;
+	const keys = Object.values(productionFields(config, project))
+		.flat()
+		.map(({ name }) => `\`${name}\``);
+
+	const settings =
+		config.authentication === undefined
+			? "The app requires no environment variables."
+			: `Set ${listAnd.format(keys)} in **Environment Variables** for each deployment environment. Set \`APP_ORIGIN\` to the app's public URL and use a fresh \`AUTH_SECRET\` of at least 32 characters. Keep secrets on the server. Apply database migrations separately.`;
+
+	return [
+		"## Vercel",
+		`Commit the workspace lockfile (\`pnpm-lock.yaml\`). Set **Root Directory** to \`${root}\` and enable **Include files outside the root directory in the Build Step** so Vercel can read the workspace packages and lockfile.`,
+		`Use the pnpm version pinned in the root \`package.json\`. In Vercel, select a compatible Node.js version and set \`ENABLE_EXPERIMENTAL_COREPACK=1\` in **Environment Variables**. From \`${root}\`, \`vercel.json\` runs \`${vercelConfig.installCommand}\` for the workspace and \`${vercelConfig.buildCommand}\` for this app.`,
+		settings,
+		hasAddon(config, "production-check")
+			? "Run `pnpm check:production` at the workspace root with the same environment to check required settings offline."
+			: undefined,
+		vercelFeatureSettings(config),
+	]
+		.filter((line) => line !== undefined)
+		.join("\n\n");
 }

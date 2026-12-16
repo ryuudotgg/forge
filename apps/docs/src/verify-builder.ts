@@ -260,6 +260,31 @@ async function exercise(
 
 	await reset.click();
 
+	await page.locator('[data-default="addons"]').press("Space");
+	await page.getByLabel("Vercel Web", { exact: true }).press("Space");
+	await blocked("rpc");
+
+	await field("rpc").selectOption("none");
+	await blocked("addons");
+
+	await field("database").selectOption("none");
+	await compare(
+		{
+			name: "my-app",
+			web: "nextjs",
+			rpc: "none",
+			database: "none",
+			addons: ["vercel-web"],
+		},
+		"my-app",
+		true,
+	);
+
+	await field("authentication").selectOption("workos");
+	await blocked("addons");
+
+	await reset.click();
+
 	const literal = "Acme $(echo changed) 'example' & $HOME";
 	await field("name").fill(literal);
 	await field("slug").fill("safe-scope");

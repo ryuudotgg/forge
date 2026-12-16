@@ -42,6 +42,7 @@ const visibleAddonIds = [
 	"trpc",
 	"typescript",
 	"ui",
+	"vercel-web",
 	"vitest",
 	"vscode",
 	"worker",

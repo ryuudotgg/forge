@@ -82,6 +82,7 @@ import gitignore from "../tooling/gitignore";
 import lefthook from "../tooling/lefthook";
 import productionCheck from "../tooling/production-check";
 import typescript from "../tooling/typescript";
+import vercelWeb from "../tooling/vercel-web";
 import vitest from "../tooling/vitest";
 import vscode from "../tooling/vscode";
 import ui from "../ui";
@@ -133,6 +134,7 @@ const addons = [
 	githubUpdates,
 	dockerApi,
 	productionCheck,
+	vercelWeb,
 	shared,
 	email,
 	ui,

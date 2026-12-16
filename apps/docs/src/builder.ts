@@ -428,6 +428,44 @@ function validate(draft: Draft, facts: Facts) {
 			message: "Better Auth needs an API host, a database and an ORM.",
 		};
 
+	if (lists.addons?.includes("vercel-web")) {
+		if (
+			v.packageManager !== "pnpm" ||
+			v.web !== "nextjs" ||
+			standalone ||
+			v.mobile ||
+			draft.apps?.length ||
+			lists.addons.includes("worker")
+		)
+			return {
+				field: "addons",
+				message:
+					"Vercel Web needs pnpm and one self-hosted Next.js app without a worker.",
+			};
+
+		if (v.rpc !== "none" && (v.rpc || v.backend !== "none"))
+			return {
+				field: "rpc",
+				message: "Choose None for RPC to use Vercel Web.",
+			};
+
+		const plain =
+			(!database || database === "none") &&
+			(!v.authentication || v.authentication === "none");
+
+		const authenticated =
+			database === "postgresql" &&
+			orm === "drizzle" &&
+			(!v.authentication || v.authentication === "better-auth");
+
+		if (!plain && !authenticated)
+			return {
+				field: "addons",
+				message:
+					"For Vercel Web, use Better Auth with Drizzle and PostgreSQL or leave out auth and the database.",
+			};
+	}
+
 	const methods = lists.authMethods;
 	const plugins = lists.authPlugins ?? [];
 	if ((methods || plugins.length) && (!auth || v.authentication === "none"))

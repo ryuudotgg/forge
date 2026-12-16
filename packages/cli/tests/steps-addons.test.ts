@@ -90,6 +90,11 @@ describe("addons step", () => {
 					value: "shared",
 				},
 				{
+					hint: "Configure a Next.js app for Vercel.",
+					label: "Vercel Web",
+					value: "vercel-web",
+				},
+				{
 					hint: "Test the generated web app with Vitest.",
 					label: "Vitest",
 					value: "vitest",
@@ -177,6 +182,20 @@ describe("addons step", () => {
 					expect.objectContaining({ value: "docker-api" }),
 				]),
 			}),
+		);
+	});
+
+	it("lets the user correct conflicting addon choices in the wizard", async () => {
+		promptMocks.multiselect
+			.mockResolvedValueOnce(["vercel-web", "worker"])
+			.mockResolvedValueOnce(["vercel-web"]);
+
+		await expect(
+			addonsStep.execute({ web: "nextjs", backend: "self" }),
+		).resolves.toEqual(["vercel-web"]);
+
+		expect(promptMocks.warn).toHaveBeenCalledWith(
+			expect.stringMatching(/vercel-web.*worker/),
 		);
 	});
 

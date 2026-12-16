@@ -199,6 +199,9 @@ catalogs:
     '@vitest/coverage-v8':
       specifier: 5.1.2
       version: 5.1.2
+    jsonschema:
+      specifier: 1.5.0
+      version: 1.5.0
     lefthook:
       specifier: ^2.3.3
       version: 2.3.3
@@ -558,6 +561,9 @@ importers:
       effect:
         specifier: catalog:effect
         version: 4.2.1
+      jsonschema:
+        specifier: catalog:dev
+        version: 1.5.0
       typescript:
         specifier: catalog:dev
         version: 7.0.2
@@ -3739,6 +3745,9 @@ packages:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
     engines: {node: '>=6'}
     hasBin: true
+
+  jsonschema@1.5.0:
+    resolution: {integrity: sha512-K+A9hhqbn0f3pJX17Q/7H6yQfD/5OXgdrR5UE12gMXCiN9D5Xq2o5mddV2QEcX/bjla99ASsAAQUyMCCRWAEhw==}
 
   kleur@3.0.3:
     resolution: {integrity: sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w==}
@@ -8078,6 +8087,8 @@ snapshots:
   json-schema-typed@8.0.2: {}
 
   json5@2.2.3: {}
+
+  jsonschema@1.5.0: {}
 
   kleur@3.0.3: {}
 

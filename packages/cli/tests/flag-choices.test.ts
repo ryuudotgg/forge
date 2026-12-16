@@ -57,10 +57,10 @@ describe("choice flags", () => {
 					label.toUpperCase(),
 					label.toLowerCase(),
 				]) {
-					const values = { [key]: key === "web" ? [spelling] : spelling };
+					const values = { [key]: option.multiple ? [spelling] : spelling };
 					if (table.available(id))
 						expect(flagValues(values)).toEqual(
-							flagValues({ [key]: key === "web" ? [id] : id }),
+							flagValues({ [key]: option.multiple ? [id] : id }),
 						);
 					else expect(() => flagValues(values)).toThrow(message);
 				}
