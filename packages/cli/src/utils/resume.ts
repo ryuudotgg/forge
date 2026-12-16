@@ -3,6 +3,7 @@ import { log } from "@clack/prompts";
 import { Apply, commandLabel, State } from "@ryuugg/core";
 import { configuredPackageManager, reportApplied } from "../commands/lifecycle";
 import { succeed } from "../outcome";
+import { activeRun } from "../run";
 import { runCliEffectValue } from "../runtime";
 import { completionLine, completionNext } from "./completion";
 import { tracksDependencies } from "./dependencies";
@@ -13,10 +14,16 @@ export async function finishInterrupted(
 	projectRoot: string,
 	command: ReadonlyArray<string>,
 ) {
-	await runCliEffectValue(State.clearStaging(projectRoot));
+	if (
+		!(command[0] === "add" && command[1] === "--from") &&
+		!command[1]?.startsWith("@")
+	)
+		await runCliEffectValue(State.clearStaging(projectRoot));
+
 	const journal = await runCliEffectValue(State.readStateBundle(projectRoot));
 	const resumed = await runCliEffectValue(Apply.resume(projectRoot, command));
 	if (resumed === undefined) return false;
+	if (resumed.addon) activeRun().report.addon = resumed.addon;
 
 	reportApplied(resumed.result);
 	reportRetainedFiles(resumed.result.retained);

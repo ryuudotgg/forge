@@ -1,4 +1,5 @@
 import { Effect, Option, Schema, SchemaTransformation } from "effect";
+import { ImportRecordSchema } from "./addon-descriptor";
 import { artifactId, artifactIdParts } from "./artifact-id";
 import { ModuleIdSchema } from "./config";
 import { packageManagers, runtimes } from "./environment";
@@ -15,6 +16,7 @@ import {
 
 const STATE_SCHEMA_VERSION = 2;
 const ADOPTED_VERSION = 3;
+const IMPORT_VERSION = 4;
 
 const knownStateVersion = {
 	message: UNKNOWN_STATE_VERSION_MESSAGE,
@@ -25,6 +27,7 @@ const StateSchemaVersion = Schema.Literals([
 	1,
 	STATE_SCHEMA_VERSION,
 	ADOPTED_VERSION,
+	IMPORT_VERSION,
 ])
 	.annotate(knownStateVersion)
 	.pipe(
@@ -37,8 +40,16 @@ const StateFileVersionSchema = Schema.Struct({
 	schemaVersion: StateSchemaVersion,
 });
 
+const LockfileVersionSchema = Schema.Struct({
+	schemaVersion: Schema.Literals([
+		1,
+		STATE_SCHEMA_VERSION,
+		ADOPTED_VERSION,
+	]).annotate(knownStateVersion),
+});
+
 const StateBundleVersionSchema = Schema.Struct({
-	lockfile: StateFileVersionSchema,
+	lockfile: LockfileVersionSchema,
 	manifest: StateFileVersionSchema,
 });
 
@@ -461,6 +472,15 @@ const AdoptionSchema = Schema.Struct({
 export type Adoption = typeof AdoptionSchema.Type;
 
 const manifestFields = {
+	imports: Schema.optional(
+		Schema.Array(ImportRecordSchema).check(
+			Schema.makeFilter(
+				(records) =>
+					new Set(records.map((record) => record.name)).size === records.length,
+				{ expected: "a single import per addon name" },
+			),
+		),
+	),
 	adoption: Schema.optional(AdoptionSchema),
 	cliVersion: Schema.optional(Schema.String),
 	config: ConfigSnapshotSchema.pipe(
@@ -494,6 +514,11 @@ const ManifestFileSchema = Schema.Struct({
 				"Version 3 requires an adoption mapping. Earlier versions can't contain one.",
 		},
 	),
+	Schema.makeFilter(
+		({ schemaVersion, imports }) =>
+			(schemaVersion === IMPORT_VERSION) === (imports !== undefined),
+		{ message: "Only version 4 records imported addons." },
+	),
 );
 
 export function encodeManifest(
@@ -501,7 +526,12 @@ export function encodeManifest(
 ): typeof ManifestFileSchema.Type {
 	return {
 		schemaVersion:
-			manifest.adoption === undefined ? STATE_SCHEMA_VERSION : ADOPTED_VERSION,
+			manifest.imports !== undefined
+				? IMPORT_VERSION
+				: manifest.adoption === undefined
+					? STATE_SCHEMA_VERSION
+					: ADOPTED_VERSION,
+		...(manifest.imports === undefined ? {} : { imports: manifest.imports }),
 		...(manifest.adoption === undefined ? {} : { adoption: manifest.adoption }),
 		...(manifest.cliVersion === undefined
 			? {}
@@ -527,6 +557,12 @@ export const ManifestSchema = ManifestFileSchema.pipe(
 );
 
 const PublicationSchema = Schema.Struct({
+	imported: Schema.optional(
+		Schema.Struct({
+			previous: Schema.NullOr(Schema.String),
+			next: Schema.NullOr(Schema.String),
+		}),
+	),
 	staging: Schema.String,
 	moves: Schema.Array(
 		Schema.Struct({
@@ -675,7 +711,7 @@ export function decodeManifest(raw: string, path: string) {
 }
 
 export function decodeLockfile(raw: string, path: string) {
-	return decodeStateFile(raw, path, StateFileVersionSchema, LockfileSchema, {
+	return decodeStateFile(raw, path, LockfileVersionSchema, LockfileSchema, {
 		parse: "Lockfile Parse Failed",
 		invalid: "Invalid Lockfile",
 		versionAt: versionAtRoot,

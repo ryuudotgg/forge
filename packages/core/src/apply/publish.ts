@@ -1,6 +1,7 @@
 import { rmdir } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { Effect, FileSystem, Result } from "effect";
+import { addonError, addonFile, addonHash } from "../addon-files";
 import { CommandInterrupted, commandLabel, ForgeError } from "../errors";
 import { formatJson } from "../format/json";
 import { BYTE_ORDER_MARK } from "../merge/json-document";
@@ -61,9 +62,18 @@ export interface ApplyResult extends ApplyChanges {
 }
 
 export function publishedChanges(publication: Publication): ApplyChanges {
+	const visible = (path: string) =>
+		!publication.imported || path.startsWith("tooling/addons/");
+
 	return {
-		written: publication.writes.map((write) => write.path).sort(),
-		removed: publication.removals.map((removal) => removal.path).sort(),
+		written: publication.writes
+			.map((write) => write.path)
+			.filter(visible)
+			.sort(),
+		removed: publication.removals
+			.map((removal) => removal.path)
+			.filter(visible)
+			.sort(),
 		moved: publication.moves.map(({ from, to }) => ({ from, to })),
 	};
 }
@@ -160,7 +170,11 @@ const publishRemovals = Effect.fn("Apply.publishRemovals")(function* ({
 	);
 
 	for (const removal of publication.removals) {
-		const current = yield* currentHash(projectRoot, removal.path);
+		const current = yield* (publication.imported ? addonHash : currentHash)(
+			projectRoot,
+			removal.path,
+		);
+
 		if (current === undefined) continue;
 		if (current === replacements.get(removal.path)) continue;
 		if (current !== removal.hash) return yield* changed(removal.path);
@@ -187,17 +201,15 @@ const publishWrites = Effect.fn("Apply.publishWrites")(function* ({
 	const fs = yield* FileSystem.FileSystem;
 	const removed = new Set(publication.removals.map((removal) => removal.path));
 	for (const write of publication.writes) {
-		const current = yield* currentHash(projectRoot, write.path);
+		const hash = publication.imported ? addonHash : currentHash;
+		const current = yield* hash(projectRoot, write.path);
 		const source = yield* staged(projectRoot, write.staged);
 		if (source === undefined) {
 			if (current !== write.after) return yield* changed(write.path);
 			continue;
 		}
 
-		if (
-			resuming &&
-			(yield* currentHash(projectRoot, write.staged)) !== write.after
-		)
+		if (resuming && (yield* hash(projectRoot, write.staged)) !== write.after)
 			return yield* changed(write.staged);
 
 		if (
@@ -432,17 +444,32 @@ export const publish = Effect.fn("Apply.publish")(function* (
 			}),
 	};
 
+	if (publication.imported && resuming)
+		for (const [stagedPath, expected, path] of stateFiles(publication)) {
+			yield* addonFile(projectRoot, path, "state");
+			const pending = yield* addonFile(projectRoot, stagedPath, "state");
+			if (
+				(yield* currentHash(projectRoot, pending ? stagedPath : path)) !==
+				expected
+			)
+				return yield* publishing.changed(path);
+		}
+
 	yield* publishMoves(publishing);
 	yield* publishRemovals(publishing);
 	yield* publishWrites(publishing);
-	yield* publishBases(publishing);
+	if (!publication.imported) yield* publishBases(publishing);
 	yield* publishState(publishing);
 
-	const reportsSaved = yield* publishDeclined(publishing);
-	yield* pruneEmptyParents(
-		projectRoot,
-		publication.removals.map((removal) => removal.path),
-	);
+	const reportsSaved = publication.imported
+		? false
+		: yield* publishDeclined(publishing);
+
+	if (!publication.imported)
+		yield* pruneEmptyParents(
+			projectRoot,
+			publication.removals.map((removal) => removal.path),
+		);
 
 	yield* fs
 		.remove(yield* ensureContained(projectRoot, ".forge/state.json"))
@@ -467,9 +494,11 @@ export const finishPublication = Effect.fn("Apply.finishPublication")(
 		lockfile: Lockfile,
 	) {
 		const fs = yield* FileSystem.FileSystem;
-		yield* State.garbageCollectBases(projectRoot, lockfile).pipe(
-			Effect.catchTag("ForgeError", () => Effect.void),
-		);
+
+		if (!publication.imported)
+			yield* State.garbageCollectBases(projectRoot, lockfile).pipe(
+				Effect.catchTag("ForgeError", () => Effect.void),
+			);
 
 		yield* fs
 			.remove(yield* ensureContained(projectRoot, publication.staging), {
@@ -669,7 +698,7 @@ const stageFiles = Effect.fn("Apply.stageFiles")(function* (
 			staged: staged.relative,
 			...(before === undefined ? {} : { before }),
 			after: yield* hashContent(
-				write.content.startsWith(BYTE_ORDER_MARK)
+				!transaction.imported && write.content.startsWith(BYTE_ORDER_MARK)
 					? write.content.slice(BYTE_ORDER_MARK.length)
 					: write.content,
 			),
@@ -732,6 +761,7 @@ const stagePublication = Effect.fn("Apply.stagePublication")(function* (
 	});
 
 	const publication: Publication = {
+		...(transaction.imported ? { imported: transaction.imported } : {}),
 		staging,
 		moves: transaction.moves.map(({ from, to, moduleId }) => ({
 			from,
@@ -825,6 +855,17 @@ export const commit = Effect.fn("Apply.commit")(function* (
 		);
 
 		yield* recheck(projectRoot, transaction.guards);
+
+		if (transaction.imported)
+			for (const [path, approval] of transaction.approvals)
+				if (
+					approval._tag !== "Hash" ||
+					(yield* addonHash(projectRoot, path)) !== approval.hash
+				)
+					return yield* addonError(
+						path,
+						"This file changed before Forge could finish.",
+					);
 
 		const saved = yield* Effect.uninterruptible(
 			journalAndPublish(projectRoot, stagedJournal, publication, command),

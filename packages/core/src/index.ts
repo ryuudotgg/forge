@@ -1,4 +1,9 @@
 export {
+	type AddonDetails,
+	type AddonRequest,
+	inspectAddons,
+} from "./addon-import";
+export {
 	type AdoptionChanges,
 	adoptedCiScripts,
 	adoptedProject,

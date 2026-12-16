@@ -102,6 +102,39 @@ edits it, so `forge add nextjs --name admin --client` prints the origin to add t
 | `forge info <id>`         | Show details for a catalog entry.                           |
 | `forge schema`            | Print the create config as a JSON Schema.                   |
 
+### Import a local addon
+
+In a project created by Forge, save a UTF-8 descriptor as `addon.json`.
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "@acme/guide",
+  "version": "1.0.0",
+  "files": { "guide.md": "Hello" }
+}
+```
+
+Run `forge add --from ./addon.json --dry-run --json` to see the SHA-256 and output paths.
+Review the descriptor before you confirm. Run `forge add --from ./addon.json` in a terminal
+or pass `--sha256 <digest>` with the value from `addon.sha256`. Forge writes
+`tooling/addons/acme/guide/guide.md` and saves the descriptor in `.forge/addons/` for offline use.
+Commit the saved descriptor with the Forge state.
+
+Descriptors can contain only the four fields above and must fit in 256 KiB.
+Use a lowercase scoped name, an exact stable version, and at least one text file.
+Paths must be relative and end in `.md`, `.txt`, or `.json`. Forge rejects hidden paths,
+symlinks, package manifests, lockfiles, and `forge.json`. It runs no addon code.
+
+Inspect the installed version with `forge info @acme/guide`. To change it, repeat
+the import with `--replace` and confirm the new digest. Run `forge remove @acme/guide`
+to remove the addon. Both commands stop if you edited an owned file.
+
+If a file changes into a directory or vice versa, remove the addon before importing
+the new version. Forge leaves directories in place. If a directory blocks a new file,
+check its contents and remove it only if empty. For a descriptor under a symlinked
+directory, pass its real path.
+
 ### Adopt an existing pnpm workspace
 
 In the workspace root, save the packages you want Forge to recognize in `mapping.json`.
@@ -224,9 +257,12 @@ Every flag, and the commands that take it. A flag that sets a config key takes t
 | `--email`             | `create`                                                | Sets `emailProvider`.                                                                                                                                                                                                                                                               |
 | `--no-install`        | `create` and `add`                                      | Sets `installDeps` to false. With `forge add`, it skips the install and reformat when the addon replaces your linter.                                                                                                                                                               |
 | `--no-git`            | `create`                                                | Sets `gitInit` to false.                                                                                                                                                                                                                                                            |
+| `--from`              | `add`                                                   | Reads a local JSON addon descriptor.                                                                                                                                                                                                                                                |
+| `--sha256`            | `add`                                                   | Confirms the exact descriptor bytes for `--from`.                                                                                                                                                                                                                                   |
+| `--replace`           | `add`                                                   | Allows `--from` to replace an installed addon after you confirm the new digest.                                                                                                                                                                                                     |
 | `--client`            | `add`                                                   | Marks the web app that `forge add <framework>` creates as an API client.                                                                                                                                                                                                            |
-| `--keep-user`         | `add`, `remove`, and `update`                           | Keeps your value in each conflicted cell while applying Forge's other changes.                                                                                                                                                                                                      |
-| `--accept-forge`      | `add`, `remove`, and `update`                           | Takes Forge's value in each conflicted cell and overwrites conflicting files. When the command removes files, it removes them even if you edited them.                                                                                                                              |
+| `--keep-user`         | `add`, `remove`, and `update`                           | Keeps your value in each conflicted cell while applying Forge's other changes. Imported addons reject this flag.                                                                                                                                                                    |
+| `--accept-forge`      | `add`, `remove`, and `update`                           | Takes Forge's value in each conflicted cell and overwrites conflicting files. It removes files even if you edited them. Imported addons reject this flag.                                                                                                                           |
 | `--dry-run`           | `init`, `add`, `remove`, and `update`                   | Prints the files the command would write, remove, and move without writing anything, or the conflict that would stop it. A linter switch can't be previewed, since it also installs dependencies and reformats your files.                                                          |
 | `--check`             | `update`                                                | Exits 2 when an update is waiting and 0 when the project is up to date, without writing anything.                                                                                                                                                                                   |
 | `--yes`               | `create`, `add`, and `remove`                           | Answers for you where it can. `create` takes the default for every value you don't pass and never prompts. `add` never asks for a web app name and stops when `--name` is missing. `remove` takes the web app over an addon of the same name and stops when several web apps match. |

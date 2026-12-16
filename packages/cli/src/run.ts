@@ -1,4 +1,4 @@
-import type { ApplyChanges, PlannedMove } from "@ryuugg/core";
+import type { AddonDetails, ApplyChanges, PlannedMove } from "@ryuugg/core";
 import type { RunMode } from "./cli";
 
 export type PromptPolicy = "ask" | "default" | "refuse";
@@ -33,6 +33,7 @@ export type Ending =
 	  };
 
 export interface RunReport {
+	addon?: AddonDetails;
 	readonly written: Set<string>;
 	readonly removed: Set<string>;
 	readonly moved: Array<PlannedMove>;

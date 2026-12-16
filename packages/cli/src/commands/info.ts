@@ -7,6 +7,7 @@ import {
 } from "@ryuugg/generators";
 import color from "picocolors";
 import { listAnd, listOr } from "../utils/list";
+import { addonSummary, importedEntry } from "./import-addon";
 import { guardDiscovery } from "./lifecycle";
 import { buildJsonEntry } from "./list";
 
@@ -135,7 +136,24 @@ export async function runInfo(
 	id: string,
 	values: Record<string, string | boolean | string[] | undefined>,
 ) {
-	await guardDiscovery(".");
+	const local = (
+		await guardDiscovery(".", id.startsWith("@") ? "import" : "first-party")
+	).find((addon) => addon.name === id);
+
+	if (local) {
+		if (values.json === true)
+			console.log(
+				JSON.stringify(
+					{ forgeListVersion: 1, entry: importedEntry(local) },
+					null,
+					"\t",
+				),
+			);
+		else log.message(addonSummary(local));
+
+		return;
+	}
+
 	const { catalog } = loadDefinitionRegistry();
 
 	const entry = catalog.find((candidate) => candidate.id === id);

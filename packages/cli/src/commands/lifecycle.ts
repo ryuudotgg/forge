@@ -14,6 +14,7 @@ import {
 	type DiscoveredModule,
 	type InstalledPlanningSeed,
 	type InstallRecord,
+	inspectAddons,
 	isPackageManager,
 	LockfileMissing,
 	type Manifest,
@@ -378,6 +379,9 @@ export async function loadManagedProject(
 
 	if (manifest === undefined) fail(lifecycleUnavailableMessage());
 
+	if (manifest.imports)
+		await runCliEffectValue(inspectAddons(absoluteProjectRoot, manifest));
+
 	const shapeIssue = webAppConfigShapeIssue(manifest.config);
 	if (shapeIssue !== undefined) fail(shapeIssue);
 
@@ -435,7 +439,10 @@ function refusePendingWebAppRenames(
 	fail(issue);
 }
 
-export async function guardDiscovery(projectRoot: string) {
+export async function guardDiscovery(
+	projectRoot: string,
+	view: "catalog" | "first-party" | "import" = "catalog",
+) {
 	const absoluteProjectRoot = resolve(projectRoot);
 	const state = await runCliEffectValue(
 		refuseUnknownLockfile(absoluteProjectRoot).pipe(
@@ -444,10 +451,19 @@ export async function guardDiscovery(projectRoot: string) {
 		),
 	);
 
-	if (Result.isSuccess(state)) return;
+	if (Result.isSuccess(state) && view === "first-party") return [];
 
-	const { failure } = state;
-	if (failure instanceof ManifestMissing) return;
+	const entries = Result.isSuccess(state)
+		? await runCliEffectValue(
+				Effect.result(inspectAddons(absoluteProjectRoot, state.success)),
+			)
+		: Result.fail(state.failure);
+
+	if (Result.isSuccess(entries)) return entries.success;
+
+	const { failure } = entries;
+	if (view === "import" && Result.isSuccess(state)) throw failure;
+	if (failure instanceof ManifestMissing) return [];
 	if (failure instanceof UnknownStateVersion) fail(failure.message);
 
 	log.warn(
@@ -456,6 +472,8 @@ export async function guardDiscovery(projectRoot: string) {
 			: `We couldn't read this project's Forge metadata (${failure.message}), so we're showing the first-party catalog.`,
 		{ output: process.stderr },
 	);
+
+	return [];
 }
 
 async function planInstalledProject(

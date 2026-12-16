@@ -463,6 +463,16 @@ export async function runRemove(
 	addonId: string | undefined,
 	values: Record<string, string | boolean | string[] | undefined>,
 ) {
+	if (addonId?.startsWith("@")) {
+		if (values["accept-forge"] || values["keep-user"])
+			fail(
+				"Remove an imported addon without conflict resolution flags. Forge always protects edited files.",
+			);
+
+		const { runAddon } = await import("./import-addon");
+		return runAddon({ action: "remove", name: addonId }, values);
+	}
+
 	const resolution = resolutionArguments(values);
 	const project = await loadManagedProject(".", "remove");
 	const loadedRegistry = loadDefinitionRegistry();

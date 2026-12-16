@@ -1,5 +1,11 @@
 import { join } from "node:path";
 import { Context, Effect, FileSystem, Layer, Result } from "effect";
+import {
+	type AddonRequest,
+	checkAddonRecovery,
+	ownerConflict,
+	planAddon,
+} from "./addon-import";
 import type { FileAttributes } from "./apply/attributes";
 import { decideRemoval } from "./apply/decide-removal";
 import {
@@ -115,6 +121,7 @@ const identifyRun = Effect.fn("Apply.identifyRun")(function* (plan: ApplyPlan) {
 		JSON.stringify({
 			config: encodeManifest(plan.manifest).config,
 			adoption: plan.manifest.adoption,
+			imports: plan.manifest.imports,
 			installs: plan.manifest.installs,
 		}),
 	);
@@ -192,7 +199,33 @@ const makeApply = Effect.gen(function* () {
 		target: string,
 	) {
 		const setting = yield* settingOf(projectRoot, plan, options, target);
-		return yield* assemble(setting, options, version, yield* decide(setting));
+		const records = setting.previousManifest.imports;
+		if (records) {
+			const conflict = ownerConflict(records, [
+				...Object.values(plan.lockfile.artifacts).map(
+					(artifact) => artifact.path,
+				),
+				...plan.writes.map((write) => write.path),
+				...plan.removals,
+				...(plan.directoryMoves ?? []).flatMap((move) => [move.from, move.to]),
+			]);
+
+			if (conflict) return yield* conflict;
+		}
+
+		const transaction = yield* assemble(
+			setting,
+			options,
+			version,
+			yield* decide(setting),
+		);
+
+		return records
+			? {
+					...transaction,
+					manifest: { ...transaction.manifest, imports: records },
+				}
+			: transaction;
 	});
 
 	const applyPlan = Effect.fn("Apply.applyPlan")(function* (
@@ -242,7 +275,9 @@ const makeApply = Effect.gen(function* () {
 		)
 			return undefined;
 
+		const addon = yield* checkAddonRecovery(projectRoot, journal, command);
 		return {
+			...(addon ? { addon } : {}),
 			result: yield* rollForward(projectRoot, journal.publication, command),
 			followUp: journal.publication.followUp,
 		};
@@ -256,6 +291,8 @@ const makeApply = Effect.gen(function* () {
 			method(...args).pipe(Effect.provideService(FileSystem.FileSystem, fs));
 
 	return {
+		planAddon: (root: string, request: AddonRequest) =>
+			planAddon(root, request, version),
 		applyPlan: withFileSystem(applyPlan),
 		previewPlan: withFileSystem(previewPlan),
 		resume: withFileSystem(resume),
@@ -266,6 +303,8 @@ type ApplyService = Effect.Success<typeof makeApply>;
 
 export class Apply extends Context.Service<Apply, ApplyService>()("Apply") {
 	static readonly Default = Layer.effect(Apply, makeApply);
+	static readonly planAddon = (root: string, request: AddonRequest) =>
+		Apply.use((service) => service.planAddon(root, request));
 	static readonly applyPlan = (
 		...args: Parameters<ApplyService["applyPlan"]>
 	) => Apply.use((service) => service.applyPlan(...args));

@@ -123,6 +123,22 @@ const sharedOptions: Readonly<Record<string, Partial<CLIOption["appliesTo"]>>> =
 	};
 
 const trailingOptions = {
+	from: {
+		type: "string",
+		appliesTo: { add: "Import a local JSON addon descriptor." },
+	},
+	sha256: {
+		type: "string",
+		appliesTo: {
+			add: "Confirm the SHA-256 of the descriptor passed to --from.",
+		},
+	},
+	replace: {
+		type: "boolean",
+		appliesTo: {
+			add: "Replace a previously imported addon with the confirmed descriptor.",
+		},
+	},
 	client: {
 		type: "boolean",
 		appliesTo: {
@@ -387,6 +403,21 @@ export function flagIssue(
 
 		return `${refusal} That flag is for ${listAnd.format(owners)}.`;
 	}
+
+	if (
+		(values.sha256 !== undefined || values.replace === true) &&
+		values.from === undefined
+	)
+		return "Use --sha256 and --replace only with --from.";
+
+	if (
+		values.from !== undefined &&
+		(values.name !== undefined ||
+			values.client ||
+			values["keep-user"] ||
+			values["accept-forge"])
+	)
+		return "Use --from without web app or conflict resolution flags.";
 
 	const clash = exclusiveFlags.find(
 		([left, right]) => given.includes(left) && given.includes(right),

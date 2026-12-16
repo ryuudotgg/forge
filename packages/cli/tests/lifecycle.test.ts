@@ -334,7 +334,7 @@ describe("lifecycle", () => {
 
 	it("guards discovery silently outside a Forge project", async () => {
 		await withTempDir("discovery-outside-project", async (directory) => {
-			await expect(guardDiscovery(directory)).resolves.toBeUndefined();
+			await expect(guardDiscovery(directory)).resolves.toEqual([]);
 			expect(promptMocks.logWarn).not.toHaveBeenCalled();
 		});
 	});
@@ -349,7 +349,7 @@ describe("lifecycle", () => {
 				schemaVersion: 1,
 			});
 
-			await expect(guardDiscovery(directory)).resolves.toBeUndefined();
+			await expect(guardDiscovery(directory)).resolves.toEqual([]);
 			expect(promptMocks.logWarn).toHaveBeenCalledExactlyOnceWith(
 				"This project uses the third party registries @acme/forge-registry and @acme/other-registry. We don't support third party registries yet.",
 				{ output: process.stderr },
@@ -364,7 +364,7 @@ describe("lifecycle", () => {
 				modules: null,
 			});
 
-			await expect(guardDiscovery(directory)).resolves.toBeUndefined();
+			await expect(guardDiscovery(directory)).resolves.toEqual([]);
 			expect(promptMocks.logWarn).toHaveBeenCalledExactlyOnceWith(
 				expect.stringMatching(
 					/^We couldn't read this project's Forge metadata \(Invalid Manifest\n.*\), so we're showing the first-party catalog\.$/s,
@@ -385,7 +385,7 @@ describe("lifecycle", () => {
 				schemaVersion: 1,
 			});
 
-			await expect(guardDiscovery(directory)).resolves.toBeUndefined();
+			await expect(guardDiscovery(directory)).resolves.toEqual([]);
 			expect(promptMocks.logWarn).toHaveBeenCalledExactlyOnceWith(
 				`This project was last changed by Forge 999.0.0, but you're running Forge ${cliVersion}. Run Forge 999.0.0 or newer, for example with "npx @ryuugg/forge@latest", then try again.`,
 				{ output: process.stderr },
@@ -530,7 +530,7 @@ describe("lifecycle", () => {
 					await readFile(join(directory, ".forge/manifest.json"), "utf-8"),
 				).toBe(manifestBefore);
 
-				await expect(guardDiscovery(directory)).resolves.toBeUndefined();
+				await expect(guardDiscovery(directory)).resolves.toEqual([]);
 				expect(promptMocks.logError).toHaveBeenCalledTimes(1);
 			} finally {
 				exit.mockRestore();
