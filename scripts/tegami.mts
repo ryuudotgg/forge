@@ -766,7 +766,7 @@ async function moveVersionBranch(
 	const live = await branchHead("main");
 	if (live !== main)
 		throw new Error(
-			`Main Moved: main is at ${live} but this run versioned ${main}, dispatch Release again`,
+			`Main Moved: this run versioned ${main}. Check the Release run for ${live}.`,
 		);
 
 	const moved = head

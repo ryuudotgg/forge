@@ -892,13 +892,10 @@ function workflowStep(
 }
 
 describe("release workflows", () => {
-	test("versions pending notes on main only after the current CLI release", () => {
+	test("checks pending notes on every push to main after the current CLI release", () => {
 		const { on, jobs } = workflow("version");
 		assert.deepEqual(on, {
-			push: {
-				branches: ["main"],
-				paths: [".tegami/*.md", ".github/workflows/version.yml"],
-			},
+			push: { branches: ["main"] },
 			workflow_dispatch: null,
 		});
 
@@ -997,6 +994,7 @@ describe("release workflows", () => {
 			assert.ok(
 				result.output.includes(`repos/ryuudotgg/forge/commits/${sha}/pulls`),
 			);
+
 			return result.status;
 		}
 
@@ -1009,6 +1007,7 @@ describe("release workflows", () => {
 			check([{ ...release, head: { ...release.head, ref: "other" } }]),
 			1,
 		);
+
 		assert.equal(
 			check([
 				{
@@ -1030,6 +1029,7 @@ describe("release workflows", () => {
 			result.stdout,
 			/::warning file=\.tegami\/2026-10-01-yarn-hang\.md::/,
 		);
+
 		assert.equal(git(cwd, "status", "--porcelain"), "");
 		assert.ok(
 			publish.steps.findIndex((step) => step.name === "Warn About Late Notes") <
@@ -1156,13 +1156,14 @@ describe("tegami version branch", () => {
 		);
 	});
 
-	test("refuses a run whose main has moved on", () => {
+	test("rejects a stale run and opens the version PR on the unrelated push", () => {
 		const cwd = pendingRelease();
 		const sandbox = githubSandbox();
 
 		write(cwd, "later.txt", "newer work\n");
 		git(cwd, "add", "-A");
 		git(cwd, "commit", "--quiet", "-m", "feat: newer work (#60)");
+		const latest = git(cwd, "rev-parse", "HEAD");
 		git(cwd, "push", "--quiet", sandbox.origin, "HEAD:refs/heads/main");
 		git(cwd, "reset", "--quiet", "--hard", "HEAD~1");
 
@@ -1172,6 +1173,15 @@ describe("tegami version branch", () => {
 		assert.ok(result.output.includes("Main Moved:"), result.output);
 		assert.equal(versionHead(sandbox), "");
 		assert.deepEqual(result.pulls, []);
+
+		git(cwd, "reset", "--quiet", "--hard", latest);
+		const retry = versionRequest(cwd, { sandbox });
+		assert.equal(retry.status, 0, retry.output);
+		assert.equal(retry.pulls.length, 1);
+		assert.equal(
+			inOrigin(sandbox, "rev-parse", `${versionHead(sandbox)}^`),
+			latest,
+		);
 	});
 
 	test("refuses when main moves before the branch does", () => {

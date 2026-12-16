@@ -3,7 +3,6 @@ name: Release
 on:
   push:
     branches: ["main"]
-    paths: [".tegami/*.md", ".github/workflows/version.yml"]
   workflow_dispatch:
 
 permissions:
@@ -51,7 +50,7 @@ jobs:
             if jq -e '.data.repository.release.isDraft == false' > /dev/null <<< "$release"; then
               version=true
             else
-              echo "$tag has no published release yet. The next change file will pick up any pending notes."
+              echo "$tag has no published release yet. The next push to main will check again."
             fi
           fi
 
