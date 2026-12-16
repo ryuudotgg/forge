@@ -91,7 +91,7 @@ const originListSource = [
 	`  if (${httpProtocol("url")})`,
 	"    return url.origin;",
 	"",
-	"  throw new Error(`${name} holds ${value}, which is not an http or https URL.`);",
+	`  throw new Error(\`\${name} holds \${value}, which is not an http or https URL.\`);`,
 	"}",
 	"",
 ].join("\n");

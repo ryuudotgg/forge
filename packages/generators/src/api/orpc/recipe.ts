@@ -26,7 +26,7 @@ import { tanstackRouterFramework } from "../../frameworks/tanstack-router";
 import { tanstackStartFramework } from "../../frameworks/tanstack-start";
 import { deriveAssetAdapters } from "../../registry/asset-adapters";
 import type { ResolvedForgeConfig } from "../../resolved-config";
-import { markupText, templates } from "../../template";
+import { projectHeading, templates } from "../../template";
 import { primaryWebAppName, webAppInstances } from "../../web-apps";
 import { renderHeadersFromRequest } from "../headers";
 import { apiRecipes } from "../templates";
@@ -125,7 +125,7 @@ export const orpcNextjsAdapters = deriveAssetAdapters({
 			moduleTarget(module),
 			"app/orpc-example/page.tsx",
 			templates.render(apiRecipes["orpc/rsc/page.tsx"], {
-				PROJECT_NAME: markupText(config.name),
+				PROJECT_HEADING: projectHeading(config.name),
 			}),
 		),
 		surfaceDependencies(moduleTarget(module), "packageJson", [
@@ -166,7 +166,7 @@ export const orpcRequestAdapters = deriveAssetAdapters({
 							config.authentication === "better-auth"
 								? apiRecipes["orpc/routes/tanstack-start/orpc-example.auth.tsx"]
 								: apiRecipes["orpc/routes/tanstack-start/orpc-example.tsx"],
-							{ PROJECT_NAME: markupText(config.name) },
+							{ PROJECT_HEADING: projectHeading(config.name) },
 						),
 					),
 				]

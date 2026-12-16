@@ -86,7 +86,7 @@ export const frameworkRecipes = {
 			HOME_DECLARATION: marker.token,
 			HOME_IMPORTS: marker.span("__HOME_IMPORTS__\n"),
 			HOME_SECTIONS: marker.token,
-			PROJECT_NAME: marker.token,
+			PROJECT_HEADING: marker.token,
 		},
 	}),
 	"hono/env.ts": defineRecipe("frameworks/hono/env.ts", {

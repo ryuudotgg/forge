@@ -56,13 +56,13 @@ function invitationFallback(
 		...(base === undefined
 			? [
 					"        console.info(",
-					"          `Invitation ${id} to ${organization.name} for ${email} from ${inviter.user.email}`,",
+					`          \`Invitation \${id} to \${organization.name} for \${email} from \${inviter.user.email}\`,`,
 					"        );",
 				]
 			: [
 					invitationUrl(base),
 					"        console.info(",
-					"          `Invitation to ${organization.name} for ${email} from ${inviter.user.email}: ${url}`,",
+					`          \`Invitation to \${organization.name} for \${email} from \${inviter.user.email}: \${url}\`,`,
 					"        );",
 				]),
 	];

@@ -31,6 +31,7 @@ const nativewind = defineAddon<ResolvedForgeConfig, "nativewind", "expo">({
 			{ ...deps.reactNativeCss, type: "dependencies" },
 			{ ...deps.reactNativeReanimated, type: "dependencies" },
 			{ ...deps.reactNativeWorklets, type: "dependencies" },
+			{ ...deps.reactNativeMetroConfig, type: "devDependencies" },
 			{ ...deps.tailwindcss, type: "devDependencies" },
 			{ ...deps.tailwindPostcss, type: "devDependencies" },
 		]),
