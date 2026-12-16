@@ -559,6 +559,12 @@ export const ManifestSchema = ManifestFileSchema.pipe(
 const PublicationSchema = Schema.Struct({
 	imported: Schema.optional(
 		Schema.Struct({
+			before: Schema.optional(
+				Schema.Struct({
+					manifest: Schema.String,
+					lockfile: Schema.String,
+				}),
+			),
 			previous: Schema.NullOr(Schema.String),
 			next: Schema.NullOr(Schema.String),
 		}),

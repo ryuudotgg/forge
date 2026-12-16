@@ -115,7 +115,7 @@ function formatRow(entry: CatalogEntry, widths: ColumnWidths, summary: string) {
 export function buildListOutput(
 	entries: ReadonlyArray<CatalogEntry>,
 	options: ListOptions,
-	local: readonly string[] = [],
+	imported: readonly string[] = [],
 ) {
 	const selected = selectListEntries(entries, options);
 	const sections: string[] = [];
@@ -152,9 +152,10 @@ export function buildListOutput(
 			),
 		);
 
-	if (local.length) sections.push(["Local addons", ...local].join("\n"));
+	if (imported.length)
+		sections.push(["Imported addons", ...imported].join("\n"));
 
-	const count = selected.length + local.length;
+	const count = selected.length + imported.length;
 	const noun = count === 1 ? "entry" : "entries";
 	sections.push(`${count} ${noun}. Run forge info <id> for details.`);
 
@@ -173,7 +174,7 @@ export async function runList(
 		query: query ?? "",
 	};
 
-	const local = installed.filter(
+	const imported = installed.filter(
 		(addon) =>
 			(options.kind === undefined || options.kind === "addon") &&
 			addon.name.includes(options.query.toLowerCase()),
@@ -185,7 +186,7 @@ export async function runList(
 			JSON.stringify(
 				{
 					...envelope,
-					entries: [...envelope.entries, ...local.map(importedEntry)],
+					entries: [...envelope.entries, ...imported.map(importedEntry)],
 				},
 				null,
 				"\t",
@@ -195,5 +196,5 @@ export async function runList(
 		return;
 	}
 
-	log.message(buildListOutput(catalog, options, local.map(addonSummary)));
+	log.message(buildListOutput(catalog, options, imported.map(addonSummary)));
 }

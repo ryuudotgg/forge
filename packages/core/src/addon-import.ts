@@ -9,9 +9,11 @@ import {
 	readAddon,
 	snapshotPath,
 } from "./addon-files";
+import { readNpmAddon } from "./addon-npm";
 import { hashContent } from "./apply/disk";
 import { commit } from "./apply/publish";
 import type { Approval, StagedWrite, Transaction } from "./apply/transaction";
+import { compareCliVersions } from "./cli-version";
 import { CommandInterrupted } from "./errors";
 import { State } from "./state";
 import type { Lockfile, Manifest, StateBundle } from "./state-format";
@@ -19,7 +21,12 @@ import type { Lockfile, Manifest, StateBundle } from "./state-format";
 type Addon = Effect.Success<ReturnType<typeof readAddon>>;
 
 export type AddonRequest =
-	| { readonly action: "add"; readonly from: string; readonly replace: boolean }
+	| {
+			readonly action: "add";
+			readonly from: string;
+			readonly replace: boolean;
+			readonly sha256?: string;
+	  }
 	| { readonly action: "remove"; readonly name: string };
 
 function describe(addon: Addon) {
@@ -29,7 +36,35 @@ function describe(addon: Addon) {
 	};
 }
 
-export type AddonDetails = ReturnType<typeof describe>;
+export type AddonDetails = ReturnType<typeof describe> & {
+	readonly descriptor?: string;
+	readonly previous?: ImportRecord;
+	readonly added?: readonly string[];
+	readonly edited?: readonly string[];
+};
+
+function resolveAddon(root: string, source: string) {
+	return source.startsWith("npm:")
+		? readNpmAddon(source)
+		: readAddon(root, source);
+}
+
+function replacementIssue(previous: ImportRecord, next: ImportRecord) {
+	if (previous.origin !== next.origin)
+		return addonError(
+			next.name,
+			"Remove the installed addon before changing its source.",
+		);
+
+	if (
+		next.origin === "npm" &&
+		previous.sha256 !== next.sha256 &&
+		compareCliVersions(next.version, previous.version) !== 1
+	)
+		return addonError(next.name, "Choose a newer version of this npm addon.");
+
+	return undefined;
+}
 
 export const inspectAddons = Effect.fn("Addon.inspect")(function* (
 	root: string,
@@ -95,6 +130,18 @@ const planFiles = Effect.fn("Addon.planFiles")(function* (
 		const old = before.get(path);
 		const content = after.get(path);
 
+		if (
+			previous &&
+			next &&
+			previous.record.sha256 !== next.record.sha256 &&
+			old !== undefined &&
+			current === undefined
+		)
+			return yield* addonError(
+				path,
+				"Restore this missing file before replacing the addon.",
+			);
+
 		if (current !== undefined && old === undefined)
 			return yield* addonError(
 				path,
@@ -143,8 +190,8 @@ export const planAddon = Effect.fn("Addon.plan")(function* (
 				: {}),
 		});
 
-	for (const path of [".forge/manifest.json", ".forge/lock.json"])
-		yield* addonFile(root, path, "state");
+	const manifestHash = yield* addonHash(root, ".forge/manifest.json", "state");
+	const lockfileHash = yield* addonHash(root, ".forge/lock.json", "state");
 
 	const manifest = yield* State.readManifest(root);
 	yield* State.refuseOlderCli(root, manifest);
@@ -159,10 +206,18 @@ export const planAddon = Effect.fn("Addon.plan")(function* (
 			"Import addons only in projects created by Forge.",
 		);
 
+	if (!manifestHash || !lockfileHash)
+		return yield* addonError(
+			".forge",
+			"Restore the project manifest and lockfile before importing addons.",
+		);
+
 	const { imports: records = [], ...base } = manifest;
 	const installed = yield* installedAddons(root, records);
 	const next =
-		request.action === "add" ? yield* readAddon(root, request.from) : undefined;
+		request.action === "add"
+			? yield* resolveAddon(root, request.from)
+			: undefined;
 
 	const name = request.action === "remove" ? request.name : next?.record.name;
 	const previous = installed.find((addon) => addon.record.name === name);
@@ -188,6 +243,11 @@ export const planAddon = Effect.fn("Addon.plan")(function* (
 			"Only use --replace for an installed addon.",
 		);
 
+	if (previous && next) {
+		const issue = replacementIssue(previous.record, next.record);
+		if (issue) return yield* issue;
+	}
+
 	const imports = records.filter((record) => record.name !== name);
 	if (next) imports.push(next.record);
 
@@ -212,11 +272,24 @@ export const planAddon = Effect.fn("Addon.plan")(function* (
 	const apply = Effect.fn("Addon.apply")(function* (
 		command: readonly string[],
 	) {
+		if (
+			next?.record.origin === "npm" &&
+			(request.action !== "add" || request.sha256 !== next.record.sha256)
+		)
+			return yield* addonError(
+				next.record.name,
+				"Confirm the reviewed npm descriptor with --sha256.",
+			);
+
 		if (!files.writes.length && !files.removals.length) return;
 
 		const transaction: Transaction = {
 			...files,
-			imported: { previous: previous?.raw ?? null, next: next?.raw ?? null },
+			imported: {
+				before: { manifest: manifestHash, lockfile: lockfileHash },
+				previous: previous?.raw ?? null,
+				next: next?.raw ?? null,
+			},
 			moves: [],
 			guards: [],
 			relocate: (path) => path,
@@ -244,7 +317,23 @@ export const planAddon = Effect.fn("Addon.plan")(function* (
 		yield* commit(root, transaction);
 	});
 
-	return { details: describe(addon), changes, apply };
+	const details: AddonDetails = describe(addon);
+	const descriptor = next?.record.origin === "npm" ? next.raw : undefined;
+	if (!previous || !next || previous.record.sha256 === next.record.sha256)
+		return { details, changes, apply, descriptor };
+
+	const existing = new Set(previous.files.map((file) => file.path));
+	return {
+		descriptor,
+		details: {
+			...details,
+			previous: previous.record,
+			added: changes.written.filter((path) => !existing.has(path)),
+			edited: changes.written.filter((path) => existing.has(path)),
+		},
+		changes,
+		apply,
+	};
 });
 
 export const checkAddonRecovery = Effect.fn("Addon.checkRecovery")(function* (
@@ -289,19 +378,26 @@ export const checkAddonRecovery = Effect.fn("Addon.checkRecovery")(function* (
 	)
 		return yield* interrupted;
 
-	const decode = (raw: string | null) =>
+	const npm = adding && command[2]?.startsWith("npm:");
+	const decode = (
+		raw: string | null,
+		origin: ImportRecord["origin"] = "local",
+	) =>
 		raw === null
 			? Effect.undefined
-			: decodeAddon(new TextEncoder().encode(raw), path);
+			: decodeAddon(new TextEncoder().encode(raw), path, origin);
 
 	const previous = yield* decode(saved.previous);
-	const next = yield* decode(saved.next);
+	const next = yield* decode(saved.next, npm ? "npm" : "local");
 	const addon = next ?? previous;
 	if (!addon) return yield* interrupted;
 
 	const name = addon.record.name;
 	const record = journal.manifest.imports.find((item) => item.name === name);
 	if (
+		((npm || record?.origin === "npm") && !saved.before) ||
+		(npm && command[2] !== `npm:${name}@${next?.record.version}`) ||
+		(record && next && replacementIssue(record, next.record)) ||
 		(previous && previous.record.name !== name) ||
 		previous?.record.version !== record?.version ||
 		previous?.record.sha256 !== record?.sha256 ||
@@ -376,5 +472,5 @@ export const checkAddonRecovery = Effect.fn("Addon.checkRecovery")(function* (
 		)
 			return yield* interrupted;
 
-	return describe(addon);
+	return describe(next ?? { ...addon, record: record ?? addon.record });
 });

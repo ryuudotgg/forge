@@ -26,7 +26,7 @@ function safeComponent(part: string) {
 	);
 }
 
-const identity = {
+export const addonIdentity = {
 	name: Schema.String.check(
 		Schema.makeFilter(
 			(name) =>
@@ -42,8 +42,8 @@ const identity = {
 };
 
 export const ImportRecordSchema = Schema.Struct({
-	...identity,
-	origin: Schema.Literal("local"),
+	...addonIdentity,
+	origin: Schema.Literals(["local", "npm"]),
 	sha256: Schema.String.check(
 		Schema.makeFilter(
 			(digest) => digest.length === 64 && /^[a-f0-9]+$/.test(digest),
@@ -55,7 +55,7 @@ export type ImportRecord = typeof ImportRecordSchema.Type;
 
 const Descriptor = Schema.Struct({
 	schemaVersion: Schema.Literal(1),
-	...identity,
+	...addonIdentity,
 	files: Schema.Record(Schema.String, Schema.String),
 });
 
@@ -74,6 +74,7 @@ function keyCount(raw: string) {
 export const decodeAddon = Effect.fn("Addon.decode")(function* (
 	bytes: Uint8Array,
 	path: string,
+	origin: ImportRecord["origin"] = "local",
 ) {
 	const invalid = (message: string) =>
 		new ForgeError({ path, message: `${path}: ${message}` });
@@ -143,7 +144,7 @@ export const decodeAddon = Effect.fn("Addon.decode")(function* (
 	const record: ImportRecord = {
 		name: descriptor.name,
 		version: descriptor.version,
-		origin: "local",
+		origin,
 		sha256,
 	};
 

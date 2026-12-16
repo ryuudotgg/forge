@@ -363,7 +363,12 @@ export async function runAdd(
 	if (typeof values.from === "string") {
 		const { runAddon } = await import("./import-addon");
 		return runAddon(
-			{ action: "add", from: values.from, replace: values.replace === true },
+			{
+				action: "add",
+				from: values.from,
+				replace: values.replace === true,
+				...(typeof values.sha256 === "string" ? { sha256: values.sha256 } : {}),
+			},
 			values,
 		);
 	}
