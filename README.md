@@ -161,8 +161,9 @@ and confirm its SHA-256 from `addon.sha256`. Forge checks
 npm's SHA-512 integrity, reads the archive in memory, and runs no package scripts.
 It never adds the package as a dependency. The download limit is 5 MiB.
 Use a gzip compressed USTAR archive of regular files that expands to at most 16 MiB.
-Keep each archive path within 100 bytes, including `package/`. Use ASCII letters,
-digits, dots, underscores, hyphens, `@`, and `+` in each path component.
+Start each archive path with `package/`. Paths over 100 bytes must split at a
+slash into a prefix of up to 155 bytes and a name of up to 100 bytes.
+Use ASCII letters, digits, dots, underscores, hyphens, `@`, and `+` in each path component.
 Forge rejects links, duplicate names, directory entries, and extended headers.
 
 To upgrade, preview the newer pin with `--replace --dry-run --json`.

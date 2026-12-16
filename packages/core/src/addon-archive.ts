@@ -15,29 +15,27 @@ function octal(field: Buffer) {
 	return /^[0-7]+$/.test(value) ? Number.parseInt(value, 8) : Number.NaN;
 }
 
-function regularFile(header: Buffer) {
+function entryPath(header: Buffer) {
+	const name = header.toString("latin1", 0, 100).replace(/\0+$/, "");
+	const prefix = header.toString("latin1", 345, 500).replace(/\0+$/, "");
+	return prefix ? `${prefix}/${name}` : name;
+}
+
+function regularFile(header: Buffer, path: string) {
 	const checksum = header.reduce(
 		(sum, byte, index) => sum + (index >= 148 && index < 156 ? 32 : byte),
 		0,
 	);
 
-	if (
-		checksum !== octal(header.subarray(148, 156)) ||
-		header.toString("latin1", 257, 263) !== "ustar\0" ||
-		(header[156] !== 48 && header[156] !== 0) ||
-		header.subarray(157, 257).some(Boolean) ||
-		header.subarray(345).some(Boolean)
-	)
-		return undefined;
-
-	const path = header.toString("latin1", 0, 100).replace(/\0+$/, "");
-	if (
-		!/^package\/(?:[\w.@+-]+\/)*[\w.@+-]+$/.test(path) ||
-		path.split("/").some((part) => part === "." || part === "..")
-	)
-		return undefined;
-
-	return path;
+	return (
+		checksum === octal(header.subarray(148, 156)) &&
+		header.toString("latin1", 257, 263) === "ustar\0" &&
+		(header[156] === 48 || header[156] === 0) &&
+		!header.subarray(157, 257).some(Boolean) &&
+		!header.subarray(500).some(Boolean) &&
+		/^package\/(?:[\w.@+-]+\/)*[\w.@+-]+$/.test(path) &&
+		!path.split("/").some((part) => part === "." || part === "..")
+	);
 }
 
 export const unpackAddon = Effect.fn("Addon.unpack")(function* (
@@ -64,19 +62,17 @@ export const unpackAddon = Effect.fn("Addon.unpack")(function* (
 		const header = tar.subarray(offset, offset + block);
 		if (!header.some(Boolean)) break;
 
-		const path = regularFile(header);
+		const path = entryPath(header);
 		const size = octal(header.subarray(124, 136));
-		if (!path || seen.has(path.toLowerCase()) || !Number.isFinite(size)) {
-			const entry = JSON.stringify(
-				header
-					.toString("latin1", 0, 100)
-					.split("\0")[0]
-					?.replace(/[^ -~]/g, "?"),
-			);
-
+		if (
+			!regularFile(header, path) ||
+			seen.has(path.toLowerCase()) ||
+			!Number.isFinite(size)
+		) {
+			const entry = JSON.stringify(path.replace(/[^ -~]/g, "?"));
 			return yield* addonError(
 				source,
-				`Invalid archive entry ${entry}. Use unique regular files with short, simple paths under package/.`,
+				`Invalid archive entry ${entry}. Use unique regular files with simple paths under package/.`,
 			);
 		}
 

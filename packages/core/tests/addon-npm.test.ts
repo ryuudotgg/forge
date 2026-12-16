@@ -10,16 +10,17 @@ const source = "npm:@acme/guide@1.0.0";
 const registry = "https://registry.npmjs.org";
 const tarball = `${registry}/@acme/guide/-/guide-1.0.0.tgz`;
 
-function entry(name: string, value: object) {
+function entry(name: string, value: object, prefix = "") {
 	const content = Buffer.from(JSON.stringify(value));
 	const header = Buffer.alloc(512);
 
-	header.write(`package/${name}`);
+	header.write(prefix ? name : `package/${name}`);
 	header.write(content.length.toString(8).padStart(11, "0"), 124);
-	header.fill(32, 148, 156);
 	header.write("0", 156);
 	header.write("ustar\0", 257);
+	header.write(prefix, 345);
 
+	header.fill(32, 148, 156);
 	const checksum = header.reduce((sum, byte) => sum + byte, 0);
 	header.write(`${checksum.toString(8).padStart(6, "0")}\0 `, 148);
 
@@ -70,6 +71,28 @@ it.each(["@acme/guide/extra", "@acme/guide%2fextra"])(
 		expect(fetch).not.toHaveBeenCalled();
 	},
 );
+
+it("accepts long USTAR paths split across the prefix and name fields", async () => {
+	const extra = entry("guide.json", {}, `package/${"a".repeat(147)}`);
+	const archive = gzipSync(Buffer.concat([manifest, descriptor, extra, end]));
+	await expect(
+		Effect.runPromise(unpackAddon(archive, source)),
+	).resolves.toBeDefined();
+});
+
+it.each([
+	["package/../other", "extra.json"],
+	["package", "../extra.json"],
+	["package", "forge-addon.json"],
+	["other", "package/extra.json"],
+])("validates the full USTAR path %s/%s", async (prefix, name) => {
+	const extra = entry(name, {}, prefix);
+	const archive = gzipSync(Buffer.concat([manifest, descriptor, extra, end]));
+
+	await expect(Effect.runPromise(unpackAddon(archive, source))).rejects.toThrow(
+		`Invalid archive entry "${prefix}/${name}"`,
+	);
+});
 
 it("checks the header checksum and zero padding even after the descriptor", async () => {
 	for (const offset of [100, manifest.length - 1]) {
