@@ -117,6 +117,28 @@ describe("WorkOS AuthKit", () => {
 		);
 	});
 
+	it("documents missing local settings without changing an existing .env", async () => {
+		await withScenarioWorkspace("workos-local-env", async (workspace) => {
+			await createProject(workspace, app);
+			const root = workspace.projectRoot;
+			const env = join(root, ".env");
+			const local = "LOCAL_SETTING=keep\n";
+			await writeFile(env, local);
+			await addAddon(root, "workos");
+
+			expect(await readFile(env, "utf8")).toBe(local);
+			const readme = await readFile(join(root, "README.md"), "utf8");
+			expect(readme).toContain(
+				"NEXT_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3000/callback",
+			);
+
+			expect(readme).toMatch(
+				/WORKOS_COOKIE_PASSWORD[^\n]+openssl rand -hex 32/,
+			);
+			expect(readme).not.toContain("Forge already wrote");
+		});
+	});
+
 	it("preserves edits and credentials through add, repeated updates and removal", async () => {
 		await withScenarioWorkspace("workos-lifecycle", async (workspace) => {
 			await createProject(workspace, { ...app, webName: "store" });
