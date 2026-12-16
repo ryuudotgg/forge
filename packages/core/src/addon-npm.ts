@@ -97,7 +97,7 @@ export const readNpmAddon = Effect.fn("Addon.npm")(function* (source: string) {
 		value.name === name && value.version === version;
 
 	const metadata = yield* fetchBytes(
-		`${registry}/${name.replace("/", "%2f")}/${version}`,
+		`${registry}/${name.replaceAll("/", "%2f")}/${version}`,
 		metadataLimit,
 	);
 
