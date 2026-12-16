@@ -646,6 +646,16 @@ export const addedClientConfig = {
 	webApps: [{ name: "admin", framework: "tanstack-router", client: true }],
 };
 
+export const workosConfig = {
+	authentication: "workos",
+	backend: "self",
+	addons: ["production-check"],
+	packageManager: "pnpm",
+	style: "tailwind",
+	linter: "biome",
+	web: "nextjs",
+};
+
 export const defaultSelfNextjsConfig = {
 	authentication: "better-auth",
 	backend: "self",
@@ -886,6 +896,7 @@ export const smokeConfigs: ReadonlyArray<NamedSmokeConfig> = [
 	})),
 	{ name: "auth web apps started", config: webAppsStartedConfig },
 	{ name: "auth added client", config: addedClientConfig },
+	{ name: "auth workos", config: workosConfig },
 	{ name: "auth default self nextjs", config: defaultSelfNextjsConfig },
 	{ name: "auth secondary client self", config: secondaryClientSelfConfig },
 	...orpcHonoHostWebs.map((web) => ({

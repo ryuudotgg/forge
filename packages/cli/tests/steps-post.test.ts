@@ -396,6 +396,27 @@ describe("install deps step", () => {
 		expect(subprocessMocks.run).not.toHaveBeenCalled();
 	});
 
+	it("initializes Git before installing Lefthook only when requested", async () => {
+		await withTempDir("git-hooks", async (path) => {
+			const config: PartialConfig = {
+				path,
+				addons: ["lefthook"],
+				gitInit: false,
+			};
+
+			await installDepsStep.execute(config);
+			expect(existsSync(join(path, ".git"))).toBe(false);
+
+			subprocessMocks.run.mockClear();
+			await installDepsStep.execute({ ...config, gitInit: true });
+			expect(
+				subprocessMocks.run.mock.calls.map(([input]) => input.args),
+			).toEqual([["init"], ["install"]]);
+
+			expect(existsSync(join(path, ".git"))).toBe(true);
+		});
+	});
+
 	it("installs dependencies behind a spinner when the command succeeds", async () => {
 		await expect(
 			installDepsStep.execute({ packageManager: "pnpm", path: "./project" }),

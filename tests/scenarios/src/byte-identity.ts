@@ -147,6 +147,21 @@ export async function normalizedProject(
 	return result;
 }
 
+function baseLacksWorkos(cli: string): boolean {
+	const result = spawnSync(
+		process.execPath,
+		[cli, "info", "workos", "--json"],
+		{
+			encoding: "utf-8",
+		},
+	);
+
+	if (result.status !== 0) return false;
+
+	const { entry } = readObject(result.stdout, cli);
+	return isRecord(entry) && entry.id === "workos" && entry.available === false;
+}
+
 async function generateProject(
 	cli: string,
 	directory: string,
@@ -236,15 +251,20 @@ async function main(): Promise<void> {
 			}
 
 			const directory = await mkdtemp(join(scratch, "byte-identity-"));
-			const baseRoot = await generateProject(
-				baseCli,
-				join(directory, "base"),
-				config,
-			);
-
 			const headRoot = await generateProject(
 				headCli,
 				join(directory, "head"),
+				config,
+			);
+
+			if (config.authentication === "workos" && baseLacksWorkos(baseCli)) {
+				skipped += 1;
+				continue;
+			}
+
+			const baseRoot = await generateProject(
+				baseCli,
+				join(directory, "base"),
 				config,
 			);
 

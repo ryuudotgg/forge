@@ -125,7 +125,10 @@ describe("generator config choices", () => {
 			"tanstack-start",
 		]);
 
-		expect(authenticationProviders.availableIds).toEqual(["better-auth"]);
+		expect(authenticationProviders.availableIds).toEqual([
+			"better-auth",
+			"workos",
+		]);
 	});
 
 	it("keeps ungated choice sets fully available", () => {

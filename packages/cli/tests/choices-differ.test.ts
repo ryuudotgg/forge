@@ -5,6 +5,7 @@ import { basename, join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { CliVersion, CoreLive, Planner } from "@ryuugg/core";
 import {
+	authenticationProviders,
 	authMethods,
 	authPlugins,
 	builtins,
@@ -20,7 +21,7 @@ import {
 import { Effect, Layer, Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { options } from "../src/cli";
-import { configSchema } from "../src/config/schema";
+import { configSchema, ormIssue } from "../src/config/schema";
 import type { Choices } from "../src/utils/choices";
 
 function offered(table: Choices<string>): ReadonlyArray<string> {
@@ -47,6 +48,7 @@ const walks = new Map<string, ReadonlyArray<unknown>>([
 	),
 	["uiLibrary", offered(uiLibraries)],
 	["platforms", toggles(platforms)],
+	["authentication", [undefined, ...offered(authenticationProviders)]],
 	["authMethods", toggles(authMethods, "google")],
 	["authPlugins", toggles(authPlugins)],
 	["addons", toggles(optionalAddons)],
@@ -107,6 +109,18 @@ const web: ForgeConfig = {
 
 const { databaseProvider: _provider, ...withoutProvider } = web;
 
+const { authentication: _auth, authMethods: _methods, ...withoutAuth } = web;
+const authBases: ReadonlyArray<ForgeConfig> = [
+	withoutAuth,
+	{
+		name: "Acme",
+		slug: "acme",
+		web: "nextjs",
+		backend: "self",
+		packageManager: "pnpm",
+	},
+];
+
 const bases: ReadonlyArray<ForgeConfig> = [
 	web,
 	withoutProvider,
@@ -142,9 +156,9 @@ const layer = CoreLive.pipe(
 );
 
 function withSelection(base: ForgeConfig, key: string, value: unknown) {
-	const config = { ...base, [key]: value };
+	const config = value === undefined ? base : { ...base, [key]: value };
 	const decoded = Schema.decodeUnknownResult(configSchema)(config);
-	return Result.isSuccess(decoded) ? config : undefined;
+	return Result.isSuccess(decoded) && !ormIssue(config) ? config : undefined;
 }
 
 const digests = new Map<string, Promise<string>>();
@@ -230,7 +244,8 @@ describe("offered choices", () => {
 			const same: Array<string> = [];
 			for (const [index, left] of values.entries())
 				for (const right of values.slice(index + 1)) {
-					const shared = bases.flatMap((base) => {
+					const fixtures = key === "authentication" ? authBases : bases;
+					const shared = fixtures.flatMap((base) => {
 						const leftConfig = withSelection(base, key, left);
 						const rightConfig = withSelection(base, key, right);
 						return leftConfig === undefined || rightConfig === undefined

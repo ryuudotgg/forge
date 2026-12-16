@@ -65,7 +65,7 @@ describe("printHelp", () => {
 				"        --database <value>             MySQL · PostgreSQL · SQLite · None",
 				"        --orm <value>                  Drizzle ORM · Prisma · None",
 				"        --database-provider <value>    PlanetScale · Neon · Nile · Supabase · Prisma Postgres · Turso · None",
-				"        --auth <value>                 Better Auth · Auth.js (soon) · WorkOS (soon) · Clerk (soon) · None",
+				"        --auth <value>                 Better Auth · Auth.js (soon) · WorkOS · Clerk (soon) · None",
 				"        --style <value>                Tailwind CSS · UnoCSS (soon) · None",
 				"        --native-style <value>         NativeWind · Tamagui (soon) · Unistyles (soon) · None",
 				"        --email <value>                Resend · Postmark · SMTP · None",

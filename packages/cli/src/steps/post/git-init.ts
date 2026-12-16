@@ -7,21 +7,26 @@ import { defineStep, SKIP } from "../types";
 
 const DEFAULT_MESSAGE = "chore: initialize repository via forge";
 
+function runGit(dir: string, args: ReadonlyArray<string>) {
+	return Subprocess.run({
+		command: "git",
+		args,
+		cwd: dir,
+		timeoutMs: LONG_RUNNING_TIMEOUT_MS,
+		outputMode: "capture",
+	});
+}
+
+export function initRepository(dir: string) {
+	return runGit(dir, ["init"]);
+}
+
 function gitInit(dir: string, message: string) {
 	return Effect.gen(function* () {
-		const runGit = (args: ReadonlyArray<string>) =>
-			Subprocess.run({
-				command: "git",
-				args,
-				cwd: dir,
-				timeoutMs: LONG_RUNNING_TIMEOUT_MS,
-				outputMode: "capture",
-			});
+		yield* initRepository(dir);
+		yield* runGit(dir, ["add", "-A"]);
 
-		yield* runGit(["init"]);
-		yield* runGit(["add", "-A"]);
-
-		const commit = yield* runGit(["commit", "-m", message]);
+		const commit = yield* runGit(dir, ["commit", "-m", message]);
 		return commit.output.trim();
 	});
 }

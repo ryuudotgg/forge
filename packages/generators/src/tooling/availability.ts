@@ -1,4 +1,5 @@
 import { authUsesEmail } from "../auth/methods";
+import { workosAddonIssue } from "../auth/workos";
 import { type ForgeConfig, hasAddon, type OptionalAddon } from "../config";
 import { nodeBookwormSlimDigests } from "../versions";
 
@@ -69,4 +70,6 @@ export function optionalAddonIssue(
 
 	if (addon === "production-check" && !supportsProductionCheck(config))
 		return "production-check supports one Next.js or TanStack Router app with Hono, or one self-hosted Next.js app. You can include a worker. Remove production-check to use a different setup.";
+
+	if (config.authentication === "workos") return workosAddonIssue(addon);
 }

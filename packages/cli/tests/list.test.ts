@@ -85,7 +85,10 @@ describe("forge list builders", () => {
 			query: "",
 		});
 
-		expect(queried.map((entry) => entry.id)).toContain("better-auth");
+		expect(queried.map((entry) => entry.id)).toEqual(
+			expect.arrayContaining(["better-auth", "workos"]),
+		);
+
 		expect(frameworks.every((entry) => entry.kind === "framework")).toBe(true);
 		expect(buildListOutput(catalog, { kind: "addon", query: "authjs" })).toBe(
 			"Coming Soon\n  Auth.js  authjs  [addon]\n\n1 entry. Run forge info <id> for details.\n",

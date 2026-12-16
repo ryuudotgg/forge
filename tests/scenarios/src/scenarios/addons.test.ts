@@ -252,7 +252,7 @@ describe("addons", () => {
 			);
 
 			expect(root.scripts?.prepare).toBe(
-				"node -e \"try{require.resolve('lefthook/package.json');process.exit(1)}catch{}\" || lefthook install",
+				"node -e \"try{require.resolve('lefthook/package.json');if(require('node:fs').existsSync('.git'))process.exit(1)}catch{}\" || lefthook install",
 			);
 
 			expect(root.devDependencies?.lefthook).toBe("catalog:");
@@ -329,7 +329,7 @@ describe("addons", () => {
 			);
 
 			expect(rootWithHooks.scripts?.prepare).toBe(
-				"node -e \"try{require.resolve('lefthook/package.json');process.exit(1)}catch{}\" || lefthook install",
+				"node -e \"try{require.resolve('lefthook/package.json');if(require('node:fs').existsSync('.git'))process.exit(1)}catch{}\" || lefthook install",
 			);
 
 			await addAddon(workspace.projectRoot, "commitlint");

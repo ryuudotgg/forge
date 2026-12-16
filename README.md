@@ -64,6 +64,16 @@ Then run `node /path/to/forge/packages/cli/dist/index.mjs` in the directory that
 
 The rest of this README writes `forge` for either way of running it. `create` is the default command, so a bare `forge` launches the wizard, which walks you through your framework, addons, and tooling.
 
+### Hosted sign-in with WorkOS
+
+Use WorkOS AuthKit for hosted sign-in and sign-out in a single Next.js app. The app hosts its own backend and uses no database, ORM, or RPC provider.
+
+```bash
+forge create --name workos-demo --web nextjs --backend self --auth workos --database none --orm none --rpc none --yes
+```
+
+Manage sign-in methods in WorkOS. The `authMethods` and `authPlugins` options apply only to Better Auth. Follow the generated README to configure the callback and sign-out URLs in WorkOS. Visit `/account` to sign in.
+
 ### Secondary web apps
 
 The wizard can add web apps with separate names and frameworks. For flags, repeat
@@ -201,7 +211,7 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `database`             | Database. Takes `mysql`, `postgresql`, `sqlite`, or `none`.                                                                                                         |
 | `orm`                  | ORM. Takes `drizzle`, `prisma`, or `none`.                                                                                                                          |
 | `databaseProvider`     | Hosting provider for the database. Takes `planetscale`, `neon`, `nile`, `supabase`, `prisma-postgres`, `turso`, or `none`.                                          |
-| `authentication`       | Authentication provider. Takes `better-auth` or `none`.                                                                                                             |
+| `authentication`       | Authentication provider. Takes `better-auth`, `workos`, or `none`.                                                                                                   |
 | `authMethods`          | Sign in methods. Requires Better Auth. A list of `email-password`, `google`, `apple`, `passkey`, `email-otp`, or `magic-link`.                                      |
 | `authPlugins`          | Better Auth plugins. Requires Better Auth. A list of `two-factor`, `username`, `admin`, `organization`, or `polar`. An empty list leaves it out.                    |
 | `style`                | Web styling framework. Takes `tailwind` or `none`.                                                                                                                  |
@@ -303,7 +313,7 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Databases**: MySQL, PostgreSQL, and SQLite.
 - **ORMs**: Drizzle ORM and Prisma.
 - **Database providers**: PlanetScale, Neon, Nile, Supabase, Prisma Postgres, and Turso.
-- **Authentication**: Better Auth.
+- **Authentication**: Better Auth and WorkOS.
 - **Sign in methods**: Email and password, Google, Apple, Passkey, Email OTP, and Magic link.
 - **Auth plugins**: Two-factor, Username, Admin, Organization, and Polar.
 - **Email providers**: Resend, Postmark, and SMTP.

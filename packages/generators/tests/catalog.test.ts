@@ -45,6 +45,7 @@ const visibleAddonIds = [
 	"vitest",
 	"vscode",
 	"worker",
+	"workos",
 	"yarn",
 ];
 
@@ -143,6 +144,11 @@ describe("catalog", () => {
 		expect(await getCatalogEntry("trpc")).toMatchObject({
 			frameworks: serverFrameworks,
 			requiredSlots: ["trpc"],
+		});
+
+		expect(await getCatalogEntry("workos")).toMatchObject({
+			available: true,
+			frameworks: ["nextjs"],
 		});
 
 		expect(await getCatalogEntry("better-auth")).toMatchObject({

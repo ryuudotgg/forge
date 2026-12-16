@@ -16,6 +16,7 @@ import {
 	standaloneApiOrigin,
 	standaloneBackendDevPort,
 	standaloneBackendKey,
+	webDevOrigin,
 } from "../origins";
 import { pmDlx, pmRun, pmRunIn } from "../pm";
 import type { ResolvedForgeConfig } from "../resolved-config";
@@ -182,7 +183,8 @@ function renderReadme(
 		`# ${config.name}`,
 		appsSection(config, frameworks, project.modules),
 		packagesSection(project.modules, packages.modules),
-		environmentSection(project.files.get(".env.example")),
+		environmentSection(config, project.files.get(".env.example")),
+		config.authentication === "workos" ? workosSection(config) : undefined,
 		firstCommandsSection(config),
 		otherCommandsSection(pm, packages.root.scripts ?? {}),
 		hasAddon(config, "docker-api") ? dockerApiSection(config) : undefined,
@@ -314,7 +316,10 @@ export function emptyVariables(
 	return variables;
 }
 
-function environmentSection(envExample: string | undefined) {
+function environmentSection(
+	config: ForgeConfig,
+	envExample: string | undefined,
+) {
 	if (envExample === undefined) return undefined;
 
 	const intro =
@@ -336,10 +341,26 @@ function environmentSection(envExample: string | undefined) {
 			: `- \`${variable.name}\` (${hints.join("; ")})`;
 	});
 
+	const setup =
+		config.authentication === "workos"
+			? "The template leaves these variables empty. Check their values in `.env`."
+			: "The template leaves these variables empty. Forge already wrote the ones it could generate into `.env`, so set the rest your setup needs there:";
+
+	return ["## Environment", `${intro} ${setup}`, lines.join("\n")].join("\n\n");
+}
+
+function workosSection(config: ForgeConfig) {
+	const origin = webDevOrigin(config);
 	return [
-		"## Environment",
-		`${intro} The template leaves these variables empty. Forge already wrote the ones it could generate into \`.env\`, so set the rest your setup needs there:`,
-		lines.join("\n"),
+		"## Set up WorkOS AuthKit",
+		"`forge add workos` leaves an existing root `.env` unchanged. Fill in any missing values there. Leave the WorkOS API key unset to use PKCE.",
+		[
+			"- Set `WORKOS_CLIENT_ID` to your application's client ID.",
+			"- If `WORKOS_COOKIE_PASSWORD` is missing or empty, run `openssl rand -hex 32` and use the output as its value.",
+			`- For local development, set \`NEXT_PUBLIC_WORKOS_REDIRECT_URI=${origin}/callback\`.`,
+		].join("\n"),
+		`In the WorkOS dashboard, open **Redirects**. Register \`${origin}/callback\` as a redirect URI and \`${origin}/\` as the default sign-out URI. Set the initiate login URI to \`${origin}/sign-in\`.`,
+		"Open `/account` to sign in. For production, generate a separate cookie password and keep it on the server. Register the same paths on your HTTPS origin and set `NEXT_PUBLIC_WORKOS_REDIRECT_URI` to the full callback URL before building.",
 	].join("\n\n");
 }
 

@@ -10,6 +10,7 @@ import { confirm } from "../../prompt";
 import { runCliEffect } from "../../runtime";
 import { progress } from "../../utils/progress";
 import { defineStep, SKIP } from "../types";
+import { initRepository } from "./git-init";
 
 function installDeps(
 	cmd: ReturnType<typeof packageManagerCommand>,
@@ -76,6 +77,9 @@ const installDepsStep = defineStep({
 
 	async execute(config) {
 		if (config.installDeps === false) return SKIP;
+
+		if (config.gitInit !== false && config.addons?.includes("lefthook"))
+			await runCliEffect(initRepository(String(config.path)));
 
 		const pm = config.packageManager ?? "pnpm";
 		return installed(

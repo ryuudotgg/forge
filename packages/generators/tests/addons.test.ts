@@ -871,7 +871,7 @@ pre-commit:
 		expect(scripts[0]?.surface).toBe("rootPackageJson");
 		expect(scripts[0]?.scripts).toEqual({
 			prepare:
-				"node -e \"try{require.resolve('lefthook/package.json');process.exit(1)}catch{}\" || lefthook install",
+				"node -e \"try{require.resolve('lefthook/package.json');if(require('node:fs').existsSync('.git'))process.exit(1)}catch{}\" || lefthook install",
 		});
 
 		expect(projectDependencySurface(contributions).dependencies).toEqual([

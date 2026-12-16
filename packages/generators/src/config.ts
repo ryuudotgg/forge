@@ -151,7 +151,7 @@ export const authenticationProviders = defineChoices(
 		workos: "WorkOS",
 		clerk: "Clerk",
 	} as const,
-	{ unavailable: ["authjs", "workos", "clerk"] },
+	{ unavailable: ["authjs", "clerk"] },
 );
 
 export type AuthenticationProvider =
@@ -284,6 +284,7 @@ export const addonConfigBindings: Readonly<
 	Record<string, Partial<ForgeConfig>>
 > = {
 	"better-auth": { authentication: "better-auth" },
+	workos: { authentication: "workos" },
 	biome: { linter: "biome" },
 	oxc: { linter: "oxc" },
 	drizzle: { orm: "drizzle" },

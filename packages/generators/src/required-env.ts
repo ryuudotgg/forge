@@ -4,6 +4,7 @@ export type RequiredEnv =
 			readonly format:
 				| "url"
 				| "http-url"
+				| "callback-url"
 				| "string"
 				| "sqlite"
 				| "web-origin"
@@ -15,6 +16,17 @@ export type RequiredEnv =
 			readonly format: "secret";
 			readonly minimum: number;
 	  };
+
+export const workosFields = {
+	clientId: { name: "WORKOS_CLIENT_ID", format: "trimmed" },
+	password: { name: "WORKOS_COOKIE_PASSWORD", format: "secret", minimum: 32 },
+	redirect: { name: "NEXT_PUBLIC_WORKOS_REDIRECT_URI", format: "callback-url" },
+} satisfies Record<string, RequiredEnv>;
+
+const callbackPattern = String.raw`/^https?:\/\/[^/?#@\\\s]+\/callback$/.test(value)`;
+export function callbackUrl(separator = " ") {
+	return `URL.canParse(value) &&${separator}${callbackPattern}`;
+}
 
 const authSecret: RequiredEnv = {
 	name: "AUTH_SECRET",
@@ -39,6 +51,14 @@ export function httpProtocol(url: string) {
 
 export function envSchema(field: RequiredEnv): string {
 	switch (field.format) {
+		case "callback-url":
+			return `z
+.string()
+.refine(
+  (value) =>
+    ${callbackUrl("\n    ")},
+)`;
+
 		case "http-url":
 		case "url":
 		case "web-origin":

@@ -418,7 +418,7 @@ describe("authentication step", () => {
 		promptMocks.isCancel.mockReturnValue(false);
 	});
 
-	it("only runs when an orm and API host are selected", () => {
+	it("requires an ORM and API host for Better Auth", () => {
 		expect(authenticationStep.shouldRun({})).toBe(false);
 		expect(authenticationStep.shouldRun({ orm: "drizzle" })).toBe(false);
 		expect(
@@ -487,6 +487,29 @@ describe("authentication step", () => {
 		expect(generate).not.toHaveBeenCalled();
 	});
 
+	it("offers hosted sign-in without an ORM and defaults to no auth", async () => {
+		promptMocks.select.mockResolvedValue("workos");
+
+		const config = await orchestrate(
+			[authenticationStep, authMethodsStep, authPluginsStep],
+			{
+				values: { web: "nextjs", backend: "self" },
+				nones: new Set(["database", "orm", "rpc"]),
+			},
+		);
+
+		expect(config.authentication).toBe("workos");
+		expect(promptMocks.select).toHaveBeenCalledWith(
+			expect.objectContaining({
+				initialValue: "none",
+				options: [
+					{ label: "WorkOS", value: "workos" },
+					{ label: "None", value: "none" },
+				],
+			}),
+		);
+	});
+
 	it("returns the selected provider", async () => {
 		promptMocks.select.mockResolvedValue("better-auth");
 
@@ -497,7 +520,6 @@ describe("authentication step", () => {
 			options: [
 				{ label: "Better Auth", value: "better-auth" },
 				{ label: "Auth.js", value: "authjs", hint: "coming soon" },
-				{ label: "WorkOS", value: "workos", hint: "coming soon" },
 				{ label: "Clerk", value: "clerk", hint: "coming soon" },
 				{ label: "None", value: "none" },
 			],
@@ -506,13 +528,13 @@ describe("authentication step", () => {
 
 	it("explains and re-prompts when an unavailable provider is selected", async () => {
 		promptMocks.select
-			.mockResolvedValueOnce("workos")
+			.mockResolvedValueOnce("clerk")
 			.mockResolvedValueOnce("better-auth");
 
 		await expect(authenticationStep.execute({})).resolves.toBe("better-auth");
 
 		expect(promptMocks.logWarn).toHaveBeenCalledWith(
-			"We don't support WorkOS yet.",
+			"We don't support Clerk yet.",
 		);
 
 		expect(promptMocks.select).toHaveBeenCalledTimes(2);

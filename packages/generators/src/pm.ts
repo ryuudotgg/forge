@@ -83,5 +83,8 @@ export function installHook(
 	from?: string,
 ): string {
 	const paths = from === undefined ? "" : `,{paths:['${from}']}`;
-	return `node -e "try{require.resolve('${tool}/package.json'${paths});process.exit(1)}catch{}" || ${command}`;
+	const guard =
+		tool === "lefthook" ? "if(require('node:fs').existsSync('.git'))" : "";
+
+	return `node -e "try{require.resolve('${tool}/package.json'${paths});${guard}process.exit(1)}catch{}" || ${command}`;
 }

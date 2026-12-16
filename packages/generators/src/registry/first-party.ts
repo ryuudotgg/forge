@@ -39,6 +39,7 @@ import {
 	betterAuthFetchAdapters,
 	betterAuthFetchAssets,
 } from "../auth/better-auth/recipe";
+import workos from "../auth/workos";
 import {
 	announcedBackends,
 	authenticationProviders,
@@ -142,6 +143,7 @@ const addons = [
 	drizzle,
 	prisma,
 	betterAuth,
+	workos,
 	worker,
 ];
 
