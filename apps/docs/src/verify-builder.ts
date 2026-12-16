@@ -173,6 +173,44 @@ async function exercise(
 	await reset.click();
 	assert.equal(await command.textContent(), defaults);
 
+	await page.locator('[data-default="addons"]').press("Space");
+	await page.getByLabel("Docker API", { exact: true }).check();
+	await blocked("addons");
+
+	await field("web").selectOption("tanstack-router");
+	await field("backend").selectOption("hono");
+	await field("rpc").selectOption("none");
+	await field("database").selectOption("none");
+	await compare(
+		{
+			name: "my-app",
+			web: "tanstack-router",
+			backend: "hono",
+			rpc: "none",
+			database: "none",
+			addons: ["docker-api"],
+		},
+		"my-app",
+		true,
+	);
+
+	await field("database").selectOption("postgresql");
+	await field("databaseProvider").selectOption("none");
+	await compare(
+		{
+			name: "my-app",
+			web: "tanstack-router",
+			backend: "hono",
+			rpc: "none",
+			database: "postgresql",
+			databaseProvider: "none",
+			addons: ["docker-api"],
+		},
+		"my-app",
+		true,
+	);
+
+	await reset.click();
 	await field("web").selectOption("tanstack-router");
 	await field("backend").selectOption("hono");
 

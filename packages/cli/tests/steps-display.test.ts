@@ -30,6 +30,7 @@ function stripAnsi(text: string): string {
 
 async function withoutAsking<T>(run: () => Promise<T>): Promise<T> {
 	startRun(runContext("apply", "default"));
+
 	try {
 		return await run();
 	} finally {
@@ -116,6 +117,7 @@ describe("summary step", () => {
 			await expect(
 				summaryStep.execute({
 					backend: "hono",
+					addons: web === "tanstack-router" ? ["docker-api"] : [],
 					path: "./preview",
 					slug: "acme",
 					web,
@@ -123,9 +125,11 @@ describe("summary step", () => {
 			).resolves.toBe(SKIP);
 
 			const [body, title] = promptMocks.note.mock.calls[0] ?? [];
+
 			expect(title).toBe("Forge Plan");
 			expect(body).toContain(`Framework: ${framework}`);
 			expect(body).toContain("Backend: Hono");
+			expect(body).toContain("apps/server");
 			expect(body).toContain("Template: Base");
 		},
 	);

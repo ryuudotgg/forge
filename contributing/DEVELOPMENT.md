@@ -78,6 +78,10 @@ node packages/cli/dist/index.mjs --help
 | `pnpm test:coverage`            | Runs the package tests with a coverage report.                                                  |
 | `pnpm typecheck`                | Runs the type checks.                                                                           |
 
+When bumping Node, append the official multi-platform digest for the new Node bookworm-slim image to `nodeBookwormSlimDigests` in `packages/generators/src/versions.ts` and update the README. Keep earlier pins for projects that still use them. The Docker API scenarios use the repository's Node version to catch missing pins.
+
+To test the generated Hono images, start Docker and run `pnpm --filter @ryuugg/scenarios test:docker`. The tests build both API variants, inspect each image layer and run the containers on temporary networks. The auth case also starts PostgreSQL. The default test suite skips these builds.
+
 ## Code Style
 
 We use [Biome](https://biomejs.dev) for code formatting and linting, alongside strict TypeScript configurations.

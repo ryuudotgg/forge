@@ -327,6 +327,38 @@ function validate(draft: Draft, facts: Facts) {
 	const orm =
 		v.orm ?? (database && database !== "none" ? "drizzle" : undefined);
 
+	if (lists.addons?.includes("docker-api")) {
+		const plain =
+			database === "none" && (!v.authentication || v.authentication === "none");
+
+		const withAuth =
+			database === "postgresql" &&
+			provider === "none" &&
+			orm === "drizzle" &&
+			(!v.authentication || v.authentication === "better-auth");
+
+		if (
+			v.packageManager !== "pnpm" ||
+			v.web !== "tanstack-router" ||
+			v.backend !== "hono" ||
+			draft.apps?.length ||
+			v.mobile ||
+			v.desktop ||
+			lists.authMethods?.some(
+				(method) => method === "magic-link" || method === "email-otp",
+			) ||
+			v.rpc !== "none" ||
+			lists.addons.includes("worker") ||
+			(v.emailProvider && v.emailProvider !== "none") ||
+			(!plain && !withAuth)
+		)
+			return {
+				field: "addons",
+				message:
+					"Docker API needs pnpm, one TanStack Router app and Hono without RPC, email or a worker. Choose no database, or Better Auth with Drizzle and PostgreSQL without a hosted provider.",
+			};
+	}
+
 	const auth = host && orm && orm !== "none";
 	if (v.authentication === "better-auth" && !auth)
 		return {
