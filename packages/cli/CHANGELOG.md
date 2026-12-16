@@ -1,3 +1,55 @@
+## 0.2.0
+
+_December 16, 2026_
+
+### 🚨 Heads up
+
+- **Web app names and project titles** ([#844](https://github.com/ryuudotgg/forge/pull/844))\
+  Choose a different web app name if your config uses `build`, `coverage`, `dist` or `out`. Forge now rejects those names because Git ignores the app directory. Quotes, braces and angle brackets in project names now appear as text in page titles and headings.
+
+### ✨ New
+
+- **Existing pnpm workspaces** ([#842](https://github.com/ryuudotgg/forge/pull/842))\
+  Run `forge init --config mapping.json` to register existing Next.js and Hono packages. Forge records the mapping in `.forge/` and leaves your apps and dependencies untouched. You can add VS Code settings at the workspace root with `forge add vscode`.
+- **Production environment check** ([#843](https://github.com/ryuudotgg/forge/pull/843))\
+  Run `forge add production-check` to add `pnpm check:production`. It checks required settings offline and lists missing or invalid keys by module without printing their values.
+- **Weekly Forge updates** ([#840](https://github.com/ryuudotgg/forge/pull/840))\
+  Select `github-updates` or run `forge add github-updates` to check for updates every week with GitHub Actions. Forge opens a pull request for verified changes or an issue when you need to update locally.
+- **Docker image for Hono** ([#854](https://github.com/ryuudotgg/forge/pull/854))\
+  Run `forge add docker-api` to build a non-root API image for a pnpm project with TanStack Router and Hono. Use it without auth and storage or with Better Auth, Drizzle and PostgreSQL.
+- **Elysia API server** ([#851](https://github.com/ryuudotgg/forge/pull/851))\
+  Run `forge create --backend elysia` to generate a Node.js API for TanStack Router and Next.js clients. You can add tRPC or oRPC and use Better Auth for email and password sign-in.
+- **GitHub CI for adopted workspaces** ([#848](https://github.com/ryuudotgg/forge/pull/848))\
+  Run `forge add github-ci` in an adopted pnpm workspace to run your existing root scripts in GitHub Actions. The workflow uses your pnpm pin, `.nvmrc`, and committed lockfile. It runs whichever of `check`, `check:ws`, `typecheck`, and `test` you define.
+- **Local JSON addons** ([#850](https://github.com/ryuudotgg/forge/pull/850))\
+  Preview a local addon with `forge add --from ./addon.json --dry-run`. Confirm its SHA-256 to import text files under `tooling/addons` without installing a package or running publisher code.
+- **Vercel settings for Next.js** ([#852](https://github.com/ryuudotgg/forge/pull/852))\
+  Run `forge add vercel-web` to write `vercel.json` for one Next.js app in a pnpm workspace. For a new project, pass `--addon vercel-web` to `forge create`. The project README lists the Vercel settings and required environment variables.
+- **WorkOS AuthKit for Next.js** ([#853](https://github.com/ryuudotgg/forge/pull/853))\
+  Use `--auth workos` or `forge add workos` to add hosted sign-in and a protected `/account` page to one self-hosted Next.js app without a database or RPC.
+- **Addons from npm** ([#859](https://github.com/ryuudotgg/forge/pull/859))\
+  Use `forge add --from npm:@scope/name@1.0.0 --dry-run --json` to preview a data-only addon. Confirm its descriptor with `--sha256` and use `--replace` to upgrade. Forge runs no package scripts and keeps a copy for offline updates.
+- **Redis cache for Hono** ([#860](https://github.com/ryuudotgg/forge/pull/860))\
+  Run `forge add redis-cache` to add a Redis client and a typed cache example to your Hono server. Set `REDIS_URL` in production. If Redis is unavailable, the example loads fresh data.
+
+### 🎨 Improved
+
+- **Biome 2.6.11** ([#838](https://github.com/ryuudotgg/forge/pull/838))\
+  Forge now pins `@biomejs/biome` to `2.6.11` in projects that use Biome.
+- **Tests in generated GitHub CI** ([#834](https://github.com/ryuudotgg/forge/pull/834))\
+  GitHub CI runs the root `test` script with your package manager when you define one. You can add or remove the script without regenerating the workflow.
+- **Project recipes** ([#849](https://github.com/ryuudotgg/forge/pull/849))\
+  Forge Docs includes starting configs for Next.js, TanStack Router and Expo. Open each recipe in Stack Builder or follow the examples to edit a starter, upgrade CI and resolve an update conflict.
+
+### 🐛 Fixed
+
+- **Expo fingerprinting** ([#836](https://github.com/ryuudotgg/forge/pull/836))\
+  Expo projects using pnpm now resolve a patched version of `minimatch` for `@expo/fingerprint`.
+- **Update checks on fresh checkouts** ([#835](https://github.com/ryuudotgg/forge/pull/835))\
+  When only the root `.env` file is missing, `forge update --check` now reports that the project is up to date. Run `forge update` to create the file locally.
+- **Generated formatting and Expo dependencies** ([#861](https://github.com/ryuudotgg/forge/pull/861))\
+  Forge wraps long imports and page headings so projects with longer names pass Biome and Oxc. Expo projects using NativeWind install compatible versions of `react-native-css` and `@react-native/metro-config`.
+
 ## 0.1.1
 
 _December 14, 2026_
