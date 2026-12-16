@@ -265,8 +265,8 @@ catalogs:
       version: 1.1.1
   release:
     tegami:
-      specifier: 1.5.0
-      version: 1.5.0
+      specifier: 1.5.1
+      version: 1.5.1
   scaffold:
     '@better-auth/passkey':
       specifier: 1.7.30
@@ -336,7 +336,7 @@ importers:
         version: 1.13.0
       tegami:
         specifier: catalog:release
-        version: 1.5.0
+        version: 1.5.1
       turbo:
         specifier: catalog:monorepo
         version: 2.11.14
@@ -4643,8 +4643,8 @@ packages:
   tailwindcss@4.3.5:
     resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
 
-  tegami@1.5.0:
-    resolution: {integrity: sha512-j78wrn0kOz7Dzr9oHQ0QD00tsNh4GxSmqCdNBH9XSBZWDltqcT61zKM3KYYvOW/ostFjwGh0sGV5WzsenLYuIA==}
+  tegami@1.5.1:
+    resolution: {integrity: sha512-Isq/sny3bAzzPSB3nIsO0e7Kg/xAoznrQffWnbvpD7cCX2YPe3lbO+40gOrjGklNTn5cxekVYUog8pts67PSGQ==}
 
   terminal-link@2.1.1:
     resolution: {integrity: sha512-un0FmiRUQNr5PJqy9kP7c40F5BOfpGlYTrxonDChEZB7pzZxRNp/bt+ymiy9/npwXya9KH99nJ/GXFIiUkYGFQ==}
@@ -9091,7 +9091,7 @@ snapshots:
 
   tailwindcss@4.3.5: {}
 
-  tegami@1.5.0:
+  tegami@1.5.1:
     dependencies:
       '@clack/prompts': 1.9.0
       '@rainbowatcher/toml-edit-js': 0.6.5
