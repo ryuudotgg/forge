@@ -65,6 +65,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 				await createProject(workspace, expoConfig(rpc));
 
 				await expectInstallBuildAndTypecheck(workspace, "pnpm");
+				await expectRun(workspace, "pnpm", ["peers", "check"]);
 				await expectExpoFingerprint(workspace);
 				expect(
 					await pathExists(

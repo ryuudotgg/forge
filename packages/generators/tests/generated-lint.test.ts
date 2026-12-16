@@ -80,6 +80,34 @@ async function expectLintClean(config: ForgeConfig, linter: "biome" | "oxc") {
 }
 
 describe("generated lint", () => {
+	it.each([
+		{ linter: "biome", rpc: "trpc", web: "nextjs" },
+		{ linter: "oxc", rpc: "trpc", web: "nextjs" },
+		{ linter: "biome", rpc: "orpc", web: "tanstack-start" },
+		{ linter: "oxc", rpc: "orpc", web: "nextjs" },
+	] as const)(
+		"passes $linter with long imports and headings on $web with $rpc",
+		async ({ linter, rpc, web }) => {
+			const slug = "customer-platform-integration";
+			await expectLintClean(
+				{
+					authentication: "better-auth",
+					authMethods: ["email-password"],
+					backend: "self",
+					database: "sqlite",
+					linter,
+					name: slug,
+					orm: "drizzle",
+					packageManager: "pnpm",
+					rpc,
+					slug,
+					web,
+				},
+				linter,
+			);
+		},
+	);
+
 	it.each(["biome", "oxc"] as const)(
 		"passes %s with WorkOS and production checks",
 		async (linter) => {

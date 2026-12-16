@@ -166,6 +166,11 @@ export const versions = {
 		version: expoNativeModules["react-native"],
 		group: "Framework",
 	},
+	reactNativeMetroConfig: {
+		name: "@react-native/metro-config",
+		version: expoNativeModules["react-native"],
+		group: "Tooling",
+	},
 	reactNativeSafeAreaContext: {
 		name: "react-native-safe-area-context",
 		version: expoNativeModules["react-native-safe-area-context"],
@@ -234,7 +239,7 @@ export const versions = {
 	},
 	reactNativeCss: {
 		name: "react-native-css",
-		version: "3.1.0-rc.1",
+		version: "4.0.0-rc.1",
 		group: "Styling",
 	},
 	reactNativeReanimated: {

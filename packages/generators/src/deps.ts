@@ -42,6 +42,7 @@ export const deps = {
 	next: dep("next"),
 
 	reactNative: dep("reactNative"),
+	reactNativeMetroConfig: dep("reactNativeMetroConfig"),
 	reactNativeSafeAreaContext: dep("reactNativeSafeAreaContext"),
 	reactNativeScreens: dep("reactNativeScreens"),
 

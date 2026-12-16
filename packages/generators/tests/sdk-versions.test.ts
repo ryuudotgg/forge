@@ -39,6 +39,7 @@ describe("SDK catalog updates", () => {
 			react: sdkModules.react,
 			"react-dom": sdkModules["react-dom"],
 			"react-native": sdkModules["react-native"],
+			"@react-native/metro-config": sdkModules["react-native"],
 			"react-native-reanimated": sdkModules["react-native-reanimated"],
 			"react-native-safe-area-context":
 				sdkModules["react-native-safe-area-context"],

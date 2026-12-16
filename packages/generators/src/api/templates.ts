@@ -110,15 +110,15 @@ export const apiRecipes = {
 	),
 	"orpc/routes/tanstack-start/orpc-example.auth.tsx": defineRecipe(
 		"api/orpc/routes/tanstack-start/orpc-example.auth.tsx",
-		{ markers: { PROJECT_NAME: marker.token } },
+		{ markers: { PROJECT_HEADING: marker.token } },
 	),
 	"orpc/routes/tanstack-start/orpc-example.tsx": defineRecipe(
 		"api/orpc/routes/tanstack-start/orpc-example.tsx",
-		{ markers: { PROJECT_NAME: marker.token } },
+		{ markers: { PROJECT_HEADING: marker.token } },
 	),
 	"orpc/rsc/health.tsx": defineRecipe("api/orpc/rsc/health.tsx"),
 	"orpc/rsc/page.tsx": defineRecipe("api/orpc/rsc/page.tsx", {
-		markers: { PROJECT_NAME: marker.token },
+		markers: { PROJECT_HEADING: marker.token },
 	}),
 	"orpc/rsc/server.ts": defineRecipe("api/orpc/rsc/server.ts", {
 		markers: { SLUG: marker.token },

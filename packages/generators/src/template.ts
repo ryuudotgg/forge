@@ -37,3 +37,10 @@ export function markupText(value: string) {
 		(character) => `&#${character.charCodeAt(0)};`,
 	);
 }
+
+export function projectHeading(name: string) {
+	const open = '      <h1 className="text-4xl font-bold tracking-tight">';
+	const text = markupText(name);
+	const inline = `${open}${text}</h1>`;
+	return inline.length <= 80 ? inline : `${open}\n        ${text}\n      </h1>`;
+}

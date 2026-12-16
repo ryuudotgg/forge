@@ -176,11 +176,11 @@ describe("Expo mobile framework", () => {
 				),
 			);
 
-			if (selected) {
-				const packageJson: unknown = JSON.parse(
-					writeContent(plan, "apps/mobile/package.json"),
-				);
+			const packageJson: unknown = JSON.parse(
+				writeContent(plan, "apps/mobile/package.json"),
+			);
 
+			if (selected) {
 				const tsconfig: unknown = JSON.parse(
 					writeContent(plan, "apps/mobile/tsconfig.json"),
 				);
@@ -193,6 +193,7 @@ describe("Expo mobile framework", () => {
 						"react-native-worklets": expect.any(String),
 					},
 					devDependencies: {
+						"@react-native/metro-config": "catalog:tooling",
 						tailwindcss: expect.any(String),
 						"@tailwindcss/postcss": expect.any(String),
 					},
@@ -210,7 +211,11 @@ describe("Expo mobile framework", () => {
 				expect(workspace.split("\noverrides:\n")[1]).toContain(
 					"  lightningcss: 1.30.1\n",
 				);
-			}
+			} else
+				expect(packageJson).not.toHaveProperty([
+					"devDependencies",
+					"@react-native/metro-config",
+				]);
 
 			for (const write of plan.writes.filter((entry) =>
 				entry.path.startsWith("apps/mobile/"),

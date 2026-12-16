@@ -4,6 +4,36 @@ import { sortScopedImports } from "../src/sort/imports";
 const lines = (...entries: ReadonlyArray<string>) => `${entries.join("\n")}\n`;
 
 describe("sort scoped imports", () => {
+	it("wraps named imports only past column 80 and keeps the result stable", () => {
+		const exact =
+			'import { clientIpHeader, trustedProxies } from "@pilot-api/auth/client-address";';
+		const longer =
+			'import { clientIpHeader, trustedProxies } from "@pilot-hono/auth/client-address";';
+		const expected = lines(
+			exact,
+			"import {",
+			"  clientIpHeader,",
+			"  trustedProxies,",
+			'} from "@pilot-hono/auth/client-address";',
+		);
+
+		expect(exact).toHaveLength(80);
+		expect(longer).toHaveLength(81);
+		expect(sortScopedImports("index.ts", lines(exact, longer), "scope")).toBe(
+			expected,
+		);
+		expect(sortScopedImports("index.ts", expected, "scope")).toBe(expected);
+	});
+
+	it("leaves long single bindings and commented imports alone", () => {
+		const source = lines(
+			'import { clientIpHeader } from "@customer-platform-integration-service/auth/client-address";',
+			'import { clientIpHeader, /* proxy list */ trustedProxies } from "@customer-platform-integration-service/auth/client-address";',
+		);
+
+		expect(sortScopedImports("index.ts", source, "text")).toBe(source);
+	});
+
 	it("moves a workspace scope after a third party scope it sorts behind", () => {
 		const source = lines(
 			'import { auth } from "@meisai/auth";',

@@ -18,6 +18,9 @@ type Segment =
 const scriptPath = /\.[cm]?[jt]sx?$/;
 const importStart = /^import\s+(?!["'])/;
 const singleLineImport = /^import\s+(?!["']).*\bfrom\s+["']([^"']+)["'];?$/;
+const namedImport =
+	/^(import(?: type)? \{) ([\w$ ]+(?:, [\w$ ]+)+) (\} from .+)$/;
+
 const openImport = /^import\s+(?:type\s+)?\{$/;
 const importSpecifier = /^\s+(?:type\s+)?[\w$]+(?:\s+as\s+[\w$]+)?,?$/;
 const closeImport = /^\}\s*from\s+["']([^"']+)["'];?$/;
@@ -53,11 +56,9 @@ function compareDigitRuns(left: string, right: string, order: ImportOrder) {
 function compareSources(left: string, right: string, order: ImportOrder) {
 	let leftIndex = 0;
 	let rightIndex = 0;
-
 	while (leftIndex < left.length && rightIndex < right.length) {
 		const leftDigits = digitRun.exec(left.slice(leftIndex))?.[0];
 		const rightDigits = digitRun.exec(right.slice(rightIndex))?.[0];
-
 		if (leftDigits !== undefined && rightDigits !== undefined) {
 			const difference = compareDigitRuns(leftDigits, rightDigits, order);
 			if (difference !== 0) return difference;
@@ -162,6 +163,22 @@ function sortChunk(
 	);
 }
 
+function importLines({ lines, scopedSource }: ImportStatement) {
+	const [line] = lines;
+	if (
+		scopedSource === undefined ||
+		lines.length !== 1 ||
+		!line ||
+		line.length <= 80
+	)
+		return lines;
+
+	const [, open, names, close] = namedImport.exec(line) ?? [];
+	if (!open || !names || !close) return lines;
+
+	return [open, ...names.split(", ").map((name) => `  ${name},`), close];
+}
+
 export function sortScopedImports(
 	path: string,
 	content: string,
@@ -173,9 +190,7 @@ export function sortScopedImports(
 		.flatMap((part) =>
 			part._tag === "Line"
 				? [part.line]
-				: sortChunk(part.statements, order).flatMap(
-						(statement) => statement.lines,
-					),
+				: sortChunk(part.statements, order).flatMap(importLines),
 		)
 		.join("\n");
 }

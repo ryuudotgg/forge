@@ -9,11 +9,7 @@ import {
 	trackedFiles,
 	workingTreeStatus,
 } from "@ryuugg/core";
-import {
-	configWithSwitch,
-	type ForgeConfig,
-	type ResolvedForgeConfig,
-} from "@ryuugg/generators";
+import { configWithSwitch, type ResolvedForgeConfig } from "@ryuugg/generators";
 import { Exit } from "effect";
 import { exitWithError, fail, remark, succeed } from "../outcome";
 import { runMode } from "../run";

@@ -33,7 +33,7 @@ describe("CommandProbe", () => {
 			const shim = join(root, "pm");
 			await writeText(
 				shim,
-				'#!/bin/sh\necho "1.${COREPACK_ENABLE_AUTO_PIN:-unset}.0"\n',
+				`#!/bin/sh\necho "1.\${COREPACK_ENABLE_AUTO_PIN:-unset}.0"\n`,
 			);
 
 			await chmod(shim, 0o755);
