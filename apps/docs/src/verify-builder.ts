@@ -386,6 +386,13 @@ async function exercise(
 		);
 	}
 
+	await stack({ backend: "elysia", web: "tanstack-router" });
+	await stack(
+		{ backend: "elysia", web: "react-router" },
+		"backend",
+		/Elysia does not support React Router/,
+	);
+
 	await stack({ backend: "none", orm: "drizzle" });
 	await stack(
 		{ backend: "none", databaseProvider: "neon" },

@@ -224,7 +224,7 @@ describe("configSchema", () => {
 		expect(decodeMessages(result)).toContain(message);
 	});
 
-	it.each(["hono", "express", "fastify"])(
+	it.each(["hono", "express", "fastify", "elysia"])(
 		"keeps port 3001 for the %s API server",
 		(backend) => {
 			const result = decodeConfig({

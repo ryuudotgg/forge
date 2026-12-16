@@ -287,6 +287,39 @@ function validate(draft: Draft, facts: Facts) {
 			message: "A UI library needs a web app with styling.",
 		};
 
+	if (v.backend === "elysia") {
+		const clients = [
+			v.web,
+			...(draft.apps ?? [])
+				.filter((app) => app.client)
+				.map((app) => app.framework),
+		];
+
+		if (
+			v.mobile ||
+			clients.some((id) => id && id !== "nextjs" && id !== "tanstack-router")
+		)
+			return {
+				field: "backend",
+				message: "Elysia supports Next.js and TanStack Router clients.",
+			};
+
+		if (
+			lists.authMethods?.some((id) => id !== "email-password") ||
+			lists.authPlugins?.length
+		)
+			return {
+				field: "backend",
+				message: "Elysia supports email and password without auth plugins.",
+			};
+
+		if (lists.addons?.includes("production-check"))
+			return {
+				field: "backend",
+				message: "Remove Production Check to use Elysia.",
+			};
+	}
+
 	if (v.backend === "self" && !webSlots.includes("api"))
 		return {
 			field: "backend",

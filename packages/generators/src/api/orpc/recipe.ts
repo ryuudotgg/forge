@@ -67,6 +67,7 @@ export const orpcStandaloneAssets = defineAddonAssets({
 		slotAsset("orpc", {
 			variants: {
 				hono: apiRecipes["orpc/routes/hono/orpc.ts"],
+				elysia: apiRecipes["orpc/routes/elysia/orpc.ts"],
 				express: apiRecipes["orpc/routes/express/orpc.ts"],
 				fastify: apiRecipes["orpc/routes/fastify/orpc.ts"],
 			},

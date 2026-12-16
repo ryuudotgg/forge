@@ -60,7 +60,7 @@ describe("printHelp", () => {
 				"        --web-name <value>             Name the primary web app. Defaults to web.",
 				"        --desktop <value> (soon)       Electron · Tauri",
 				"        --mobile <value>               Expo · React Native (soon)",
-				"        --backend <value>              Same app · Convex (soon) · Hono · Elysia (soon) · µWebSockets (soon) · Fastify · Express · None",
+				"        --backend <value>              Same app · Convex (soon) · Hono · Elysia · µWebSockets (soon) · Fastify · Express · None",
 				"        --rpc <value>                  tRPC · oRPC · None",
 				"        --database <value>             MySQL · PostgreSQL · SQLite · None",
 				"        --orm <value>                  Drizzle ORM · Prisma · None",

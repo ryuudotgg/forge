@@ -18,7 +18,7 @@ const buildScripts = {
 	Bun: "bun run with-env tsdown",
 } as const;
 
-const backends = ["hono", "express", "fastify"] as const;
+const backends = ["hono", "express", "fastify", "elysia"] as const;
 
 describe("standalone server scripts", () => {
 	it.each(
@@ -69,7 +69,13 @@ describe("NODE_ENV defaults", () => {
 	it.each(backends)(
 		"treats an unset NODE_ENV as production on the %s server side",
 		async (backend) => {
-			const plan = await plannedProject({ ...config, backend });
+			const plan = await plannedProject({
+				...config,
+				backend,
+				...(backend === "elysia"
+					? { authMethods: ["email-password"] as const }
+					: {}),
+			});
 			for (const path of [
 				"apps/server/env.ts",
 				"packages/auth/env.ts",

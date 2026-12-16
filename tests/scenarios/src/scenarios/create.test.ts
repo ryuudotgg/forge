@@ -2,12 +2,16 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	addAddon,
 	createProject,
 	pathExists,
 	readJson,
 	readLockfile,
+	removeAddon,
 	runForge,
 	tryRunForge,
+	updateProject,
+	withExplicitNones,
 	withScenarioWorkspace,
 	writeJson,
 } from "../utils/harness";
@@ -355,6 +359,128 @@ describe("create", () => {
 			});
 		});
 	}, 240_000);
+
+	it("creates a Node Elysia server from flags and reconciles both RPC providers", async () => {
+		await withScenarioWorkspace("create-elysia", async (workspace) => {
+			const root = workspace.projectRoot;
+			const configPath = join(workspace.workspaceRoot, "forge.config.json");
+			const { backend: _backend, ...config } = withExplicitNones({
+				name: "acme",
+				slug: "acme",
+				path: "./project",
+				packageManager: "pnpm",
+				platforms: ["web"],
+				runtime: "Node.js",
+				web: "tanstack-router",
+			});
+
+			await writeJson(configPath, config);
+
+			await runForge(
+				workspace.workspaceRoot,
+				[
+					"create",
+					"--backend",
+					"elysia",
+					"--config",
+					configPath,
+					"--no-install",
+					"--no-git",
+				],
+				{ workspaceRoot: workspace.workspaceRoot },
+			);
+
+			const server = join(root, "apps/server");
+			expect(await readJson(join(server, "package.json"))).toMatchObject({
+				dependencies: {
+					elysia: expect.any(String),
+					"@elysiajs/node": expect.any(String),
+				},
+				scripts: { start: expect.stringContaining("node dist/index.js") },
+			});
+
+			expect(await readJson(join(server, "forge.json"))).toMatchObject({
+				framework: "elysia",
+			});
+
+			for (const path of [
+				"packages/auth",
+				"packages/db",
+				"apps/server/src/routes",
+			])
+				expect(await pathExists(join(root, path)), path).toBe(false);
+
+			const app = join(server, "src/app.ts");
+			const initial = await readFile(app, "utf8");
+			for (const rpc of ["trpc", "orpc"]) {
+				const route = join(server, `src/routes/${rpc}.ts`);
+				await addAddon(root, rpc);
+				expect(await pathExists(route)).toBe(true);
+				expect(await readFile(app, "utf8")).toContain(`./routes/${rpc}.js`);
+
+				await removeAddon(root, rpc);
+				expect(await pathExists(route)).toBe(false);
+				expect(await readFile(app, "utf8")).toBe(initial);
+			}
+
+			await updateProject(root);
+			const updated = await snapshotTree(root);
+			await updateProject(root);
+			expect(await snapshotTree(root)).toEqual(updated);
+		});
+	}, 240_000);
+
+	it.each([
+		{ selection: { web: "react-router" }, reason: "React Router" },
+		{
+			selection: {
+				webApps: [{ name: "admin", framework: "tanstack-start", client: true }],
+			},
+			reason: "TanStack Start",
+		},
+		{ selection: { addons: ["production-check"] }, reason: "production-check" },
+		{
+			selection: {
+				authentication: "better-auth",
+				authMethods: ["google"],
+				orm: "drizzle",
+				database: "sqlite",
+			},
+			reason: "Google",
+		},
+	])(
+		"rejects $reason before creating an Elysia project",
+		async ({ selection, reason }) => {
+			await withScenarioWorkspace("elysia-refusal", async (workspace) => {
+				const configPath = join(workspace.workspaceRoot, "forge.config.json");
+				await writeJson(
+					configPath,
+					withExplicitNones({
+						name: "acme",
+						slug: "acme",
+						path: "./project",
+						packageManager: "pnpm",
+						platforms: ["web"],
+						runtime: "Node.js",
+						web: "nextjs",
+						backend: "elysia",
+						...selection,
+					}),
+				);
+
+				const result = await tryRunForge(
+					workspace.workspaceRoot,
+					["create", "--config", configPath, "--no-install", "--no-git"],
+					{ workspaceRoot: workspace.workspaceRoot },
+				);
+
+				expect(result.exitCode).not.toBe(0);
+				expect(result.stdout + result.stderr).toContain(reason);
+				expect(await readdir(workspace.projectRoot)).toEqual([]);
+			});
+		},
+		120_000,
+	);
 
 	it("creates a standalone Fastify backend at its API slot paths", async () => {
 		await withScenarioWorkspace("create-fastify", async (workspace) => {

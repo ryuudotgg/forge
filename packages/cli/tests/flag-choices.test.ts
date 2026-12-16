@@ -288,7 +288,7 @@ describe("config choice decoding", () => {
 		expect(() =>
 			decodeChoice(backends, "Convex", { configKey: "backend" }),
 		).toThrow(
-			'We don\'t support Convex for "backend" in your config file yet, so pick Same app, Hono, Fastify, or Express.',
+			'We don\'t support Convex for "backend" in your config file yet, so pick Same app, Hono, Elysia, Fastify, or Express.',
 		);
 	});
 });

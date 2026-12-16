@@ -112,7 +112,7 @@ describe("framework cells", () => {
 	it.each([
 		{
 			builder: "defineStandaloneBackend",
-			cells: ["express", "fastify", "hono"],
+			cells: ["elysia", "express", "fastify", "hono"],
 		},
 		{
 			builder: "defineViteWebFramework",

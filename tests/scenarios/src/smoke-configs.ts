@@ -474,7 +474,7 @@ export function prismaSqliteServerConfig({
 	};
 }
 
-export const originsBackends = ["hono", "express", "fastify"];
+export const originsBackends = ["hono", "express", "fastify", "elysia"];
 
 export function originsConfig(backend: string): SmokeConfig {
 	return {
@@ -514,6 +514,22 @@ export const honoSpaConfig = {
 	style: "tailwind",
 	web: "tanstack-router",
 };
+
+export const elysiaRpcs = ["none", "trpc", "orpc"] as const;
+
+export function elysiaConfig(rpc: (typeof elysiaRpcs)[number]): SmokeConfig {
+	return {
+		authentication: "better-auth",
+		authMethods: ["email-password"],
+		backend: "elysia",
+		database: "sqlite",
+		orm: "drizzle",
+		packageManager: "pnpm",
+		...(rpc === "none" ? {} : { rpc }),
+		web: "tanstack-router",
+		webApps: [{ name: "admin", framework: "nextjs", client: true }],
+	};
+}
 
 export const fastifyNextjsConfig = {
 	authentication: "better-auth",
@@ -855,6 +871,10 @@ export const smokeConfigs: ReadonlyArray<NamedSmokeConfig> = [
 	})),
 	{ name: "api hono nextjs", config: honoNextjsConfig },
 	{ name: "api hono spa", config: honoSpaConfig },
+	...elysiaRpcs.map((rpc) => ({
+		name: `api elysia ${rpc}`,
+		config: elysiaConfig(rpc),
+	})),
 	{ name: "api fastify nextjs", config: fastifyNextjsConfig },
 	{ name: "api fastify spa", config: fastifySpaConfig },
 	{ name: "api express nextjs", config: expressNextjsConfig },

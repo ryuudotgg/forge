@@ -112,6 +112,10 @@ export const authRecipes = {
 	"better-auth/packages/auth/src/polar.ts": defineRecipe(
 		"auth/better-auth/packages/auth/src/polar.ts",
 	),
+	"better-auth/routes/elysia/auth.ts": defineRecipe(
+		"auth/better-auth/routes/elysia/auth.ts",
+		{ markers: { SLUG: marker.tokens(2) } },
+	),
 	"better-auth/routes/express/auth.ts": defineRecipe(
 		"auth/better-auth/routes/express/auth.ts",
 		{ markers: { SLUG: marker.tokens(2) } },

@@ -1,5 +1,6 @@
 import { type AuthMethod, authMethods, type ForgeConfig } from "../config";
 import { standaloneApiOrigin } from "../origins";
+import { backendSupport } from "../registry/backend-support";
 
 function isAuthMethodList(value: unknown): value is ReadonlyArray<AuthMethod> {
 	if (!Array.isArray(value) || value.length === 0) return false;
@@ -22,6 +23,9 @@ export function resolveAuthMethods(
 
 		return config.authMethods;
 	}
+
+	const support = backendSupport(config);
+	if (support) return support.authMethods;
 
 	return standaloneApiOrigin(config) !== undefined || config.mobile === "expo"
 		? ["email-password", "google", "apple"]

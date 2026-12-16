@@ -2,6 +2,7 @@ import { log } from "@clack/prompts";
 import {
 	authMethods,
 	authPasskeyIssue,
+	backendSupport,
 	createFields,
 	resolveAuthMethods,
 } from "@ryuugg/generators";
@@ -28,8 +29,13 @@ const authMethodsStep = defineStep({
 	shouldRun: (config) => config.authentication === "better-auth",
 
 	async execute(config) {
+		const allowed = backendSupport(config)?.authMethods;
+		if (allowed?.length === 1) return SKIP;
+
 		const availableMethods = choiceOptions(authMethods).filter(
-			({ value }) => config.web !== undefined || value !== "passkey",
+			({ value }) =>
+				(!allowed || allowed.includes(value)) &&
+				(config.web !== undefined || value !== "passkey"),
 		);
 
 		const initialValues = resolveAuthMethods(config).filter((method) =>

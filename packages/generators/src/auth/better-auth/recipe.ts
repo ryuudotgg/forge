@@ -103,7 +103,7 @@ export const betterAuthAdapters = deriveAssetAdapters({
 
 // Recipes claim one destination per framework, so the shared assets need
 // distinct keys here even though `path` below rewrites both to src/index.ts.
-export const betterAuthHonoAssets = defineAddonAssets({
+export const betterAuthFetchAssets = defineAddonAssets({
 	addon: "better-auth",
 	assets: [
 		sharedAsset("index-drizzle", {
@@ -115,13 +115,16 @@ export const betterAuthHonoAssets = defineAddonAssets({
 			destination: inModule("src/hono-index.prisma.ts"),
 		}),
 		slotAsset("auth", {
-			variants: { hono: authRecipes["better-auth/routes/hono/auth.ts"] },
+			variants: {
+				hono: authRecipes["better-auth/routes/hono/auth.ts"],
+				elysia: authRecipes["better-auth/routes/elysia/auth.ts"],
+			},
 		}),
 	],
 });
 
-export const betterAuthHonoAdapters = deriveAssetAdapters({
-	assets: betterAuthHonoAssets,
+export const betterAuthFetchAdapters = deriveAssetAdapters({
+	assets: betterAuthFetchAssets,
 	requiredSlots: ["auth"],
 	values: ({ config, framework }: AdapterContext<ResolvedForgeConfig>) => ({
 		...betterAuthRecipeVars(config, framework),

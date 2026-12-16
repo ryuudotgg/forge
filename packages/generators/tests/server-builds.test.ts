@@ -19,7 +19,7 @@ function writeContent(
 }
 
 describe("server builds", () => {
-	it.each(["hono", "express", "fastify"] as const)(
+	it.each(["hono", "express", "fastify", "elysia"] as const)(
 		"skips declaration output in the %s server",
 		async (backend) => {
 			const plan = await plannedProject({

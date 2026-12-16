@@ -627,6 +627,7 @@ export async function withGeneratedServer(
 	exercise: (output: () => string) => Promise<void>,
 	host: "server" | "nextjs" | "tanstack-start" = "server",
 	launch: ServerLaunch = "node",
+	options?: { readonly checkShutdown?: boolean },
 ) {
 	return withPortLock(async () => {
 		const cwd = join(
@@ -702,6 +703,8 @@ export async function withGeneratedServer(
 				await stopChild(server, exited);
 			else await stopDetached(pid);
 		}
+
+		if (options?.checkShutdown) expect(server.exitCode, output).toBe(0);
 	});
 }
 
@@ -1233,6 +1236,137 @@ export async function expectRelocatedPasskeyCeremony(projectRoot: string) {
 	);
 }
 
+const trpcProbe = `import { renderToString } from "react-dom/server";
+import { api, TRPCReactProvider } from "./trpc/react";
+
+declare function reportResult(result: [{ status: "ok" }, string]): void;
+declare function reportError(error: unknown): void;
+
+function Probe() {
+  const { client } = api.useUtils();
+  void Promise.all([client.health.query(), client.echo.mutate("Hello, 世界!")]).then(reportResult, reportError);
+  return null;
+}
+
+renderToString(<TRPCReactProvider><Probe /></TRPCReactProvider>);
+`;
+
+export async function writeTrpcClientProbe(projectRoot: string) {
+	const path = join(projectRoot, "packages/trpc/src/root.ts");
+	const router = await readFile(path, "utf8");
+	const start = "export const appRouter = createTRPCRouter({";
+	expect(router).toContain(start);
+
+	await writeFile(
+		path,
+		`import { z } from "zod";\n${router.replace(
+			start,
+			`${start}\n  echo: publicProcedure.input(z.string()).mutation(({ input }) => input),`,
+		)}`,
+	);
+
+	for (const directory of ["apps/web/src", "apps/admin"])
+		await writeFile(join(projectRoot, directory, "trpc-probe.tsx"), trpcProbe);
+}
+
+export async function expectElysiaServer(
+	projectRoot: string,
+	rpc: "none" | "trpc" | "orpc",
+) {
+	const generated = await readGeneratedEnv(projectRoot);
+	const primary = "http://localhost:3000";
+	const secondary = "http://localhost:3002";
+	expect(generated.WEB_URL).toBe(primary);
+	expect(generated.WEB_URLS).toBe(secondary);
+
+	await expectSchemaPush(projectRoot);
+	const port = await reservePort();
+	const serverOrigin = `http://localhost:${port}`;
+	const env = {
+		...generated,
+		PORT: String(port),
+		APP_ORIGIN: serverOrigin,
+		VITE_SERVER_URL: serverOrigin,
+		NEXT_PUBLIC_SERVER_URL: serverOrigin,
+		NODE_ENV: "production",
+	};
+
+	await withGeneratedServer(
+		projectRoot,
+		env,
+		serverOrigin,
+		async (output) => {
+			const root = await fetch(serverOrigin);
+			expect(root.status, output()).toBe(200);
+			expect(await root.json()).toEqual({ ok: true });
+
+			const { cookie, userId } = await signUpSession(
+				serverOrigin,
+				primary,
+				"elysia@example.com",
+				output,
+				{ checkSessionCookies: true },
+			);
+
+			for (const origin of [primary, secondary, "https://unrelated.example"]) {
+				const session = await fetch(`${serverOrigin}/api/auth/get-session`, {
+					headers: { Origin: origin, Cookie: cookie },
+				});
+
+				const allowed = origin === primary || origin === secondary;
+				expect(session.headers.get("access-control-allow-origin")).toBe(
+					allowed ? origin : null,
+				);
+
+				expect(session.headers.get("access-control-allow-credentials")).toBe(
+					allowed ? "true" : null,
+				);
+
+				expect(session.status, output()).toBe(allowed ? 200 : 403);
+				if (allowed)
+					expect(await session.json()).toMatchObject({ user: { id: userId } });
+			}
+
+			if (rpc === "trpc") {
+				expect(
+					await preflightAllowOrigin(serverOrigin, secondary),
+				).toMatchObject({ origin: secondary });
+
+				for (const [directory, entry, origin] of [
+					["web", "src/trpc-probe.tsx", primary],
+					["admin", "trpc-probe.tsx", secondary],
+				] as const) {
+					const probe = await buildClientProbe(
+						join(projectRoot, "apps", directory),
+						entry,
+						{ ...env, WEB_URL: origin },
+						directory === "admin",
+					);
+
+					expect(await probe(cookie)).toEqual([
+						{ status: "ok" },
+						"Hello, 世界!",
+					]);
+				}
+
+				await expectOversizedPosts(
+					`${serverOrigin}/api/trpc/echo`,
+					{ "Content-Type": "application/json", Origin: primary },
+					output,
+				);
+			}
+
+			if (rpc === "orpc") {
+				await expectOrpcSession(serverOrigin, secondary, cookie, userId);
+				await expectGeneratedOrpcClient(projectRoot, env, cookie, userId);
+			}
+		},
+		"server",
+		"node",
+		{ checkShutdown: true },
+	);
+}
+
 export async function expectCredentialedGeneratedServer(
 	projectRoot: string,
 	options?: {
@@ -1681,6 +1815,29 @@ function uploadSlices(body: string) {
 	return { length: encoded.length, slices };
 }
 
+async function expectOversizedPosts(
+	url: string,
+	headers: Readonly<Record<string, string>>,
+	output: () => string,
+) {
+	const { length, slices } = uploadSlices(
+		JSON.stringify({ json: "a".repeat(2 * 1024 * 1024) }),
+	);
+
+	const declared = await uploadStatus(
+		url,
+		{ ...headers, "Content-Length": String(length) },
+		slices,
+	);
+
+	expect(declared, output()).toBe(413);
+
+	const chunked = await uploadStatus(url, headers, slices);
+	expect(chunked, output()).toBe(413);
+
+	return slices;
+}
+
 async function expectOrpcBodyLimit(origin: string, output: () => string) {
 	const url = `${origin}/api/orpc/health`;
 	const headers = {
@@ -1699,24 +1856,7 @@ async function expectOrpcBodyLimit(origin: string, output: () => string) {
 	expect(accepted.status, output()).toBe(200);
 	expect(await accepted.json()).toEqual({ json: { status: "ok" } });
 
-	const { length, slices } = uploadSlices(
-		JSON.stringify({ json: "a".repeat(2 * 1024 * 1024) }),
-	);
-
-	const declared = await uploadStatus(
-		url,
-		{
-			...headers,
-			"Content-Length": String(length),
-		},
-		slices,
-	);
-
-	expect(declared, output()).toBe(413);
-
-	const chunked = await uploadStatus(url, headers, slices);
-
-	expect(chunked, output()).toBe(413);
+	const slices = await expectOversizedPosts(url, headers, output);
 
 	const unmatched = await uploadStatus(
 		`${origin}/api/orpc/missing`,
@@ -2077,6 +2217,7 @@ export async function signUpSession(
 	requestOrigin: string,
 	email: string,
 	output: () => string,
+	options?: { readonly checkSessionCookies?: boolean },
 ) {
 	const signup = await fetch(`${origin}/api/auth/sign-up/email`, {
 		method: "POST",
@@ -2090,7 +2231,25 @@ export async function signUpSession(
 
 	expect(signup.status, `${await signup.text()}\n${output()}`).toBe(200);
 
-	const cookie = signup.headers.get("set-cookie")?.split(";", 1)[0];
+	const cookies = signup.headers.getSetCookie();
+	if (options?.checkSessionCookies) {
+		expect(
+			cookies.some((value) =>
+				value.startsWith("__Secure-better-auth.session_token="),
+			),
+		).toBe(true);
+
+		expect(
+			cookies.some((value) =>
+				value.startsWith("__Secure-better-auth.session_data="),
+			),
+		).toBe(true);
+	}
+
+	const cookie = cookies
+		.find((value) => /^(?:__Secure-)?better-auth\.session_token=/.test(value))
+		?.split(";", 1)[0];
+
 	if (cookie === undefined)
 		throw new Error("Missing Session Cookie: Better Auth sign-up");
 
@@ -2687,18 +2846,44 @@ async function expectGeneratedOrpcClient(
 		),
 	);
 
+	const probe = await buildClientProbe(
+		webRoot,
+		"orpc-probe.ts",
+		generatedEnv,
+		manifest.framework === "nextjs",
+	);
+
+	expect(await probe(cookie)).toEqual({
+		health: { status: "ok" },
+		me: { value: { id: userId } },
+	});
+
+	expect(await probe("")).toEqual({
+		health: { status: "ok" },
+		me: { status: 401 },
+	});
+}
+
+async function buildClientProbe(
+	webRoot: string,
+	entry: string,
+	generatedEnv: NodeJS.ProcessEnv,
+	nextjs: boolean,
+) {
 	const result = await build({
 		configFile: false,
 		root: webRoot,
+		oxc: { jsx: { runtime: "automatic", development: false } },
+		resolve: { alias: { "react-dom/server": "react-dom/server.edge" } },
 		logLevel: "error",
 		define: {
+			"process.env.NODE_ENV": JSON.stringify("production"),
 			"import.meta.env.VITE_SERVER_URL": JSON.stringify(
 				generatedEnv.VITE_SERVER_URL,
 			),
-			...(manifest.framework === "nextjs"
+			...(nextjs
 				? {
 						"process.env": "{}",
-						"process.env.NODE_ENV": '"production"',
 						"process.env.NEXT_PUBLIC_SERVER_URL": JSON.stringify(
 							generatedEnv.NEXT_PUBLIC_SERVER_URL,
 						),
@@ -2709,8 +2894,8 @@ async function expectGeneratedOrpcClient(
 			minify: false,
 			write: false,
 			lib: {
-				entry: join(webRoot, "orpc-probe.ts"),
-				name: "OrpcProbe",
+				entry: join(webRoot, entry),
+				name: "ClientProbe",
 				formats: ["iife"],
 			},
 		},
@@ -2724,7 +2909,7 @@ async function expectGeneratedOrpcClient(
 	if (bundle?.type !== "chunk")
 		throw new Error("Missing Browser Client Bundle");
 
-	const probe = (sessionCookie: string) =>
+	return (sessionCookie: string) =>
 		new Promise<unknown>((resolveResult, rejectResult) => {
 			const context = createContext({
 				AbortController,
@@ -2738,6 +2923,7 @@ async function expectGeneratedOrpcClient(
 				Request,
 				Response,
 				TextDecoder,
+				TextDecoderStream,
 				TextEncoder,
 				TransformStream,
 				URL,
@@ -2746,6 +2932,8 @@ async function expectGeneratedOrpcClient(
 				atob,
 				btoa,
 				clearTimeout,
+				queueMicrotask,
+				performance,
 				console,
 				crypto,
 				setTimeout,
@@ -2757,10 +2945,20 @@ async function expectGeneratedOrpcClient(
 				) => {
 					const request = new Request(input, init);
 					expect(request.credentials).toBe("include");
+					if (entry.endsWith("trpc-probe.tsx"))
+						expect(new URL(request.url).origin).toBe(
+							generatedEnv.VITE_SERVER_URL,
+						);
+
 					request.headers.set("Origin", generatedEnv.WEB_URL ?? "");
 					if (sessionCookie) request.headers.set("Cookie", sessionCookie);
 
 					const response = await fetch(request);
+					if (entry.endsWith("trpc-probe.tsx"))
+						expect(
+							response.headers.get("vary")?.toLowerCase().split(/,\s*/),
+						).toContain("origin");
+
 					expect(response.headers.get("access-control-allow-origin")).toBe(
 						generatedEnv.WEB_URL,
 					);
@@ -2779,16 +2977,6 @@ async function expectGeneratedOrpcClient(
 
 			new Script(bundle.code).runInContext(context, { timeout: 5000 });
 		});
-
-	expect(await probe(cookie)).toEqual({
-		health: { status: "ok" },
-		me: { value: { id: userId } },
-	});
-
-	expect(await probe("")).toEqual({
-		health: { status: "ok" },
-		me: { status: 401 },
-	});
 }
 
 export async function expectDrainingWorker(

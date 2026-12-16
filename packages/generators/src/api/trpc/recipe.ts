@@ -97,28 +97,33 @@ export const trpcAdapters = deriveAssetAdapters({
 	],
 });
 
-export const trpcHonoAssets = defineAddonAssets({
+export const trpcFetchAssets = defineAddonAssets({
 	addon: "trpc",
 	assets: [
 		slotAsset("trpc", {
-			variants: { hono: apiRecipes["trpc/routes/hono/trpc.ts"] },
+			variants: {
+				hono: apiRecipes["trpc/routes/hono/trpc.ts"],
+				elysia: apiRecipes["trpc/routes/elysia/trpc.ts"],
+			},
 		}),
 	],
 });
 
-export const trpcHonoAdapters = deriveAssetAdapters({
-	assets: trpcHonoAssets,
+export const trpcFetchAdapters = deriveAssetAdapters({
+	assets: trpcFetchAssets,
 	requiredSlots: ["trpc"],
 	values: ({ config }: AdapterContext<ResolvedForgeConfig>) =>
 		trpcRouteMarkers(config),
 	target: (_asset, context) => moduleTarget(context.module),
 	before: ({ config }) => standaloneTrpcClient(config),
-	after: ({ config, module }) => {
+	after: ({ config, module, framework }) => {
 		const slug = config.slug;
 		return [
 			surfaceDependencies(moduleTarget(module), "packageJson", [
 				{ name: `@${slug}/trpc`, version: "workspace:*", type: "dependencies" },
-				{ ...deps.honoTrpcServer, type: "dependencies" },
+				...(framework.id === "hono"
+					? [{ ...deps.honoTrpcServer, type: "dependencies" as const }]
+					: []),
 				{ ...deps.trpcServer, type: "dependencies" },
 			]),
 			...standaloneTrpcWebDependencies(config),
