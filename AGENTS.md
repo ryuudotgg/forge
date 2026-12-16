@@ -61,8 +61,8 @@ Releases go through Tegami (`scripts/tegami.mts`). Follow
 run `pnpm tegami note`, which bump to pick and how to format the note.
 
 - Never edit a `CHANGELOG.md` or `.tegami/publish-lock.yaml` by hand.
-- Never change a package version by hand. The Release workflow bumps it in
-  the version pull request.
+- Never change a package version by hand. Change files on `main` open or
+  update the version pull request. Merging it approves publication to npm.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

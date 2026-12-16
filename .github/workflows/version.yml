@@ -1,11 +1,12 @@
 name: Release
 
 on:
+  push:
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: tegami-version-packages
@@ -16,11 +17,54 @@ env:
   DO_NOT_TRACK: true
 
 jobs:
+  pending:
+    name: Check Notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.notes.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check Notes
+        id: notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_QUERY: |
+            query($owner: String!, $name: String!, $tag: String!) {
+              repository(owner: $owner, name: $name) { release(tagName: $tag) { isDraft } }
+            }
+        run: |
+          notes=$(git ls-files -- ':(glob).tegami/*.md')
+          version=false
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            version=true
+          elif [ -z "$notes" ]; then
+            echo "No pending change files."
+          else
+            tag="v$(jq -er .version packages/cli/package.json)"
+            release=$(gh api graphql -F owner='{owner}' -F name='{repo}' -f tag="$tag" -f query="$RELEASE_QUERY")
+            if jq -e '.data.repository.release.isDraft == false' > /dev/null <<< "$release"; then
+              version=true
+            else
+              echo "$tag has no published release yet. The next push to main will check again."
+            fi
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   version:
     name: Version
-    if: github.ref == 'refs/heads/main'
+    needs: pending
+    if: github.ref == 'refs/heads/main' && needs.pending.outputs.version == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

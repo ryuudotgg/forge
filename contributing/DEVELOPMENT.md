@@ -274,14 +274,20 @@ does not determine the bump.
 
 ### Cutting a release
 
-1. Manually run the Release workflow on `main`. Tegami uses the pending
-   change files to open or update the `chore: release x.y.z` pull request
-   from `tegami/version-packages`. It requests the maintainer's review.
+1. On each push to `main`, the Release workflow checks for pending change
+   files. If it finds any, it opens or updates the `chore: release x.y.z`
+   pull request from `tegami/version-packages` and requests the maintainer's
+   review.
 2. The maintainer reviews the version changes, changelogs and publish lock
    before merging the pull request into `main`.
-3. The merge starts the Publish workflow. If the publish lock changed,
-   CI tests the tarball and waits for the maintainer to approve publication
-   in the `npm` environment. Publishing runs only in CI from `main`.
+3. The Publish workflow verifies that the merge set the publish lock,
+   tests the tarball and publishes to npm. Merging the version pull request
+   approves publication.
+
+If change files land during publication, the first push to `main` after the
+GitHub release picks them up. You can also run Release manually on `main`
+after publication. If Publish fails, rerun the failed jobs on the original
+merge commit.
 
 Never edit a `CHANGELOG.md`, the publish lock or a package version by hand.
 Tegami writes all three.
