@@ -339,7 +339,7 @@ describe("cloudflare-api", () => {
 		});
 	});
 
-	it.each(["redis-cache", "docker-api", "worker", "vercel-web"])(
+	it.each(["redis-cache", "docker-api", "railway-api", "worker", "vercel-web"])(
 		"refuses to add %s to a Worker project without writes",
 		async (id) => {
 			await withScenarioWorkspace("cloudflare-late", async (workspace) => {

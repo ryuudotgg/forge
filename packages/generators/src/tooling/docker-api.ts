@@ -14,7 +14,7 @@ import { templates } from "../template";
 import { dockerApiImage, optionalAddonIssue } from "./availability";
 import { toolingRecipes } from "./templates";
 
-const dockerfilePath = "Dockerfile.api";
+export const dockerfilePath = "Dockerfile.api";
 const ignorePath = "Dockerfile.api.dockerignore";
 export const dockerApiFiles = [dockerfilePath, ignorePath];
 
@@ -44,6 +44,9 @@ const dockerApi = defineAddon<ResolvedForgeConfig, "docker-api">({
 				.map((root) => `COPY ${root}/package.json ${root}/`)
 				.join("\n"),
 			NODE_IMAGE: pin.image,
+			NPM_CACHE: hasAddon(config, "railway-api")
+				? ""
+				: "--mount=type=cache,target=/root/.npm ",
 		});
 
 		const ignore = templates.render(toolingRecipes[ignorePath], {});

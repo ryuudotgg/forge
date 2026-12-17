@@ -201,6 +201,7 @@ function renderReadme(
 			? cloudflareApiSection(project)
 			: undefined,
 		hasAddon(config, "docker-api") ? dockerApiSection(config) : undefined,
+		hasAddon(config, "railway-api") ? railwayApiSection(config) : undefined,
 		hasAddon(config, "vercel-web") ? vercelSection(config, project) : undefined,
 		forgeSection(),
 		hasAddon(config, "github-updates") ? githubUpdatesSection(pm) : undefined,
@@ -492,6 +493,28 @@ function dockerApiSection(config: ForgeConfig) {
 		`Start the container with \`docker run --rm --name api -p ${port}:${port} -e WEB_URL${flags} forge-api-test\`. To change the port, set \`PORT\` in the container and adjust the port mapping.`,
 		`Check \`GET /\` with \`curl http://localhost:${port}/\`. Expect HTTP 200 and \`{"ok":true}\`. Stop the API with \`docker stop -t 10 api\`.`,
 	].join("\n\n");
+}
+
+function railwayApiSection(config: ForgeConfig) {
+	return [
+		"## Deploy the API to Railway",
+		"Connect one Railway service to this repository. Leave Root Directory at the repository root. Commit `pnpm-lock.yaml` and `railway.json`. Railway builds `Dockerfile.api` from the root and runs the image command.",
+		"If you customized `Dockerfile.api`, remove any cache mounts or give them [Railway service IDs](https://docs.railway.com/builds/dockerfiles#cache-mounts).",
+		"Under **Settings** > **Networking**, generate a public domain or attach your own. Use its HTTPS origin for `VITE_SERVER_URL` when you build the web app.",
+		"Set `WEB_URL` to the public web origin in the service variables. Railway injects `PORT` at runtime. Leave it unset and keep secrets out of the build and repository.",
+		config.authentication === "better-auth"
+			? "Set `APP_ORIGIN` to the public API origin. Add `AUTH_SECRET`, `DATABASE_URL`, `DATABASE_DIRECT_URL` and the credentials for your enabled sign-in providers and plugins as service variables. Use an existing PostgreSQL database and apply migrations separately."
+			: undefined,
+		config.authentication === "better-auth"
+			? "If only the Railway edge can reach the API, set `AUTH_CLIENT_IP_HEADER` to `x-real-ip` for client rate limits. Leave it unset if callers can bypass the edge."
+			: undefined,
+		hasAddon(config, "redis-cache")
+			? "Set `REDIS_URL` to your Redis connection URL in the service variables."
+			: undefined,
+		'To deploy the default branch manually, open the Railway command palette and choose **Deploy Latest Commit**. Check that `GET /` returns HTTP 200 and `{"ok":true}`. To roll back, open **Deployments** and choose **Rollback** on a previous successful deployment. Railway restores its image and service variables.',
+	]
+		.filter(Boolean)
+		.join("\n\n");
 }
 
 function forgeSection() {

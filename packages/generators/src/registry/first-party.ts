@@ -83,6 +83,7 @@ import gitignore from "../tooling/gitignore";
 import lefthook from "../tooling/lefthook";
 import localServices from "../tooling/local-services";
 import productionCheck from "../tooling/production-check";
+import railwayApi from "../tooling/railway-api";
 import redisCache from "../tooling/redis-cache";
 import typescript from "../tooling/typescript";
 import vercelWeb from "../tooling/vercel-web";
@@ -139,6 +140,7 @@ const addons = [
 	dockerApi,
 	localServices,
 	productionCheck,
+	railwayApi,
 	redisCache,
 	vercelWeb,
 	shared,

@@ -191,11 +191,15 @@ export { default as shared } from "./shared";
 export { default as nativewind } from "./style/nativewind";
 export { default as tailwind } from "./style/tailwind";
 export { templates } from "./template";
-export { offeredAddons, optionalAddonIssue } from "./tooling/availability";
+export {
+	offeredAddons,
+	optionalAddonIssue,
+} from "./tooling/availability";
 export { dockerApiFiles } from "./tooling/docker-api";
 export { adoptedCiFiles } from "./tooling/github-ci";
 export { default as gitignore } from "./tooling/gitignore";
 export { localServicesFiles } from "./tooling/local-services";
+export { railwayApiFiles } from "./tooling/railway-api";
 export { forgeUpdateProducer } from "./tooling/templates";
 export { default as typescript } from "./tooling/typescript";
 export { vscodeFiles } from "./tooling/vscode";

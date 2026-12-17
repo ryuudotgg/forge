@@ -64,6 +64,7 @@ describe("addons", () => {
 		"github-updates",
 		"local-services",
 		"production-check",
+		"railway-api",
 		"redis-cache",
 		"vercel-web",
 	])("lists %s as an available tooling addon", async (id) => {

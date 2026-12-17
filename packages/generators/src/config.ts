@@ -247,6 +247,7 @@ export const optionalAddons = defineChoices({
 	lefthook: "Lefthook",
 	"local-services": "Local Services",
 	"production-check": "Production Check",
+	"railway-api": "Railway API",
 	"redis-cache": "Redis Cache",
 	shared: "Shared Package",
 	"vercel-web": "Vercel Web",

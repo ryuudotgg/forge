@@ -456,6 +456,25 @@ async function exercise(
 
 	const cloudflare = page.getByLabel("Cloudflare API", { exact: true });
 	const docker = page.getByLabel("Docker API", { exact: true });
+	const railway = page.getByLabel("Railway API", { exact: true });
+	await railway.check();
+	await compare(
+		{
+			name: "my-app",
+			web: "tanstack-router",
+			backend: "hono",
+			rpc: "none",
+			database: "none",
+			addons: ["docker-api", "railway-api"],
+		},
+		"my-app",
+		true,
+	);
+
+	await docker.uncheck();
+	await blocked("addons");
+	await railway.uncheck();
+	await docker.check();
 	await cloudflare.check();
 	await blocked("addons");
 	await docker.uncheck();

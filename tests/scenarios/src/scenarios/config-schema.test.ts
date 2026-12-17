@@ -44,6 +44,7 @@ describe("forge schema", () => {
 								"github-updates",
 								"local-services",
 								"production-check",
+								"railway-api",
 								"redis-cache",
 								"vercel-web",
 							]),
