@@ -92,7 +92,7 @@ export function builderPage(ref: Reference): Page {
 		path: "/builder/",
 		title: "Stack Builder",
 		intro:
-			"Choose your apps and tools, then copy the command or download forge.json. Your choices stay in this browser.",
+			"Choose your apps and tools, then copy the command, download forge.json or share a link to your stack. Your choices stay in this browser until you share them.",
 		form: {
 			id: "builder",
 			script: "/builder.js",
@@ -104,6 +104,10 @@ export function builderPage(ref: Reference): Page {
 				<p id="save" hidden>Save <code>forge.json</code> in the directory where you run the command. Some choices require the file.</p>
 				<button type="button" id="download" disabled>Download forge.json</button>
 				<details><summary>View forge.json</summary><pre tabindex="0"></pre></details>
+				<p id="share-info">The link includes stack choices and ports. It leaves out project, recipe and app names, the slug and the path.</p>
+				<button type="button" id="share" aria-describedby="share-info" disabled>Share Stack Link</button>
+				<p id="share-status" role="status"></p>
+				<input type="url" id="share-link" aria-label="Stack link" readonly hidden>
 				<button type="button" id="reset-stack">Reset to defaults</button><noscript>Enable JavaScript to build your stack.</noscript>`,
 			},
 		},

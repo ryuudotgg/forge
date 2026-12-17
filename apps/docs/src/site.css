@@ -639,7 +639,11 @@ main:has(#builder) {
 #builder #secondary button {
 	margin: 0.8rem 0 1rem;
 }
-#builder #add-app:disabled {
+#builder #share {
+	margin: 0.4rem 0;
+}
+#builder #add-app:disabled,
+#builder #share:disabled {
 	color: #586780;
 	cursor: default;
 }
@@ -666,6 +670,12 @@ main:has(#builder) {
 }
 #export details {
 	margin: 1rem 0;
+}
+#share-link {
+	margin-top: 0.6rem;
+}
+#reset-stack {
+	margin-top: 1rem;
 }
 #export details pre {
 	color: var(--ink);

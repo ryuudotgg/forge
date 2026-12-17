@@ -1,3 +1,5 @@
+import { readStackLink, record, stackLink } from "./builder-link.js";
+
 interface App {
 	name: string;
 	framework: string;
@@ -28,6 +30,9 @@ const emptyApps = element<HTMLInputElement>("#empty-apps");
 const command = element("#export code[data-version]");
 const copy = element<HTMLButtonElement>("#export .terminal button");
 const download = element<HTMLButtonElement>("#download");
+const share = element<HTMLButtonElement>("#share");
+const shareStatus = element("#share-status");
+const shareLink = element<HTMLInputElement>("#share-link");
 
 const feedback = document.createElement("small");
 feedback.className = "field-error";
@@ -672,7 +677,11 @@ function update() {
 	const problem = validate(draft);
 	const output = problem ? undefined : exportDraft(draft);
 
-	copy.disabled = download.disabled = !output;
+	copy.disabled = download.disabled = share.disabled = !output;
+	shareStatus.textContent = "";
+	shareLink.hidden = true;
+	shareLink.value = "";
+
 	copy.textContent = "Copy";
 	command.textContent = output?.text ?? "";
 
@@ -734,10 +743,6 @@ download.addEventListener("click", () => {
 	link.click();
 	setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
-
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function readApp(value: unknown, index: number): App | string {
 	const path = `webApps[${index}]`;
@@ -839,6 +844,41 @@ function decode(input: unknown): Draft | string {
 
 	return problem.field;
 }
+
+share.addEventListener("click", async () => {
+	const draft = readDraft();
+	if (validate(draft)) return update();
+
+	const choices = Object.entries(draft.values).filter(([key, value]) =>
+		option(key, value),
+	);
+	const url = stackLink(
+		{ ...Object.fromEntries(choices), ...draft.lists },
+		draft.apps,
+	);
+
+	if (!url) {
+		shareStatus.textContent =
+			"This link exceeds 8 KiB. Remove apps or download forge.json.";
+
+		return;
+	}
+
+	shareLink.value = url;
+	shareLink.hidden = true;
+	shareStatus.textContent = "";
+	try {
+		await navigator.clipboard.writeText(url);
+		if (shareLink.value === url) shareStatus.textContent = "Stack link copied.";
+	} catch {
+		if (shareLink.value !== url) return;
+
+		shareStatus.textContent = "Clipboard unavailable. Copy the selected link.";
+		shareLink.hidden = false;
+		shareLink.focus();
+		shareLink.select();
+	}
+});
 
 function replaceDraft(draft: Draft) {
 	form.reset();
@@ -942,7 +982,24 @@ function loadRecipe(name: string) {
 	else replaceDraft(draft);
 }
 
+function loadShare() {
+	if (!location.hash.startsWith("#v")) return;
+
+	const draft = decode(readStackLink(fields));
+	if (typeof draft === "string") {
+		status.textContent = "Cannot open this stack link. Ask for a new link.";
+		return;
+	}
+
+	replaceDraft(draft);
+	history.replaceState(null, "", "/builder/");
+	status.textContent = "Shared stack loaded with default names.";
+}
+
 update();
 
 const recipe = new URLSearchParams(location.search).get("recipe");
-if (recipe) loadRecipe(recipe);
+if (recipe && !location.hash.startsWith("#v")) loadRecipe(recipe);
+
+window.addEventListener("hashchange", loadShare);
+loadShare();

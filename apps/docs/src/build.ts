@@ -180,11 +180,13 @@ const build = Effect.gen(function* () {
 	for (const file of ["portal-vite.tar.gz", "studio-0.1.1.tar.gz"])
 		yield* fs.copyFile(`tests/fixtures/${file}`, join(output, "recipes", file));
 
-	const source = yield* fs.readFileString("src/builder.ts");
-	yield* fs.writeFileString(
-		join(output, "builder.js"),
-		stripTypeScriptTypes(source),
-	);
+	for (const module of ["builder", "builder-link"]) {
+		const source = yield* fs.readFileString(`src/${module}.ts`);
+		yield* fs.writeFileString(
+			join(output, `${module}.js`),
+			stripTypeScriptTypes(source),
+		);
+	}
 
 	const font = "@fontsource-variable/ibm-plex-sans";
 	yield* fs.copyFile(
