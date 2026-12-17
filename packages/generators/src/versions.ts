@@ -133,7 +133,7 @@ export const versions = {
 	hono: { name: "hono", version: "5.0.3", group: "Framework" },
 	honoNodeServer: {
 		name: "@hono/node-server",
-		version: "2.1.12",
+		version: "2.1.13",
 		group: "Framework",
 	},
 	honoTrpcServer: {
@@ -148,7 +148,7 @@ export const versions = {
 	},
 	elysia: { name: "elysia", version: "1.4.32", group: "Framework" },
 	elysiaNode: { name: "@elysiajs/node", version: "1.4.5", group: "Framework" },
-	fastify: { name: "fastify", version: "5.12.9", group: "Framework" },
+	fastify: { name: "fastify", version: "5.12.10", group: "Framework" },
 	fastifyCors: {
 		name: "@fastify/cors",
 		version: "11.4.3",
