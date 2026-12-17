@@ -13,6 +13,7 @@
 		"start": "turbo run start --continue",
 		"tegami": "node scripts/tegami.mts",
 		"test": "turbo run test --continue",
+		"test:focus": "node scripts/test-focus.mts",
 		"test:unit": "turbo run test --filter='./packages/*'",
 		"test:coverage": "turbo run test:coverage --continue",
 		"typecheck": "turbo run typecheck"
@@ -28,6 +29,7 @@
 		"tegami": "catalog:release",
 		"turbo": "catalog:monorepo",
 		"typescript": "catalog:dev",
+		"vitest": "catalog:dev",
 		"yaml": "catalog:dev"
 	},
 	"packageManager": "pnpm@12.29.0",

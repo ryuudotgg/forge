@@ -80,9 +80,9 @@ jobs:
           pnpm --dir apps/docs exec playwright-core install --with-deps --only-shell chromium
           pnpm test --filter=@ryuugg/docs
 
-      - name: Release Script Tests
+      - name: Script Tests
         if: ${{ !cancelled() }}
-        run: node --test scripts/tegami.test.mts
+        run: node --test scripts/*.test.mts
 
       - name: Temper Report
         if: ${{ github.event_name == 'pull_request' && !cancelled() }}

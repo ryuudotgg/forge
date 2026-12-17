@@ -61,22 +61,23 @@ node packages/cli/dist/index.mjs --help
 
 ## Available Commands
 
-| Command                         | What it does                                                                                    |
-| ------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `pnpm build`                    | Builds every package.                                                                           |
-| `pnpm check`                    | Runs Biome's formatter and linter.                                                              |
-| `pnpm check:fix`                | Fixes what Biome can fix.                                                                       |
-| `pnpm check:ws`                 | Checks the workspace with Sherif.                                                               |
-| `pnpm clean`                    | Removes the root dependencies and build artifacts.                                              |
-| `pnpm clean:workspaces`         | Removes the dependencies and build artifacts of every package.                                  |
-| `pnpm dev`                      | Rebuilds the packages on save and reruns the CLI.                                               |
-| `pnpm start`                    | Runs the built CLI.                                                                             |
-| `pnpm tegami note`              | Writes a change file.                                                                           |
-| `pnpm tegami version --dry-run` | Previews the next release.                                                                      |
-| `pnpm test`                     | Runs the package tests and the scenarios. Install smoke and the release script tests run in CI. |
-| `pnpm test:unit`                | Runs the package tests only.                                                                    |
-| `pnpm test:coverage`            | Runs the package tests with a coverage report.                                                  |
-| `pnpm typecheck`                | Runs the type checks.                                                                           |
+| Command                                                    | What it does                                                                                                                                      |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`                                               | Builds every package.                                                                                                                             |
+| `pnpm check`                                               | Runs Biome's formatter and linter.                                                                                                                |
+| `pnpm check:fix`                                           | Fixes what Biome can fix.                                                                                                                         |
+| `pnpm check:ws`                                            | Checks the workspace with Sherif.                                                                                                                 |
+| `pnpm clean`                                               | Removes the root dependencies and build artifacts.                                                                                                |
+| `pnpm clean:workspaces`                                    | Removes the dependencies and build artifacts of every package.                                                                                    |
+| `pnpm dev`                                                 | Rebuilds the packages on save and reruns the CLI.                                                                                                 |
+| `pnpm start`                                               | Runs the built CLI.                                                                                                                               |
+| `pnpm tegami note`                                         | Writes a change file.                                                                                                                             |
+| `pnpm tegami version --dry-run`                            | Previews the next release.                                                                                                                        |
+| `pnpm test`                                                | Runs the package tests and the scenarios. Install smoke and the root script tests run in CI.                                                      |
+| `pnpm test:focus packages/core/tests/sort-imports.test.ts` | Runs exact files under `packages/core/tests`, `packages/cli/tests`, or `packages/generators/tests`. Exits nonzero for missing or unmatched paths. |
+| `pnpm test:unit`                                           | Runs the package tests only.                                                                                                                      |
+| `pnpm test:coverage`                                       | Runs the package tests with a coverage report.                                                                                                    |
+| `pnpm typecheck`                                           | Runs the type checks.                                                                                                                             |
 
 When bumping Node, append the official multi-platform digest for the new Node bookworm-slim image to `nodeBookwormSlimDigests` in `packages/generators/src/versions.ts` and update the README. Keep earlier pins for projects that still use them. The Docker API scenarios use the repository's Node version to catch missing pins.
 
@@ -109,6 +110,13 @@ We use [Vitest](https://vitest.dev) for testing. To run tests:
 ```bash
 pnpm test           # Run Tests
 pnpm test:coverage  # Run Tests With a Coverage Report
+```
+
+To run several files, pass their paths from the repository root. The focused
+command reads core and generators from source, so it picks up changes without a build.
+
+```bash
+pnpm test:focus packages/cli/tests/config-input.test.ts packages/generators/tests/config.test.ts
 ```
 
 When writing tests:
@@ -307,8 +315,7 @@ cd /tmp/forge-scratch
 node /path/to/forge/packages/cli/dist/index.mjs
 ```
 
-For a tight feedback loop inside a single package, use `vitest run <file>`
-directly within that package's directory.
+To rerun a single test file, use [`pnpm test:focus`](#testing) from the repository root.
 
 ## Pull Requests
 
