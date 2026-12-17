@@ -222,7 +222,7 @@ export const versions = {
 
 	vite: {
 		name: "vite",
-		version: "8.4.3",
+		version: "8.4.4",
 		group: "Tooling",
 		builds: ["esbuild"],
 	},
