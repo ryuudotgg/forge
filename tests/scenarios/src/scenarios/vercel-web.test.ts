@@ -15,6 +15,7 @@ import {
 	readJson,
 	removeAddon,
 	runForge,
+	seedProject,
 	updateProject,
 	withScenarioWorkspace,
 	writeJson,
@@ -173,7 +174,7 @@ describe("vercel-web", () => {
 	it("protects a custom file before add", async () => {
 		await withScenarioWorkspace("vercel-custom", async (workspace) => {
 			const root = workspace.projectRoot;
-			await createProject(workspace, plain);
+			await seedProject(workspace, plain);
 			const path = join(root, "apps/web/vercel.json");
 			expect(await pathExists(path)).toBe(false);
 			expect(await readFile(join(root, "README.md"), "utf8")).not.toContain(
@@ -193,7 +194,7 @@ describe("vercel-web", () => {
 	it("preserves an edited config on removal", async () => {
 		await withScenarioWorkspace("vercel-edited", async (workspace) => {
 			const root = workspace.projectRoot;
-			await createProject(workspace, { ...plain, addons: ["vercel-web"] });
+			await seedProject(workspace, { ...plain, addons: ["vercel-web"] });
 			await writeJson(join(root, "apps/web/vercel.json"), {
 				buildCommand: "custom",
 			});
@@ -210,7 +211,7 @@ describe("vercel-web", () => {
 	it("follows the primary app through updates, rename and removal", async () => {
 		await withScenarioWorkspace("vercel-rename", async (workspace) => {
 			const root = workspace.projectRoot;
-			await createProject(workspace, plain);
+			await seedProject(workspace, plain);
 			await addAddon(root, "vercel-web");
 			const original = join(root, "apps/web/vercel.json");
 			const settings = await readFile(original, "utf8");
@@ -266,7 +267,7 @@ describe("vercel-web", () => {
 		["no auth", { database: "postgresql", orm: "drizzle" }],
 	])("refuses %s without changing the project", async (choice, overrides) => {
 		await withScenarioWorkspace("vercel-refusal", async (workspace) => {
-			await createProject(workspace, { ...plain, ...overrides });
+			await seedProject(workspace, { ...plain, ...overrides });
 			const root = workspace.projectRoot;
 			const before = await projectTree(root);
 			await expect(addAddon(root, "vercel-web")).rejects.toThrow(choice);

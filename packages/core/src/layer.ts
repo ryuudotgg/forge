@@ -1,4 +1,5 @@
-import { Layer } from "effect";
+import { realpath } from "node:fs/promises";
+import { Effect, FileSystem, Layer, PlatformError } from "effect";
 import { Apply } from "./apply";
 import { CommandProbe } from "./command";
 import { ConfigStore } from "./config";
@@ -25,3 +26,38 @@ const baseCoreLive = Layer.mergeAll(
 );
 
 export const CoreLive = Planner.Default.pipe(Layer.provideMerge(baseCoreLive));
+
+function nativeRealPath(fs: FileSystem.FileSystem) {
+	return (path: string) =>
+		Effect.tryPromise(() => realpath(path)).pipe(
+			Effect.catch(({ cause }) => {
+				if (
+					!(
+						cause instanceof Error &&
+						"code" in cause &&
+						cause.code === "ENOENT"
+					)
+				)
+					return fs.realPath(path);
+
+				return Effect.fail(
+					PlatformError.systemError({
+						_tag: "NotFound",
+						module: "FileSystem",
+						method: "realPath",
+						pathOrDescriptor: path,
+						syscall: "realpath",
+						cause,
+					}),
+				);
+			}),
+		);
+}
+
+export const NativeRealPath = Layer.effect(
+	FileSystem.FileSystem,
+	Effect.map(FileSystem.FileSystem, (fs) => ({
+		...fs,
+		realPath: nativeRealPath(fs),
+	})),
+);

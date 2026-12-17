@@ -7,7 +7,6 @@ import {
 	symlink,
 } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { NodeServices } from "@effect/platform-node";
 import { Effect, Exit, FileSystem, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import {
@@ -30,6 +29,7 @@ import {
 } from "../src/index";
 import type { ProjectPlan } from "../src/planner";
 import { hashContent, withTempDir, writeJson, writeText } from "./harness";
+import { nodeServices } from "./layers";
 
 type RenameConfig = {
 	readonly web: "nextjs";
@@ -39,7 +39,7 @@ type RenameConfig = {
 
 const layer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
-	Layer.provideMerge(NodeServices.layer),
+	Layer.provideMerge(nodeServices),
 );
 
 const registry = defineRegistry({
@@ -145,12 +145,12 @@ function killedAfterMove(destination: string) {
 						),
 					),
 		})),
-	).pipe(Layer.provide(NodeServices.layer));
+	).pipe(Layer.provide(nodeServices));
 
 	return CoreLive.pipe(
 		Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
 		Layer.provide(fileSystem),
-		Layer.provideMerge(NodeServices.layer),
+		Layer.provideMerge(nodeServices),
 	);
 }
 

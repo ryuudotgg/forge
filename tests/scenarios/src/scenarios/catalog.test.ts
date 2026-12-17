@@ -6,10 +6,10 @@ import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	addAddon,
-	createProject,
 	readJson,
 	readLockfile,
 	removeAddon,
+	seedProject,
 	updateProject,
 	withScenarioWorkspace,
 	writeJson,
@@ -73,7 +73,7 @@ async function adoptForgeRender(projectRoot: string, content: string) {
 describe("catalog", () => {
 	it("brings Vitest's catalog entries with it and takes them away again", async () => {
 		await withScenarioWorkspace("catalog-add-remove", async (workspace) => {
-			await createProject(workspace, minimal);
+			await seedProject(workspace, minimal);
 
 			const created = await readWorkspace(workspace.projectRoot);
 			expect(catalogNames(created)).not.toContain("vitest");
@@ -105,7 +105,7 @@ describe("catalog", () => {
 		await withScenarioWorkspace(
 			"catalog-update-baseline",
 			async (workspace) => {
-				await createProject(workspace, reference);
+				await seedProject(workspace, reference);
 
 				const baseline = await readFile(
 					new URL(
@@ -141,7 +141,7 @@ describe("catalog", () => {
 
 	it("moves a flat project to scoped catalogs and keeps the default entry a user package needs", async () => {
 		await withScenarioWorkspace("catalog-scoped-switch", async (workspace) => {
-			await createProject(workspace, minimal);
+			await seedProject(workspace, minimal);
 
 			const shared = join(workspace.projectRoot, "packages", "shared");
 			await mkdir(shared, { recursive: true });

@@ -3,12 +3,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	commitFixture,
-	createProject,
 	expectRun,
 	pathExists,
 	projectTree,
 	readJson,
 	type ScenarioProject,
+	seedProject,
 	tryRunForge,
 	updateProject,
 	withScenarioWorkspace,
@@ -67,7 +67,7 @@ async function pinDatabaseDependency(projectRoot: string) {
 describe("preview and exit status", () => {
 	it("previews add, remove and update without writing", async () => {
 		await withScenarioWorkspace("preview-lists", async (workspace) => {
-			await createProject(workspace, acme);
+			await seedProject(workspace, acme);
 
 			const added = await forgeWithoutWrites(workspace, [
 				"add",
@@ -104,7 +104,7 @@ describe("preview and exit status", () => {
 
 	it("exits 2 when an edit stops add, in a preview and a real run", async () => {
 		await withScenarioWorkspace("preview-edited", async (workspace) => {
-			await createProject(workspace, acme);
+			await seedProject(workspace, acme);
 			await editTranspilePackages(workspace.projectRoot);
 
 			for (const args of [
@@ -128,7 +128,7 @@ describe("preview and exit status", () => {
 
 	it("prints a conflict's three values and exits 2", async () => {
 		await withScenarioWorkspace("preview-conflict", async (workspace) => {
-			await createProject(workspace, acme);
+			await seedProject(workspace, acme);
 			await pinDatabaseDependency(workspace.projectRoot);
 
 			const result = await forgeWithoutWrites(workspace, [
@@ -146,7 +146,7 @@ describe("preview and exit status", () => {
 
 	it("checks only project changes on a fresh checkout", async () => {
 		await withScenarioWorkspace("preview-check", async (source) => {
-			await createProject(source, withEnv);
+			await seedProject(source, withEnv);
 			expect(await pathExists(join(source.projectRoot, ".env"))).toBe(true);
 
 			await expectRun(source, "git", ["init", "-q"]);
@@ -220,7 +220,7 @@ describe("preview and exit status", () => {
 
 	it("previews and creates a missing local .env only once", async () => {
 		await withScenarioWorkspace("preview-env", async (workspace) => {
-			await createProject(workspace, withEnv);
+			await seedProject(workspace, withEnv);
 			const { projectRoot, workspaceRoot } = workspace;
 			const env = join(projectRoot, ".env");
 			await rm(env);
@@ -281,7 +281,7 @@ describe("preview and exit status", () => {
 
 	it("leaves an older recorded CLI version alone during checks", async () => {
 		await withScenarioWorkspace("preview-version", async (workspace) => {
-			await createProject(workspace, acme);
+			await seedProject(workspace, acme);
 			const path = join(workspace.projectRoot, ".forge/manifest.json");
 			const manifest = await readJson<{ cliVersion: string }>(path);
 			await writeJson(path, { ...manifest, cliVersion: "0.0.1" });
@@ -303,7 +303,7 @@ describe("preview and exit status", () => {
 
 	it("refuses to preview a linter switch", async () => {
 		await withScenarioWorkspace("preview-switch", async (workspace) => {
-			await createProject(workspace, { ...acme, linter: "biome" });
+			await seedProject(workspace, { ...acme, linter: "biome" });
 
 			const result = await forgeWithoutWrites(workspace, [
 				"add",

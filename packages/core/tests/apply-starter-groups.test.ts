@@ -1,6 +1,5 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { NodeServices } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import {
@@ -12,10 +11,11 @@ import {
 	type Lockfile,
 } from "../src/index";
 import { hashContent, readLockfile, withTempDir, writeText } from "./harness";
+import { nodeServices } from "./layers";
 
 const coreLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
-	Layer.provideMerge(NodeServices.layer),
+	Layer.provideMerge(nodeServices),
 );
 
 const layout = "packages/email/src/layout.tsx";

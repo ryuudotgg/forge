@@ -9,6 +9,7 @@ import {
 	projectTree,
 	removeAddon,
 	renameModuleRoot,
+	seedProject,
 	updateProject,
 	withScenarioWorkspace,
 } from "../utils/harness";
@@ -76,7 +77,7 @@ describe("docker-api", () => {
 		async (name) => {
 			await withScenarioWorkspace("docker-collision", async (workspace) => {
 				const root = workspace.projectRoot;
-				await createProject(workspace, { ...dockerBase, addons: [] });
+				await seedProject(workspace, { ...dockerBase, addons: [] });
 				await writeFile(join(root, name), "local file\n");
 				const before = await projectTree(root);
 
@@ -92,7 +93,7 @@ describe("docker-api", () => {
 	it("refuses a relocated server before adding the Docker files", async () => {
 		await withScenarioWorkspace("docker-moved", async (workspace) => {
 			const root = workspace.projectRoot;
-			await createProject(workspace, { ...dockerBase, addons: [] });
+			await seedProject(workspace, { ...dockerBase, addons: [] });
 			await renameModuleRoot(root, "apps/server", "apps/api");
 			await updateProject(root);
 			const before = await projectTree(root);
@@ -107,7 +108,7 @@ describe("docker-api", () => {
 
 	it("forwards the selected sign-in credentials", async () => {
 		await withScenarioWorkspace("docker-social", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				...dockerProjects[1],
 				authMethods: ["google"],
 			});
@@ -128,7 +129,7 @@ describe("docker-api", () => {
 	it("keeps local settings and custom files across add, update and removal", async () => {
 		await withScenarioWorkspace("docker-lifecycle", async (workspace) => {
 			const root = workspace.projectRoot;
-			await createProject(workspace, { ...dockerBase, addons: [] });
+			await seedProject(workspace, { ...dockerBase, addons: [] });
 			const env = join(root, ".env");
 			const local = "WEB_URL=https://mine.example.com\n";
 			await writeFile(env, local);

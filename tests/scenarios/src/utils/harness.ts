@@ -357,6 +357,54 @@ export function scenarioConfig(
 	return { given, createConfig };
 }
 
+async function fixtureVersions(workspaceRoot: string) {
+	const env = {
+		...forgeEnvironment(workspaceRoot),
+		COREPACK_ENABLE_AUTO_PIN: "0",
+	};
+	async function probe(command: string) {
+		const result = await runCommand(command, ["--version"], {
+			cwd: workspaceRoot,
+			env,
+		});
+		if (result.exitCode !== 0) throw new Error(result.stderr);
+		return result.stdout.trim().replace(/^v/, "");
+	}
+
+	const [node, pnpm] = await Promise.all([probe("node"), probe("pnpm")]);
+	return { node, pnpm };
+}
+
+let versions: Awaited<ReturnType<typeof fixtureVersions>> | undefined;
+
+export async function seedProject(
+	workspace: ScenarioProject,
+	config: Record<string, unknown>,
+) {
+	const { createConfig } = scenarioConfig(config);
+	if (
+		process.env.FORGE_RECORD_CONFIGS ||
+		createConfig.path !== "./project" ||
+		createConfig.runtime !== "Node.js" ||
+		(createConfig.packageManager ?? "pnpm") !== "pnpm" ||
+		createConfig.web === undefined
+	) {
+		await createProject(workspace, config);
+		return;
+	}
+
+	const { seedFromConfig } = await import(
+		"../../../../packages/cli/tests/seed-config"
+	);
+	await writeJson(
+		join(workspace.workspaceRoot, "forge.config.json"),
+		createConfig,
+	);
+
+	versions ??= await fixtureVersions(workspace.workspaceRoot);
+	await seedFromConfig(workspace.workspaceRoot, versions);
+}
+
 export async function createProject(
 	workspace: ScenarioProject,
 	config: Record<string, unknown>,
@@ -479,6 +527,8 @@ export async function commitFixture(workspace: ScenarioProject) {
 		"commit.gpgsign=false",
 		"-c",
 		"core.hooksPath=/dev/null",
+		"-c",
+		"maintenance.auto=false",
 		"commit",
 		"-qm",
 		"fixture",

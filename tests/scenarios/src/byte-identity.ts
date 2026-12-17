@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -145,6 +146,25 @@ export async function normalizedProject(
 	}
 
 	return result;
+}
+
+export async function equalProjects(left: string, right: string) {
+	const expected = await normalizedProject(left);
+	const received = await normalizedProject(right);
+	assert.deepEqual([...expected.keys()].sort(), [...received.keys()].sort());
+
+	for (const [file, bytes] of expected) {
+		const actual = received.get(file);
+		assert(actual, file);
+
+		if (file === join(".forge", "lock.json"))
+			assert.deepEqual(
+				JSON.parse(actual.toString()),
+				JSON.parse(bytes.toString()),
+				file,
+			);
+		else assert(bytes.equals(actual), file);
+	}
 }
 
 function baseLacksWorkos(cli: string): boolean {

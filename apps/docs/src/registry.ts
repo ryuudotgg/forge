@@ -94,6 +94,7 @@ export async function verifyExamples(
 		const env = {
 			...process.env,
 			COREPACK_ENABLE_NETWORK: "0",
+			NODE_COMPILE_CACHE: join(cwd, "node-compile"),
 			PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
 			HOME: cwd,
 			XDG_CACHE_HOME: cwd,

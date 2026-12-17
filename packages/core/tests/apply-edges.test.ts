@@ -1,6 +1,5 @@
 import { chmod, mkdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Layer, PlatformError } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -22,8 +21,9 @@ import {
 	writeJson,
 	writeText,
 } from "./harness";
+import { nodeServices } from "./layers";
 
-const nodeLayer = NodeServices.layer;
+const nodeLayer = nodeServices;
 const coreLayer = Layer.mergeAll(
 	Apply.Default.pipe(
 		Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),

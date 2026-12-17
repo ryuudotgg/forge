@@ -202,8 +202,8 @@ catalogs:
       specifier: ^0.18.0
       version: 0.18.0
     '@polar-sh/better-auth':
-      specifier: ^3.0.1
-      version: 3.0.1
+      specifier: ^3.0.2
+      version: 3.0.2
     '@polar-sh/sdk':
       specifier: ^1.6.0
       version: 1.6.0
@@ -483,7 +483,7 @@ importers:
         version: 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-auth@1.7.30(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.5-ab785fc)(drizzle-orm@1.0.0-rc.5-ab785fc(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(zod@4.6.7))(next@16.5.2(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
       '@polar-sh/better-auth':
         specifier: 'catalog:'
-        version: 3.0.1(@opentelemetry/api@1.9.1)(@polar-sh/sdk@1.6.0(@opentelemetry/api@1.9.1))(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(better-auth@1.7.30(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.5-ab785fc)(drizzle-orm@1.0.0-rc.5-ab785fc(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(zod@4.6.7))(next@16.5.2(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        version: 3.0.2(@opentelemetry/api@1.9.1)(@polar-sh/sdk@1.6.0(@opentelemetry/api@1.9.1))(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(better-auth@1.7.30(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.5-ab785fc)(drizzle-orm@1.0.0-rc.5-ab785fc(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(zod@4.6.7))(next@16.5.2(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@polar-sh/sdk':
         specifier: 'catalog:'
         version: 1.6.0(@opentelemetry/api@1.9.1)
@@ -1862,12 +1862,12 @@ packages:
     resolution: {integrity: sha512-C2Xj8FZ0uHWeCXXqX5B4/gVFQmtSkiuOolzAgutjTfseNOHT3pUjljDZsTSxXFGgio54bCzVFqmEOUrIVk8RDA==}
     engines: {node: '>=20.0.0'}
 
-  '@polar-sh/adapter-utils@1.1.2':
-    resolution: {integrity: sha512-oVyq9VlCvVhC4WHJzujx0NVSTIazjib0jSST8467yqfDxQOgwcMWiiUhajIJlyF79I075mQnWPisuzzm5RnvSQ==}
+  '@polar-sh/adapter-utils@1.2.0':
+    resolution: {integrity: sha512-Us8jxLpRZHP7Ng3MOa5tpFynqn6EhQTYmyvQmns3VuxzU4seHaoX49DTEcCNbMapTBwHiof77O0AnCss330eZQ==}
     engines: {node: '>=24'}
 
-  '@polar-sh/better-auth@3.0.1':
-    resolution: {integrity: sha512-shDgV9wJXkxLOUN+Sf9tmL7BZCesfxsX2nmJIjf3KuKDcGIgDyQDNBwGqE0M22HgyARQL5/yavHjuUUoQfKMwg==}
+  '@polar-sh/better-auth@3.0.2':
+    resolution: {integrity: sha512-uVHPa2CELz5N3D7gXIfet3zaVwffO8vgD32ctxSeYv40Uvogv7shFmzkU1JHBOnXf7vJIJcO0y2OEXuoVm8Q3w==}
     engines: {node: '>=24'}
     peerDependencies:
       '@polar-sh/sdk': ^1.6.0
@@ -5134,7 +5134,7 @@ snapshots:
       tslib: 2.9.1
       tsyringe: 4.10.0
 
-  '@polar-sh/adapter-utils@1.1.2(@opentelemetry/api@1.9.1)':
+  '@polar-sh/adapter-utils@1.2.0(@opentelemetry/api@1.9.1)':
     dependencies:
       '@polar-sh/sdk': 1.6.0(@opentelemetry/api@1.9.1)
       zod: 4.6.7
@@ -5146,9 +5146,9 @@ snapshots:
       - '@opentelemetry/sdk-trace'
       - ioredis
 
-  '@polar-sh/better-auth@3.0.1(@opentelemetry/api@1.9.1)(@polar-sh/sdk@1.6.0(@opentelemetry/api@1.9.1))(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(better-auth@1.7.30(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.5-ab785fc)(drizzle-orm@1.0.0-rc.5-ab785fc(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(zod@4.6.7))(next@16.5.2(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
+  '@polar-sh/better-auth@3.0.2(@opentelemetry/api@1.9.1)(@polar-sh/sdk@1.6.0(@opentelemetry/api@1.9.1))(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(better-auth@1.7.30(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.5-ab785fc)(drizzle-orm@1.0.0-rc.5-ab785fc(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(zod@4.6.7))(next@16.5.2(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
-      '@polar-sh/adapter-utils': 1.1.2(@opentelemetry/api@1.9.1)
+      '@polar-sh/adapter-utils': 1.2.0(@opentelemetry/api@1.9.1)
       '@polar-sh/checkout': 0.6.1(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(react@19.3.1)
       '@polar-sh/sdk': 1.6.0(@opentelemetry/api@1.9.1)
       better-auth: 1.7.30(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.5-ab785fc)(drizzle-orm@1.0.0-rc.5-ab785fc(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(zod@4.6.7))(next@16.5.2(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

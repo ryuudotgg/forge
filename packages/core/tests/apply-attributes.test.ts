@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { NodeServices } from "@effect/platform-node";
 import { Effect, Exit, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import type { FileAttribute } from "../src/apply";
@@ -19,12 +18,13 @@ import {
 	withTempDir,
 	writeText,
 } from "./harness";
+import { nodeServices } from "./layers";
 
 const cliVersion = Layer.succeed(CliVersion, { version: "test-cli-version" });
 const coreLayer = Layer.mergeAll(
 	Apply.Default.pipe(Layer.provide(cliVersion)),
 	State.Default.pipe(Layer.provide(cliVersion)),
-).pipe(Layer.provide(NodeServices.layer));
+).pipe(Layer.provide(nodeServices));
 
 interface Scenario {
 	readonly name: string;

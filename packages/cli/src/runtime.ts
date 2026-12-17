@@ -1,7 +1,7 @@
 import { constants } from "node:os";
 import { log } from "@clack/prompts";
-import { NodeServices } from "@effect/platform-node";
-import { CliVersion, CoreLive } from "@ryuugg/core";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { CliVersion, CoreLive, NativeRealPath } from "@ryuugg/core";
 import {
 	Cause,
 	type Effect,
@@ -18,6 +18,7 @@ import { endRun, type RunContext, runContext, startRun } from "./run";
 
 export const cliLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version })),
+	Layer.provide(NativeRealPath),
 	Layer.provideMerge(NodeServices.layer),
 );
 

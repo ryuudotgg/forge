@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import {
@@ -12,6 +11,7 @@ import {
 } from "../src/index";
 import type { LockfileArtifact } from "../src/state-format";
 import { hashContent, withTempDir, writeText } from "./harness";
+import { nodeServices } from "./layers";
 
 const cliVersion = Layer.succeed(CliVersion, { version: "test-cli-version" });
 function applyLayer(fileSystemLayer: Layer.Layer<FileSystem.FileSystem>) {
@@ -21,7 +21,7 @@ function applyLayer(fileSystemLayer: Layer.Layer<FileSystem.FileSystem>) {
 	).pipe(Layer.provide(fileSystemLayer));
 }
 
-const coreLayer = applyLayer(NodeServices.layer);
+const coreLayer = applyLayer(nodeServices);
 
 function editWhenStaged(path: string, content: string) {
 	let edited = false;
@@ -42,7 +42,7 @@ function editWhenStaged(path: string, content: string) {
 						}),
 					),
 			})),
-		).pipe(Layer.provide(NodeServices.layer)),
+		).pipe(Layer.provide(nodeServices)),
 	);
 }
 

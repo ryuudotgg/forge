@@ -11,6 +11,7 @@ import {
 	readLockfile,
 	readManifest,
 	runForge,
+	seedProject,
 	tryRunForge,
 	withScenarioWorkspace,
 } from "../utils/harness";
@@ -159,7 +160,7 @@ async function expectMatchingProjects(
 describe("add", () => {
 	it("keeps pre-existing files when adding biome and adopts its config", async () => {
 		await withScenarioWorkspace("add-biome-keep-user", async (workspace) => {
-			await createProject(workspace, { packageManager: "pnpm", web: "nextjs" });
+			await seedProject(workspace, { packageManager: "pnpm", web: "nextjs" });
 			const biomePath = join(workspace.projectRoot, "biome.json");
 			expect(
 				await pathExists(biomePath),
@@ -241,7 +242,7 @@ describe("add", () => {
 						...(client ? { backend: "hono", rpc: "trpc" } : {}),
 					};
 
-					await createProject(workspace, config);
+					await seedProject(workspace, config);
 					const envPath = join(workspace.projectRoot, ".env");
 					const envBefore = (await pathExists(envPath))
 						? await readFile(envPath, "utf-8")
@@ -295,7 +296,7 @@ describe("add", () => {
 
 	it("preserves edited mergeable surfaces while adding adapter contributions", async () => {
 		await withScenarioWorkspace("add-edited-surfaces", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				database: "postgresql",
 				orm: "drizzle",
 				packageManager: "pnpm",
@@ -361,7 +362,7 @@ describe("add", () => {
 
 	it("refuses same-key divergence before mutating the project", async () => {
 		await withScenarioWorkspace("add-merge-conflict", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 			});
@@ -431,7 +432,7 @@ describe("add", () => {
 
 	it("installs tailwind as a project record without prompting", async () => {
 		await withScenarioWorkspace("add", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 			});
@@ -486,7 +487,7 @@ describe("add", () => {
 
 	it("reconciles the whole workspace when adding prisma to a project without an orm", async () => {
 		await withScenarioWorkspace("add-prisma", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 			});
@@ -531,7 +532,7 @@ describe("add", () => {
 
 	it("renders the prisma adapter when adding better-auth to a prisma project", async () => {
 		await withScenarioWorkspace("add-better-auth", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				orm: "prisma",
 				packageManager: "pnpm",
 				web: "nextjs",
@@ -574,7 +575,7 @@ describe("add", () => {
 
 	it("refuses to add a second orm instead of swapping", async () => {
 		await withScenarioWorkspace("add-orm-conflict", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				orm: "drizzle",
 				packageManager: "pnpm",
 				web: "nextjs",

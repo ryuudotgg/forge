@@ -1,10 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-	createProject,
-	readJson,
-	withScenarioWorkspace,
-} from "../utils/harness";
+import { readJson, seedProject, withScenarioWorkspace } from "../utils/harness";
 
 const baseConfig = {
 	linter: "biome",
@@ -24,7 +20,7 @@ interface PackageJson {
 describe("ui-library", () => {
 	it("defaults to base ui and writes the base ui shadcn style", async () => {
 		await withScenarioWorkspace("ui-library-base", async (workspace) => {
-			await createProject(workspace, baseConfig);
+			await seedProject(workspace, baseConfig);
 
 			const uiComponents = await readJson<ComponentsJson>(
 				join(workspace.projectRoot, "packages/ui/components.json"),
@@ -46,7 +42,7 @@ describe("ui-library", () => {
 
 	it("writes the radix shadcn style without the base ui dependency when selected", async () => {
 		await withScenarioWorkspace("ui-library-radix", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				...baseConfig,
 				uiLibrary: "radix",
 			});

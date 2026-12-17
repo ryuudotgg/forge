@@ -3,11 +3,20 @@ import { join } from "node:path";
 import { type Manifest, ManifestSchema } from "@ryuugg/core";
 import * as generators from "@ryuugg/generators";
 import { Effect, Schema } from "effect";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import { runUpdate, UpdateCommand } from "../src/commands/update";
 import generateStep from "../src/steps/generate";
 import type { PartialConfig } from "../src/steps/types";
 import { withTempDir } from "./lifecycle-fixtures";
+import { generatedProjects } from "./project-fixtures";
 
 const promptMocks = vi.hoisted(() => ({
 	intro: vi.fn(),
@@ -212,6 +221,9 @@ async function withGeneratedProject(
 }
 
 describe("update manifest config checks", () => {
+	const invalid = generatedProjects("update-config");
+	afterAll(invalid.cleanup);
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.spyOn(generators, "probeWorkspaceCommandVersions").mockReturnValue(
@@ -245,7 +257,7 @@ describe("update manifest config checks", () => {
 	it.each(refusalCases)(
 		"refuses $name without writes",
 		async (testCase) => {
-			await withGeneratedProject(authConfig, async (directory) => {
+			await invalid.inProject(authConfig, async (directory) => {
 				const manifestPath = join(directory, ".forge/manifest.json");
 				const manifest = Schema.decodeUnknownSync(ManifestSchema)(
 					JSON.parse(await readFile(manifestPath, "utf-8")),

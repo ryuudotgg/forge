@@ -20,13 +20,13 @@ import { describe, expect, it } from "vitest";
 import { createAdoptedProject } from "../utils/adopted";
 import {
 	addAddon,
-	createProject,
 	pathExists,
 	readJson,
 	readLockfile,
 	removeAddon,
 	repoRoot,
 	runForge,
+	seedProject,
 	tryRunForge,
 	withScenarioWorkspace,
 	writeJson,
@@ -145,7 +145,7 @@ describe("remove", () => {
 			await withScenarioWorkspace(
 				`remove-stable-ports-${legacy}`,
 				async (workspace) => {
-					await createProject(workspace, {
+					await seedProject(workspace, {
 						backend: "hono",
 						packageManager: "pnpm",
 						rpc: "trpc",
@@ -217,7 +217,7 @@ describe("remove", () => {
 
 	it("drops the primary role when the last secondary is removed", async () => {
 		await withScenarioWorkspace("remove-last-secondary", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 				webApps: [{ name: "admin", framework: "nextjs" }],
@@ -252,7 +252,7 @@ describe("remove", () => {
 
 	it("removes a secondary named primary without removing the primary app", async () => {
 		await withScenarioWorkspace("remove-primary-name", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 				webApps: [{ name: "primary", framework: "nextjs" }],
@@ -436,7 +436,7 @@ describe("remove", () => {
 
 	it("removes a secondary whose directory is gone and keeps it gone", async () => {
 		await withScenarioWorkspace("remove-missing-web-app", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				style: "tailwind",
 				web: "nextjs",
@@ -476,7 +476,7 @@ describe("remove", () => {
 
 	it("keeps an edited file when it removes its app", async () => {
 		await withScenarioWorkspace("remove-edited-web-app", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 				webApps: [{ name: "admin", framework: "nextjs" }],
@@ -522,7 +522,7 @@ describe("remove", () => {
 
 	it("limits accept-forge to the removed app", async () => {
 		await withScenarioWorkspace("remove-scoped-force", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 				webApps: [
@@ -568,7 +568,7 @@ describe("remove", () => {
 
 	it("removes a regenerated route tree with its app", async () => {
 		await withScenarioWorkspace("remove-route-tree", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "tanstack-router",
 				webApps: [{ name: "site", framework: "tanstack-router" }],
@@ -615,7 +615,7 @@ describe("remove", () => {
 
 	it("removes a regenerated route tree from an older lockfile", async () => {
 		await withScenarioWorkspace("remove-old-route-tree", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "tanstack-router",
 				webApps: [{ name: "site", framework: "tanstack-router" }],
@@ -654,7 +654,7 @@ describe("remove", () => {
 
 	it("reports an edited secondary package still in the workspace", async () => {
 		await withScenarioWorkspace("remove-edited-package", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 				webApps: [{ name: "admin", framework: "nextjs" }],
@@ -684,7 +684,7 @@ describe("remove", () => {
 
 	it("removes a secondary at its moved root", async () => {
 		await withScenarioWorkspace("remove-moved-web-app", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 				webApps: [{ name: "admin", framework: "nextjs" }],
@@ -719,7 +719,7 @@ describe("remove", () => {
 		"removes a %s secondary without recreating it on update",
 		async (framework) => {
 			await withScenarioWorkspace("remove-web-app", async (workspace) => {
-				await createProject(workspace, {
+				await seedProject(workspace, {
 					packageManager: "pnpm",
 					web: "tanstack-router",
 					webApps: [{ name: "site", framework }],
@@ -760,7 +760,7 @@ describe("remove", () => {
 
 	it("removes a single-target addon cleanly", async () => {
 		await withScenarioWorkspace("remove", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 			});
@@ -806,7 +806,7 @@ describe("remove", () => {
 
 	it("removes Oxc from every linter surface", async () => {
 		await withScenarioWorkspace("remove-oxc", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				addons: ["github-ci", "lefthook", "vscode"],
 				packageManager: "pnpm",
 				web: "nextjs",
@@ -867,7 +867,7 @@ describe("remove", () => {
 
 	it("refuses to remove the orm while better-auth depends on it", async () => {
 		await withScenarioWorkspace("remove-orm-blocked", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				authentication: "better-auth",
 				orm: "drizzle",
 				packageManager: "pnpm",
@@ -905,7 +905,7 @@ describe("remove", () => {
 
 	it("removes the orm and its db package once nothing depends on it", async () => {
 		await withScenarioWorkspace("remove-orm", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				orm: "drizzle",
 				packageManager: "pnpm",
 				rpc: "trpc",
@@ -946,7 +946,7 @@ describe("remove", () => {
 
 	it("removes better-auth and then the orm cleanly", async () => {
 		await withScenarioWorkspace("remove-both-ways", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				authentication: "better-auth",
 				orm: "prisma",
 				packageManager: "pnpm",

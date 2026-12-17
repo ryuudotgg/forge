@@ -9,13 +9,13 @@ import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	commitFixture,
-	createProject,
 	expectRun,
 	forgeCliPath,
 	forgeEnvironment,
 	pathExists,
 	readLockfile,
 	readManifest,
+	seedProject,
 	tryRunForge,
 	withExplicitNones,
 	withScenarioWorkspace,
@@ -65,7 +65,7 @@ async function groupEnded(group: number) {
 describe("state journal", () => {
 	it("leaves git status to the files an update changed", async () => {
 		await withScenarioWorkspace("state-journal", async (workspace) => {
-			await createProject(workspace, referenceConfig);
+			await seedProject(workspace, referenceConfig);
 
 			const root = workspace.projectRoot;
 			const packagePath = join(root, "package.json");
@@ -148,7 +148,7 @@ describe("state journal", () => {
 
 	it("rewrites state from the pre-release format on the next update", async () => {
 		await withScenarioWorkspace("state-journal-v1", async (workspace) => {
-			await createProject(workspace, referenceConfig);
+			await seedProject(workspace, referenceConfig);
 
 			const root = workspace.projectRoot;
 			const manifestPath = join(root, ".forge/manifest.json");
@@ -213,7 +213,7 @@ describe("state journal", () => {
 
 	it("refuses while another command holds the project and takes over a dead one", async () => {
 		await withScenarioWorkspace("state-journal-lock", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				...referenceConfig,
 				addons: ["github-ci", "lefthook", "commitlint"],
 			});

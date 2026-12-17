@@ -7,6 +7,7 @@ import {
 	addAddon,
 	createProject,
 	type ScenarioProject,
+	seedProject,
 	withScenarioWorkspace,
 } from "../utils/harness";
 
@@ -97,7 +98,7 @@ describe("adding an RPC provider later", () => {
 			const config = { ...host.config, packageManager: "pnpm" };
 
 			await withScenarioWorkspace(`late-rpc-${host.label}`, async (base) => {
-				await createProject(base, config);
+				await seedProject(base, config);
 
 				for (const rpc of providers)
 					await withScenarioWorkspace(

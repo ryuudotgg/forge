@@ -1,6 +1,5 @@
 import { mkdir, readFile, rm, stat, symlink } from "node:fs/promises";
 import { join } from "node:path";
-import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Layer, PlatformError } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ConflictResolution } from "../src/apply";
@@ -27,6 +26,7 @@ import {
 	writeJson,
 	writeText,
 } from "./harness";
+import { nodeServices } from "./layers";
 
 async function declinedPlan(
 	path: string,
@@ -68,7 +68,7 @@ async function pathExists(path: string) {
 
 const coreLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
-	Layer.provideMerge(NodeServices.layer),
+	Layer.provideMerge(nodeServices),
 );
 
 describe("apply", () => {
@@ -354,7 +354,7 @@ describe("apply", () => {
 								)
 							: fileSystem.remove(removed, options),
 				})),
-			).pipe(Layer.provide(NodeServices.layer));
+			).pipe(Layer.provide(nodeServices));
 
 			const reportFailingLayer = Layer.mergeAll(
 				Apply.Default.pipe(
@@ -3406,7 +3406,7 @@ describe("apply", () => {
 						return fileSystem.rename(oldPath, newPath);
 					},
 				})),
-			).pipe(Layer.provide(NodeServices.layer));
+			).pipe(Layer.provide(nodeServices));
 
 			const crashingLayer = Layer.mergeAll(
 				Apply.Default.pipe(
@@ -3493,7 +3493,7 @@ describe("apply", () => {
 							? Effect.die("simulated state crash")
 							: fileSystem.rename(oldPath, newPath),
 				})),
-			).pipe(Layer.provide(NodeServices.layer));
+			).pipe(Layer.provide(nodeServices));
 
 			const crashingLayer = Layer.mergeAll(
 				Apply.Default.pipe(
@@ -3600,7 +3600,7 @@ describe("apply", () => {
 								)
 							: fileSystem.remove(path, options),
 				})),
-			).pipe(Layer.provide(NodeServices.layer));
+			).pipe(Layer.provide(nodeServices));
 
 			const gcFailingLayer = Layer.mergeAll(
 				Apply.Default.pipe(
@@ -5253,7 +5253,7 @@ describe("apply", () => {
 			const content = '{\n\t"id": "abcde",\n\t"slots": {}\n}\n';
 			const hash = await hashContent(content);
 			await writeText(join(directory, path), content);
-			const nodeLayer = NodeServices.layer;
+			const nodeLayer = nodeServices;
 			const fileSystemLayer = Layer.effect(
 				FileSystem.FileSystem,
 				Effect.map(FileSystem.FileSystem, (fileSystem) => ({
