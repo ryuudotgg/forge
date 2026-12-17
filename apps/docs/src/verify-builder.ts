@@ -12,6 +12,12 @@ import { verifyRecipes } from "./verify-recipes.ts";
 const run = promisify(execFile);
 const switches = ["--no-git", "--no-install", "--json"];
 
+async function together(...tasks: Promise<unknown>[]) {
+	const results = await Promise.allSettled(tasks);
+	for (const result of results)
+		if (result.status === "rejected") throw result.reason;
+}
+
 async function equalProjects(left: string, right: string) {
 	const config = await normalizedProject(left);
 	const flags = await normalizedProject(right);
@@ -41,11 +47,16 @@ export async function verifyBuilder(
 	const origin = await listen(server);
 	const browser = await chromium.launch();
 	try {
-		const page = await browser.newPage();
-		page.setDefaultTimeout(5000);
-		await page.goto(`${origin}/builder/`);
-		await exercise(page, version, root, env);
-		await verifyRecipes(page, version, root, env);
+		const builder = await browser.newPage();
+		const recipes = await browser.newPage();
+		builder.setDefaultTimeout(5000);
+		recipes.setDefaultTimeout(5000);
+
+		await builder.goto(`${origin}/builder/`);
+		await together(
+			exercise(builder, version, root, env),
+			verifyRecipes(recipes, origin, version, root, env),
+		);
 	} finally {
 		await browser.close();
 	}
@@ -114,24 +125,25 @@ async function exercise(
 
 		if (file) await writeFile(join(right, "forge.json"), bytes);
 
-		await run(
-			"pnpm",
-			[
-				"dlx",
-				`@ryuugg/forge@${version}`,
-				"create",
-				"--config",
-				"forge.json",
-				...switches,
-			],
-			{ cwd: left, env, timeout: 30000 },
+		await together(
+			run(
+				"pnpm",
+				[
+					"dlx",
+					`@ryuugg/forge@${version}`,
+					"create",
+					"--config",
+					"forge.json",
+					...switches,
+				],
+				{ cwd: left, env, timeout: 30000 },
+			),
+			run("sh", ["-c", `${text} ${switches.join(" ")}`], {
+				cwd: right,
+				env,
+				timeout: 30000,
+			}),
 		);
-
-		await run("sh", ["-c", `${text} ${switches.join(" ")}`], {
-			cwd: right,
-			env,
-			timeout: 30000,
-		});
 
 		const manifest = JSON.parse(
 			await readFile(join(right, path, ".forge/manifest.json"), "utf8"),

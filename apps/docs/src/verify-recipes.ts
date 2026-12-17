@@ -54,11 +54,12 @@ async function command(
 
 export async function verifyRecipes(
 	page: Page,
+	origin: string,
 	version: string,
 	root: string,
 	env: NodeJS.ProcessEnv,
 ) {
-	const url = new URL("/recipes/", page.url()).href;
+	const url = `${origin}/recipes/`;
 	async function scaffold(name: string) {
 		await page.goto(`${url}#${name}`);
 		const section = page.locator("main :target");

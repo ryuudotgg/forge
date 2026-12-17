@@ -8,7 +8,7 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { NodeServices } from "@effect/platform-node";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Apply, CliVersion, CoreLive, Planner } from "@ryuugg/core";
 import {
 	type ForgeConfig,
