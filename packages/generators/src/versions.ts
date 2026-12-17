@@ -128,7 +128,7 @@ export const versions = {
 		version: expoNativeModules["expo-secure-store"],
 		group: "Framework",
 	},
-	isbot: { name: "isbot", version: "5.2.5", group: "Framework" },
+	isbot: { name: "isbot", version: "5.2.6", group: "Framework" },
 	serverOnly: { name: "server-only", version: "^0.0.1", group: "Framework" },
 	hono: { name: "hono", version: "5.0.3", group: "Framework" },
 	honoNodeServer: {
