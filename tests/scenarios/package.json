@@ -5,7 +5,7 @@
 	"scripts": {
 		"check": "biome check",
 		"clean": "git clean -xdf .turbo .cache node_modules",
-		"test": "vitest run --maxWorkers=4",
+		"test": "vitest run --no-isolate",
 		"test:docker": "pnpm --filter @ryuugg/forge... build && FORGE_DOCKER=1 vitest run src/scenarios/docker-live.test.ts src/scenarios/redis-live.test.ts",
 		"typecheck": "tsc --noEmit"
 	},

@@ -249,18 +249,23 @@ export async function tryRunForge(
 		readonly workspaceRoot?: string;
 	},
 ) {
-	return await runCommand("node", [options?.cliPath ?? forgeCliPath, ...args], {
-		cwd,
-		env: {
-			CI: "true",
-			FORCE_COLOR: "0",
-			...(options?.workspaceRoot
-				? forgeEnvironment(options.workspaceRoot)
-				: {}),
-			...options?.env,
+	return await runCommand(
+		process.execPath,
+		[options?.cliPath ?? forgeCliPath, ...args],
+		{
+			cwd,
+			env: {
+				CI: "true",
+				FORCE_COLOR: "0",
+				NODE_COMPILE_CACHE: join(inject("xdgCacheHome"), "node-compile"),
+				...(options?.workspaceRoot
+					? forgeEnvironment(options.workspaceRoot)
+					: {}),
+				...options?.env,
+			},
+			input: options?.input,
 		},
-		input: options?.input,
-	});
+	);
 }
 
 export async function runForge(
