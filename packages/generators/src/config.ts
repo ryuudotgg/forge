@@ -244,6 +244,7 @@ export const optionalAddons = defineChoices({
 	"github-ci": "GitHub CI",
 	"github-updates": "GitHub Updates",
 	lefthook: "Lefthook",
+	"local-services": "Local Services",
 	"production-check": "Production Check",
 	"redis-cache": "Redis Cache",
 	shared: "Shared Package",

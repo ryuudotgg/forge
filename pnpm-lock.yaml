@@ -199,6 +199,9 @@ catalogs:
     '@vitest/coverage-v8':
       specifier: 5.1.2
       version: 5.1.2
+    ajv:
+      specifier: 8.20.0
+      version: 8.20.0
     jsonschema:
       specifier: 1.5.0
       version: 1.5.0
@@ -561,6 +564,9 @@ importers:
       '@types/node':
         specifier: catalog:dev
         version: 26.6.12
+      ajv:
+        specifier: catalog:dev
+        version: 8.20.0
       effect:
         specifier: catalog:effect
         version: 4.2.1

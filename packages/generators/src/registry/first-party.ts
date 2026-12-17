@@ -80,6 +80,7 @@ import githubCi from "../tooling/github-ci";
 import githubUpdates from "../tooling/github-updates";
 import gitignore from "../tooling/gitignore";
 import lefthook from "../tooling/lefthook";
+import localServices from "../tooling/local-services";
 import productionCheck from "../tooling/production-check";
 import redisCache from "../tooling/redis-cache";
 import typescript from "../tooling/typescript";
@@ -134,6 +135,7 @@ const addons = [
 	githubCi,
 	githubUpdates,
 	dockerApi,
+	localServices,
 	productionCheck,
 	redisCache,
 	vercelWeb,

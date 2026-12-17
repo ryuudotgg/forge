@@ -247,7 +247,7 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `style`                | Web styling framework. Takes `tailwind` or `none`.                                                                                                                  |
 | `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`.                                                                                                             |
 | `uiLibrary`            | Primitive library for the shared UI components. Takes `base-ui` or `radix`.                                                                                         |
-| `addons`               | Optional addons. A list of `commitlint`, `docker-api`, `github-ci`, `github-updates`, `lefthook`, `production-check`, `redis-cache`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
+| `addons`               | Optional addons. A list of `commitlint`, `docker-api`, `github-ci`, `github-updates`, `lefthook`, `local-services`, `production-check`, `redis-cache`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
 | `emailProvider`        | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`.                                                                                                      |
 | `installDeps`          | Whether to install dependencies.                                                                                                                                    |
 | `gitInit`              | Whether to initialize Git, or the message for its first commit.                                                                                                     |
@@ -257,6 +257,14 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 Run `forge add docker-api` in a pnpm project with one TanStack Router app and Hono. Use either no authentication or database, or Better Auth with Drizzle and PostgreSQL. Leave RPC, workers, email and hosted database providers off. Forge has pinned Debian slim images for Node 22.24.0, 24.24.0 and 26.15.0.
 
 Use Docker with BuildKit enabled. Commit `pnpm-lock.yaml` and run `docker build -f Dockerfile.api -t forge-api-test .`. The image runs the API as the `node` user. The generated README lists the runtime variables and the health check. Keep credentials out of the build context and pass them at runtime.
+
+### Run local services with Docker Compose
+
+Run `forge add local-services` or pass `--addon local-services` during creation. Forge writes `compose.yaml` for PostgreSQL when you choose no database provider and for Redis when you select `redis-cache`. You can run local Redis alongside a hosted database. Forge leaves startup to you.
+
+Set the connection values in the root `.env` as described in your generated README. Run `docker compose up -d --wait`, then check `docker compose ps`. The services listen on loopback ports 5432 and 6379 by default. Set `POSTGRES_PORT` or `REDIS_PORT` and update the corresponding URLs to use other ports.
+
+Run `docker compose down` before `forge remove local-services`. Named volumes keep the data. Only use `docker compose down --volumes` if you want to delete it.
 
 ### Cache values on the Hono server
 
@@ -374,7 +382,7 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Styling**: Tailwind CSS and NativeWind.
 - **UI primitives**: Base UI and Radix UI.
 - **Linters**: Biome and Oxc.
-- **Addons**: commitlint, Docker API, GitHub CI, GitHub Updates, Lefthook, Production Check, Redis Cache, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
+- **Addons**: commitlint, Docker API, GitHub CI, GitHub Updates, Lefthook, Local Services, Production Check, Redis Cache, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
 
 Elysia supports TanStack Router and Next.js clients. With Better Auth, Elysia supports email and password without plugins.
 

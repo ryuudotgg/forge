@@ -20,3 +20,23 @@ export const dockerProjects = [
 		addons: ["docker-api", "production-check"],
 	},
 ];
+
+const database = { ...dockerBase, database: "postgresql", orm: "drizzle" };
+
+export const composeProjects = [
+	{
+		services: ["postgres"],
+		config: { ...database, addons: ["local-services"] },
+	},
+	{
+		services: ["redis"],
+		config: {
+			...dockerBase,
+			addons: ["docker-api", "redis-cache", "local-services"],
+		},
+	},
+	{
+		services: ["postgres", "redis"],
+		config: { ...database, addons: ["redis-cache", "local-services"] },
+	},
+];

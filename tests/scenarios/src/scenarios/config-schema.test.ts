@@ -41,6 +41,7 @@ describe("forge schema", () => {
 							enum: expect.arrayContaining([
 								"docker-api",
 								"github-updates",
+								"local-services",
 								"production-check",
 								"redis-cache",
 								"vercel-web",

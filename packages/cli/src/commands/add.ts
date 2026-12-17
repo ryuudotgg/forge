@@ -19,6 +19,7 @@ import {
 	installChange,
 	type LoadedDefinitionRegistry,
 	loadDefinitionRegistry,
+	localServicesFiles,
 	matchQuery,
 	orms,
 	type ResolvedForgeConfig,
@@ -44,6 +45,11 @@ import {
 } from "./lifecycle";
 import { resolutionArguments } from "./resolution";
 import { runSwitch } from "./switch";
+
+const reservedRootFiles = new Map<string, ReadonlyArray<string>>([
+	["docker-api", dockerApiFiles],
+	["local-services", localServicesFiles],
+]);
 
 function targetKey(target: InstallRecord["targets"][number]) {
 	return target.kind === "project" ? "project" : `module:${target.moduleId}`;
@@ -459,20 +465,21 @@ export async function runAdd(
 		return;
 	}
 
+	const reservedFiles = reservedRootFiles.get(addon.id);
 	if (
-		addon.id === "docker-api" &&
+		reservedFiles !== undefined &&
 		!resumesCommand(project, ["add", resolvedAddonId], resolution[0])
 	) {
 		const collision = await runCliEffectValue(
 			Effect.gen(function* () {
 				const fs = yield* FileSystem.FileSystem;
-				for (const file of dockerApiFiles)
+				for (const file of reservedFiles)
 					if (yield* fs.exists(resolve(project.projectRoot, file))) return file;
 			}),
 		);
 
 		if (collision)
-			fail(`We can't add docker-api because ${collision} already exists.`);
+			fail(`We can't add ${addon.id} because ${collision} already exists.`);
 	}
 
 	if (

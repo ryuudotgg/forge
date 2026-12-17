@@ -6,8 +6,11 @@ import {
 	type ForgeConfig,
 	hasAddon,
 	type OptionalAddon,
+	optionalAddons,
 	orms,
+	withAddon,
 } from "../config";
+import { resolveDatabaseProvider } from "../data/providers";
 import { nodeBookwormSlimDigests } from "../versions";
 
 const listAnd = new Intl.ListFormat("en", { type: "conjunction" });
@@ -66,6 +69,36 @@ export function dockerApiImage(version: string | undefined) {
 	};
 }
 
+export function localServiceNames(config: ForgeConfig) {
+	const services: Array<"postgres" | "redis"> = [];
+	if (
+		(config.database !== undefined || config.orm !== undefined) &&
+		config.databaseProvider === undefined &&
+		resolveDatabaseProvider(config).dialect === "postgresql"
+	)
+		services.push("postgres");
+
+	if (hasAddon(config, "redis-cache")) services.push("redis");
+
+	return services;
+}
+
+export function offeredAddons(config: ForgeConfig, node?: string) {
+	const withCache =
+		optionalAddonIssue("redis-cache", config) === undefined
+			? withAddon(config, "redis-cache")
+			: config;
+
+	return optionalAddons.ids.filter(
+		(id) =>
+			optionalAddonIssue(
+				id,
+				id === "local-services" ? withCache : config,
+				node,
+			) === undefined,
+	);
+}
+
 export function optionalAddonIssue(
 	addon: OptionalAddon,
 	config: ForgeConfig,
@@ -87,8 +120,10 @@ export function optionalAddonIssue(
 	)
 		return "redis-cache needs a Hono backend running on Node.js. Choose Hono and Node.js or remove redis-cache.";
 
-	if (addon === "vercel-web") return vercelWebIssue(config);
+	if (addon === "local-services" && localServiceNames(config).length === 0)
+		return "local-services needs PostgreSQL without a hosted provider or redis-cache. Choose one or remove local-services.";
 
+	if (addon === "vercel-web") return vercelWebIssue(config);
 	if (config.authentication === "workos") return workosAddonIssue(addon);
 }
 
