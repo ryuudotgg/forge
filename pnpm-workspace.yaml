@@ -25,7 +25,7 @@ catalogs:
 
   # ===== BUILD TOOLS =====
   build:
-    rolldown: ^1.5.0
+    rolldown: ^1.5.1
     tsdown: ^0.23.10
 
   # ===== DEVELOPMENT TOOLS =====
