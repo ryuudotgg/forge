@@ -1,43 +1,64 @@
-import { readdir, readFile } from "node:fs/promises";
-import { join, relative } from "node:path";
-import { leftoverMarkers } from "@ryuugg/core";
-import { builtins, templates } from "@ryuugg/generators";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { CliVersion, CoreLive, leftoverMarkers, Planner } from "@ryuugg/core";
+import {
+	builtins,
+	forgeConfigSchema,
+	templates,
+	withWebAppPorts,
+} from "@ryuugg/generators";
+import { Effect, Layer, Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { smokeConfigs } from "../smoke-configs";
-import { createProject, withScenarioWorkspace } from "../utils/harness";
+import { projectFiles } from "../byte-identity";
+import { type SmokeConfig, smokeConfigs } from "../smoke-configs";
+import {
+	createProject,
+	type ScenarioProject,
+	scenarioConfig,
+	withScenarioWorkspace,
+} from "../utils/harness";
 
-const skippedDirectories = new Set(["node_modules", ".git"]);
+const layer = CoreLive.pipe(
+	Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
+	Layer.provideMerge(NodeServices.layer),
+);
 
-async function projectFiles(root: string): Promise<ReadonlyArray<string>> {
-	const entries = await readdir(root, { withFileTypes: true });
+const commandVersions = {
+	node: process.versions.node,
+	pnpm: "10.0.0",
+	npm: "10.0.0",
+	yarn: "4.0.0",
+	bun: "1.2.0",
+};
 
-	const nested = await Promise.all(
-		entries.map(async (entry) => {
-			const path = join(root, entry.name);
-			if (entry.isDirectory())
-				return skippedDirectories.has(entry.name) ? [] : projectFiles(path);
+async function renderedFiles(workspace: ScenarioProject, config: SmokeConfig) {
+	if (process.env.FORGE_RECORD_CONFIGS || config.web === undefined) {
+		await createProject(workspace, config);
 
-			return entry.isFile() ? [path] : [];
-		}),
+		const files = await projectFiles(workspace.projectRoot);
+		return Array.from(files, ([path, content]) => ({
+			path,
+			content: content.toString("utf-8"),
+		}));
+	}
+
+	const { given } = scenarioConfig(config);
+	const input = withWebAppPorts(
+		Schema.decodeUnknownSync(forgeConfigSchema)(given),
 	);
 
-	return nested.flat();
-}
-
-async function leftoversIn(projectRoot: string) {
-	const files = await projectFiles(projectRoot);
-
-	const found = await Promise.all(
-		files.map(async (path) => ({
-			file: relative(projectRoot, path),
-			tokens: leftoverMarkers(
-				await readFile(path, "utf-8"),
-				builtins.recipes.literals,
-			),
-		})),
+	const plan = await Effect.runPromise(
+		Effect.gen(function* () {
+			const planner = yield* Planner;
+			return yield* planner.planCreate(
+				workspace.projectRoot,
+				input,
+				builtins,
+				commandVersions,
+			);
+		}).pipe(Effect.provide(layer)),
 	);
 
-	return { files, leftovers: found.filter(({ tokens }) => tokens.length > 0) };
+	return plan.writes;
 }
 
 function markerValues(names: ReadonlyArray<string>, value: string) {
@@ -57,9 +78,11 @@ describe("leftover markers", () => {
 			await withScenarioWorkspace(
 				`leftover-${name.replaceAll(" ", "-")}`,
 				async (workspace) => {
-					await createProject(workspace, config);
-
-					const { files, leftovers } = await leftoversIn(workspace.projectRoot);
+					const files = await renderedFiles(workspace, config);
+					const leftovers = files.flatMap(({ path, content }) => {
+						const tokens = leftoverMarkers(content, builtins.recipes.literals);
+						return tokens.length === 0 ? [] : [{ file: path, tokens }];
+					});
 
 					expect(files.length, name).toBeGreaterThan(0);
 					expect(leftovers, name).toEqual([]);
