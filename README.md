@@ -247,10 +247,16 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `style`                | Web styling framework. Takes `tailwind` or `none`.                                                                                                                  |
 | `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`.                                                                                                             |
 | `uiLibrary`            | Primitive library for the shared UI components. Takes `base-ui` or `radix`.                                                                                         |
-| `addons`               | Optional addons. A list of `commitlint`, `docker-api`, `github-ci`, `github-updates`, `lefthook`, `local-services`, `production-check`, `redis-cache`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
+| `addons`               | Optional addons. A list of `cloudflare-api`, `commitlint`, `docker-api`, `github-ci`, `github-updates`, `lefthook`, `local-services`, `production-check`, `redis-cache`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
 | `emailProvider`        | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`.                                                                                                      |
 | `installDeps`          | Whether to install dependencies.                                                                                                                                    |
 | `gitInit`              | Whether to initialize Git, or the message for its first commit.                                                                                                     |
+
+### Run the Hono API on Cloudflare Workers
+
+Wrangler requires Node.js 22.19.0 or later. Run `forge add cloudflare-api` in a pnpm project with one TanStack Router app and a stateless Hono API. Leave out RPC, auth, storage, email, Redis, Docker API and the standalone worker.
+
+Run `pnpm install`, then open `apps/server`. Run `pnpm dev` for Node or `pnpm preview:worker` for a local Worker. Both use the routes in `src/app.ts`. Check the Worker name in `wrangler.jsonc` before you publish with `pnpm deploy:worker`.
 
 ### Run the Hono API in Docker
 
@@ -382,7 +388,7 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Styling**: Tailwind CSS and NativeWind.
 - **UI primitives**: Base UI and Radix UI.
 - **Linters**: Biome and Oxc.
-- **Addons**: commitlint, Docker API, GitHub CI, GitHub Updates, Lefthook, Local Services, Production Check, Redis Cache, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
+- **Addons**: Cloudflare API, commitlint, Docker API, GitHub CI, GitHub Updates, Lefthook, Local Services, Production Check, Redis Cache, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
 
 Elysia supports TanStack Router and Next.js clients. With Better Auth, Elysia supports email and password without plugins.
 

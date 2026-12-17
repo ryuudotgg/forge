@@ -4,6 +4,8 @@ import expoPackage from "expo/package.json";
 import { authUsesPasskey } from "./auth/methods";
 import type { ForgeConfig } from "./config";
 
+export const wranglerMinimumNode = "22.19.0";
+
 export const nodeBookwormSlimDigests: ReadonlyMap<string, string> = new Map([
 	[
 		"22.24.0",
@@ -93,6 +95,12 @@ export const versions = {
 		version: "^5.0.0",
 		group: "Tooling",
 		builds: ["esbuild"],
+	},
+	wrangler: {
+		name: "wrangler",
+		version: "4.174.0",
+		group: "Tooling",
+		builds: ["esbuild", "workerd"],
 	},
 	tsdown: { name: "tsdown", version: "^0.23.0", group: "Tooling" },
 	tsx: {

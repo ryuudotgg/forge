@@ -156,6 +156,17 @@ file names. It prints each differing file and exits nonzero on differences
 or CLI failures. Comparing zero configs also fails the gate. Generated
 projects remain in the scratch directory.
 
+### Wrangler updates
+
+When bumping Wrangler in `packages/generators/src/versions.ts`, install the
+generated Cloudflare API project with pnpm. Copy `config-schema.json` from
+the server's installed Wrangler package into `tests/scenarios/src/fixtures`.
+Replace the old fixture with `wrangler-<version>.json.fixture` using the new
+version. Run `shasum -a 256` on the fixture and update
+`wranglerSchemaDigest` in `tests/scenarios/src/smoke-configs.ts`. Check
+`engines.node` in Wrangler's package manifest against `wranglerMinimumNode`
+and the README. Install smoke verifies the digest and Node requirement.
+
 ### Install smoke snapshots
 
 The install smoke in `.depot/workflows/smoke.yml` scaffolds real projects and

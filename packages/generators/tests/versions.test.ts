@@ -114,6 +114,7 @@ describe("version table", () => {
 				"esbuild",
 				"lefthook",
 				"prisma",
+				"workerd",
 			]),
 		);
 	});

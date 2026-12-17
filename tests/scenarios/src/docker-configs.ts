@@ -1,7 +1,11 @@
-export const dockerBase = {
+export const plainHono = {
 	packageManager: "pnpm",
 	web: "tanstack-router",
 	backend: "hono",
+};
+
+export const dockerBase = {
+	...plainHono,
 	rpc: "none",
 	database: "none",
 	orm: "none",

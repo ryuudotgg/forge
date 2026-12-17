@@ -1,3 +1,4 @@
+import { compareCliVersions } from "@ryuugg/core";
 import { authUsesEmail } from "../auth/methods";
 import { workosAddonIssue } from "../auth/workos";
 import {
@@ -11,23 +12,46 @@ import {
 	withAddon,
 } from "../config";
 import { resolveDatabaseProvider } from "../data/providers";
-import { nodeBookwormSlimDigests } from "../versions";
+import { nodeBookwormSlimDigests, wranglerMinimumNode } from "../versions";
 
 const listAnd = new Intl.ListFormat("en", { type: "conjunction" });
 
+function singleHonoIssue(
+	addon: "docker-api" | "cloudflare-api",
+	config: ForgeConfig,
+) {
+	if (config.packageManager !== undefined && config.packageManager !== "pnpm")
+		return `${addon} needs pnpm. You selected ${config.packageManager}.`;
+
+	if (
+		config.backend !== "hono" ||
+		(addon === "cloudflare-api" &&
+			config.runtime !== undefined &&
+			config.runtime !== "Node.js")
+	)
+		return `${addon} needs a standalone Hono API with Node.js for local development.`;
+
+	if (config.web !== "tanstack-router")
+		return `${addon} needs a TanStack Router web app.`;
+
+	const extra = config.webApps?.[0]?.name ?? config.mobile ?? config.desktop;
+	if (extra !== undefined)
+		return `${addon} supports one web app. Remove ${extra}.`;
+
+	const incompatible =
+		config.rpc ??
+		config.emailProvider ??
+		(hasAddon(config, "worker") ? "worker" : undefined);
+
+	if (incompatible !== undefined)
+		return `${addon} can't run with ${incompatible}. Choose one or the other.`;
+}
+
 function supportsDockerApi(config: ForgeConfig) {
 	if (
-		(config.packageManager ?? "pnpm") !== "pnpm" ||
-		config.backend !== "hono" ||
-		config.web !== "tanstack-router" ||
-		config.webApps?.length ||
-		config.mobile !== undefined ||
-		config.desktop !== undefined ||
-		config.rpc !== undefined ||
-		config.emailProvider !== undefined ||
+		singleHonoIssue("docker-api", config) !== undefined ||
 		config.databaseProvider !== undefined ||
-		authUsesEmail(config) ||
-		hasAddon(config, "worker")
+		authUsesEmail(config)
 	)
 		return false;
 
@@ -99,11 +123,27 @@ export function offeredAddons(config: ForgeConfig, node?: string) {
 	);
 }
 
+const deploymentProviders: ReadonlySet<OptionalAddon> = new Set([
+	"cloudflare-api",
+	"vercel-web",
+]);
+
 export function optionalAddonIssue(
 	addon: OptionalAddon,
 	config: ForgeConfig,
 	node?: string,
 ) {
+	if (deploymentProviders.has(addon)) {
+		const other = config.addons?.find(
+			(id) => id !== addon && deploymentProviders.has(id),
+		);
+
+		if (other !== undefined)
+			return `${addon} and ${other} are deployment providers. Choose only one.`;
+	}
+
+	if (addon === "cloudflare-api") return cloudflareApiIssue(config, node);
+
 	if (addon === "docker-api" && !supportsDockerApi(config))
 		return "docker-api needs pnpm, one TanStack Router app and Hono without RPC, email or a worker. Choose no auth or database, or use Better Auth with Drizzle and PostgreSQL without a hosted provider.";
 
@@ -125,6 +165,34 @@ export function optionalAddonIssue(
 
 	if (addon === "vercel-web") return vercelWebIssue(config);
 	if (config.authentication === "workos") return workosAddonIssue(addon);
+}
+
+function cloudflareApiIssue(config: ForgeConfig, node?: string) {
+	const issue = singleHonoIssue("cloudflare-api", config);
+	if (issue !== undefined) return issue;
+
+	if (node !== undefined) {
+		const version = node
+			.replace(/^(\d+)$/, "$1.0")
+			.replace(/^(\d+\.\d+)$/, "$1.0");
+
+		const order = compareCliVersions(version, wranglerMinimumNode);
+		if (order === undefined)
+			return `Forge couldn't verify the Node.js version for cloudflare-api. Pin a numeric Node.js version of ${wranglerMinimumNode} or later.`;
+
+		if (order < 0)
+			return `cloudflare-api needs Node.js ${wranglerMinimumNode} or later to run Wrangler.`;
+	}
+
+	const unsupported =
+		config.authentication ??
+		config.databaseProvider ??
+		config.database ??
+		config.orm ??
+		config.addons?.find((id) => id === "redis-cache" || id === "docker-api");
+
+	if (unsupported !== undefined)
+		return `cloudflare-api needs a stateless Hono API. Remove ${unsupported} or choose a different deployment target.`;
 }
 
 function vercelWebIssue(config: ForgeConfig) {

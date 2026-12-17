@@ -465,7 +465,15 @@ export async function runAdd(
 		return;
 	}
 
-	const reservedFiles = reservedRootFiles.get(addon.id);
+	const reservedFiles =
+		addon.id === "cloudflare-api"
+			? project.modules.flatMap((module) =>
+					module.type === "app" && module.framework === "hono"
+						? [`${module.root}/wrangler.json`, `${module.root}/wrangler.toml`]
+						: [],
+				)
+			: reservedRootFiles.get(addon.id);
+
 	if (
 		reservedFiles !== undefined &&
 		!resumesCommand(project, ["add", resolvedAddonId], resolution[0])

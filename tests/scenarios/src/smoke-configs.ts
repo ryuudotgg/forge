@@ -1,3 +1,4 @@
+import { plainHono } from "./docker-configs";
 import type { createProject } from "./utils/harness";
 
 export type SmokeConfig = Parameters<typeof createProject>[1];
@@ -6,6 +7,14 @@ export interface NamedSmokeConfig {
 	readonly name: string;
 	readonly config: SmokeConfig;
 }
+
+export const wranglerSchemaDigest =
+	"7cc3b87755269d12364d29ad108dd30c9d71168dd90c10c874638c8c4be76310";
+
+export const cloudflareApiConfig = {
+	...plainHono,
+	addons: ["cloudflare-api"],
+};
 
 export const minimalConfig = {
 	name: "tiny",
@@ -842,6 +851,7 @@ export const smokeConfigs: ReadonlyArray<NamedSmokeConfig> = [
 		name: `tooling oxc ${name}`,
 		config: oxcCheckConfig(config),
 	})),
+	{ name: "production cloudflare api", config: cloudflareApiConfig },
 	{ name: "production hono", config: productionHonoConfig },
 	{ name: "production web apps", config: productionWebAppsConfig },
 	{ name: "production next worker", config: productionNextWorkerConfig },

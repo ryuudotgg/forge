@@ -51,7 +51,7 @@ function meisaiConfig(slug: string, linter: "biome" | "oxc"): ForgeConfig {
 }
 
 async function writeProject(config: ForgeConfig) {
-	const plan = await plannedProject(config);
+	const plan = await plannedProject(config, { node: process.versions.node });
 	const root = await mkdtemp(join(tmpdir(), "forge-generated-lint-"));
 	for (const write of plan.writes) {
 		const path = join(root, write.path);
@@ -80,6 +80,24 @@ async function expectLintClean(config: ForgeConfig, linter: "biome" | "oxc") {
 }
 
 describe("generated lint", () => {
+	it.each(["biome", "oxc"] as const)(
+		"passes %s with a Cloudflare Worker",
+		async (linter) => {
+			await expectLintClean(
+				{
+					web: "tanstack-router",
+					backend: "hono",
+					addons: ["cloudflare-api"],
+					linter,
+					packageManager: "pnpm",
+					name: "edge",
+					slug: "edge",
+				},
+				linter,
+			);
+		},
+	);
+
 	it.each([
 		{ linter: "biome", rpc: "trpc", web: "nextjs" },
 		{ linter: "oxc", rpc: "trpc", web: "nextjs" },

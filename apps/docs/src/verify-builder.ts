@@ -486,7 +486,28 @@ async function exercise(
 		true,
 	);
 
+	const cloudflare = page.getByLabel("Cloudflare API", { exact: true });
+	const docker = page.getByLabel("Docker API", { exact: true });
+	await cloudflare.check();
+	await blocked("addons");
+	await docker.uncheck();
+	await compare(
+		{
+			name: "my-app",
+			web: "tanstack-router",
+			backend: "hono",
+			rpc: "none",
+			database: "none",
+			addons: ["cloudflare-api"],
+		},
+		"my-app",
+		true,
+	);
+
 	await field("database").selectOption("postgresql");
+	await blocked("addons");
+	await cloudflare.uncheck();
+	await docker.check();
 	await field("databaseProvider").selectOption("none");
 	await compare(
 		{

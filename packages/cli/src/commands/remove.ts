@@ -1,4 +1,4 @@
-import { basename } from "node:path";
+import { basename, resolve } from "node:path";
 import { intro, log } from "@clack/prompts";
 import type { InstallRecord } from "@ryuugg/core";
 import {
@@ -19,8 +19,10 @@ import {
 	resolveAuthMethods,
 	webFrameworks,
 } from "@ryuugg/generators";
+import { Effect, FileSystem } from "effect";
 import { fail, succeed } from "../outcome";
 import { multiselect, select } from "../prompt";
+import { runCliEffectValue } from "../runtime";
 import { completionLine, completionNext } from "../utils/completion";
 import { listAnd } from "../utils/list";
 import { reportRetainedFiles } from "../utils/retained";
@@ -538,6 +540,30 @@ export async function runRemove(
 
 	if (addon.category === "packageManager")
 		fail("We can't remove your package manager setup.");
+
+	if (addon.id === "cloudflare-api") {
+		const server = project.modules.find(
+			(module) => module.type === "app" && module.framework === "hono",
+		);
+
+		if (server) {
+			const files = await runCliEffectValue(
+				Effect.gen(function* () {
+					const fs = yield* FileSystem.FileSystem;
+					const directory = resolve(project.projectRoot, server.root);
+					if (!(yield* fs.exists(directory))) return [];
+
+					return yield* fs.readDirectory(directory);
+				}),
+			);
+
+			const secrets = files.find((file) => file.startsWith(".dev.vars"));
+			if (secrets)
+				fail(
+					`Move ${server.root}/${secrets} outside the project before removing cloudflare-api. Git would stop ignoring it.`,
+				);
+		}
+	}
 
 	let nextInstalls = project.manifest.installs;
 	if (

@@ -197,6 +197,9 @@ function renderReadme(
 		hasAddon(config, "redis-cache")
 			? "## Redis cache\n\nSet `REDIS_URL` in the root `.env` for local development and in the Hono server environment for production. Use `redis://127.0.0.1:6379` for local Redis or `rediss://` for TLS. Production requires the URL. In development you can leave it unset to skip caching.\n\nCall `cachedExample({ namespace, key, ttlSeconds }, load)` from `apps/server/src/cache-example.ts` in server code. The first call opens the connection. On a miss or an outage, `load` supplies a fresh string. The example adds no route."
 			: undefined,
+		hasAddon(config, "cloudflare-api")
+			? cloudflareApiSection(project)
+			: undefined,
 		hasAddon(config, "docker-api") ? dockerApiSection(config) : undefined,
 		hasAddon(config, "vercel-web") ? vercelSection(config, project) : undefined,
 		forgeSection(),
@@ -435,6 +438,22 @@ function localServicesSection(config: ForgeConfig) {
 	]
 		.filter(Boolean)
 		.join("\n\n");
+}
+
+function cloudflareApiSection(project: PlannedProject) {
+	const server = project.modules.find(
+		({ key }) => key === standaloneBackendKey,
+	);
+
+	if (server === undefined) return;
+
+	return [
+		"## Cloudflare Workers",
+		`Add routes to \`${server.root}/src/app.ts\`. Node and Cloudflare Workers share them. Keep Node imports and the server environment loader out of the shared app.`,
+		`From \`${server.root}\`, run \`pnpm dev\` for Node or \`pnpm preview:worker\` for a local Worker. A GET request to \`/\` returns \`{"ok":true}\`.`,
+		"Check the Worker name in `wrangler.jsonc`. Run `pnpm deploy:worker --dry-run` to check the bundle locally. To publish to your Cloudflare account, sign in with Wrangler and run `pnpm deploy:worker`.",
+		"Store production secrets with `pnpm exec wrangler secret put NAME`. Use `.dev.vars` for local secrets. Move those files outside the project before removing the addon.",
+	].join("\n\n");
 }
 
 function dockerApiSection(config: ForgeConfig) {

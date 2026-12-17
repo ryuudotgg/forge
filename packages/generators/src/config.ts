@@ -239,6 +239,7 @@ export type NativeStyleFramework =
 	keyof typeof nativeStyleFrameworks.definitions;
 
 export const optionalAddons = defineChoices({
+	"cloudflare-api": "Cloudflare API",
 	commitlint: "commitlint",
 	"docker-api": "Docker API",
 	"github-ci": "GitHub CI",

@@ -1,16 +1,21 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { appendFile, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { wranglerMinimumNode } from "@ryuugg/generators";
 import { describe, expect, it } from "vitest";
 import {
+	cloudflareApiConfig,
 	productionHonoConfig,
 	productionNextWorkerConfig,
 	productionWebAppsConfig,
 	vercelApps,
+	wranglerSchemaDigest,
 } from "../smoke-configs";
 import {
 	commitFixture,
 	createProject,
 	expectInstallAndBuild,
+	expectInstallBuildAndTypecheck,
 	expectProductionInstall,
 	expectRun,
 	pathExists,
@@ -19,9 +24,12 @@ import {
 	withScenarioWorkspace,
 } from "../utils/harness";
 import {
+	bundleText,
 	expectDrainingWorker,
 	expectSchemaPush,
+	expectServerOnlyCodeOutOfClientBundle,
 	readGeneratedEnv,
+	reservePort,
 	scriptEnvironment,
 	signUpSession,
 	smokeDatabaseUrl,
@@ -31,6 +39,102 @@ import {
 } from "../utils/install-smoke";
 
 describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
+	it("serves shared Hono routes on Node and a local Cloudflare Worker", async () => {
+		await withScenarioWorkspace("smoke-cloudflare", async (workspace) => {
+			const root = workspace.projectRoot;
+			const server = join(root, "apps/server");
+			await createProject(workspace, cloudflareApiConfig);
+
+			const canary = randomBytes(24).toString("hex");
+			await appendFile(join(root, ".env"), `\nAUTH_SECRET=${canary}\n`);
+			await appendFile(
+				join(server, "src/app.ts"),
+				'\napp.get("/custom", (c) => c.text("shared route"));\n',
+			);
+
+			const offline = {
+				COREPACK_ENABLE_NETWORK: "0",
+				pnpm_config_offline: "true",
+				WRANGLER_SEND_METRICS: "false",
+				HTTP_PROXY: "http://127.0.0.1:1",
+				HTTPS_PROXY: "http://127.0.0.1:1",
+				NO_PROXY: "localhost,127.0.0.1",
+			};
+
+			await expectInstallBuildAndTypecheck(
+				workspace,
+				"pnpm",
+				undefined,
+				offline,
+			);
+
+			const wrangler = join(server, "node_modules/wrangler");
+			expect(await readJson(join(wrangler, "package.json"))).toMatchObject({
+				engines: { node: `>=${wranglerMinimumNode}` },
+			});
+
+			const schema = await readFile(join(wrangler, "config-schema.json"));
+
+			expect(createHash("sha256").update(schema).digest("hex")).toBe(
+				wranglerSchemaDigest,
+			);
+
+			const output = join(workspace.workspaceRoot, "bundle");
+			const check = await runCommand(
+				"pnpm",
+				["run", "deploy:worker", "--dry-run", "--outdir", output],
+				{
+					cwd: server,
+					env: { ...offline, AUTH_SECRET: canary },
+				},
+			);
+
+			expect(check.exitCode, check.stdout + check.stderr).toBe(0);
+
+			await expectServerOnlyCodeOutOfClientBundle(
+				{ server: join(server, "dist"), client: output },
+				["@hono/node-server", "createEnv", "process.env"],
+			);
+
+			expect(await bundleText(output)).toContain("shared route");
+			const artifacts = await readdir(output, {
+				recursive: true,
+				withFileTypes: true,
+			});
+
+			for (const file of artifacts) {
+				if (!file.isFile()) continue;
+				const data = await readFile(join(file.parentPath, file.name));
+				expect(data.includes(canary), file.name).toBe(false);
+			}
+
+			expect(await bundleText(join(root, "apps/web/dist"))).not.toContain(
+				canary,
+			);
+
+			for (const launch of ["start", "preview:worker"] as const) {
+				const port = await reservePort();
+				const origin = `http://127.0.0.1:${port}`;
+				await withGeneratedServer(
+					root,
+					{ ...offline, PORT: String(port) },
+					origin,
+					async (output) => {
+						const health = await fetch(`${origin}/`);
+						expect(health.status, output()).toBe(200);
+						expect(await health.json()).toEqual({ ok: true });
+
+						const custom = await fetch(`${origin}/custom`);
+						expect(custom.status, output()).toBe(200);
+						expect(await custom.text()).toBe("shared route");
+					},
+					"server",
+					launch,
+				);
+			}
+		});
+	}, 600_000);
+
 	it.each(vercelApps)(
 		"builds and starts apps/$name from its Vercel settings",
 		async ({ name, config }) => {
