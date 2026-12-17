@@ -127,14 +127,31 @@ describe("addons step", () => {
 
 		expect(generators.recommendedAddons).not.toContain("docker-api");
 		expect(generators.recommendedAddons).not.toContain("redis-cache");
+		expect(generators.recommendedAddons).not.toContain("local-services");
 		expect(promptMocks.multiselect).toHaveBeenCalledWith(
 			expect.objectContaining({
 				initialValues: generators.recommendedAddons,
 				options: expect.arrayContaining([
 					expect.objectContaining({ value: "docker-api" }),
 					expect.objectContaining({ value: "redis-cache" }),
+					expect.objectContaining({ value: "local-services" }),
 				]),
 			}),
+		);
+	});
+
+	it("offers local services with Redis and requires the pair without local PostgreSQL", async () => {
+		const pair = ["local-services", "redis-cache"];
+		promptMocks.multiselect
+			.mockResolvedValueOnce(["local-services"])
+			.mockResolvedValueOnce(pair);
+
+		await expect(
+			addonsStep.execute({ web: "tanstack-router", backend: "hono" }),
+		).resolves.toEqual(pair);
+
+		expect(promptMocks.warn).toHaveBeenCalledWith(
+			expect.stringMatching(/local-services.*redis-cache/),
 		);
 	});
 

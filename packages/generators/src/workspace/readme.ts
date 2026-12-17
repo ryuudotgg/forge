@@ -21,6 +21,7 @@ import {
 import { pmDlx, pmRun, pmRunIn } from "../pm";
 import { redisUrl } from "../required-env";
 import type { ResolvedForgeConfig } from "../resolved-config";
+import { localServiceNames } from "../tooling/availability";
 import { productionFields } from "../tooling/production-check";
 import { vercelConfig } from "../tooling/vercel-web";
 import { primaryWebAppName, webAppPlacements } from "../web-apps";
@@ -188,6 +189,9 @@ function renderReadme(
 		packagesSection(project.modules, packages.modules),
 		environmentSection(config, project.files.get(".env.example")),
 		config.authentication === "workos" ? workosSection(config) : undefined,
+		hasAddon(config, "local-services")
+			? localServicesSection(config)
+			: undefined,
 		firstCommandsSection(config),
 		otherCommandsSection(pm, packages.root.scripts ?? {}),
 		hasAddon(config, "redis-cache")
@@ -411,6 +415,26 @@ function otherCommandsSection(
 	if (lines.length === 0) return undefined;
 
 	return ["## Other commands", lines.join("\n")].join("\n\n");
+}
+
+function localServicesSection(config: ForgeConfig) {
+	const services = localServiceNames(config);
+	return [
+		"## Local services",
+		"Set these values in the root `.env` before starting Docker Compose. Use these connections only for local development.",
+		services.includes("postgres")
+			? "Choose a local `POSTGRES_PASSWORD` before the first start. Set both `DATABASE_URL` and `DATABASE_DIRECT_URL` to `postgresql://user:<password>@127.0.0.1:5432/postgres?sslmode=disable`. Replace `<password>` with the URL-encoded password. To change the host port, set `POSTGRES_PORT` and update both URLs. Changing the password in `.env` alone won't change an existing database."
+			: undefined,
+		services.includes("redis")
+			? "Set `REDIS_URL=redis://127.0.0.1:6379`. To change the host port, set `REDIS_PORT` and update `REDIS_URL`. Local Redis has no password."
+			: undefined,
+		"From the project root, run `docker compose up -d --wait`. Check for `healthy` in `docker compose ps`. If a port is busy, set the corresponding port variable to a free port and run the start command again.",
+		"Run `docker compose stop` to stop the services and `docker compose start` to restart them. Run `docker compose down` before removing the addon or changing your service selection. If you already removed a service, check the project containers before using `docker compose down --remove-orphans`. Both commands keep named volumes. Only run `docker compose down --volumes` if you want to delete the local data.",
+		"Before upgrading, back up your data. Review the image release notes and replace the tag and SHA256 digest together in `compose.yaml`. Follow the upstream migration instructions for major versions.",
+		"If you edited `compose.yaml`, Forge will refuse to delete it. After running `docker compose down`, rename the file to `compose.backup.yaml` and run `forge remove local-services`.",
+	]
+		.filter(Boolean)
+		.join("\n\n");
 }
 
 function dockerApiSection(config: ForgeConfig) {

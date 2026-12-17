@@ -3,8 +3,8 @@ import { CommandProbe } from "@ryuugg/core";
 import {
 	getCatalogEntry,
 	type OptionalAddon,
+	offeredAddons,
 	optionalAddonIssue,
-	optionalAddons,
 	recommendedAddons,
 } from "@ryuugg/generators";
 import { Effect } from "effect";
@@ -42,10 +42,7 @@ const addonsStep = defineStep({
 					)
 				: undefined;
 
-		const options = optionalAddons.ids
-			.filter((id) => optionalAddonIssue(id, config, node) === undefined)
-			.flatMap(addonOption);
-
+		const options = offeredAddons(config, node).flatMap(addonOption);
 		if (options.length === 0) return SKIP;
 
 		const visible = new Set(options.map((option) => option.value));

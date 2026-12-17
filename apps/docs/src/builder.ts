@@ -366,6 +366,17 @@ function validate(draft: Draft, facts: Facts) {
 			message: "Choose Hono as the backend to use Redis Cache.",
 		};
 
+	if (
+		lists.addons?.includes("local-services") &&
+		!lists.addons.includes("redis-cache") &&
+		(database !== "postgresql" || provider !== "none")
+	)
+		return {
+			field: "addons",
+			message:
+				"Choose PostgreSQL with no database provider or select Redis Cache to use Local Services.",
+		};
+
 	if (lists.addons?.includes("docker-api")) {
 		const plain =
 			database === "none" && (!v.authentication || v.authentication === "none");

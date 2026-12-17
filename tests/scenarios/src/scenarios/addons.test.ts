@@ -61,6 +61,7 @@ describe("addons", () => {
 	it.each([
 		"docker-api",
 		"github-updates",
+		"local-services",
 		"production-check",
 		"redis-cache",
 		"vercel-web",

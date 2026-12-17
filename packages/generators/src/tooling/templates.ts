@@ -3,6 +3,8 @@ import { templates } from "../template";
 import { versions } from "../versions";
 
 export const toolingRecipes = {
+	"postgres.yaml": defineRecipe("tooling/postgres.yaml"),
+	"redis.yaml": defineRecipe("tooling/redis.yaml"),
 	"cache.ts": defineRecipe("tooling/cache.ts"),
 	"cache-example.ts": defineRecipe("tooling/cache-example.ts"),
 	"check-production.mjs": defineRecipe("tooling/check-production.mjs", {

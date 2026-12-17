@@ -31,6 +31,7 @@ const visibleAddonIds = [
 	"github-updates",
 	"gitignore",
 	"lefthook",
+	"local-services",
 	"nativewind",
 	"orpc",
 	"oxc",
