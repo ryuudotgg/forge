@@ -283,11 +283,19 @@ does not determine the bump.
 3. The Publish workflow verifies that the merge set the publish lock,
    tests the tarball and publishes to npm. Merging the version pull request
    approves publication.
+4. **Verify Release** downloads that version from public npm without
+   credentials. It checks the SHA-512 digest, package identity, CLI version
+   and help output. It waits up to ten minutes for npm to serve the release
+   and for `latest` to reach that version or a newer stable version.
 
 If change files land during publication, the first push to `main` after the
 GitHub release picks them up. You can also run Release manually on `main`
 after publication. If Publish fails, rerun the failed jobs on the original
 merge commit.
+
+If only **Verify Release** fails, check the public package on npm. Run
+`node scripts/verify-release.mts <version>` with the version from the merge
+commit. Rerun only **Verify Release** on that commit once the check passes.
 
 Never edit a `CHANGELOG.md`, the publish lock or a package version by hand.
 Tegami writes all three.

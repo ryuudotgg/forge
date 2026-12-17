@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	chmodSync,
 	existsSync,
@@ -8,13 +9,15 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, test } from "node:test";
+import { describe, type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
+import { verifyRelease } from "./verify-release.mts";
 
 const script = fileURLToPath(new URL("./tegami.mts", import.meta.url));
 
@@ -849,12 +852,269 @@ function pendingRelease() {
 	return cwd;
 }
 
+describe("public release verification", () => {
+	const version = "0.2.1";
+	const identity = { name: "@ryuugg/forge", version };
+	const metadata = "https://registry.npmjs.org/@ryuugg%2fforge/0.2.1";
+	const tarball = "https://registry.npmjs.org/@ryuugg/forge/-/forge-0.2.1.tgz";
+	const tags = "https://registry.npmjs.org/-/package/@ryuugg%2fforge/dist-tags";
+	function fixture(
+		t: TestContext,
+		manifest: { name?: string; version?: string; bin?: string } = {},
+		output: {
+			version?: string;
+			help?: string;
+			shebang?: string;
+			link?: boolean;
+		} = {},
+	) {
+		const root = mkdtempSync(join(tmpdir(), "forge-registry-"));
+		t.after(() => rmSync(root, { recursive: true, force: true }));
+
+		const calls = join(root, "calls");
+		write(
+			root,
+			"package/package.json",
+			JSON.stringify({
+				...identity,
+				bin: { forge: "./dist/index.mjs" },
+				...manifest,
+			}),
+		);
+
+		write(
+			root,
+			"package/dist/output.mjs",
+			`export default ${JSON.stringify({
+				"--version": output.version ?? "We're on Forge v0.2.1",
+				"--help": output.help ?? "Usage: forge [command] [options]",
+			})}`,
+		);
+
+		write(
+			root,
+			"package/dist/index.mjs",
+			`${output.shebang ?? "#!/usr/bin/env node"}
+			import { appendFileSync } from "node:fs";
+			import output from "./output.mjs";
+			appendFileSync(${JSON.stringify(calls)}, process.argv[2] + "\\n");
+			if (Object.keys(process.env).some(key => /TOKEN|NPM_CONFIG/i.test(key))) process.exit(1);
+			console.log(output[process.argv[2]]);
+		`,
+		);
+
+		if (output.link) symlinkSync("index.mjs", join(root, "package/dist/link"));
+
+		const bytes = execFileSync("tar", ["-czf", "-", "package"], { cwd: root });
+		const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
+		const release = { ...identity, dist: { tarball, integrity } };
+		const routes = new Map<string, () => Response>([
+			[metadata, () => Response.json(release)],
+			[tarball, () => new Response(bytes)],
+			[tags, () => Response.json({ latest: version })],
+		]);
+
+		let time = 0;
+		const runtime = {
+			now: () => time,
+			async wait(ms: number) {
+				time += ms;
+			},
+			async request(url: string, options: RequestInit) {
+				assert.equal(options.credentials, "omit");
+				assert.equal(options.redirect, "manual");
+				assert.ok(!new Headers(options.headers).has("authorization"));
+				assert.ok(options.signal);
+
+				const respond = routes.get(url);
+				assert.ok(respond, url);
+				return respond();
+			},
+		};
+
+		return { calls, release, routes, runtime };
+	}
+
+	test("waits for public reads and accepts a newer stable latest without changing the tested version", async (t) => {
+		const { calls, routes, runtime } = fixture(t);
+		const failures = new Map<string, (number | string)[]>([
+			[metadata, [404, 503]],
+			[tarball, [404, 429]],
+			[tags, ["0.2.0", "1.0.0-beta.1", "0.10.0"]],
+		]);
+
+		for (const [url, respond] of routes)
+			routes.set(url, () => {
+				const failure = failures.get(url)?.shift();
+				if (typeof failure === "number")
+					return new Response(null, { status: failure });
+
+				if (failure) return Response.json({ latest: failure });
+				return respond();
+			});
+
+		const waits: number[] = [];
+		const result = await verifyRelease(version, {
+			...runtime,
+			async wait(ms) {
+				waits.push(ms);
+				await runtime.wait(ms);
+			},
+		});
+
+		assert.deepEqual(waits, Array(6).fill(15_000));
+		assert.deepEqual(result, { version, latest: "0.10.0" });
+		assert.equal(readFileSync(calls, "utf8"), "--version\n--help\n");
+	});
+
+	test("shares one deadline across reads and recovers by rerunning verification alone", async (t) => {
+		const { routes, runtime } = fixture(t);
+		const original = routes.get(metadata);
+		assert.ok(original);
+		routes.set(metadata, () => {
+			if (runtime.now() < 30_000) throw new TypeError("fetch failed");
+			return original();
+		});
+
+		routes.set(tags, () => Response.json({ latest: "0.2.0" }));
+
+		await assert.rejects(
+			verifyRelease(version, runtime),
+			/latest.*0\.2\.0.*Check the public package.*rerun only the Verify Release job/,
+		);
+
+		assert.equal(runtime.now(), 600_000);
+
+		routes.set(tags, () => Response.json({ latest: version }));
+		assert.deepEqual(await verifyRelease(version, runtime), {
+			version,
+			latest: version,
+		});
+	});
+
+	test("allows slow transfers but limits stalled attempts to the remaining time", async (t) => {
+		const { routes, runtime } = fixture(t);
+		const timeouts = t.mock.method(AbortSignal, "timeout");
+		routes.set(metadata, () => new Response(null, { status: 404 }));
+
+		await assert.rejects(verifyRelease(version, runtime), /version metadata/);
+		const first = timeouts.mock.calls[0].arguments[0];
+		assert.equal(first, 120_000);
+		assert.equal(timeouts.mock.calls.at(-1)?.arguments[0], 15_000);
+	});
+
+	test("refuses redirects and malformed metadata without retrying", async (t) => {
+		const { routes, runtime } = fixture(t);
+		routes.set(metadata, () => Response.redirect("https://example.org"));
+		await assert.rejects(verifyRelease(version, runtime), /Registry Refused/);
+
+		routes.set(metadata, () => new Response("{"));
+		await assert.rejects(
+			verifyRelease(version, runtime),
+			/Invalid JSON: .*version metadata/,
+		);
+
+		assert.equal(runtime.now(), 0);
+	});
+
+	test("refuses archive links before running the CLI", async (t) => {
+		const { calls, runtime } = fixture(t, {}, { link: true });
+		await assert.rejects(verifyRelease(version, runtime), /Invalid Tarball/);
+		assert.ok(!existsSync(calls));
+	});
+
+	test("reports a missing tarball without executing a CLI", async (t) => {
+		const { calls, routes, runtime } = fixture(t);
+		routes.set(tarball, () => new Response(null, { status: 404 }));
+
+		await assert.rejects(
+			verifyRelease(version, runtime),
+			/public tarball.*404/,
+		);
+
+		assert.equal(runtime.now(), 600_000);
+		assert.ok(!existsSync(calls));
+	});
+
+	test("rejects metadata, digest and packed identity mismatches before execution or retry", async (t) => {
+		const { calls, release, routes, runtime } = fixture(t);
+		for (const [change, reason] of [
+			[{ name: "forge" }, /Package Mismatch/],
+			[{ version: "0.2.10" }, /Package Mismatch/],
+			[
+				{ dist: { ...release.dist, tarball: "https://example.org/forge.tgz" } },
+				/Tarball Mismatch/,
+			],
+			[
+				{
+					dist: {
+						...release.dist,
+						integrity: `sha512-${Buffer.alloc(64).toString("base64")}`,
+					},
+				},
+				/Integrity Mismatch/,
+			],
+		] satisfies [object, RegExp][]) {
+			routes.set(metadata, () => Response.json({ ...release, ...change }));
+			await assert.rejects(verifyRelease(version, runtime), reason);
+			assert.equal(runtime.now(), 0);
+			assert.ok(!existsSync(calls));
+		}
+
+		for (const manifest of [
+			{ name: "forge" },
+			{ version: "0.2.10" },
+			{ bin: "wrong.mjs" },
+		]) {
+			const packed = fixture(t, manifest);
+			await assert.rejects(
+				verifyRelease(version, packed.runtime),
+				/Package Mismatch|Invalid Binary/,
+			);
+
+			assert.equal(packed.runtime.now(), 0);
+			assert.ok(!existsSync(packed.calls));
+		}
+	});
+
+	test("rejects a missing Node launcher before executing the package", async (t) => {
+		const { calls, runtime } = fixture(t, {}, { shebang: "" });
+		await assert.rejects(verifyRelease(version, runtime), /Invalid Launcher/);
+		assert.ok(!existsSync(calls));
+	});
+
+	test("checks both CLI outputs even when the process exits successfully", async (t) => {
+		const wrong = fixture(t, {}, { version: "We're on Forge v0.2.10" });
+		await assert.rejects(
+			verifyRelease(version, wrong.runtime),
+			/CLI Version Mismatch/,
+		);
+
+		const empty = fixture(t, {}, { help: "" });
+		await assert.rejects(
+			verifyRelease(version, empty.runtime),
+			/CLI Help Missing/,
+		);
+	});
+});
+
 interface Workflow {
+	env?: Record<string, string>;
 	on: unknown;
 	jobs: Record<
 		string,
 		{
-			steps: { name?: string; run?: string; env?: Record<string, string> }[];
+			needs?: string;
+			if?: string;
+			permissions?: Record<string, string>;
+			steps: {
+				name?: string;
+				run?: string;
+				env?: Record<string, string>;
+				uses?: string;
+				with?: Record<string, unknown>;
+				if?: string;
+			}[];
 		}
 	>;
 }
@@ -1017,6 +1277,42 @@ describe("release workflows", () => {
 			]),
 			1,
 		);
+	});
+
+	test("only a successful publish starts anonymous verification of the release commit", () => {
+		const {
+			env,
+			jobs: { verify },
+		} = workflow("publish");
+
+		assert.equal(verify.needs, "publish");
+		assert.equal(verify.if, "needs.publish.result == 'success'");
+		assert.deepEqual(verify.permissions, { contents: "read" });
+		assert.ok(!("environment" in verify || "env" in verify));
+		assert.doesNotMatch(
+			JSON.stringify({ env, verify }),
+			/secrets\.|token|registry-url|npm_config/i,
+		);
+
+		const [checkout, setup, check] = verify.steps;
+		assert.equal(verify.steps.length, 3);
+		assert.match(checkout.uses ?? "", /^actions\/checkout@/);
+		assert.deepEqual(checkout.with, { "persist-credentials": false });
+
+		assert.match(setup.uses ?? "", /^actions\/setup-node@/);
+		assert.equal(setup.with?.["node-version-file"], ".nvmrc");
+		assert.ok(!check.if && !check.env);
+
+		const cwd = fixtureRepo();
+		write(
+			cwd,
+			"scripts/verify-release.mts",
+			"console.log(process.argv.slice(2).join(' '));",
+		);
+
+		const result = workflowStep(cwd, verify, "Verify Release");
+		assert.equal(result.status, 0, result.output);
+		assert.equal(result.stdout, "0.0.0");
 	});
 
 	test("warns about late notes before publishing and leaves them for the next release", () => {
