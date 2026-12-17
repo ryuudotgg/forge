@@ -12,13 +12,7 @@ export async function verifyPublic(
 	bin: string,
 	output: string,
 ) {
-	for (const path of [
-		"/",
-		"/builder/",
-		"/recipes/",
-		"/site.css",
-		"/missing/",
-	]) {
+	for (const path of ["/", "/builder/", "/recipes/", "/missing/"]) {
 		const response = await fetch(origin + path, {
 			redirect: "manual",
 			signal: AbortSignal.timeout(30000),
@@ -26,9 +20,22 @@ export async function verifyPublic(
 
 		assert.equal(response.status, path === "/missing/" ? 404 : 200, path);
 		const text = await response.text();
-		if (path === "/site.css")
-			assert.match(response.headers.get("content-type") ?? "", /^text\/css/);
-		else if (response.ok) {
+		if (path === "/") {
+			const href = text.match(/<link rel="stylesheet" href="([^"]+)"/)?.[1];
+			assert(href);
+			const css = new URL(href, origin);
+			assert.equal(css.origin, origin);
+			const stylesheet = await fetch(css, {
+				redirect: "manual",
+				signal: AbortSignal.timeout(30000),
+			});
+
+			assert.equal(stylesheet.status, 200);
+			assert.match(stylesheet.headers.get("content-type") ?? "", /^text\/css/);
+			await stylesheet.body?.cancel();
+		}
+
+		if (response.ok) {
 			assert(text.includes(`<span class="version">v${version}</span>`), path);
 			assert(!text.includes('class="preview"'), path);
 		}
@@ -54,7 +61,9 @@ export async function verifyPublic(
 			.getByRole("link", { name: "Customize in Stack Builder" })
 			.click();
 
-		assert.equal(page.url(), `${origin}/builder/?recipe=studio`);
+		await page.waitForURL(`${origin}/builder/?recipe=studio`);
+		await page.locator("#download:enabled").waitFor();
+
 		const download = page.waitForEvent("download");
 		await page.locator("#download").click();
 		const exported = await readFile(await (await download).path(), "utf8");

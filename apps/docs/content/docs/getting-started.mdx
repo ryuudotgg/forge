@@ -1,0 +1,54 @@
+---
+title: Getting Started
+description: Create a Next.js app, check what Forge wrote and run it locally.
+---
+
+You need Node.js 22 or later and pnpm 10 or later. On Windows, run the commands in WSL. You will need a development database only for the last step. To skip that setup, try the [Studio recipe](/recipes/#studio).
+
+## Create the Project [#create]
+
+If you already created `demo/` on the [first page](/#quick-start), continue to the next step. Otherwise, start in a folder without a `demo/` directory.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION create --name demo --yes --no-install --no-git
+```
+
+`--yes` accepts the defaults. The other two switches let you read the project before Forge installs dependencies or initializes Git.
+
+## Inspect the Files [#inspect]
+
+```sh
+cd demo
+```
+
+| Path | What to look for |
+| --- | --- |
+| `apps/web/app/` | Next.js routes, including the home page in `page.tsx` |
+| `packages/db/` | The schema the app will use |
+| `packages/auth/` | Sign-in and session handling |
+| `packages/ui/` | Components the apps can share |
+| `.forge/` | Forge's record of the selected stack and generated files |
+
+Run [`forge inspect`](/file-ownership/) before editing a file to see how Forge handles later changes.
+
+## Check for Updates [#check]
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --check
+```
+
+A fresh project reports that it is up to date and exits with code 0. This check works before installation. [Other exit codes](/commands/#update-check) distinguish a pending change from a failed check.
+
+## Run the App [#start]
+
+Switch to the Node.js version in `.nvmrc`. Open `.env` and point `DATABASE_URL` at a running **development** database. The next command block applies the schema to that database. Use a database you can safely change.
+
+```sh
+pnpm install
+pnpm --filter @demo/db run push
+pnpm dev
+```
+
+Open [localhost:3000](http://localhost:3000). Change the heading in `apps/web/app/page.tsx` and save the file to see the new text.
+
+For email or social sign-in, check **Environment** in the generated README for the keys those features need. Keep `.env` local. Commit `.env.example` and the [Forge state files](/file-ownership/#decide-what-to-commit) with your code.

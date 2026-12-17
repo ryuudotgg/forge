@@ -16,6 +16,9 @@ const routes = [
 	"/catalog/",
 	"/builder/",
 	"/recipes/",
+	"/existing-projects/",
+	"/file-ownership/",
+	"/updates/",
 	"/404.html",
 ];
 
@@ -28,13 +31,41 @@ function forge(bin: string, ...args: string[]) {
 async function crawl(page: Page, origin: string, label: string) {
 	const links = new Set<string>();
 	const anchors = new Map<string, Set<string>>();
+
+	const index = await page.request.get(`${origin}/llms.txt`);
+	const full = await page.request.get(`${origin}/llms-full.txt`);
+	assert(index.ok() && full.ok());
+	const summary = await index.text();
+	const all = await full.text();
 	for (const path of routes) {
 		const response = await page.goto(origin + path);
 		assert.equal(response?.status(), 200, path);
 		assert.equal(await page.locator(".version").innerText(), label);
 
-		if (!label.endsWith(" Preview"))
-			assert.equal(await page.locator(".preview").count(), 0);
+		if (path !== "/404.html") {
+			const markdown = await page.request.get(
+				`${origin}/llms.mdx${path}content.md`,
+			);
+
+			assert.equal(markdown.status(), 200, path);
+			assert(summary.includes(`/llms.mdx${path}content.md)`), path);
+			const text = await markdown.text();
+			assert(all.includes(text.trim()), path);
+			assert(
+				text.startsWith(`# ${await page.locator("h1").innerText()} (`),
+				path,
+			);
+
+			assert.doesNotMatch(
+				text,
+				/@VERSION|<(Commands|ConfigKeys|Catalog|Recipe|StackBuilder) /,
+			);
+		}
+
+		assert.equal(
+			await page.locator(".preview").count(),
+			label.endsWith(" Preview") ? 1 : 0,
+		);
 
 		const targets = await page.evaluate(() => ({
 			ids: Array.from(
@@ -64,7 +95,7 @@ async function crawl(page: Page, origin: string, label: string) {
 
 	assert.equal((await page.request.get(`${origin}/missing/`)).status(), 404);
 	await page.getByRole("link", { name: "Back to Forge Docs" }).click();
-	assert.equal(page.url(), `${origin}/`);
+	await page.waitForURL(`${origin}/`);
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -94,11 +125,22 @@ function options(value: unknown, enabled: boolean): string[] {
 	);
 }
 
-async function verifyMapping(page: Page, bin: string) {
-	const example = page.locator("#init-mapping pre code");
-	const [mapping, command] = await example.allTextContents();
+async function verifyMapping(page: Page, bin: string, version: string) {
+	const mapping = await page
+		.locator("#write-the-mapping ~ figure pre code")
+		.first()
+		.textContent();
+
+	const command = await page
+		.locator("#preview-and-record ~ figure pre code")
+		.first()
+		.textContent();
+
 	assert(mapping && command);
-	assert.equal(command, "forge init --config mapping.json --dry-run");
+	assert.equal(
+		command,
+		`pnpm dlx @ryuugg/forge@${version} init --config mapping.json --dry-run`,
+	);
 
 	const cwd = await mkdtemp(join(tmpdir(), "forge-docs-init-"));
 	try {
@@ -132,7 +174,7 @@ async function verifyMapping(page: Page, bin: string) {
 
 		const output = execFileSync(
 			process.execPath,
-			[resolve(bin), ...command.split(" ").slice(1), "--json"],
+			[resolve(bin), ...command.split(" ").slice(3), "--json"],
 			{ cwd, encoding: "utf8" },
 		);
 
@@ -147,9 +189,15 @@ async function verifyMapping(page: Page, bin: string) {
 	}
 }
 
-async function verifyReference(page: Page, origin: string, bin: string) {
+async function verifyReference(
+	page: Page,
+	origin: string,
+	bin: string,
+	version: string,
+) {
+	await page.goto(`${origin}/existing-projects/`);
+	await verifyMapping(page, bin, version);
 	await page.goto(`${origin}/commands/`);
-	await verifyMapping(page, bin);
 	const help = forge(bin, "--help");
 	const commands = Array.from(
 		help.matchAll(/forge \[?(\w+)\]?(?: [<[][\w-]+[>\]])?\s{3,}/g),
@@ -174,10 +222,20 @@ async function verifyReference(page: Page, origin: string, bin: string) {
 			(match) => match[0],
 		);
 
-		const section = page.locator(`main section[id="${command}"]`);
+		const section = page.locator(`main h2[id="${command}"]`);
 		assert.equal(await section.count(), 1, command);
 		assert.deepEqual(
-			await section.locator("dt").allTextContents(),
+			await section.evaluate((heading) => {
+				const following = heading.nextElementSibling;
+				const table = following?.matches("p")
+					? following.nextElementSibling
+					: following;
+
+				return Array.from(
+					table?.querySelectorAll("tbody td:first-child") ?? [],
+					(cell) => cell.textContent,
+				);
+			}),
 			flags,
 			command,
 		);
@@ -188,11 +246,13 @@ async function verifyReference(page: Page, origin: string, bin: string) {
 		record(JSON.parse(forge(bin, "schema"))).properties,
 	);
 
-	const fields = await page.locator("main section").evaluateAll((sections) =>
+	const fields = await page.locator("main h2").evaluateAll((sections) =>
 		sections.map((section) => ({
-			name: section.querySelector("h2")?.textContent,
+			name: section.id,
 			choices: Array.from(
-				section.querySelectorAll("li"),
+				section.nextElementSibling?.nextElementSibling?.querySelectorAll(
+					"li",
+				) ?? [],
 				(item) => item.textContent,
 			),
 		})),
@@ -229,19 +289,20 @@ async function verifyReference(page: Page, origin: string, bin: string) {
 	await page.goto(`${origin}/catalog/`);
 	const entries = record(JSON.parse(forge(bin, "list", "--json"))).entries;
 	assert(Array.isArray(entries));
-	const rows = await page
-		.locator("main section p:first-of-type")
-		.allInnerTexts();
+	const rows = await page.locator("main h3 + p").allInnerTexts();
 
 	assert.deepEqual(
-		rows,
-		entries.map((entry) => {
-			const { id, kind, available } = record(entry);
-			return `${id} · ${kind} · ${available ? "Available" : "Announced"}`;
-		}),
+		rows.sort(),
+		entries
+			.map((entry) => {
+				const { id, kind, available } = record(entry);
+				return `${id} · ${kind} · ${available ? "Available" : "Announced"}`;
+			})
+			.sort(),
 	);
 
 	await page.goto(`${origin}/builder/`);
+	await page.locator("#builder[data-ready=true]").waitFor();
 	await page.getByRole("button", { name: "Add web app" }).click();
 	const unavailable = new Set(
 		entries
@@ -275,62 +336,89 @@ async function verifyReference(page: Page, origin: string, bin: string) {
 	);
 }
 
-async function navigate(page: Page, origin: string, width: number) {
+async function navigate(
+	page: Page,
+	origin: string,
+	width: number,
+	preview: boolean,
+) {
 	await page.setViewportSize({ width, height: 820 });
 
 	for (const path of routes) {
 		await page.goto(origin + path);
+		if (preview) assert(await page.locator(".preview").isVisible(), path);
+
 		const overflow = await page.evaluate(async () => {
 			await document.fonts.ready;
-			return Array.from(document.querySelectorAll("html,body,body *"))
+			return Array.from(
+				document.querySelectorAll("html,body,main,article,.prose,.prose *"),
+			)
 				.filter(
 					(element) =>
 						element.clientWidth &&
 						element.scrollWidth > element.clientWidth + 1 &&
-						!element.closest("pre"),
+						!element.closest("pre, .sr-only") &&
+						!["auto", "scroll"].includes(getComputedStyle(element).overflowX),
 				)
-				.map((element) => element.tagName);
+				.map((element) => element.outerHTML.slice(0, 120));
 		});
 
 		assert.deepEqual(overflow, [], `${path} at ${width}px`);
 	}
 
 	await page.goto(`${origin}/`);
-	await page.keyboard.press("/");
-	const search = page.getByRole("searchbox");
-	assert(await search.evaluate((input) => input === document.activeElement));
-
-	await page.keyboard.type("update --check");
+	await page.locator("body[data-search-ready=true]").waitFor();
 	await page.keyboard.press("Tab");
-	const result = page.locator(":focus");
-	assert.match(await result.innerText(), /forge update --check/);
-	assert(
-		await result.evaluate(
-			(link) =>
-				link.matches(":focus-visible") &&
-				parseFloat(getComputedStyle(link).outlineWidth) > 0,
-		),
-	);
+	await page
+		.getByRole("link", { name: "Skip to content" })
+		.and(page.locator(":focus"))
+		.waitFor();
 
 	await page.keyboard.press("Enter");
-	await page.waitForURL(`${origin}/commands/#update-check`);
-	const target = page.locator(":target");
-	assert.match(await target.innerText(), /Exit Codes/);
-	assert.deepEqual(await target.locator("dt").allTextContents(), [
-		"0",
-		"1",
-		"2",
-	]);
+	await page.locator("#nd-page:focus").waitFor();
 
-	assert(
-		await target.evaluate(
-			(element) =>
-				element.getBoundingClientRect().top >=
-				(document.querySelector("header")?.offsetHeight ?? 0),
-		),
+	await page.keyboard.press("/");
+	const search = page.getByRole("combobox", { name: "Search" });
+	await search.and(page.locator(":focus")).waitFor();
+
+	await page.keyboard.type("update --check");
+	const results = page.getByRole("option");
+	const result = results.filter({ hasText: "forge update --check" }).first();
+	await result.waitFor();
+
+	for (
+		let index = 0;
+		index < (await results.count()) &&
+		(await result.getAttribute("aria-selected")) !== "true";
+		index++
+	)
+		await page.keyboard.press("ArrowDown");
+
+	assert.equal(await result.getAttribute("aria-selected"), "true");
+	await page.keyboard.press("Enter");
+	await page.waitForURL(`${origin}/commands/#update-check`);
+	const target = page.locator("h2#update-check");
+	assert.match(await target.innerText(), /forge update --check/);
+	assert.deepEqual(
+		await page
+			.locator("#update-check ~ div tbody td:first-child")
+			.allTextContents(),
+		["0", "1", "2"],
 	);
 
-	return target.locator("pre code").innerText();
+	await page.waitForFunction(() => {
+		const top = document
+			.querySelector("#update-check")
+			?.getBoundingClientRect().top;
+
+		return (
+			top !== undefined &&
+			top >= (document.querySelector("header")?.offsetHeight ?? 0) &&
+			top < innerHeight
+		);
+	});
+
+	return page.locator("#update-check ~ figure pre code").first().innerText();
 }
 
 export async function verifySite(output: string, bin: string, preview = false) {
@@ -347,11 +435,19 @@ export async function verifySite(output: string, bin: string, preview = false) {
 		const page = await browser.newPage();
 		page.setDefaultTimeout(5000);
 		await crawl(page, origin, `v${version}${preview ? " Preview" : ""}`);
-		await verifyReference(page, origin, bin);
+		await verifyReference(page, origin, bin, version);
 
 		await page.goto(`${origin}/getting-started/`);
-		const create = await page.locator("#create pre code").innerText();
-		const check = await page.locator("#check pre code").innerText();
+		const create = await page
+			.locator("#create ~ figure pre code")
+			.first()
+			.innerText();
+
+		const check = await page
+			.locator("#check ~ figure pre code")
+			.first()
+			.innerText();
+
 		const prefix = `pnpm dlx @ryuugg/forge@${version}`;
 		assert.equal(
 			create,
@@ -364,7 +460,7 @@ export async function verifySite(output: string, bin: string, preview = false) {
 		assert.equal(await page.locator("pre code").innerText(), create);
 
 		for (const width of [375, 1280])
-			assert.equal(await navigate(page, origin, width), check);
+			assert.equal(await navigate(page, origin, width, preview), check);
 
 		return version;
 	} finally {

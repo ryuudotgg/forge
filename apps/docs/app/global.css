@@ -1,0 +1,83 @@
+@import "tailwindcss" source(none);
+@import "fumadocs-ui/css/black.css";
+@import "fumadocs-ui/css/preset.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/noto-serif";
+
+@source "../{app,components,content,lib,src}/**/*.{mdx,ts,tsx}";
+
+:root {
+	--font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-serif: "Noto Serif Variable", ui-serif, Georgia, serif;
+	--color-fd-muted-foreground: hsl(0, 0%, 40%);
+}
+
+:root.dark {
+	--color-fd-muted-foreground: hsl(0, 0%, 66%);
+}
+
+html {
+	scrollbar-gutter: stable;
+	font-family: var(--font-sans);
+}
+
+html > body[data-scroll-locked] {
+	--removed-body-scroll-bar-size: 0px;
+	margin-right: 0;
+}
+
+.prose :is(h2, h3, h4) {
+	font-family: var(--font-serif);
+	text-wrap: balance;
+}
+
+.version {
+	margin-inline-start: auto;
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+	color: var(--color-fd-muted-foreground);
+}
+
+.prose :is(td, th, h2, h3) {
+	overflow-wrap: anywhere;
+}
+
+.prose th {
+	min-width: 4rem;
+}
+
+.prose td code {
+	display: inline-block;
+	max-width: 100%;
+}
+
+.prose :where(p, li) {
+	max-width: 72ch;
+}
+
+.prose figure.shiki pre {
+	width: 100%;
+	padding-inline-end: 2.25rem;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.prose figure.shiki .line {
+	white-space: inherit;
+}
+
+.prose :where(section[id]) {
+	scroll-margin-top: 7rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--animate-fd-sidebar-in: none;
+		--animate-fd-sidebar-out: none;
+		--animate-fd-dialog-in: none;
+		--animate-fd-dialog-out: none;
+		--animate-fd-popover-in: none;
+		--animate-fd-popover-out: none;
+		--default-transition-duration: 0s;
+	}
+}

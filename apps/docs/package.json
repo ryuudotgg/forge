@@ -6,16 +6,35 @@
 		"build": "node src/build.ts",
 		"check": "biome check",
 		"test": "pnpm build && node --test tests/*.test.ts",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"preview": "node src/build.ts --dev"
+	},
+	"dependencies": {
+		"@fontsource-variable/geist": "catalog:docs",
+		"@fontsource-variable/noto-serif": "catalog:docs",
+		"fumadocs-core": "catalog:docs",
+		"fumadocs-mdx": "catalog:docs",
+		"fumadocs-ui": "catalog:docs",
+		"next": "catalog:docs",
+		"react": "catalog:scaffold",
+		"react-dom": "catalog:scaffold"
 	},
 	"devDependencies": {
 		"@effect/platform-node": "catalog:effect",
-		"@fontsource-variable/ibm-plex-sans": "catalog:dev",
 		"@ryuugg/forge": "workspace:*",
 		"@ryuugg/tsconfig": "workspace:*",
+		"@tailwindcss/postcss": "catalog:docs",
+		"@types/mdast": "catalog:docs",
+		"@types/mdx": "catalog:docs",
 		"@types/node": "catalog:dev",
+		"@types/react": "catalog:docs",
+		"@types/react-dom": "catalog:docs",
 		"effect": "catalog:effect",
+		"mdast-util-mdx-jsx": "catalog:docs",
 		"playwright-core": "catalog:dev",
-		"typescript": "catalog:dev"
+		"postcss": "catalog:docs",
+		"tailwindcss": "catalog:docs",
+		"typescript": "catalog:dev",
+		"unist-util-visit": "catalog:docs"
 	}
 }

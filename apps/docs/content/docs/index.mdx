@@ -1,0 +1,35 @@
+---
+title: Forge
+description: Create a TypeScript monorepo and keep its generated files up to date as you change the project.
+---
+
+Forge puts your apps in `apps/` and the code they share in `packages/`. Start with a Next.js site, give it a separate API, or connect a mobile app to the same backend. The [Stack Builder](/builder/) shows which choices work together.
+
+## Try Forge [#quick-start]
+
+With Node.js 22 or later and pnpm 10 or later, run this in a directory that has room for a new `demo/` folder.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION create --name demo --yes --no-install --no-git
+```
+
+Open `demo/apps/web/app/page.tsx`. This is the home page of a Next.js app. You can edit it before installing dependencies or setting up Git.
+
+<Cards>
+  <Card href="/getting-started/" title="Run Your First App" description="Configure the database and start the demo on port 3000." />
+  <Card href="/recipes/" title="Start Without a Database" description="Try a complete Next.js, TanStack Router or Expo project." />
+</Cards>
+
+## Work With Existing Code
+
+If your team already has a pnpm workspace, [map its packages](/existing-projects/) to add editor settings or CI without regenerating your apps.
+
+For projects Forge created, the records in `.forge/` tell it which files to maintain. [Inspect a file](/file-ownership/) to see who contributes to it, then [preview an update](/updates/) before applying changes.
+
+## CLI Reference [#reference]
+
+- [Commands](/commands/) lists the flags for each command and the exit codes for update checks.
+- [Configuration](/configuration/) describes the keys you can put in a create config.
+- [Catalog](/catalog/) lists the frameworks, templates and addons in this version.
+
+Ask a question in [Discussions](https://github.com/ryuudotgg/forge/discussions) or [report a bug](https://github.com/ryuudotgg/forge/issues).

@@ -1,0 +1,17 @@
+{
+	"pages": [
+		"index",
+		"---Build a Project---",
+		"getting-started",
+		"builder",
+		"recipes",
+		"existing-projects",
+		"---Maintain a Project---",
+		"file-ownership",
+		"updates",
+		"---Reference---",
+		"commands",
+		"configuration",
+		"catalog"
+	]
+}

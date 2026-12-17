@@ -3,7 +3,20 @@
 	"compilerOptions": {
 		"allowImportingTsExtensions": true,
 		"lib": ["ESNext", "DOM", "DOM.Iterable"],
-		"types": ["node"]
+		"types": ["node", "react", "react-dom"],
+		"jsx": "react-jsx",
+		"plugins": [{ "name": "next" }],
+		"paths": { "@/*": ["./*"] }
 	},
-	"include": ["src", "tests"]
+	"include": [
+		"src",
+		"tests",
+		"app",
+		"components",
+		"lib",
+		"next.config.ts",
+		"next-env.d.ts",
+		".next/types/**/*.ts",
+		".next/dev/types/**/*.ts"
+	]
 }

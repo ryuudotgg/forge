@@ -1,30 +1,48 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
-import { NodeFileSystem } from "@effect/platform-node";
-import { Effect, FileSystem } from "effect";
-import { builderPage } from "./builder-page.ts";
-import {
-	escapeHtml,
-	examples,
-	type Page,
-	pages,
-	type Section,
-} from "./pages.ts";
-import { recipePage } from "./recipes.ts";
+import { parseArgs, stripVTControlCharacters } from "node:util";
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import { Cause, Effect, Exit, FileSystem, Runtime } from "effect";
+import { ChildProcess } from "effect/process";
 import { readReference } from "./reference.ts";
 import { verifyExamples } from "./registry.ts";
 
 const {
-	values: { release, integrity },
+	values: { release, integrity, dev },
 } = parseArgs({
-	options: { release: { type: "string" }, integrity: { type: "string" } },
+	options: {
+		dev: { type: "boolean" },
+		release: { type: "string" },
+		integrity: { type: "string" },
+	},
 });
 
+const app = join(import.meta.dirname, "..");
+
+function cliInput(bin: string) {
+	function forge(...args: string[]) {
+		return stripVTControlCharacters(
+			execFileSync(process.execPath, [bin, ...args], { encoding: "utf8" }),
+		).trim();
+	}
+
+	return JSON.stringify({
+		version: forge("--version"),
+		help: forge("--help"),
+		schema: forge("schema"),
+		catalog: forge("list", "--json"),
+		preview: !release,
+	});
+}
+
 const load = Effect.gen(function* () {
+	if (dev && (release !== undefined || integrity !== undefined))
+		throw new Error(
+			"Conflicting Build Options: use --dev without --release or --integrity.",
+		);
+
 	if (release === undefined && integrity === undefined) {
 		if (!process.env.TURBO_HASH)
 			execFileSync("pnpm", ["--filter", "@ryuugg/forge...", "build"], {
@@ -32,7 +50,7 @@ const load = Effect.gen(function* () {
 			});
 
 		return {
-			reference: readReference("../../packages/cli/dist/index.mjs"),
+			input: cliInput(join(app, "../../packages/cli/dist/index.mjs")),
 			bytes: undefined,
 		};
 	}
@@ -51,176 +69,164 @@ const load = Effect.gen(function* () {
 	const directory = yield* fs.makeTempDirectoryScoped();
 	execFileSync("tar", ["-xzf", "-", "-C", directory], { input: bytes });
 	return {
-		reference: readReference(join(directory, "package/dist/index.mjs")),
+		input: cliInput(join(directory, "package/dist/index.mjs")),
 		bytes,
 	};
 });
 
-const { reference, bytes } = await Effect.runPromise(
-	load.pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
-);
-
-const routes = [
-	...pages(reference, builderPage(reference)),
-	recipePage(reference),
-];
-
-const repository = "https://github.com/ryuudotgg/forge";
-const missing: Page = {
-	path: "/404.html",
-	title: "Page Not Found",
-	intro: "Check the address or search the documentation.",
-	sections: [],
-};
-
-function navigation(current: Page) {
-	return routes
-		.map((page) => {
-			const active = page.path === current.path ? ' aria-current="page"' : "";
-			const title = page.path === "/" ? "Overview" : page.title;
-			const commands =
-				page.path === "/commands/"
-					? reference.commands
-							.map(({ name }) => `<a href="/commands/#${name}">${name}</a>`)
-							.join("")
-					: "";
-
-			return `<a href="${page.path}"${active}>${title}</a>${commands ? `<div>${commands}</div>` : ""}`;
-		})
-		.join("");
-}
-
-function searchLinks() {
-	return routes
-		.map((page) => {
-			const sections = page.sections.map(
-				({ id, title, body }) =>
-					`<a href="${page.path}#${escapeHtml(id)}" data-content="${page.form ? "" : escapeHtml(body.replace(/<[^>]*>/g, " "))}">${escapeHtml(title)}<small>${page.title}</small></a>`,
-			);
-
-			return `<a href="${page.path}">${page.title}</a>${sections.join("")}`;
-		})
-		.join("");
-}
-
-function section({ id, title, body }: Section) {
-	return `<section id="${escapeHtml(id)}" tabindex="-1"><h2><a href="#${escapeHtml(id)}">${escapeHtml(title)}</a></h2>${body}</section>`;
-}
-
-function render(page: Page) {
-	const contents = page.sections.map(
-		({ id, title }) => `<a href="#${escapeHtml(id)}">${escapeHtml(title)}</a>`,
+const compile = Effect.fn("compile")(function* (
+	inputFile: string,
+	version: string,
+) {
+	const next = yield* ChildProcess.make(
+		process.execPath,
+		[
+			fileURLToPath(import.meta.resolve("next/dist/bin/next")),
+			dev ? "dev" : "build",
+		],
+		{
+			cwd: app,
+			extendEnv: true,
+			env: {
+				FORGE_DOCS_INPUT: inputFile,
+				FORGE_DOCS_VERSION: version,
+				NEXT_TELEMETRY_DISABLED: "1",
+			},
+			stdin: "inherit",
+			stdout: "inherit",
+			stderr: "inherit",
+		},
 	);
 
-	const sections = page.sections.map(section).join("");
-	const form = page.form;
-	const body = form
-		? `<form id="${form.id}" autocomplete="off" novalidate><div><a href="#${form.output.id}">Jump to command</a>${sections}</div>${section(form.output)}</form>`
-		: sections || '<a href="/" class="next">Back to Forge Docs</a>';
+	const code = yield* next.exitCode;
+	if (code !== 0) throw new Error(`Next Failed: exit code ${code}`);
+});
 
-	return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${page.title} | Forge Docs</title>
-<link rel="stylesheet" href="/site.css">
-<script src="/site.js" defer></script>
-${form ? `<script type="module" src="${form.script}"></script>` : ""}
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header><div class="bar">
-<a class="brand" href="/"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="m2 9 14-7 14 7-14 7zm0 7 5-2.5 9 4.5 9-4.5 5 2.5-14 7zm0 7 5-2.5 9 4.5 9-4.5 5 2.5-14 7z"/></svg>Forge <span>Docs</span></a>
-<span class="version">v${escapeHtml(reference.version)}${release ? "" : " Preview"}</span>
-<search>
-<label><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-<input type="search" aria-label="Search docs" placeholder="Search docs" autocomplete="off" aria-controls="results"><kbd>/</kbd></label>
-<div id="results" hidden><p role="status">No matches. Try a command or flag.</p>${searchLinks()}</div>
-</search>
-<a class="github" href="${repository}">GitHub</a>
-<button class="menu" aria-expanded="false" aria-controls="nav">Menu</button>
-</div></header>
-<div class="layout">
-<nav id="nav" aria-label="Documentation">
-<strong>Documentation</strong>${navigation(page)}
-<strong>Community</strong>
-<a href="${repository}/discussions">Discussions</a>
-<a href="${repository}/issues">Report an Issue</a>
-<a href="${repository}/blob/main/CONTRIBUTING.md">Contributing</a>
-</nav>
-<main id="main" tabindex="-1">
-<div class="intro">${page.path === "/" ? '<img src="/layers.svg" alt="">' : ""}
-<h1>${page.title}</h1><p>${escapeHtml(page.intro)}</p></div>
-${!release && (form || sections.includes("<pre")) ? '<p class="preview">This preview uses the workspace CLI. To try it before release, replace the <code>pnpm dlx</code> invocation and package name with <code>node /path/to/forge/packages/cli/dist/index.mjs</code>.</p>' : ""}
-${body}
-</main>
-${!form && contents.length ? `<aside><strong>On This Page</strong>${contents.join("")}</aside>` : ""}
-</div>
-</body></html>`;
+const lockExport = Effect.gen(function* () {
+	const fs = yield* FileSystem.FileSystem;
+	const cache = join(app, ".cache");
+	yield* fs.makeDirectory(cache, { recursive: true });
+
+	const lock = join(cache, "export.lock");
+	yield* Effect.acquireRelease(
+		fs
+			.makeDirectory(lock)
+			.pipe(
+				Effect.mapError((error) =>
+					error.reason._tag === "AlreadyExists"
+						? new Error(
+								`Docs Export Busy: wait for the other build. If it stopped, remove ${lock}.`,
+							)
+						: error,
+				),
+			),
+		() => fs.remove(lock).pipe(Effect.orDie),
+	);
+});
+
+// Next can emit its font hint before or after the title. A release retry needs identical bytes.
+const orderHead = Effect.fn("orderHead")(function* (root: string) {
+	const fs = yield* FileSystem.FileSystem;
+	const paths = yield* fs.readDirectory(root, { recursive: true });
+	const hint = '<meta name="next-size-adjust" content=""/>';
+	for (const file of paths) {
+		if (!file.endsWith(".html")) continue;
+
+		const path = join(root, file);
+		const html = yield* fs.readFileString(path);
+		if (html.includes(hint))
+			yield* fs.writeFileString(
+				path,
+				html.replace(hint, "").replace("</head>", `${hint}</head>`),
+			);
+	}
+});
+
+function example(guide: string, anchor: string) {
+	const section = guide
+		.split(/^## /m)
+		.find((part) => part.split("\n")[0]?.endsWith(`[#${anchor}]`));
+
+	const command = section
+		?.split("\n")
+		.find((line) => line.startsWith("pnpm dlx "));
+
+	if (!command) throw new Error(`Missing Getting Started Command: #${anchor}`);
+
+	return command;
 }
 
 const build = Effect.gen(function* () {
+	if (!dev) yield* lockExport;
+
+	const { input, bytes } = yield* Effect.scoped(load);
+	const { version } = readReference(input);
+
 	const fs = yield* FileSystem.FileSystem;
-	const output = join(yield* fs.makeTempDirectoryScoped(), "site");
-	yield* fs.makeDirectory(output, { mode: 0o755 });
+	const assets = join(app, "public/recipes");
+	yield* fs.makeDirectory(assets, { recursive: true });
 
-	for (const page of [...routes, missing]) {
-		const path = `${output}${page.path}`;
-		if (page === missing) yield* fs.writeFileString(path, render(page));
-		else {
-			yield* fs.makeDirectory(path, { recursive: true });
-			yield* fs.writeFileString(`${path}index.html`, render(page));
-		}
-	}
+	const archives = ["portal-vite.tar.gz", "studio-0.1.1.tar.gz"];
+	for (const file of yield* fs.readDirectory(assets))
+		if (file.endsWith(".tar.gz") && !archives.includes(file))
+			yield* fs.remove(join(assets, file));
 
-	for (const asset of ["site.css", "site.js", "layers.svg"])
-		yield* fs.copyFile(`src/${asset}`, `${output}/${asset}`);
+	for (const file of archives)
+		yield* fs.copyFile(join(app, "tests/fixtures", file), join(assets, file));
 
-	for (const file of ["portal-vite.tar.gz", "studio-0.1.1.tar.gz"])
-		yield* fs.copyFile(`tests/fixtures/${file}`, join(output, "recipes", file));
+	const inputFile = join(yield* fs.makeTempDirectoryScoped(), "reference.json");
+	yield* fs.writeFileString(inputFile, input);
 
-	for (const module of ["builder", "builder-link"]) {
-		const source = yield* fs.readFileString(`src/${module}.ts`);
-		yield* fs.writeFileString(
-			join(output, `${module}.js`),
-			stripTypeScriptTypes(source),
+	const output = join(app, "out");
+	if (!dev) yield* fs.remove(output, { recursive: true, force: true });
+
+	yield* compile(inputFile, version);
+	if (dev) return;
+
+	yield* orderHead(output);
+
+	for (const family of ["geist", "noto-serif"]) {
+		const license = import.meta.resolve(
+			`@fontsource-variable/${family}/LICENSE`,
+		);
+
+		yield* fs.copyFile(
+			fileURLToPath(license),
+			join(output, `${family}-license.txt`),
 		);
 	}
 
-	const font = "@fontsource-variable/ibm-plex-sans";
-	yield* fs.copyFile(
-		fileURLToPath(
-			import.meta.resolve(
-				`${font}/files/ibm-plex-sans-latin-wght-normal.woff2`,
-			),
-		),
-		join(output, "plex.woff2"),
-	);
-
-	yield* fs.copyFile(
-		fileURLToPath(import.meta.resolve(`${font}/LICENSE`)),
-		join(output, "plex-license.txt"),
-	);
-
 	if (bytes) {
-		const { create, check } = examples(reference);
+		const guide = yield* fs.readFileString(
+			join(output, "llms.mdx/getting-started/content.md"),
+		);
+
 		yield* Effect.promise(async () => {
 			const { verifyBuilder } = await import("./verify-builder.ts");
 			await verifyExamples(
-				reference.version,
-				create,
-				check,
+				version,
+				example(guide, "create"),
+				example(guide, "check"),
 				(version, root, env) => verifyBuilder(version, root, env, output),
 				bytes,
 			);
 		});
 	}
 
-	yield* fs.remove("dist", { recursive: true, force: true });
-	yield* fs.copy(output, "dist");
+	const destination = join(app, "dist");
+	yield* fs.remove(destination, { recursive: true, force: true });
+	yield* fs.copy(output, destination);
 });
 
-await Effect.runPromise(
-	build.pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+NodeRuntime.runMain(
+	build.pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+	{
+		disableErrorReporting: true,
+		teardown(exit, done) {
+			if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause))
+				console.error(Cause.pretty(exit.cause));
+
+			Runtime.defaultTeardown(exit, done);
+		},
+	},
 );

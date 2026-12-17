@@ -30,6 +30,10 @@ After installing dependencies, run `pnpm --dir apps/docs exec playwright-core in
 
 ## Documentation
 
+Run `pnpm --dir apps/docs preview` to preview the Fumadocs site while editing.
+Write guides in `apps/docs/content/docs` and add each page to the sidebar in `apps/docs/content/docs/meta.json`.
+The build generates the command tables, configuration keys and catalog from Forge. In code blocks, write `@ryuugg/forge@VERSION` to use the CLI version being documented.
+
 `pnpm --dir apps/docs build` creates the `dist` directory inside `apps/docs` for the workspace preview.
 `pnpm --dir apps/docs test` rebuilds it, checks the pages in Chromium and runs the examples against a local registry.
 

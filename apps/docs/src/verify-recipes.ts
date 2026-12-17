@@ -75,6 +75,7 @@ export async function verifyRecipes(
 			.click();
 
 		await page.waitForURL(`${origin}/builder/?recipe=${name}`);
+		await page.locator("#builder[data-ready=true]").waitFor();
 
 		assert(await page.locator("#download").isEnabled());
 		const exported = await page.locator("#export details pre").textContent();
@@ -131,13 +132,17 @@ export async function verifyRecipes(
 
 	await page.goto(url);
 	const commands = (id: string) =>
-		page.locator(`#${id} .terminal code`).allTextContents();
+		page
+			.locator(`#${id} pre code`)
+			.filter({ hasText: /^pnpm dlx / })
+			.allTextContents();
 
 	async function step(id: string, index = 0) {
 		const text = (await commands(id))[index];
 		assert(text);
 		const snippet = await page
-			.locator(`#${id} > pre code`)
+			.locator(`#${id} pre code`)
+			.filter({ hasText: /^\{/ })
 			.nth(index)
 			.innerText();
 
@@ -312,7 +317,7 @@ async function upgrade(
 	);
 
 	const [preview, update] = await page
-		.locator("#upgrade .terminal code")
+		.locator("#upgrade pre code")
 		.allTextContents();
 
 	assert(preview && update);
