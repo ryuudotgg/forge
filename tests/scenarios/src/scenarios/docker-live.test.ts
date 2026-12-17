@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { gunzipSync, zstdDecompressSync } from "node:zlib";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { dockerProjects } from "../docker-configs";
+import { railwayProjects } from "../docker-configs";
 import {
 	createProject,
 	expectRun,
@@ -17,6 +17,17 @@ import {
 const imageManifest = Schema.Array(
 	Schema.Struct({ Layers: Schema.Array(Schema.String) }),
 );
+
+const railwayConfig = Schema.Struct({
+	build: Schema.Struct({
+		builder: Schema.Literal("DOCKERFILE"),
+		dockerfilePath: Schema.String,
+	}),
+	deploy: Schema.Struct({
+		healthcheckPath: Schema.String,
+		drainingSeconds: Schema.Number,
+	}),
+});
 
 const port = 8137;
 const webUrl = "https://web.example.com";
@@ -87,6 +98,7 @@ async function runApi(
 	workspace: ScenarioProject,
 	image: string,
 	auth: boolean,
+	deploy: typeof railwayConfig.Type.deploy,
 ) {
 	const network = `${image}-net`;
 	const database = `${image}-db`;
@@ -187,9 +199,12 @@ async function runApi(
 		await expect
 			.poll(
 				async () => {
-					const response = await fetch(`http://${address}/`, {
-						signal: AbortSignal.timeout(2000),
-					});
+					const response = await fetch(
+						`http://${address}${deploy.healthcheckPath}`,
+						{
+							signal: AbortSignal.timeout(2000),
+						},
+					);
 
 					return [response.status, await response.text()];
 				},
@@ -206,7 +221,7 @@ async function runApi(
 			'test "$NODE_ENV" = production && test ! -e apps/web && test ! -e apps/server/src && test -d apps/server/node_modules/hono && test -z "$(find . -xtype l -o -name tsdown -o -name typescript -o -name vite)"',
 		);
 
-		await docker("stop", "-t", "10", api);
+		await docker("stop", "-t", String(deploy.drainingSeconds), api);
 		expect(await docker("wait", api)).toBe("0");
 	} finally {
 		await runCommand("docker", ["rm", "-fv", api, invalid, database], {
@@ -219,80 +234,93 @@ async function runApi(
 	}
 }
 
-describe.runIf(process.env.FORGE_DOCKER === "1")("Docker API", () => {
-	it.each(dockerProjects)(
-		"runs the $authentication image",
-		async (config) => {
-			await withScenarioWorkspace("docker-live", async (workspace) => {
-				await createProject(workspace, config);
-				await expectRun(workspace, "pnpm", [
-					"install",
-					"--lockfile-only",
-					"--ignore-scripts",
-				]);
-
-				const sentinel = await seedLocalFiles(workspace.projectRoot);
-
-				if (config.authentication === "none")
-					await writeFile(
-						join(workspace.projectRoot, ".nvmrc"),
-						`${process.versions.node} # production\n`,
+describe.runIf(process.env.FORGE_DOCKER === "1")(
+	"Docker API on Railway",
+	() => {
+		it.each(railwayProjects)(
+			"runs the $authentication image",
+			async (config) => {
+				await withScenarioWorkspace("docker-live", async (workspace) => {
+					await createProject(workspace, config);
+					const {
+						build: { dockerfilePath },
+						deploy,
+					} = Schema.decodeUnknownSync(railwayConfig)(
+						await readJson<unknown>(
+							join(workspace.projectRoot, "railway.json"),
+						),
 					);
 
-				const image = `forge-api-test-${randomUUID()}`;
-				await expectRun(workspace, "docker", [
-					"build",
-					"-f",
-					"Dockerfile.api",
-					"-t",
-					image,
-					".",
-				]);
+					await expectRun(workspace, "pnpm", [
+						"install",
+						"--lockfile-only",
+						"--ignore-scripts",
+					]);
 
-				const context = `${image}-workspace`;
-				try {
+					const sentinel = await seedLocalFiles(workspace.projectRoot);
+
+					if (config.authentication === "none")
+						await writeFile(
+							join(workspace.projectRoot, ".nvmrc"),
+							`${process.versions.node} # production\n`,
+						);
+
+					const image = `forge-api-test-${randomUUID()}`;
 					await expectRun(workspace, "docker", [
 						"build",
-						"--target",
-						"workspace",
 						"-f",
-						"Dockerfile.api",
+						dockerfilePath,
 						"-t",
-						context,
+						image,
 						".",
 					]);
 
-					await inspectLayers(workspace, [image, context], sentinel);
+					const context = `${image}-workspace`;
+					try {
+						await expectRun(workspace, "docker", [
+							"build",
+							"--target",
+							"workspace",
+							"-f",
+							dockerfilePath,
+							"-t",
+							context,
+							".",
+						]);
 
-					if (config.authentication === "none") {
-						await rm(
-							join(workspace.projectRoot, "Dockerfile.api.dockerignore"),
-						);
+						await inspectLayers(workspace, [image, context], sentinel);
 
-						const build = await runCommand(
-							"docker",
-							["build", "-f", "Dockerfile.api", "."],
-							{ cwd: workspace.projectRoot },
-						);
+						if (config.authentication === "none") {
+							await rm(
+								join(workspace.projectRoot, "Dockerfile.api.dockerignore"),
+							);
 
-						expect(build.exitCode).not.toBe(0);
-						expect(build.stdout + build.stderr).toContain(
-							"Dockerfile.api.dockerignore",
+							const build = await runCommand(
+								"docker",
+								["build", "-f", dockerfilePath, "."],
+								{ cwd: workspace.projectRoot },
+							);
+
+							expect(build.exitCode).not.toBe(0);
+							expect(build.stdout + build.stderr).toContain(
+								"Dockerfile.api.dockerignore",
+							);
+						}
+
+						await runApi(
+							workspace,
+							image,
+							config.authentication === "better-auth",
+							deploy,
 						);
+					} finally {
+						await runCommand("docker", ["image", "rm", image, context], {
+							cwd: workspace.projectRoot,
+						});
 					}
-
-					await runApi(
-						workspace,
-						image,
-						config.authentication === "better-auth",
-					);
-				} finally {
-					await runCommand("docker", ["image", "rm", image, context], {
-						cwd: workspace.projectRoot,
-					});
-				}
-			});
-		},
-		600_000,
-	);
-});
+				});
+			},
+			600_000,
+		);
+	},
+);

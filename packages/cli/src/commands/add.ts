@@ -21,8 +21,11 @@ import {
 	loadDefinitionRegistry,
 	localServicesFiles,
 	matchQuery,
+	optionalAddonIssue,
+	optionalAddons,
 	orms,
 	type ResolvedForgeConfig,
+	railwayApiFiles,
 	webAppNamesIssue,
 	webAppsIssueMessage,
 	webAppsSchema,
@@ -49,6 +52,7 @@ import { runSwitch } from "./switch";
 const reservedRootFiles = new Map<string, ReadonlyArray<string>>([
 	["docker-api", dockerApiFiles],
 	["local-services", localServicesFiles],
+	["railway-api", railwayApiFiles],
 ]);
 
 function targetKey(target: InstallRecord["targets"][number]) {
@@ -465,6 +469,13 @@ export async function runAdd(
 		return;
 	}
 
+	const nextConfig = configWithInstall(project.config, addon.id);
+	const optional = optionalAddons.normalize(addon.id);
+	if (optional !== undefined) {
+		const issue = optionalAddonIssue(optional, nextConfig);
+		if (issue !== undefined) fail(issue);
+	}
+
 	const reservedFiles =
 		addon.id === "cloudflare-api"
 			? project.modules.flatMap((module) =>
@@ -531,7 +542,6 @@ export async function runAdd(
 		return;
 	}
 
-	const nextConfig = configWithInstall(project.config, addon.id);
 	const nextInstalls = mergeInstallRecord(
 		project.manifest.installs,
 		record,

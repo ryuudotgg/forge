@@ -51,7 +51,12 @@ const walks = new Map<string, ReadonlyArray<unknown>>([
 	["authentication", [undefined, ...offered(authenticationProviders)]],
 	["authMethods", toggles(authMethods, "google")],
 	["authPlugins", toggles(authPlugins)],
-	["addons", toggles(optionalAddons)],
+	[
+		"addons",
+		toggles(optionalAddons).map((addons) =>
+			addons.includes("railway-api") ? ["docker-api", ...addons] : addons,
+		),
+	],
 	[
 		"webApps",
 		[

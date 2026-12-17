@@ -452,13 +452,28 @@ function validate(input: Draft) {
 		!lists.addons?.includes("worker") &&
 		(!v.emailProvider || v.emailProvider === "none");
 
-	if (lists.addons?.includes("cloudflare-api")) {
-		if (lists.addons.includes("vercel-web"))
-			return {
-				field: "addons",
-				message: "Choose either Cloudflare API or Vercel Web.",
-			};
+	const providers = lists.addons?.filter(
+		(id) =>
+			id === "cloudflare-api" || id === "railway-api" || id === "vercel-web",
+	);
 
+	if (providers && providers.length > 1)
+		return {
+			field: "addons",
+			message:
+				"Choose only one deployment provider from Cloudflare API, Railway API and Vercel Web.",
+		};
+
+	if (
+		lists.addons?.includes("railway-api") &&
+		!lists.addons.includes("docker-api")
+	)
+		return {
+			field: "addons",
+			message: "Select Docker API to use Railway API.",
+		};
+
+	if (lists.addons?.includes("cloudflare-api")) {
 		if (
 			!singleHonoApi ||
 			database !== "none" ||

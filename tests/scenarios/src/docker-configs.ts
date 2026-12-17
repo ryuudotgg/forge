@@ -25,6 +25,11 @@ export const dockerProjects = [
 	},
 ];
 
+export const railwayProjects = dockerProjects.map((config) => ({
+	...config,
+	addons: [...config.addons, "railway-api"],
+}));
+
 const database = { ...dockerBase, database: "postgresql", orm: "drizzle" };
 
 export const composeProjects = [

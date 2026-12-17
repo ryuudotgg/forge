@@ -108,23 +108,23 @@ export function localServiceNames(config: ForgeConfig) {
 }
 
 export function offeredAddons(config: ForgeConfig, node?: string) {
-	const withCache =
-		optionalAddonIssue("redis-cache", config) === undefined
-			? withAddon(config, "redis-cache")
-			: config;
+	const candidates: Partial<Record<OptionalAddon, ForgeConfig>> = {
+		"local-services":
+			optionalAddonIssue("redis-cache", config) === undefined
+				? withAddon(config, "redis-cache")
+				: config,
+		"railway-api": withAddon(config, "docker-api"),
+	};
 
 	return optionalAddons.ids.filter(
 		(id) =>
-			optionalAddonIssue(
-				id,
-				id === "local-services" ? withCache : config,
-				node,
-			) === undefined,
+			optionalAddonIssue(id, candidates[id] ?? config, node) === undefined,
 	);
 }
 
 const deploymentProviders: ReadonlySet<OptionalAddon> = new Set([
 	"cloudflare-api",
+	"railway-api",
 	"vercel-web",
 ]);
 
@@ -144,11 +144,15 @@ export function optionalAddonIssue(
 
 	if (addon === "cloudflare-api") return cloudflareApiIssue(config, node);
 
-	if (addon === "docker-api" && !supportsDockerApi(config))
-		return "docker-api needs pnpm, one TanStack Router app and Hono without RPC, email or a worker. Choose no auth or database, or use Better Auth with Drizzle and PostgreSQL without a hosted provider.";
+	if (addon === "railway-api" && !hasAddon(config, "docker-api"))
+		return "railway-api needs docker-api. Select both or add docker-api first.";
 
-	if (addon === "docker-api" && node !== undefined)
-		return dockerApiImage(node).issue;
+	if (addon === "docker-api" || addon === "railway-api") {
+		if (!supportsDockerApi(config))
+			return "docker-api needs pnpm, one TanStack Router app and Hono without RPC, email or a worker. Choose no auth or database, or use Better Auth with Drizzle and PostgreSQL without a hosted provider.";
+
+		if (node !== undefined) return dockerApiImage(node).issue;
+	}
 
 	if (addon === "production-check" && !supportsProductionCheck(config))
 		return "production-check supports one Next.js or TanStack Router app with Hono, or one self-hosted Next.js app. You can include a worker. Remove production-check to use a different setup.";

@@ -260,7 +260,7 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `style`                | Web styling framework. Takes `tailwind` or `none`.                                                                                                                  |
 | `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`.                                                                                                             |
 | `uiLibrary`            | Primitive library for the shared UI components. Takes `base-ui` or `radix`.                                                                                         |
-| `addons`               | Optional addons. A list of `cloudflare-api`, `commitlint`, `docker-api`, `github-ci`, `github-updates`, `lefthook`, `local-services`, `production-check`, `redis-cache`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
+| `addons`               | Optional addons. A list of `cloudflare-api`, `commitlint`, `docker-api`, `github-ci`, `github-updates`, `lefthook`, `local-services`, `production-check`, `railway-api`, `redis-cache`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out.         |
 | `emailProvider`        | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`.                                                                                                      |
 | `installDeps`          | Whether to install dependencies.                                                                                                                                    |
 | `gitInit`              | Whether to initialize Git, or the message for its first commit.                                                                                                     |
@@ -276,6 +276,12 @@ Run `pnpm install`, then open `apps/server`. Run `pnpm dev` for Node or `pnpm pr
 Run `forge add docker-api` in a pnpm project with one TanStack Router app and Hono. Use either no authentication or database, or Better Auth with Drizzle and PostgreSQL. Leave RPC, workers, email and hosted database providers off. Forge has pinned Debian slim images for Node 22.24.0, 24.24.0 and 26.15.0.
 
 Use Docker with BuildKit enabled. Commit `pnpm-lock.yaml` and run `docker build -f Dockerfile.api -t forge-api-test .`. The image runs the API as the `node` user. The generated README lists the runtime variables and the health check. Keep credentials out of the build context and pass them at runtime.
+
+### Deploy the Hono API to Railway
+
+Run `forge add railway-api` after `forge add docker-api`, or pass `--addon docker-api --addon railway-api` when you create the project. Choose only one deployment provider.
+
+Forge writes `railway.json` at the repository root. Use that directory as the service root. Railway builds `Dockerfile.api` and checks `GET /` on the port it assigns. Follow the generated README to set service variables, deploy manually and roll back.
 
 ### Run local services with Docker Compose
 
@@ -401,7 +407,7 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Styling**: Tailwind CSS and NativeWind.
 - **UI primitives**: Base UI and Radix UI.
 - **Linters**: Biome and Oxc.
-- **Addons**: Cloudflare API, commitlint, Docker API, GitHub CI, GitHub Updates, Lefthook, Local Services, Production Check, Redis Cache, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
+- **Addons**: Cloudflare API, commitlint, Docker API, GitHub CI, GitHub Updates, Lefthook, Local Services, Production Check, Railway API, Redis Cache, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
 
 Elysia supports TanStack Router and Next.js clients. With Better Auth, Elysia supports email and password without plugins.
 

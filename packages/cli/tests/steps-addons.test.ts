@@ -114,7 +114,7 @@ describe("addons step", () => {
 		});
 	});
 
-	it("offers Cloudflare, Docker and Redis on pnpm Hono projects without preselecting them", async () => {
+	it("offers Cloudflare, Docker, Railway and Redis on pnpm Hono projects without preselecting them", async () => {
 		promptMocks.multiselect.mockResolvedValue(["docker-api"]);
 
 		await expect(
@@ -127,6 +127,7 @@ describe("addons step", () => {
 
 		expect(generators.recommendedAddons).not.toContain("cloudflare-api");
 		expect(generators.recommendedAddons).not.toContain("docker-api");
+		expect(generators.recommendedAddons).not.toContain("railway-api");
 		expect(generators.recommendedAddons).not.toContain("redis-cache");
 		expect(generators.recommendedAddons).not.toContain("local-services");
 		expect(promptMocks.multiselect).toHaveBeenCalledWith(
@@ -135,6 +136,7 @@ describe("addons step", () => {
 				options: expect.arrayContaining([
 					expect.objectContaining({ value: "cloudflare-api" }),
 					expect.objectContaining({ value: "docker-api" }),
+					expect.objectContaining({ value: "railway-api" }),
 					expect.objectContaining({ value: "redis-cache" }),
 					expect.objectContaining({ value: "local-services" }),
 				]),
@@ -189,6 +191,21 @@ describe("addons step", () => {
 		);
 	});
 
+	it("requires Docker API when selecting Railway", async () => {
+		const pair = ["docker-api", "railway-api"];
+		promptMocks.multiselect
+			.mockResolvedValueOnce(["railway-api"])
+			.mockResolvedValueOnce(pair);
+
+		await expect(
+			addonsStep.execute({ web: "tanstack-router", backend: "hono" }),
+		).resolves.toEqual(pair);
+
+		expect(promptMocks.warn).toHaveBeenCalledWith(
+			expect.stringMatching(/railway-api.*docker-api/),
+		);
+	});
+
 	it("offers local services with Redis and requires the pair without local PostgreSQL", async () => {
 		const pair = ["local-services", "redis-cache"];
 		promptMocks.multiselect
@@ -240,7 +257,7 @@ describe("addons step", () => {
 				}),
 			),
 		},
-	])("hides docker-api when $reason", async ({ probe }) => {
+	])("hides Docker and Railway when $reason", async ({ probe }) => {
 		vi.mocked(CommandProbe.readVersion).mockReturnValue(probe);
 		promptMocks.multiselect.mockResolvedValue([]);
 
@@ -248,7 +265,9 @@ describe("addons step", () => {
 		expect(promptMocks.multiselect).toHaveBeenCalledWith(
 			expect.objectContaining({
 				options: expect.not.arrayContaining([
-					expect.objectContaining({ value: "docker-api" }),
+					expect.objectContaining({
+						value: expect.stringMatching(/^(docker|railway)-api$/),
+					}),
 				]),
 			}),
 		);

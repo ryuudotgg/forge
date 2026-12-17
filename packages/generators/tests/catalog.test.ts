@@ -39,6 +39,7 @@ const visibleAddonIds = [
 	"pnpm",
 	"prisma",
 	"production-check",
+	"railway-api",
 	"redis-cache",
 	"shared",
 	"tailwind",
