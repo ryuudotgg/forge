@@ -187,8 +187,8 @@ catalogs:
       specifier: 1.7.30
       version: 1.7.30
     '@hono/node-server':
-      specifier: 2.1.12
-      version: 2.1.12
+      specifier: 2.1.13
+      version: 2.1.13
     '@orpc/client':
       specifier: 1.17.3
       version: 1.17.3
@@ -322,7 +322,7 @@ importers:
         version: link:../../packages/orpc
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.12(hono@5.0.3)
+        version: 2.1.13(hono@5.0.3)
       '@orpc/server':
         specifier: 'catalog:'
         version: 1.17.3(ws@8.23.1)
@@ -1048,8 +1048,8 @@ packages:
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
 
-  '@hono/node-server@2.1.12':
-    resolution: {integrity: sha512-OgjlUO5pFUPNRYfymDdtefyUZyzD8cEf5PspbyL/zypoJpQnJVpkllrVA52JUhIM4te4f7atommq9hqij4MqHQ==}
+  '@hono/node-server@2.1.13':
+    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -3662,7 +3662,7 @@ snapshots:
 
   '@hexagon/base64@1.1.28': {}
 
-  '@hono/node-server@2.1.12(hono@5.0.3)':
+  '@hono/node-server@2.1.13(hono@5.0.3)':
     dependencies:
       hono: 5.0.3
 
