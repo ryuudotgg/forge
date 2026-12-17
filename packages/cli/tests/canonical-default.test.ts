@@ -9,25 +9,30 @@ import { endRun, runContext, startRun } from "../src/run";
 import { steps } from "../src/steps";
 
 const terminal = vi.hoisted(
-	(): { input?: PassThrough; output?: PassThrough; screen: string } => ({
-		screen: "",
-	}),
+	(): {
+		input?: PassThrough;
+		output?: PassThrough;
+		answer?: (message: string) => void;
+	} => ({}),
 );
 
 vi.mock("@clack/prompts", async (importOriginal) => {
 	const clack = await importOriginal<typeof import("@clack/prompts")>();
-	const bound = () => ({ input: terminal.input, output: terminal.output });
+	const bound = (message: string) => {
+		terminal.answer?.(message);
+		return { input: terminal.input, output: terminal.output };
+	};
 
 	return {
 		...clack,
 		select: (options: Parameters<typeof clack.select>[0]) =>
-			clack.select({ ...options, ...bound() }),
+			clack.select({ ...options, ...bound(options.message) }),
 		multiselect: (options: Parameters<typeof clack.multiselect>[0]) =>
-			clack.multiselect({ ...options, ...bound() }),
+			clack.multiselect({ ...options, ...bound(options.message) }),
 		confirm: (options: Parameters<typeof clack.confirm>[0]) =>
-			clack.confirm({ ...options, ...bound() }),
+			clack.confirm({ ...options, ...bound(options.message) }),
 		text: (options: Parameters<typeof clack.text>[0]) =>
-			clack.text({ ...options, ...bound() }),
+			clack.text({ ...options, ...bound(options.message) }),
 	};
 });
 
@@ -49,33 +54,26 @@ async function wizardWithEnter(selectPrevious: string[] = []) {
 	const output = new PassThrough();
 	terminal.input = input;
 	terminal.output = output;
-	terminal.screen = "";
-	output.on("data", (chunk) => {
-		terminal.screen += String(chunk);
-	});
+	terminal.answer = (message) => {
+		setImmediate(() => {
+			if (message === namePrompt) input.write("x");
 
-	let named = false;
-	const keys = setInterval(() => {
-		if (!named && terminal.screen.includes(namePrompt)) {
-			named = true;
-			input.write("x");
-		}
+			const prompt = selectPrevious[0];
+			if (prompt && message.includes(prompt)) {
+				input.write("\u001b[A");
+				selectPrevious.shift();
+			}
 
-		const prompt = selectPrevious[0];
-		if (prompt && terminal.screen.includes(prompt)) {
-			input.write("\u001b[A");
-			selectPrevious.shift();
-		}
-
-		input.write("\r");
-	}, 20);
+			input.write("\r");
+		});
+	};
 
 	startRun(runContext("apply", "ask"));
 
 	try {
 		return await orchestrate(configSteps, { values: {}, nones: new Set() });
 	} finally {
-		clearInterval(keys);
+		delete terminal.answer;
 		endRun();
 	}
 }

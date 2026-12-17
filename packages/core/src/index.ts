@@ -154,7 +154,7 @@ export {
 	workingTreeStatus,
 } from "./git";
 export { formatSchemaError } from "./json";
-export { CoreLive } from "./layer";
+export { CoreLive, NativeRealPath } from "./layer";
 export { mergeJson } from "./merge/json";
 export { parseJsonDocument } from "./merge/json-document";
 export type { CatalogMode, Dependency } from "./operations";

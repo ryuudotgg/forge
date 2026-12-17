@@ -1,10 +1,10 @@
 import { cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-	createProject,
 	readJson,
 	repoRoot,
 	type ScenarioProject,
+	seedProject,
 } from "./harness";
 
 const adoptedFixtureRoot = join(
@@ -14,7 +14,7 @@ const adoptedFixtureRoot = join(
 
 const markerRoots = ["apps/web", "packages/ui", "sites/admin"];
 export async function createAdoptedProject(workspace: ScenarioProject) {
-	await createProject(workspace, {
+	await seedProject(workspace, {
 		packageManager: "pnpm",
 		style: "tailwind",
 		web: "nextjs",

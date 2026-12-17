@@ -357,6 +357,48 @@ export function scenarioConfig(
 	return { given, createConfig };
 }
 
+let pnpmVersion: string | undefined;
+
+export async function seedProject(
+	workspace: ScenarioProject,
+	config: Record<string, unknown>,
+) {
+	const { createConfig } = scenarioConfig(config);
+	if (
+		process.env.FORGE_RECORD_CONFIGS ||
+		createConfig.path !== "./project" ||
+		createConfig.runtime !== "Node.js" ||
+		(createConfig.packageManager ?? "pnpm") !== "pnpm" ||
+		createConfig.web === undefined
+	) {
+		await createProject(workspace, config);
+		return;
+	}
+
+	const { seedFromConfig } = await import(
+		"../../../../packages/cli/tests/seed-config"
+	);
+	await writeJson(
+		join(workspace.workspaceRoot, "forge.config.json"),
+		createConfig,
+	);
+
+	if (pnpmVersion === undefined) {
+		const result = await runCommand("pnpm", ["--version"], {
+			cwd: workspace.workspaceRoot,
+			env: {
+				...forgeEnvironment(workspace.workspaceRoot),
+				COREPACK_ENABLE_AUTO_PIN: "0",
+			},
+		});
+
+		if (result.exitCode !== 0) throw new Error(result.stderr);
+		pnpmVersion = result.stdout.trim().replace(/^v/, "");
+	}
+
+	await seedFromConfig(workspace.projectRoot, createConfig, pnpmVersion);
+}
+
 export async function createProject(
 	workspace: ScenarioProject,
 	config: Record<string, unknown>,
@@ -479,6 +521,8 @@ export async function commitFixture(workspace: ScenarioProject) {
 		"commit.gpgsign=false",
 		"-c",
 		"core.hooksPath=/dev/null",
+		"-c",
+		"maintenance.auto=false",
 		"commit",
 		"-qm",
 		"fixture",

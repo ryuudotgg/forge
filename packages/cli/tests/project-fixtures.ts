@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
+import { cpSync } from "node:fs";
 import {
-	cp,
 	mkdir,
 	mkdtemp,
 	readFile,
@@ -109,7 +109,7 @@ export function generatedProjects(name: string) {
 	): Promise<T> {
 		const source = await template(config);
 		const projectRoot = join(await directory(), `project-${copies++}`);
-		await cp(source, projectRoot, { recursive: true });
+		cpSync(source, projectRoot, { recursive: true });
 		return inDirectory(projectRoot, () => run(projectRoot));
 	}
 

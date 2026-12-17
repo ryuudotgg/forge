@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createProject, withScenarioWorkspace } from "../utils/harness";
+import { seedProject, withScenarioWorkspace } from "../utils/harness";
 import { passkeySchemaBlock } from "../utils/schema";
 
 const variants = [
@@ -32,7 +32,7 @@ describe("passkey", () => {
 			await withScenarioWorkspace(
 				`passkey-${name.replaceAll(" ", "-")}`,
 				async (workspace) => {
-					await createProject(workspace, {
+					await seedProject(workspace, {
 						...config,
 						authentication: "better-auth",
 						authMethods: ["email-password", "passkey"],

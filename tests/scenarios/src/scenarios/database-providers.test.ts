@@ -2,9 +2,9 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-	createProject,
 	readJson,
 	type ScenarioProject,
+	seedProject,
 	withScenarioWorkspace,
 } from "../utils/harness";
 
@@ -27,7 +27,7 @@ async function createDatabaseProject(
 	workspace: ScenarioProject,
 	config?: Record<string, unknown>,
 ): Promise<GeneratedDbPackage> {
-	await createProject(workspace, {
+	await seedProject(workspace, {
 		database: "postgresql",
 		linter: "biome",
 		orm: "drizzle",

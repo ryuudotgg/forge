@@ -1,10 +1,10 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-	createProject,
 	pathExists,
 	readJson,
 	renameModuleRoot,
+	seedProject,
 	updateProject,
 	withScenarioWorkspace,
 } from "../utils/harness";
@@ -12,7 +12,7 @@ import {
 describe("module identity", () => {
 	it("keeps module identity stable across renamed module directories", async () => {
 		await withScenarioWorkspace("workspace-structure", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				style: "tailwind",
 				web: "nextjs",

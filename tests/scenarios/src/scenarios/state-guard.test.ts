@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
-	createProject,
 	readJson,
+	seedProject,
 	tryRunForge,
 	withScenarioWorkspace,
 	writeJson,
@@ -13,7 +13,7 @@ import {
 describe("state guard", () => {
 	it("stamps the CLI version and refuses newer state without writing", async () => {
 		await withScenarioWorkspace("state-version-guard", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				orm: "drizzle",
 				packageManager: "pnpm",
 				web: "nextjs",
@@ -74,7 +74,7 @@ describe("state guard", () => {
 
 	it("rejects an add when the manifest config is blank", async () => {
 		await withScenarioWorkspace("state-guard", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				orm: "drizzle",
 				packageManager: "pnpm",
 				web: "nextjs",

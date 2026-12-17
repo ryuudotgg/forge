@@ -13,6 +13,7 @@ import {
 	removeAddon,
 	runCommand,
 	runForge,
+	seedProject,
 	updateProject,
 	withScenarioWorkspace,
 } from "../utils/harness";
@@ -487,7 +488,7 @@ describe("addons", () => {
 
 	it("ends add and remove with a completion line and skips a repeat add", async () => {
 		await withScenarioWorkspace("addons-completion", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				linter: "biome",
 				packageManager: "pnpm",
 				web: "nextjs",

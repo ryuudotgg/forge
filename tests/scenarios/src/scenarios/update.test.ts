@@ -5,11 +5,11 @@ import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { createAdoptedProject } from "../utils/adopted";
 import {
-	createProject,
 	pathExists,
 	readJson,
 	readLockfile,
 	runCommand,
+	seedProject,
 	tryRunForge,
 	updateProject,
 	withScenarioWorkspace,
@@ -21,7 +21,7 @@ const mine = "export const mine = 1;\n";
 describe("update", () => {
 	it("keeps a preexisting sign-in route without installing an unused screen", async () => {
 		await withScenarioWorkspace("update-custom-sign-in", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "tanstack-router",
 				webName: "app",
@@ -90,7 +90,7 @@ describe("update", () => {
 		await withScenarioWorkspace(
 			"update-installed-sign-in",
 			async (workspace) => {
-				await createProject(workspace, {
+				await seedProject(workspace, {
 					packageManager: "pnpm",
 					web: "nextjs",
 					authentication: "better-auth",
@@ -117,7 +117,7 @@ describe("update", () => {
 
 	it("leaves a two-app project clean with keep-user", async () => {
 		await withScenarioWorkspace("update-web-apps-clean", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "tanstack-router",
 				webApps: [{ name: "site", framework: "nextjs" }],
@@ -168,7 +168,7 @@ describe("update", () => {
 
 	it("leaves a manifest without recorded ports as it is", async () => {
 		await withScenarioWorkspace("update-legacy-ports", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 				webApps: [
@@ -208,7 +208,7 @@ describe("update", () => {
 		await withScenarioWorkspace(
 			"update-keep-user-layout",
 			async (workspace) => {
-				await createProject(workspace, {
+				await seedProject(workspace, {
 					packageManager: "pnpm",
 					web: "nextjs",
 				});
@@ -280,7 +280,7 @@ describe("update", () => {
 
 	it("merges an edit to next.config.ts through add and remove", async () => {
 		await withScenarioWorkspace("update-code-merge", async (workspace) => {
-			await createProject(workspace, { web: "nextjs", style: "tailwind" });
+			await seedProject(workspace, { web: "nextjs", style: "tailwind" });
 
 			const configPath = join(workspace.projectRoot, "apps/web/next.config.ts");
 			await appendFile(configPath, mine, "utf-8");
@@ -318,7 +318,7 @@ describe("update", () => {
 		"settles an edit on Forge's next.config.ts line with $flags",
 		async ({ flags }) => {
 			await withScenarioWorkspace("update-code-overlap", async (workspace) => {
-				await createProject(workspace, { web: "nextjs", style: "tailwind" });
+				await seedProject(workspace, { web: "nextjs", style: "tailwind" });
 
 				const configPath = join(
 					workspace.projectRoot,
@@ -377,7 +377,7 @@ describe("update", () => {
 
 	it("preserves moved slot paths during replanning", async () => {
 		await withScenarioWorkspace("update", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				style: "tailwind",
 				web: "nextjs",
@@ -419,7 +419,7 @@ describe("update", () => {
 
 	it("restores missing managed files from the lockfile", async () => {
 		await withScenarioWorkspace("update-heal", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				style: "tailwind",
 				web: "nextjs",
@@ -439,7 +439,7 @@ describe("update", () => {
 
 	it("keeps a deleted Hono server absent", async () => {
 		await withScenarioWorkspace("update-deleted-server", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				backend: "hono",
 				packageManager: "pnpm",
 				web: "nextjs",
@@ -468,7 +468,7 @@ describe("update", () => {
 		await withScenarioWorkspace(
 			"update-deleted-secondary",
 			async (workspace) => {
-				await createProject(workspace, {
+				await seedProject(workspace, {
 					packageManager: "pnpm",
 					web: "nextjs",
 					webApps: [{ name: "admin", framework: "nextjs" }],
@@ -509,7 +509,7 @@ describe("update", () => {
 
 	it("surfaces planner failures as a friendly error with exit 1", async () => {
 		await withScenarioWorkspace("update-planner-error", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				packageManager: "pnpm",
 				web: "nextjs",
 			});

@@ -10,6 +10,7 @@ import {
 	readManifest,
 	removeAddon,
 	runForge,
+	seedProject,
 	tryRunForge,
 	updateProject,
 	withScenarioWorkspace,
@@ -141,7 +142,7 @@ describe("WorkOS AuthKit", () => {
 
 	it("preserves edits and credentials through add, repeated updates and removal", async () => {
 		await withScenarioWorkspace("workos-lifecycle", async (workspace) => {
-			await createProject(workspace, { ...app, webName: "store" });
+			await seedProject(workspace, { ...app, webName: "store" });
 			const root = workspace.projectRoot;
 			const proxy = join(root, "apps/store/proxy.ts");
 			await writeFile(proxy, "export default function proxy() {}\n");

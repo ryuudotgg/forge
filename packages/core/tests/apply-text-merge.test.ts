@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { NodeServices } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import {
@@ -26,6 +25,7 @@ import {
 	withTempDir,
 	writeText,
 } from "./harness";
+import { nodeServices } from "./layers";
 
 type Flavor = "a" | "b";
 
@@ -33,7 +33,7 @@ type TextConfig = { readonly web: "nextjs"; readonly flavor?: Flavor };
 
 const layer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
-	Layer.provideMerge(NodeServices.layer),
+	Layer.provideMerge(nodeServices),
 );
 
 const render = (flavor: Flavor) =>

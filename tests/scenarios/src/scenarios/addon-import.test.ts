@@ -3,10 +3,10 @@ import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import {
-	createProject,
 	projectTree,
 	readJson,
 	type ScenarioProject,
+	seedProject,
 	tryRunForge,
 	withScenarioWorkspace,
 	writeJson,
@@ -32,7 +32,7 @@ const remove = ["remove", name];
 
 async function fixture(workspace: ScenarioProject) {
 	const { projectRoot: root, workspaceRoot } = workspace;
-	await createProject(workspace, { web: "nextjs", packageManager: "pnpm" });
+	await seedProject(workspace, { web: "nextjs", packageManager: "pnpm" });
 	await writeFile(join(root, "addon.json"), raw);
 	await writeFile(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
 	await writeFile(join(workspaceRoot, ".sentinel"), "outside");

@@ -1,11 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-	createProject,
-	readJson,
-	withScenarioWorkspace,
-} from "../utils/harness";
+import { readJson, seedProject, withScenarioWorkspace } from "../utils/harness";
 
 interface Manifest {
 	readonly installs: Array<{ definitionId: string }>;
@@ -14,7 +10,7 @@ interface Manifest {
 describe("better auth", () => {
 	it("wires the drizzle adapter and auth schema for drizzle projects", async () => {
 		await withScenarioWorkspace("better-auth-drizzle", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				authentication: "better-auth",
 				database: "postgresql",
 				linter: "biome",
@@ -178,7 +174,7 @@ describe("better auth", () => {
 			await withScenarioWorkspace(
 				`better-auth-plugins-${name.replaceAll(" ", "-")}`,
 				async (workspace) => {
-					await createProject(workspace, {
+					await seedProject(workspace, {
 						...config,
 						authentication: "better-auth",
 						authMethods: ["email-password", "google"],

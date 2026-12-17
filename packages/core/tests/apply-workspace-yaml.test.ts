@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { NodeServices } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import { unifiedDiff } from "../src/diff";
@@ -12,10 +11,11 @@ import {
 } from "../src/index";
 import type { ArtifactBase, LockfileArtifact } from "../src/state-format";
 import { hashContent, readLockfile, withTempDir, writeText } from "./harness";
+import { nodeServices } from "./layers";
 
 const coreLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
-	Layer.provideMerge(NodeServices.layer),
+	Layer.provideMerge(nodeServices),
 );
 
 const artifactId = "project:file:pnpm-workspace.yaml";

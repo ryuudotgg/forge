@@ -1,13 +1,18 @@
-import { NodeServices } from "@effect/platform-node";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Context, Effect, FileSystem, Layer } from "effect";
 import { Environment } from "../src/environment";
 import {
 	CliVersion,
 	CommandProbe,
 	ConfigStore,
+	NativeRealPath,
 	State,
 	Subprocess,
 } from "../src/index";
+
+export const nodeServices = NativeRealPath.pipe(
+	Layer.provideMerge(NodeServices.layer),
+);
 
 interface TestDirectoryService {
 	readonly path: string;

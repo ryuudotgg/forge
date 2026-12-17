@@ -3,10 +3,10 @@ import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
 import {
-	createProject,
 	repoRoot,
 	runCommand,
 	type ScenarioProject,
+	seedProject,
 	tryRunForge,
 	withScenarioWorkspace,
 } from "../utils/harness";
@@ -138,7 +138,7 @@ describe("the README", () => {
 		]);
 
 		await withScenarioWorkspace("readme-update", async (workspace) => {
-			await createProject(workspace, referenceConfig);
+			await seedProject(workspace, referenceConfig);
 
 			for (const [command = "", , ...statuses] of rows) {
 				const args = command.slice("`forge ".length, -1).split(" ");

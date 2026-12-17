@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { chromium, type Page } from "playwright-core";
-import { normalizedProject } from "../../../tests/scenarios/src/byte-identity.ts";
+import { equalProjects } from "../../../tests/scenarios/src/byte-identity.ts";
 import { listen } from "./registry.ts";
 import { staticServer } from "./server.ts";
 import { verifyRecipes } from "./verify-recipes.ts";
@@ -16,25 +16,6 @@ async function together(...tasks: Promise<unknown>[]) {
 	const results = await Promise.allSettled(tasks);
 	for (const result of results)
 		if (result.status === "rejected") throw result.reason;
-}
-
-async function equalProjects(left: string, right: string) {
-	const config = await normalizedProject(left);
-	const flags = await normalizedProject(right);
-	assert.deepEqual([...config.keys()].sort(), [...flags.keys()].sort());
-
-	for (const [file, bytes] of config) {
-		const actual = flags.get(file);
-		assert(actual, file);
-
-		if (file === join(".forge", "lock.json"))
-			assert.deepEqual(
-				JSON.parse(actual.toString()),
-				JSON.parse(bytes.toString()),
-				file,
-			);
-		else assert(bytes.equals(actual), file);
-	}
 }
 
 export async function verifyBuilder(
@@ -68,6 +49,7 @@ async function exercise(
 	root: string,
 	env: NodeJS.ProcessEnv,
 ) {
+	const checks: Array<() => Promise<void>> = [];
 	const prefix = `pnpm dlx @ryuugg/forge@${version} create`;
 	const field = (key: string) => page.locator(`#builder [name="${key}"]`);
 	const command = page.locator("#export pre code");
@@ -125,33 +107,34 @@ async function exercise(
 
 		if (file) await writeFile(join(right, "forge.json"), bytes);
 
-		await together(
-			run(
-				"pnpm",
-				[
-					"dlx",
-					`@ryuugg/forge@${version}`,
-					"create",
-					"--config",
-					"forge.json",
-					...switches,
-				],
-				{ cwd: left, env, timeout: 30000 },
-			),
-			run("sh", ["-c", `${text} ${switches.join(" ")}`], {
-				cwd: right,
-				env,
-				timeout: 30000,
-			}),
-		);
+		checks.push(async () => {
+			await together(
+				run(
+					process.execPath,
+					[
+						join(root, "package/dist/index.mjs"),
+						"create",
+						"--config",
+						"forge.json",
+						...switches,
+					],
+					{ cwd: left, env, timeout: 30000 },
+				),
+				run("sh", ["-c", `${text} ${switches.join(" ")}`], {
+					cwd: right,
+					env,
+					timeout: 30000,
+				}),
+			);
 
-		const manifest = JSON.parse(
-			await readFile(join(right, path, ".forge/manifest.json"), "utf8"),
-		);
+			const manifest = JSON.parse(
+				await readFile(join(right, path, ".forge/manifest.json"), "utf8"),
+			);
 
-		assert.equal(manifest.config.name, expected.name);
-		assert.equal(manifest.cliVersion, version);
-		await equalProjects(join(left, path), join(right, path));
+			assert.equal(manifest.config.name, expected.name);
+			assert.equal(manifest.cliVersion, version);
+			await equalProjects(join(left, path), join(right, path));
+		});
 	}
 
 	await field("name").focus();
@@ -361,20 +344,22 @@ async function exercise(
 			assert(await download.isEnabled());
 		}
 
-		const result = run(
-			process.execPath,
-			[
-				join(root, "package/dist/index.mjs"),
-				"create",
-				"--config",
-				"forge.json",
-				...switches,
-			],
-			{ cwd, env, timeout: 30000 },
-		);
+		checks.push(async () => {
+			const result = run(
+				process.execPath,
+				[
+					join(root, "package/dist/index.mjs"),
+					"create",
+					"--config",
+					"forge.json",
+					...switches,
+				],
+				{ cwd, env, timeout: 30000 },
+			);
 
-		if (reason) await assert.rejects(result, reason);
-		else await result;
+			if (reason) await assert.rejects(result, reason);
+			else await result;
+		});
 
 		await reset.click();
 	}
@@ -532,4 +517,7 @@ async function exercise(
 		await page.evaluate(() => window.getSelection()?.toString()),
 		defaults,
 	);
+
+	for (let i = 0; i < checks.length; i += 4)
+		await together(...checks.slice(i, i + 4).map((check) => check()));
 }

@@ -5,12 +5,12 @@ import type { Manifest } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
 import {
 	commitFixture,
-	createProject,
 	pathExists,
 	readJson,
 	runCommand,
 	runForge,
 	type ScenarioProject,
+	seedProject,
 	tryRunForge,
 	withScenarioWorkspace,
 	writeJson,
@@ -35,7 +35,7 @@ async function treeHashes(root: string) {
 }
 
 async function fixture(workspace: ScenarioProject, tracked = true) {
-	await createProject(workspace, {
+	await seedProject(workspace, {
 		web: "tanstack-router",
 		webApps: [{ name: "site", framework: "nextjs" }],
 		backend: "hono",

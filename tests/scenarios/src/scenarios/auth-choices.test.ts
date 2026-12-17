@@ -4,10 +4,10 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	addAddon,
-	createProject,
 	pathExists,
 	readJson,
 	removeAddon,
+	seedProject,
 	tryRunForge,
 	withScenarioWorkspace,
 } from "../utils/harness";
@@ -44,7 +44,7 @@ async function treeHashes(projectRoot: string) {
 describe("auth choice lifecycle", () => {
 	it("removes Email OTP artifacts before removing email", async () => {
 		await withScenarioWorkspace("auth-choice-email-otp", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				...baseConfig,
 				authMethods: ["email-password", "email-otp"],
 				emailProvider: "resend",
@@ -111,7 +111,7 @@ describe("auth choice lifecycle", () => {
 
 	it("adds Two-factor schema and client plugins and Google env vars", async () => {
 		await withScenarioWorkspace("auth-choice-two-factor", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				...baseConfig,
 				authMethods: ["email-password"],
 			});
@@ -155,7 +155,7 @@ describe("auth choice lifecycle", () => {
 
 	it("refuses incompatible Two-factor without changing a single file", async () => {
 		await withScenarioWorkspace("auth-choice-refusal", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				...baseConfig,
 				authMethods: ["email-password", "magic-link"],
 				emailProvider: "resend",

@@ -13,6 +13,7 @@ import {
 	readJson,
 	removeAddon,
 	runCommand,
+	seedProject,
 	updateProject,
 	withScenarioWorkspace,
 	writeJson,
@@ -67,7 +68,7 @@ async function check(
 describe("production-check", () => {
 	it("checks the WorkOS callback and credentials by key on the named app", async () => {
 		await withScenarioWorkspace("check-workos", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				...plain,
 				webName: "store",
 				authentication: "workos",
@@ -96,7 +97,7 @@ describe("production-check", () => {
 
 	it("reports every affected Hono module under CI without reading local values", async () => {
 		await withScenarioWorkspace("check-hono", async (workspace) => {
-			await createProject(workspace, productionHonoConfig);
+			await seedProject(workspace, productionHonoConfig);
 			const root = workspace.projectRoot;
 			const before = await projectTree(root);
 			const env = {
@@ -156,7 +157,7 @@ describe("production-check", () => {
 
 	it("checks the self-hosted worker without requiring server or client URLs", async () => {
 		await withScenarioWorkspace("check-next", async (workspace) => {
-			await createProject(workspace, productionNextWorkerConfig);
+			await seedProject(workspace, productionNextWorkerConfig);
 			const root = workspace.projectRoot;
 			const before = await projectTree(root);
 			await check(root, { ...valid, WORKER_SECRET: sentinel });
@@ -234,7 +235,7 @@ describe("production-check", () => {
 		{ authMethods: ["email-password"], authPlugins: ["organization"] },
 	])("requires delivery credentials for %j", async (auth) => {
 		await withScenarioWorkspace("check-email", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				...productionNextWorkerConfig,
 				...auth,
 				emailProvider: "postmark",
@@ -259,14 +260,14 @@ describe("production-check", () => {
 
 	it("accepts an empty environment for plain Next.js", async () => {
 		await withScenarioWorkspace("check-plain", async (workspace) => {
-			await createProject(workspace, plain);
+			await seedProject(workspace, plain);
 			await check(workspace.projectRoot, {});
 		});
 	});
 
 	it("uses the selected provider and accepts empty optional Polar settings", async () => {
 		await withScenarioWorkspace("check-provider", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				...productionHonoConfig,
 				web: "nextjs",
 				webName: "store",
@@ -304,7 +305,7 @@ describe("production-check", () => {
 
 	it("checks Redis settings only while installed and preserves local credentials", async () => {
 		await withScenarioWorkspace("check-redis", async (workspace) => {
-			await createProject(workspace, {
+			await seedProject(workspace, {
 				...plain,
 				web: "tanstack-router",
 				backend: "hono",
@@ -380,7 +381,7 @@ describe("production-check", () => {
 
 	it("tracks worker changes and preserves user scripts and dependency refresh", async () => {
 		await withScenarioWorkspace("check-lifecycle", async (workspace) => {
-			await createProject(workspace, { ...plain, addons: ["github-updates"] });
+			await seedProject(workspace, { ...plain, addons: ["github-updates"] });
 			const root = workspace.projectRoot;
 			const pkg = join(root, "package.json");
 			const manifest = () => readJson<{ scripts: Record<string, string> }>(pkg);
