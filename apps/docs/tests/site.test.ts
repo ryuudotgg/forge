@@ -53,12 +53,12 @@ test("release checks the packed CLI, builder, recipes and examples before replac
 	const published = await readFile(index);
 
 	const code = await readFile(bin, "utf8");
+	const launcher = "#!/usr/bin/env node\n";
+	assert(code.startsWith(launcher));
+
 	await writeFile(
 		bin,
-		code.replace(
-			"\n",
-			'\nif (process.argv[2] === "create") process.exit(1);\n',
-		),
+		`${launcher}if (process.argv[2] === "create") process.exit(1);\n${code.slice(launcher.length)}`,
 	);
 
 	execFileSync("tar", ["-czf", archive, "package"], {
