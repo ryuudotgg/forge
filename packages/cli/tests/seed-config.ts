@@ -1,38 +1,44 @@
+import { log } from "@clack/prompts";
 import { CommandProbe } from "@ryuugg/core";
 import { Effect, Layer, ManagedRuntime } from "effect";
-import { readConfigRecord } from "../src/config/input";
-import { orchestrate } from "../src/orchestrator";
+import { vi } from "vitest";
+import { runCreate } from "../src/commands/create";
 import { runContext } from "../src/run";
 import { cliLayer, withCliRuntime } from "../src/runtime";
-import { steps } from "../src/steps";
-import generate from "../src/steps/generate";
-import type { Step } from "../src/steps/types";
+import { inDirectory } from "./discovery-fixtures";
 
 export async function seedFromConfig(
-	directory: string,
-	input: Record<string, unknown>,
-	pnpm: string,
+	workspaceRoot: string,
+	versions: { readonly node: string; readonly pnpm: string },
 ) {
 	const commands = Layer.succeed(CommandProbe, {
 		readVersion(command) {
-			if (command === "node") return Effect.succeed(process.versions.node);
-			if (command === "pnpm") return Effect.succeed(pnpm);
+			if (command === "node" || command === "pnpm")
+				return Effect.succeed(versions[command]);
+
 			return Effect.die(new Error(`Unexpected Fixture Command: ${command}`));
 		},
 	});
-
-	const create: Step = {
-		...generate,
-		execute: (config) => generate.execute({ ...config, path: directory }),
-	};
-	const setup = steps.filter(
-		(step) =>
-			step.id !== "path" && step.group !== "generate" && step.group !== "outro",
-	);
+	const context = runContext("apply", "default");
 
 	await withCliRuntime(
-		() => orchestrate([...setup, create], readConfigRecord(input)),
+		() =>
+			inDirectory(workspaceRoot, async () => {
+				using _exit = vi.spyOn(process, "exit").mockImplementation((code) => {
+					throw new Error(
+						context.report.ending?.message ?? `Fixture Exit: ${code}`,
+					);
+				});
+				using _success = vi.spyOn(log, "success").mockImplementation(() => {});
+				using _error = vi.spyOn(log, "error").mockImplementation(() => {});
+
+				await runCreate({
+					config: "forge.config.json",
+					"no-install": true,
+					"no-git": true,
+				});
+			}),
 		ManagedRuntime.make(Layer.merge(cliLayer, commands)),
-		runContext("apply", "default"),
+		context,
 	);
 }

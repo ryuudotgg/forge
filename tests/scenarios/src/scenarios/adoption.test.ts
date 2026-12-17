@@ -2,6 +2,7 @@ import {
 	appendFile,
 	mkdir,
 	readFile,
+	rename,
 	rmdir,
 	symlink,
 	unlink,
@@ -176,6 +177,21 @@ it("adopts only explicit packages and limits lifecycle writes to selected root t
 
 		expect(await run(["remove", "vscode"])).toMatchObject({ removed: editors });
 		await unchanged();
+	});
+});
+
+it("rechecks a mapped package after a case-only rename", async () => {
+	await withScenarioWorkspace("adoption-case", async (workspace) => {
+		const run = await fixture(workspace);
+		await run(init);
+
+		const original = join(workspace.projectRoot, site.path);
+		await rename(original, join(workspace.projectRoot, "clients/SITE"));
+		if (!(await pathExists(original)))
+			await run(["update", "--check"], /missing/);
+		else if (process.platform === "win32")
+			await run(["update", "--check"], /capitalization/);
+		else await run(["update", "--check"]);
 	});
 });
 

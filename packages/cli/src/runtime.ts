@@ -18,9 +18,8 @@ import { endRun, type RunContext, runContext, startRun } from "./run";
 
 export const cliLayer = CoreLive.pipe(
 	Layer.provide(Layer.succeed(CliVersion, { version })),
-	Layer.provideMerge(
-		NativeRealPath.pipe(Layer.provideMerge(NodeServices.layer)),
-	),
+	Layer.provide(NativeRealPath),
+	Layer.provideMerge(NodeServices.layer),
 );
 
 export type CliServices = Layer.Success<typeof cliLayer>;

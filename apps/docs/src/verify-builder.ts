@@ -61,6 +61,21 @@ async function exercise(
 	const defaults = await command.textContent();
 	assert(defaults?.startsWith(`${prefix} --yes`));
 
+	function enqueue(
+		values: Record<string, unknown>,
+		check: () => Promise<void>,
+	) {
+		checks.push(async () => {
+			try {
+				await check();
+			} catch (cause) {
+				throw new Error(`Builder Check Failed: ${JSON.stringify(values)}`, {
+					cause,
+				});
+			}
+		});
+	}
+
 	async function blocked(key: string) {
 		assert(await copy.isDisabled());
 		assert(await download.isDisabled());
@@ -107,7 +122,7 @@ async function exercise(
 
 		if (file) await writeFile(join(right, "forge.json"), bytes);
 
-		checks.push(async () => {
+		enqueue(expected, async () => {
 			await together(
 				run(
 					process.execPath,
@@ -344,7 +359,7 @@ async function exercise(
 			assert(await download.isEnabled());
 		}
 
-		checks.push(async () => {
+		enqueue(values, async () => {
 			const result = run(
 				process.execPath,
 				[
