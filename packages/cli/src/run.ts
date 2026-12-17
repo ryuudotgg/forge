@@ -1,4 +1,4 @@
-import type { AddonDetails, ApplyChanges, PlannedMove } from "@ryuugg/core";
+import type { AddonDetails, ApplyPreview, PlannedMove } from "@ryuugg/core";
 import type { RunMode } from "./cli";
 
 export type PromptPolicy = "ask" | "default" | "refuse";
@@ -28,7 +28,7 @@ export type Ending =
 	| {
 			readonly status: "preview";
 			readonly message: string;
-			readonly changes: ApplyChanges;
+			readonly changes: ApplyPreview;
 			readonly next: string | null;
 	  };
 

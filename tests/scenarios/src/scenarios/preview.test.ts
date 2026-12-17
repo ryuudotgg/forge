@@ -1,6 +1,16 @@
-import { readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import {
+	appendFile,
+	cp,
+	mkdir,
+	readdir,
+	readFile,
+	rm,
+	stat,
+	symlink,
+	writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
-import type { InspectedFile } from "@ryuugg/core";
+import type { InspectedFile, Manifest } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
 import {
 	commitFixture,
@@ -16,6 +26,7 @@ import {
 	withScenarioWorkspace,
 	writeJson,
 } from "../utils/harness";
+import { plantBase, plantVersion } from "../utils/versions";
 
 const acme = {
 	platforms: ["web"],
@@ -315,6 +326,269 @@ describe("preview and exit status", () => {
 
 			expect(result.exitCode, result.output).toBe(1);
 			expect(result.output).toContain("can't preview it");
+		});
+	});
+});
+
+async function replay(workspace: ScenarioProject, content: string) {
+	const { workspaceRoot, projectRoot } = workspace;
+	const twin = join(workspaceRoot, "twin");
+	await cp(projectRoot, twin, { recursive: true });
+
+	const patch = join(workspaceRoot, "update.patch");
+	await writeFile(patch, content);
+	await expectRun({ ...workspace, projectRoot: twin }, "git", ["apply", patch]);
+
+	return twin;
+}
+
+describe("update --diff", () => {
+	it("previews tracked files in a folder move as deletions and additions", async () => {
+		await withScenarioWorkspace("preview-move", async (workspace) => {
+			await seedProject(workspace, acme);
+			const { projectRoot } = workspace;
+			const app = join(projectRoot, "apps/web");
+			await appendFile(
+				join(app, "app/page.tsx"),
+				"\nexport const local = true;\n",
+			);
+
+			await writeFile(join(app, "custom.txt"), "custom text");
+			await writeFile(join(app, "empty.txt"), "");
+			await writeFile(
+				join(app, "ci.yml"),
+				`TURBO_TOKEN: \${{ secrets.TURBO_TOKEN }}\n`,
+			);
+
+			await writeFile(join(app, "run.sh"), "echo ok\n", { mode: 0o755 });
+			await writeFile(join(app, ".dev.vars"), "CUSTOM=worker-sentinel\n");
+			await writeFile(join(app, ".netrc"), "machine private-sentinel\n");
+			await writeFile(join(app, ".pgpass"), "db:5432:*:user:db-sentinel\n");
+
+			await writeFile(
+				join(app, "config.ini"),
+				"SECRET_KEY_BASE=key-sentinel\n",
+			);
+
+			await writeFile(
+				join(app, "settings.json"),
+				JSON.stringify({ apiKey: "config-sentinel" }),
+			);
+
+			await writeFile(join(app, "data.bin"), "\0binary-sentinel");
+			await writeFile(join(app, ".env.example"), "NAME=env-sentinel\n");
+			await mkdir(join(app, ".forge"));
+			await writeFile(join(app, ".forge/private"), "state-sentinel");
+			await expectRun(workspace, "git", ["init", "-q"]);
+			await expectRun(workspace, "git", [
+				"add",
+				"-f",
+				"apps/web/.env.example",
+				"apps/web/.dev.vars",
+				"apps/web/.netrc",
+				"apps/web/.pgpass",
+				"apps/web/.forge/private",
+			]);
+
+			await commitFixture(workspace);
+
+			const path = join(projectRoot, ".forge/manifest.json");
+			const manifest = await readJson<Manifest>(path);
+			await writeJson(path, {
+				...manifest,
+				config: { ...manifest.config, webName: "site" },
+			});
+
+			const result = await forgeWithoutWrites(workspace, [
+				"update",
+				"--diff",
+				"--json",
+			]);
+
+			expect(result.exitCode, result.output).toBe(0);
+			expect(result.output).not.toContain("sentinel");
+			const diff: { patch: string } = JSON.parse(result.stdout);
+			expect(diff).toMatchObject({
+				moved: [{ from: "apps/web", to: "apps/site" }],
+				kept: expect.arrayContaining(["apps/site/app/page.tsx"]),
+				omitted: expect.arrayContaining([
+					{ path: "apps/web/.netrc", reason: "possible credentials" },
+					{ path: "apps/web/.pgpass", reason: "possible credentials" },
+					{ path: "apps/web/.env.example", reason: "environment file" },
+					{ path: "apps/web/.forge/private", reason: "private state" },
+					{ path: "apps/web/data.bin", reason: "binary file" },
+					{ path: "apps/web/.dev.vars", reason: "environment file" },
+					{ path: "apps/web/config.ini", reason: "possible credentials" },
+					{ path: "apps/web/settings.json", reason: "possible credentials" },
+				]),
+			});
+
+			const moved = [
+				"custom.txt",
+				"ci.yml",
+				"empty.txt",
+				"run.sh",
+				"package.json",
+				"vitest.config.ts",
+			];
+
+			for (const file of moved) {
+				expect(diff.patch).toContain(`--- a/apps/web/${file}\n+++ /dev/null`);
+				expect(diff.patch).toContain(`--- /dev/null\n+++ b/apps/site/${file}`);
+			}
+
+			const twin = await replay(workspace, diff.patch);
+			await updateProject(projectRoot);
+			expect(await pathExists(join(twin, "apps/web/custom.txt"))).toBe(false);
+			expect((await stat(join(twin, "apps/site/run.sh"))).mode & 0o111).toBe(
+				0o111,
+			);
+
+			for (const file of moved)
+				expect(await readFile(join(twin, "apps/site", file))).toEqual(
+					await readFile(join(projectRoot, "apps/site", file)),
+				);
+		});
+	});
+
+	it("replays the final merge on a twin without overwriting local edits", async () => {
+		await withScenarioWorkspace("preview-diff", async (workspace) => {
+			await seedProject(workspace, acme);
+
+			const { projectRoot } = workspace;
+			const catalog = "pnpm-workspace.yaml";
+			const layout = "apps/web/app/layout.tsx";
+			const page = "apps/web/app/page.tsx";
+			const missing = "apps/web/vitest.config.ts";
+			await plantVersion(workspace, catalog, "next", {
+				base: "12.0.0",
+				project: "12.0.0",
+			});
+
+			const original = await readFile(join(projectRoot, layout), "utf8");
+			const earlier = await plantBase(
+				workspace,
+				layout,
+				(text) => `import "./old.css";\n${text}`,
+			);
+
+			const local = "\nexport const local = true;\n";
+			await writeFile(join(projectRoot, layout), `\uFEFF${earlier}${local}`);
+			await writeFile(
+				join(projectRoot, page),
+				"export default function Page() { return null; }\n",
+			);
+
+			await rm(join(projectRoot, missing));
+
+			const preview = await forgeWithoutWrites(workspace, ["update", "--diff"]);
+			expect(preview.exitCode, preview.output).toBe(0);
+			expect(preview.stdout).toContain(`--- a/${catalog}\n+++ b/${catalog}`);
+			expect(preview.stdout).toContain('-\uFEFFimport "./old.css";');
+			expect(preview.stdout).toContain(`--- /dev/null\n+++ b/${missing}`);
+
+			expect(preview.stdout).not.toContain(page);
+			expect(preview.stderr).toContain(page);
+
+			const json = await forgeWithoutWrites(workspace, [
+				"update",
+				"--dry-run",
+				"--diff",
+				"--json",
+			]);
+
+			expect(json.exitCode, json.output).toBe(0);
+			expect(JSON.parse(json.stdout)).toMatchObject({
+				forgeResultVersion: 1,
+				status: "preview",
+				patch: preview.stdout,
+				kept: expect.arrayContaining([page]),
+				omitted: [],
+			});
+
+			const twin = await replay(workspace, preview.stdout);
+			await updateProject(projectRoot);
+
+			expect(await readFile(join(projectRoot, layout), "utf8")).toBe(
+				`\uFEFF${original}${local}`,
+			);
+
+			for (const path of [catalog, layout, missing, page])
+				expect(await readFile(join(twin, path)), path).toEqual(
+					await readFile(join(projectRoot, path)),
+				);
+		});
+	});
+
+	it("withholds whole files and conflict values on both streams", async () => {
+		await withScenarioWorkspace("preview-withheld", async (workspace) => {
+			await seedProject(workspace, withEnv);
+			const { projectRoot } = workspace;
+			const catalog = "pnpm-workspace.yaml";
+			const path = join(projectRoot, catalog);
+			await plantVersion(workspace, catalog, "next", {
+				base: "12.0.0",
+				project: "12.0.0",
+			});
+
+			await appendFile(
+				path,
+				"\n# context-sentinel\n# API_KEY=credential-sentinel\n",
+			);
+
+			await rm(join(projectRoot, ".env"));
+			await rm(join(projectRoot, ".env.example"));
+
+			for (const flags of [[], ["--json"]]) {
+				const result = await forgeWithoutWrites(workspace, [
+					"update",
+					"--diff",
+					...flags,
+				]);
+
+				expect(result.exitCode, result.output).toBe(0);
+				expect(result.output).not.toContain("sentinel");
+				expect(result.stderr).toContain("possible credentials");
+
+				if (flags.length)
+					expect(JSON.parse(result.stdout)).toMatchObject({
+						patch: "",
+						omitted: expect.arrayContaining([
+							{ path: catalog, reason: "possible credentials" },
+							{ path: ".env.example", reason: "environment file" },
+							{ path: ".env", reason: "environment file" },
+						]),
+					});
+				else expect(result.stdout).toBe("");
+			}
+
+			await plantVersion(workspace, catalog, "next", {
+				base: "12.1.0",
+				project: "12.0.0-conflict-sentinel",
+			});
+
+			const conflict = await forgeWithoutWrites(workspace, [
+				"update",
+				"--diff",
+				"--json",
+			]);
+
+			expect(conflict.exitCode, conflict.output).toBe(2);
+			expect(conflict.output).not.toContain("sentinel");
+			expect(JSON.parse(conflict.stdout)).toMatchObject({
+				status: "refused",
+				conflicts: [{ path: catalog, user: null, base: null, forge: null }],
+			});
+
+			expect(JSON.parse(conflict.stdout)).not.toHaveProperty("patch");
+
+			const clash = await forgeWithoutWrites(workspace, [
+				"update",
+				"--diff",
+				"--check",
+			]);
+
+			expect(clash.exitCode, clash.output).toBe(1);
 		});
 	});
 });

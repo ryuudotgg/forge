@@ -29,6 +29,7 @@ export type {
 	StarterRelease,
 } from "./apply";
 export { Apply, describeConflictValue } from "./apply";
+export type { PreviewDiff } from "./apply/preview-diff";
 export type {
 	AdapterContext,
 	AdapterDefinition,

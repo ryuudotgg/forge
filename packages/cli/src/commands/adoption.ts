@@ -1,6 +1,5 @@
 import {
 	type AdoptionChanges,
-	Apply,
 	type ApplyPlan,
 	adoptedProject,
 	isAdoptedAddon,
@@ -18,6 +17,7 @@ import { holdProjectLock } from "../utils/project-lock";
 import {
 	applyLifecyclePlan,
 	endWithPreview,
+	previewLifecyclePlan,
 	reportLifecycleFailure,
 } from "./lifecycle";
 import type { ParsedValues } from "./registry";
@@ -33,16 +33,10 @@ async function execute(
 	const mode = runMode();
 	const options = { command, ...resolutionArguments(values)[0] };
 	if (mode !== "apply") {
-		const preview = await runCliEffect(Apply.previewPlan(".", plan, options));
-		if (Exit.isFailure(preview))
-			return reportLifecycleFailure(
-				failureFromCause(preview.cause),
-				"Forge would stop without changing anything.",
-			);
-
+		const preview = await previewLifecyclePlan(".", plan, options, mode);
 		return endWithPreview(
 			command,
-			init ? { ...preview.value, written: statePaths } : preview.value,
+			init ? { ...preview, written: statePaths } : preview,
 			mode,
 		);
 	}

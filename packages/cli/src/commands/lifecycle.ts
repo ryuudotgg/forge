@@ -151,10 +151,27 @@ export function reportLifecycleFailure(
 	)
 		fail(failure.message);
 
+	const hideValues =
+		runMode() === "diff" &&
+		failure instanceof ApplyRefused &&
+		failure.preflight.hasConflicts;
+
+	const conflicts =
+		failure instanceof ApplyRefused ? conflictsOf(failure, hideValues) : [];
+
+	const message = hideValues
+		? [
+				...(failure.preflight.refusals ?? []).map(
+					({ path, reason }) => `Forge refused to change ${path} (${reason}).`,
+				),
+				`Resolve the conflicts in ${listAnd.format(conflicts.map(({ path, key }) => (key ? `${path} -> ${key}` : path)))}. Forge hid the conflicting values.`,
+			].join("\n")
+		: failure.message;
+
 	const detail =
 		failure instanceof ApplyRefused
-			? refusalWithGuidance(failure)
-			: failure.message;
+			? refusalWithGuidance(failure, message)
+			: message;
 
 	const sentence = `${failureMessage} ${detail.endsWith(".") ? detail.slice(0, -1) : detail}.`;
 	if (!(failure instanceof ApplyRefused && isResolvable(failure)))
@@ -164,7 +181,7 @@ export function reportLifecycleFailure(
 	recordEnding({
 		status: "refused",
 		message: sentence,
-		conflicts: conflictsOf(failure),
+		conflicts,
 		refusals: refusalsOf(failure),
 	});
 
@@ -251,6 +268,15 @@ export function previewLines(
 			"It would move:",
 			preview.moved.map(({ from, to }) => `${from} to ${to}`),
 		),
+		...(preview.diff && preview.moved.length
+			? [
+					"The patch covers managed files and regular files tracked by Git in these folders.",
+				]
+			: []),
+		...fileList("It would keep:", preview.diff?.kept ?? []),
+		...(preview.diff?.omitted.map(
+			({ path, reason }) => `The patch omits ${path} (${reason}).`,
+		) ?? []),
 		...preview.result.declined.map(
 			(change) =>
 				`It would keep your version of ${change.path} and save Forge's change as a diff.`,
@@ -279,6 +305,24 @@ export function previewExitStatus(
 function withoutLocalEnv(preview: ApplyPreview): ApplyPreview {
 	const written = preview.written.filter((path) => path !== ".env");
 	return { ...preview, written, result: { ...preview.result, written } };
+}
+
+export async function previewLifecyclePlan(
+	projectRoot: string,
+	plan: ApplyPlan,
+	options: ApplyOptions,
+	mode: Exclude<RunMode, "apply">,
+): Promise<ApplyPreview> {
+	const exit = await runCliEffect(
+		Apply.previewPlan(projectRoot, plan, { ...options, diff: mode === "diff" }),
+	);
+
+	if (Exit.isSuccess(exit)) return exit.value;
+
+	return reportLifecycleFailure(
+		failureFromCause(exit.cause),
+		"Forge would stop without changing anything.",
+	);
 }
 
 export function endWithPreview(
@@ -599,20 +643,17 @@ export async function applyInstalledPlan(
 
 	const mode = runMode();
 	if (mode !== "apply") {
-		const previewed = await runCliEffect(
-			Apply.previewPlan(projectRoot, applyPlan, withResolutionCommand(options)),
+		const preview = await previewLifecyclePlan(
+			projectRoot,
+			applyPlan,
+			withResolutionCommand(options),
+			mode,
 		);
 
-		if (Exit.isSuccess(previewed))
-			return endWithPreview(
-				commandWithResolution(options.command, options.resolutionPolicy),
-				previewed.value,
-				mode,
-			);
-
-		return reportLifecycleFailure(
-			failureFromCause(previewed.cause),
-			"Forge would stop without changing anything.",
+		return endWithPreview(
+			commandWithResolution(options.command, options.resolutionPolicy),
+			preview,
+			mode,
 		);
 	}
 

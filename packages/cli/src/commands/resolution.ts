@@ -62,8 +62,11 @@ export function isResolvable(error: ApplyRefused): boolean {
 	);
 }
 
-export function refusalWithGuidance(error: ApplyRefused): string {
-	if (!isResolvable(error)) return error.message;
+export function refusalWithGuidance(
+	error: ApplyRefused,
+	message = error.message,
+): string {
+	if (!isResolvable(error)) return message;
 
 	const refusals = error.preflight.refusals ?? [];
 	const items = [...refusals, ...(error.preflight.conflicts ?? [])];
@@ -166,7 +169,7 @@ export function refusalWithGuidance(error: ApplyRefused): string {
 			`With ${resolutionFlags.forge}, Forge also deletes files it no longer needs, including ones you edited or made yourself.`,
 		);
 
-	return `${error.message}\n${guidance.join("\n")}`;
+	return `${message}\n${guidance.join("\n")}`;
 }
 
 export function resolutionFlag(resolution: ConflictResolution): string {

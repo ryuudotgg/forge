@@ -21,6 +21,7 @@ import {
 	type Setting,
 	settingOf,
 } from "./apply/observe";
+import { type PreviewDiff, previewDiff } from "./apply/preview-diff";
 import {
 	type ApplyChanges,
 	type ApplyResult,
@@ -68,6 +69,7 @@ export type {
 } from "./apply/publish";
 
 export interface ApplyPreview extends ApplyChanges {
+	readonly diff?: PreviewDiff;
 	readonly result: ApplyResult;
 }
 
@@ -96,6 +98,10 @@ export interface ApplyOptions {
 	readonly conflictResolutions?: Readonly<Record<string, ApplyResolution>>;
 	readonly departing?: DepartingAddons;
 	readonly resolutionPolicy?: ResolutionPolicy;
+}
+
+interface PreviewOptions extends ApplyOptions {
+	readonly diff?: boolean;
 }
 
 export interface ApplyConflict {
@@ -185,7 +191,7 @@ const decide = Effect.fn("Apply.decide")(function* (setting: Setting) {
 		if (content !== planned.content) customized.add(planned.path);
 	}
 
-	return { decisions, consumed, writeObservations, groups };
+	return { decisions, consumed, writeObservations, groups, customized };
 });
 
 const makeApply = Effect.gen(function* () {
@@ -213,19 +219,13 @@ const makeApply = Effect.gen(function* () {
 			if (conflict) return yield* conflict;
 		}
 
-		const transaction = yield* assemble(
-			setting,
-			options,
-			version,
-			yield* decide(setting),
-		);
+		const decided = yield* decide(setting);
+		const transaction = yield* assemble(setting, options, version, decided);
+		const manifest = records
+			? { ...transaction.manifest, imports: records }
+			: transaction.manifest;
 
-		return records
-			? {
-					...transaction,
-					manifest: { ...transaction.manifest, imports: records },
-				}
-			: transaction;
+		return { transaction: { ...transaction, manifest }, decided };
 	});
 
 	const applyPlan = Effect.fn("Apply.applyPlan")(function* (
@@ -242,14 +242,14 @@ const makeApply = Effect.gen(function* () {
 
 		if (resumed !== undefined) return resumed;
 
-		const transaction = yield* prepare(projectRoot, plan, options, target);
+		const { transaction } = yield* prepare(projectRoot, plan, options, target);
 		return yield* commit(projectRoot, transaction);
 	});
 
 	const previewPlan = Effect.fn("Apply.previewPlan")(function* (
 		projectRoot: string,
 		plan: ApplyPlan,
-		options: ApplyOptions = {},
+		options: PreviewOptions = {},
 	) {
 		const target = yield* identifyRun(plan);
 		const journal = yield* State.readStateBundle(projectRoot);
@@ -261,7 +261,18 @@ const makeApply = Effect.gen(function* () {
 					: { interruptedCommand: journal.command }),
 			});
 
-		return previewOf(yield* prepare(projectRoot, plan, options, target));
+		const { transaction, decided } = yield* prepare(
+			projectRoot,
+			plan,
+			options,
+			target,
+		);
+
+		const preview = previewOf(transaction);
+		if (!options.diff) return preview;
+
+		const diff = yield* previewDiff(projectRoot, transaction, decided);
+		return { ...preview, diff };
 	});
 
 	const resume = Effect.fn("Apply.resume")(function* (

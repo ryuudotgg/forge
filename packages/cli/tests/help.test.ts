@@ -116,6 +116,7 @@ describe("printHelp", () => {
 				"        --keep-user                    Keep your values when resolving conflicts.",
 				"        --accept-forge                 Take Forge's values when resolving conflicts.",
 				"        --dry-run                      Print the files this would write, remove, and move, and change nothing.",
+				"        --diff                         Preview safe text changes as a unified patch without writing files.",
 				"        --check                        Exit 2 when an update would change your files, and change nothing.",
 				"        --json                         Print one version 1 result envelope and never ask; fields are added only.",
 				"",

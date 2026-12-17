@@ -132,6 +132,7 @@ describe("the README", () => {
 		expect(rows.map(([command]) => command)).toEqual([
 			"`forge update --check`",
 			"`forge update --dry-run`",
+			"`forge update --diff`",
 			"`forge update`",
 			"`forge update --keep-user`",
 			"`forge update --accept-forge`",

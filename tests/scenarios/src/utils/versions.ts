@@ -35,11 +35,10 @@ function withVersion(
 	return content.replace(versionPattern(path, name), `$1${version}`);
 }
 
-export async function plantVersion(
+export async function plantBase(
 	workspace: ScenarioProject,
 	path: string,
-	name: string,
-	{ base, project }: PlantedVersion,
+	edit: (content: string) => string,
 ) {
 	const lock = await readLockfile(workspace.projectRoot);
 
@@ -52,7 +51,7 @@ export async function plantVersion(
 
 	const basePath = join(workspace.projectRoot, ".forge/bases");
 	const oldBase = await readFile(join(basePath, artifact.base.hash), "utf-8");
-	const newBase = withVersion(oldBase, path, name, base);
+	const newBase = edit(oldBase);
 	const hash = createHash("sha256").update(newBase).digest("hex");
 
 	await writeFile(join(basePath, hash), newBase);
@@ -64,6 +63,19 @@ export async function plantVersion(
 				[id]: { ...artifact, base: { ...artifact.base, hash }, hash },
 			},
 		}),
+	);
+
+	return newBase;
+}
+
+export async function plantVersion(
+	workspace: ScenarioProject,
+	path: string,
+	name: string,
+	{ base, project }: PlantedVersion,
+) {
+	await plantBase(workspace, path, (content) =>
+		withVersion(content, path, name, base),
 	);
 
 	const filePath = join(workspace.projectRoot, path);

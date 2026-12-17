@@ -9,6 +9,7 @@ import {
 	webAppConfigShapeIssue,
 } from "../config/schema";
 import { exitWithError, suggestNext } from "../outcome";
+import { runMode } from "../run";
 import { runCliEffectValue } from "../runtime";
 import { completionNext, installLine } from "../utils/completion";
 import {
@@ -138,7 +139,7 @@ export function runUpdateEffect(
 		}
 
 		const before =
-			renames.length === 0
+			renames.length === 0 || runMode() === "diff"
 				? []
 				: yield* Effect.tryPromise(() =>
 						command.scanReferences(

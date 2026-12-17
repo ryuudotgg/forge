@@ -9,6 +9,9 @@ function changedLines(
 	before: ReadonlyArray<string>,
 	after: ReadonlyArray<string>,
 ): LineChange[] {
+	if (!before.length) return after.map((line) => ({ kind: "add", line }));
+	if (!after.length) return before.map((line) => ({ kind: "remove", line }));
+
 	let prefix = 0;
 	while (
 		prefix < before.length &&
@@ -45,6 +48,7 @@ function changedLines(
 				diagonal === -distance || (diagonal !== distance && left < right)
 					? right
 					: left + 1;
+
 			let newIndex = oldIndex - diagonal;
 			while (
 				oldIndex < oldLines.length &&
@@ -56,6 +60,7 @@ function changedLines(
 			}
 
 			next.set(diagonal, oldIndex);
+
 			if (oldIndex === oldLines.length && newIndex === newLines.length)
 				break search;
 		}
@@ -123,17 +128,37 @@ function hunkRange(start: number, count: number): string {
 		: `${count === 0 ? start - 1 : start},${count}`;
 }
 
+export function filePatch(
+	path: string,
+	before: string | undefined,
+	after: string | undefined,
+	executable = false,
+): string {
+	if (before === after) return "";
+
+	const permissions = executable ? "100755" : "100644";
+	const mode =
+		before === undefined
+			? `new file mode ${permissions}\n`
+			: after === undefined
+				? `deleted file mode ${permissions}\n`
+				: "";
+
+	return `diff --git a/${path} b/${path}\n${mode}${unifiedDiff(path, before, after)}`;
+}
+
 export function unifiedDiff(
 	path: string,
-	before: string,
-	after: string,
+	before: string | undefined,
+	after: string | undefined,
 ): string {
 	if (before === after) return "";
 
 	const changes = changedLines(
-		before.match(/[^\n]*\n|[^\n]+$/g) ?? [],
-		after.match(/[^\n]*\n|[^\n]+$/g) ?? [],
+		before?.match(/[^\n]*\n|[^\n]+$/g) ?? [],
+		after?.match(/[^\n]*\n|[^\n]+$/g) ?? [],
 	);
+
 	const hunks: { start: number; end: number }[] = [];
 	for (const [index, change] of changes.entries()) {
 		if (change.kind === "equal") continue;
@@ -145,7 +170,10 @@ export function unifiedDiff(
 		else hunks.push({ start, end });
 	}
 
-	let diff = `--- a/${path}\n+++ b/${path}\n`;
+	const from = before === undefined ? "/dev/null" : `a/${path}`;
+	const to = after === undefined ? "/dev/null" : `b/${path}`;
+
+	let diff = `--- ${from}\n+++ ${to}\n`;
 	let oldStart = 1;
 	let newStart = 1;
 	let cursor = 0;
@@ -164,6 +192,7 @@ export function unifiedDiff(
 		for (const change of body) {
 			const marker =
 				change.kind === "equal" ? " " : change.kind === "add" ? "+" : "-";
+
 			diff += `${marker}${change.line}`;
 			if (!change.line.endsWith("\n"))
 				diff += "\n\\ No newline at end of file\n";

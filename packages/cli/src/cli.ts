@@ -15,7 +15,7 @@ import { listAnd, listOr } from "./utils/list";
 
 export type CommandName = keyof typeof subcommands;
 
-export type RunMode = "apply" | "preview" | "check";
+export type RunMode = "apply" | "preview" | "check" | "diff";
 
 export interface CLIOption {
 	type: "string" | "boolean";
@@ -163,6 +163,14 @@ const trailingOptions = {
 				"Print the files this would write, remove, and move, and change nothing.",
 			),
 			init: "Preview the Forge state files without writing them.",
+		},
+	},
+
+	diff: {
+		type: "boolean",
+		appliesTo: {
+			update:
+				"Preview safe text changes as a unified patch without writing files.",
 		},
 	},
 
@@ -374,6 +382,7 @@ export function looseInvocation(args: readonly string[]): {
 const exclusiveFlags = [
 	["keep-user", "accept-forge"],
 	["check", "dry-run"],
+	["check", "diff"],
 ] as const satisfies ReadonlyArray<
 	readonly [keyof typeof trailingOptions, keyof typeof trailingOptions]
 >;
@@ -430,6 +439,7 @@ export function flagIssue(
 }
 
 export function runModeOf(values: ParsedValues): RunMode {
+	if (values.diff === true) return "diff";
 	if (values.check === true) return "check";
 	return values["dry-run"] === true ? "preview" : "apply";
 }
