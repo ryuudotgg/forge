@@ -1,3 +1,12 @@
+## 0.2.1
+
+_December 17, 2026_
+
+### 🎨 Improved
+
+- **Faster project writes** ([#873](https://github.com/ryuudotgg/forge/pull/873))\
+  Forge spends less time resolving file paths when you run `create`, `add`, `remove` or `update`.
+
 ## 0.2.0
 
 _December 16, 2026_

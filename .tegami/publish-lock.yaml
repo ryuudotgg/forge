@@ -1,103 +1,35 @@
 core:changelogs:
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: patch\n---\n\n### 🎨 Biome 2.6.11\n\nForge now pins `@biomejs/biome` to `2.6.11` in projects that use Biome.\n"
-    filename: 2026-12-14-biome-2-6-11.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Existing pnpm workspaces\n\nRun `forge init --config mapping.json` to register existing Next.js and Hono packages. Forge records the mapping in `.forge/` and leaves your apps and dependencies untouched. You can add VS Code settings at the workspace root with `forge add vscode`.\n"
-    filename: 2026-12-14-existing-pnpm-workspaces.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: patch\n---\n\n### 🐛 Expo fingerprinting\n\nExpo projects using pnpm now resolve a patched version of `minimatch` for `@expo/fingerprint`.\n"
-    filename: 2026-12-14-expo-fingerprinting.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Production environment check\n\nRun `forge add production-check` to add `pnpm check:production`. It checks required settings offline and lists missing or invalid keys by module without printing their values.\n"
-    filename: 2026-12-14-production-environment-check.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: patch\n---\n\n### 🎨 Tests in generated GitHub CI\n\nGitHub CI runs the root `test` script with your package manager when you define one. You can add or remove the script without regenerating the workflow.\n"
-    filename: 2026-12-14-tests-in-generated-github-ci.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: patch\n---\n\n### 🐛 Update checks on fresh checkouts\n\nWhen only the root `.env` file is missing, `forge update --check` now reports that the project is up to date. Run `forge update` to create the file locally.\n"
-    filename: 2026-12-14-update-checks-on-fresh-checkouts.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### 🚨 Web app names and project titles\n\nChoose a different web app name if your config uses `build`, `coverage`, `dist` or `out`. Forge now rejects those names because Git ignores the app directory. Quotes, braces and angle brackets in project names now appear as text in page titles and headings.\n"
-    filename: 2026-12-14-web-app-names-and-project-titles.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Weekly Forge updates\n\nSelect `github-updates` or run `forge add github-updates` to check for updates every week with GitHub Actions. Forge opens a pull request for verified changes or an issue when you need to update locally.\n"
-    filename: 2026-12-14-weekly-forge-updates.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Docker image for Hono\n\nRun `forge add docker-api` to build a non-root API image for a pnpm project with TanStack Router and Hono. Use it without auth and storage or with Better Auth, Drizzle and PostgreSQL.\n"
-    filename: 2026-12-15-docker-image-for-hono.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Elysia API server\n\nRun `forge create --backend elysia` to generate a Node.js API for TanStack Router and Next.js clients. You can add tRPC or oRPC and use Better Auth for email and password sign-in.\n"
-    filename: 2026-12-15-elysia-api-server.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ GitHub CI for adopted workspaces\n\nRun `forge add github-ci` in an adopted pnpm workspace to run your existing root scripts in GitHub Actions. The workflow uses your pnpm pin, `.nvmrc`, and committed lockfile. It runs whichever of `check`, `check:ws`, `typecheck`, and `test` you define.\n"
-    filename: 2026-12-15-github-ci-for-adopted-workspaces.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Local JSON addons\n\nPreview a local addon with `forge add --from ./addon.json --dry-run`. Confirm its SHA-256 to import text files under `tooling/addons` without installing a package or running publisher code.\n"
-    filename: 2026-12-15-local-json-addons.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: patch\n---\n\n### 🎨 Project recipes\n\nForge Docs includes starting configs for Next.js, TanStack Router and Expo. Open each recipe in Stack Builder or follow the examples to edit a starter, upgrade CI and resolve an update conflict.\n"
-    filename: 2026-12-15-project-recipes.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Vercel settings for Next.js\n\nRun `forge add vercel-web` to write `vercel.json` for one Next.js app in a pnpm workspace. For a new project, pass `--addon vercel-web` to `forge create`. The project README lists the Vercel settings and required environment variables.\n"
-    filename: 2026-12-15-vercel-settings-for-next-js.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ WorkOS AuthKit for Next.js\n\nUse `--auth workos` or `forge add workos` to add hosted sign-in and a protected `/account` page to one self-hosted Next.js app without a database or RPC.\n"
-    filename: 2026-12-15-workos-authkit-for-next-js.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Addons from npm\n\nUse `forge add --from npm:@scope/name@1.0.0 --dry-run --json` to preview a data-only addon. Confirm its descriptor with `--sha256` and use `--replace` to upgrade. Forge runs no package scripts and keeps a copy for offline updates.\n"
-    filename: 2026-12-16-addons-from-npm.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: patch\n---\n\n### 🐛 Generated formatting and Expo dependencies\n\nForge wraps long imports and page headings so projects with longer names pass Biome and Oxc. Expo projects using NativeWind install compatible versions of `react-native-css` and `@react-native/metro-config`.\n"
-    filename: 2026-12-16-generated-formatting-and-expo-dependencies.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Redis cache for Hono\n\nRun `forge add redis-cache` to add a Redis client and a typed cache example to your Hono server. Set `REDIS_URL` in production. If Redis is unavailable, the example loads fresh data.\n"
-    filename: 2026-12-16-redis-cache-for-hono.md
+  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: patch\n---\n\n### 🎨 Faster project writes\n\nForge spends less time resolving file paths when you run `create`, `add`, `remove` or `update`.\n"
+    filename: 2026-12-17-faster-project-writes.md
     v: 0.0.0
 core:packages:
   - id: npm:forge
     updated: false
-  - id: npm:@ryuugg/docs
-    updated: false
   - changelogIds:
-      - 2026-12-14-biome-2-6-11.md
-      - 2026-12-14-existing-pnpm-workspaces.md
-      - 2026-12-14-expo-fingerprinting.md
-      - 2026-12-14-production-environment-check.md
-      - 2026-12-14-tests-in-generated-github-ci.md
-      - 2026-12-14-update-checks-on-fresh-checkouts.md
-      - 2026-12-14-web-app-names-and-project-titles.md
-      - 2026-12-14-weekly-forge-updates.md
-      - 2026-12-15-docker-image-for-hono.md
-      - 2026-12-15-elysia-api-server.md
-      - 2026-12-15-github-ci-for-adopted-workspaces.md
-      - 2026-12-15-local-json-addons.md
-      - 2026-12-15-project-recipes.md
-      - 2026-12-15-vercel-settings-for-next-js.md
-      - 2026-12-15-workos-authkit-for-next-js.md
-      - 2026-12-16-addons-from-npm.md
-      - 2026-12-16-generated-formatting-and-expo-dependencies.md
-      - 2026-12-16-redis-cache-for-hono.md
+      - 2026-12-17-faster-project-writes.md
     id: npm:@ryuugg/forge
     updated: true
   - id: npm:@ryuugg/generators
+    updated: false
+  - id: npm:@ryuugg/docs
     updated: false
   - id: npm:@ryuugg/core
     updated: false
   - id: npm:@ryuugg/scenarios
     updated: false
-  - id: npm:@ryuugg/temper
-    updated: false
   - id: npm:@ryuugg/github
+    updated: false
+  - id: npm:@ryuugg/temper
     updated: false
   - id: npm:@ryuugg/tsconfig
     updated: false
 npm:packages:
   - id: npm:forge
-  - id: npm:@ryuugg/docs
   - id: npm:@ryuugg/forge
   - id: npm:@ryuugg/generators
+  - id: npm:@ryuugg/docs
   - id: npm:@ryuugg/core
   - id: npm:@ryuugg/scenarios
-  - id: npm:@ryuugg/temper
   - id: npm:@ryuugg/github
+  - id: npm:@ryuugg/temper
   - id: npm:@ryuugg/tsconfig
