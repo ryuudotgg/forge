@@ -1,35 +1,63 @@
 core:changelogs:
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: patch\n---\n\n### 🎨 Faster project writes\n\nForge spends less time resolving file paths when you run `create`, `add`, `remove` or `update`.\n"
-    filename: 2026-12-17-faster-project-writes.md
+  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Cloudflare Workers for Hono\n\nRun `forge add cloudflare-api` to preview and deploy a stateless Hono API on Cloudflare Workers. Node and Workers share the routes in `apps/server/src/app.ts`.\n"
+    filename: 2026-12-17-cloudflare-workers-for-hono.md
+    v: 0.0.0
+  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ File ownership\n\nRun `forge inspect [path]` to see which addons contribute to a file, whether it has changed, and how Forge handles your edits. Omit the path to list all tracked files or add `--json` for scripts.\n"
+    filename: 2026-12-17-file-ownership.md
+    v: 0.0.0
+  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: patch\n---\n\n### 🎨 Forge documentation\n\nThe docs now include searchable command and config references, guides for existing projects and updates, and a redesigned Stack Builder.\n"
+    filename: 2026-12-17-forge-documentation.md
+    v: 0.0.0
+  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Import a Forge config\n\nOpen a local `forge.json` in Stack Builder to change your stack and download the updated config. Your file stays in the browser.\n"
+    filename: 2026-12-17-import-a-forge-config.md
+    v: 0.0.0
+  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Local services with Docker Compose\n\nRun `forge add local-services` to generate a Docker Compose file for local PostgreSQL, Redis with `redis-cache`, or both. The generated README explains how to connect, start and stop the services, and keep or delete their data.\n"
+    filename: 2026-12-17-local-services-with-docker-compose.md
+    v: 0.0.0
+  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Railway for Hono APIs\n\nAdd `railway-api` alongside `docker-api` to build your Hono API from the repository root on Railway. Forge writes `railway.json` and adds deployment and rollback instructions to your README.\n"
+    filename: 2026-12-17-railway-for-hono-apis.md
+    v: 0.0.0
+  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Share a stack link\n\nUse Share Stack Link in Stack Builder to copy a link to your stack choices and ports. The link omits project, recipe and app names, the slug and the path.\n"
+    filename: 2026-12-17-share-a-stack-link.md
+    v: 0.0.0
+  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Update previews as patches\n\n`forge update --diff` shows the text changes Forge would make without writing files. Add `--json` to get the patch, the files Forge keeps, and the paths it omits with a reason for each.\n"
+    filename: 2026-12-17-update-previews-as-patches.md
     v: 0.0.0
 core:packages:
   - id: npm:forge
     updated: false
   - changelogIds:
-      - 2026-12-17-faster-project-writes.md
+      - 2026-12-17-cloudflare-workers-for-hono.md
+      - 2026-12-17-file-ownership.md
+      - 2026-12-17-forge-documentation.md
+      - 2026-12-17-import-a-forge-config.md
+      - 2026-12-17-local-services-with-docker-compose.md
+      - 2026-12-17-railway-for-hono-apis.md
+      - 2026-12-17-share-a-stack-link.md
+      - 2026-12-17-update-previews-as-patches.md
     id: npm:@ryuugg/forge
     updated: true
+  - id: npm:@ryuugg/core
+    updated: false
   - id: npm:@ryuugg/generators
     updated: false
   - id: npm:@ryuugg/docs
-    updated: false
-  - id: npm:@ryuugg/core
     updated: false
   - id: npm:@ryuugg/scenarios
     updated: false
   - id: npm:@ryuugg/github
     updated: false
-  - id: npm:@ryuugg/temper
-    updated: false
   - id: npm:@ryuugg/tsconfig
+    updated: false
+  - id: npm:@ryuugg/temper
     updated: false
 npm:packages:
   - id: npm:forge
   - id: npm:@ryuugg/forge
+  - id: npm:@ryuugg/core
   - id: npm:@ryuugg/generators
   - id: npm:@ryuugg/docs
-  - id: npm:@ryuugg/core
   - id: npm:@ryuugg/scenarios
   - id: npm:@ryuugg/github
-  - id: npm:@ryuugg/temper
   - id: npm:@ryuugg/tsconfig
+  - id: npm:@ryuugg/temper
