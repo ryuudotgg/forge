@@ -70,6 +70,16 @@ export const subcommands = {
 		},
 	},
 
+	inspect: {
+		description: "Show who contributes to a file and how Forge handles edits.",
+		arg: "[path]",
+		machineOutput: true,
+		async run(positionals, values) {
+			const { runInspect } = await import("./inspect");
+			await runInspect(positionals, values.json === true);
+		},
+	},
+
 	add: {
 		description: "Add an addon to your project.",
 		locksProject: true,

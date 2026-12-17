@@ -35,15 +35,15 @@ const MANIFEST_FILE = "manifest.json";
 const LOCKFILE_FILE = "lock.json";
 const STATE_BUNDLE_FILE = "state.json";
 
-function manifestPath(projectRoot: string) {
+export function manifestPath(projectRoot: string) {
 	return join(projectRoot, PROJECT_STATE_DIR, MANIFEST_FILE);
 }
 
-function lockfilePath(projectRoot: string) {
+export function lockfilePath(projectRoot: string) {
 	return join(projectRoot, PROJECT_STATE_DIR, LOCKFILE_FILE);
 }
 
-function stateBundlePath(projectRoot: string) {
+export function stateBundlePath(projectRoot: string) {
 	return join(projectRoot, PROJECT_STATE_DIR, STATE_BUNDLE_FILE);
 }
 
@@ -198,6 +198,20 @@ const makeState = Effect.gen(function* () {
 		} satisfies StateBundle;
 	});
 
+	const parseManifest = Effect.fn("State.parseManifest")(function* (
+		projectRoot: string,
+		raw: string,
+	) {
+		const path = manifestPath(projectRoot);
+		const stored = yield* decodeManifest(raw, path).pipe(
+			newerCliFirst(
+				Effect.sync(() => recordedCliVersion(raw, ManifestCliVersionSchema)),
+			),
+		);
+
+		return yield* supportedManifest(projectRoot, path, stored);
+	});
+
 	const readManifest = Effect.fn("State.readManifest")(function* (
 		projectRoot: string,
 	) {
@@ -229,13 +243,7 @@ const makeState = Effect.gen(function* () {
 			),
 		);
 
-		const stored = yield* decodeManifest(raw, path).pipe(
-			newerCliFirst(
-				Effect.sync(() => recordedCliVersion(raw, ManifestCliVersionSchema)),
-			),
-		);
-
-		return yield* supportedManifest(projectRoot, path, stored);
+		return yield* parseManifest(projectRoot, raw);
 	});
 
 	const readManifestOrDefault = Effect.fn("State.readManifestOrDefault")(
@@ -493,8 +501,22 @@ const makeState = Effect.gen(function* () {
 		);
 	});
 
+	const decodeInspectionState = Effect.fn("State.decodeInspectionState")(
+		function* (
+			root: string,
+			raw: { readonly manifest: string; readonly lockfile: string },
+		) {
+			const manifest = yield* parseManifest(root, raw.manifest);
+			yield* refuseOlderCli(root, manifest);
+
+			const lockfile = yield* decodeLockfile(raw.lockfile, lockfilePath(root));
+			return { manifest, lockfile };
+		},
+	);
+
 	return {
 		clearStaging,
+		decodeInspectionState,
 		garbageCollectBases,
 		isManagedProject,
 		readBase,
@@ -513,6 +535,9 @@ export class State extends Context.Service<State, StateService>()("State") {
 	static readonly clearStaging = (
 		...args: Parameters<StateService["clearStaging"]>
 	) => State.use((service) => service.clearStaging(...args));
+	static readonly decodeInspectionState = (
+		...args: Parameters<StateService["decodeInspectionState"]>
+	) => State.use((service) => service.decodeInspectionState(...args));
 	static readonly garbageCollectBases = (
 		...args: Parameters<StateService["garbageCollectBases"]>
 	) => State.use((service) => service.garbageCollectBases(...args));

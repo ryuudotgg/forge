@@ -110,7 +110,16 @@ edits it, so `forge add nextjs --name admin --client` prints the origin to add t
 | `forge update`            | Reconcile your installed addons and templates.              |
 | `forge list [query]`      | Browse the Forge catalog.                                   |
 | `forge info <id>`         | Show details for a catalog entry.                           |
+| `forge inspect [path]`    | Show who contributes to a file and how Forge handles edits. |
 | `forge schema`            | Print the create config as a JSON Schema.                   |
+
+### Check file ownership
+
+Run `forge inspect apps/web/package.json` from the project root to see which definitions contribute to the file, where they are installed, and how Forge treats edits. Omit the path to list all tracked files. Forge only reports an unmanaged file when you ask for it by path.
+
+`forge inspect --json` returns `forgeInspectVersion: 1` and a `files` array sorted by relative path. Each entry has a `path`, sorted `contributors` and `targets` (`project` or `module:<id>`), a `policy` (`managed`, `shared`, `starter`, `user`, or `unmanaged`), and a `status`. Forge compares file bytes with its saved hash and reports `unchanged`, `modified`, or `missing`. Without a comparison, it reports `unknown`.
+
+Inspection compares bytes, so adding a UTF-8 byte order mark counts as a change even when `forge update --check` ignores it. The lockfile groups files that Forge writes only once with other managed files. Use `forge update --dry-run` to see what Forge would write.
 
 ### Import a local addon
 
@@ -330,9 +339,9 @@ Every flag, and the commands that take it. A flag that sets a config key takes t
 | `--dry-run`           | `init`, `add`, `remove`, and `update`                   | Prints the files the command would write, remove, and move without writing anything, or the conflict that would stop it. A linter switch can't be previewed, since it also installs dependencies and reformats your files.                                                          |
 | `--check`             | `update`                                                | Exits 2 when an update is waiting and 0 when the project is up to date, without writing anything.                                                                                                                                                                                   |
 | `--yes`               | `create`, `add`, and `remove`                           | Answers for you where it can. `create` takes the default for every value you don't pass and never prompts. `add` never asks for a web app name and stops when `--name` is missing. `remove` takes the web app over an addon of the same name and stops when several web apps match. |
-| `--json`              | `create` `init` `add` `remove` `update` `list` `info`   | Prints one JSON document on stdout and never prompts. `list` and `info` print it only when they succeed.                                                                                                                                                                            |
+| `--json`              | `create` `init` `add` `remove` `update` `list` `info` `inspect` | Prints one JSON document on stdout and never prompts. `list`, `info`, and `inspect` print it only when they succeed.                                                                                                                                                                            |
 
-Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. With `--json`, `create`, `init`, `add`, `remove`, and `update` print a result holding `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`. `list` prints `forgeListVersion: 1` with its `entries`, and `info` prints `forgeListVersion: 1` with one `entry`. Fields are only ever added to either.
+Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. With `--json`, `create`, `init`, `add`, `remove`, and `update` print a result holding `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`. `list` prints `forgeListVersion: 1` with its `entries`, and `info` prints `forgeListVersion: 1` with one `entry`. `inspect` prints `forgeInspectVersion: 1` with its `files`. Forge only adds fields within a JSON version.
 
 ## 🔄 Keeping a project current
 
