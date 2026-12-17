@@ -3,6 +3,7 @@ import { Effect, FileSystem, Option } from "effect";
 import {
 	decodeAddon,
 	descriptorLimit,
+	descriptorLimitLabel,
 	type ImportRecord,
 } from "./addon-descriptor";
 import { ForgeError } from "./errors";
@@ -60,7 +61,10 @@ export const checkedFile = Effect.fn("Addon.checkedFile")(function* (
 		return yield* addonError(path, "Use a regular file without symlinks.");
 
 	if (kind === "addon" && Number(info.size) > descriptorLimit)
-		return yield* addonError(path, "Use a file of at most 256 KiB.");
+		return yield* addonError(
+			path,
+			`Use a file of at most ${descriptorLimitLabel}.`,
+		);
 
 	return { absolute, info };
 });

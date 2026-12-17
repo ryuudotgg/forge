@@ -193,6 +193,9 @@ catalogs:
     '@types/node':
       specifier: 26.6.12
       version: 26.6.12
+    '@types/semver':
+      specifier: 7.8.0
+      version: 7.8.0
     '@vitest/coverage-v8':
       specifier: 5.1.2
       version: 5.1.2
@@ -312,6 +315,9 @@ catalogs:
     picocolors:
       specifier: ^1.1.1
       version: 1.1.1
+    semver:
+      specifier: 7.8.6
+      version: 7.8.6
   release:
     tegami:
       specifier: 1.5.1
@@ -531,6 +537,9 @@ importers:
       minimatch:
         specifier: catalog:node
         version: 11.0.13
+      semver:
+        specifier: catalog:node
+        version: 7.8.6
       yaml:
         specifier: catalog:dev
         version: 2.9.1
@@ -550,6 +559,9 @@ importers:
       '@types/node':
         specifier: catalog:dev
         version: 26.6.12
+      '@types/semver':
+        specifier: catalog:dev
+        version: 7.8.0
       '@vitest/coverage-v8':
         specifier: catalog:dev
         version: 5.1.2(vitest@5.1.2)
@@ -3140,6 +3152,9 @@ packages:
 
   '@types/react@19.3.4':
     resolution: {integrity: sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==}
+
+  '@types/semver@7.8.0':
+    resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
 
   '@types/source-map@0.5.2':
     resolution: {integrity: sha512-++w4WmMbk3dS3UeHGzAG+xJOSz5Xqtjys/TBkqG3qp3SeWE7Wwezqe5eB7B51cxUyh4PW7bwVotpsLdBK0D8cw==}
@@ -8770,6 +8785,8 @@ snapshots:
   '@types/react@19.3.4':
     dependencies:
       csstype: 3.2.4
+
+  '@types/semver@7.8.0': {}
 
   '@types/source-map@0.5.2': {}
 

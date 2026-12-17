@@ -121,6 +121,13 @@ it("confirms the previewed bytes and keeps local ownership through offline updat
 		expect(await run(["info", "hono"])).toEqual(hono);
 
 		await writeFile(cache, `${raw} `);
+		expect((await run(["doctor"], "reject")).findings).toContainEqual(
+			expect.objectContaining({
+				code: "invalid-lock",
+				path: `.forge/addons/${sha256}.json`,
+			}),
+		);
+
 		await run(["update", "--check"], "reject");
 		await run(remove, "reject");
 		await run(["info", name], "reject");

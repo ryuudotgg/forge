@@ -214,6 +214,7 @@ it("rechecks a mapped package after a case-only rename", async () => {
 
 		const original = join(workspace.projectRoot, site.path);
 		await rename(original, join(workspace.projectRoot, "clients/SITE"));
+
 		if (!(await pathExists(original)))
 			await run(["update", "--check"], /missing/);
 		else if (process.platform === "win32")
@@ -362,6 +363,18 @@ require("node:module").syncBuiltinESMExports();
 
 		const journal = join(root, ".forge/state.json");
 		await interrupt(init, true);
+		const result = await tryRunForge(root, ["doctor", "--json"], {
+			workspaceRoot,
+		});
+
+		expect(result.exitCode, result.stderr).toBe(2);
+		expect(JSON.parse(result.stdout).findings).toMatchObject([
+			{
+				code: "interrupted-run",
+				action: expect.stringMatching(/rerun forge init/i),
+			},
+		]);
+
 		expect(await pathExists(journal)).toBe(true);
 
 		await writeJson(join(root, "mapping.json"), { modules: [site] });
@@ -473,6 +486,7 @@ async function ciFixture(workspace: ScenarioProject) {
 	});
 
 	await writeFile(join(root, ".nvmrc"), process.versions.node);
+
 	for (const [path, dependency] of [
 		[site.path, "next"],
 		[api.path, "hono"],
@@ -505,6 +519,7 @@ it("limits CI to the workflow and setup action and removes them independently of
 		const { run } = await ciFixture(workspace);
 		const { projectRoot: root, workspaceRoot } = workspace;
 		const original = await projectTree(workspaceRoot);
+
 		const expected = { written: [workflow, setup], removed: [], moved: [] };
 		expect(await run([...addCi, "--dry-run"])).toMatchObject(expected);
 		expect(await run(addCi)).toMatchObject(expected);
@@ -644,8 +659,10 @@ it("refuses missing CI inputs, path collisions and redirected setup directories 
 		const pinned = { name, packageManager: "pnpm@10.0.0" };
 		await writeJson(pkg, pinned);
 		await run(addCi, /\.nvmrc/);
+
 		await writeFile(join(root, ".nvmrc"), "22.0.0");
 		await run(addCi, /pnpm-lock.yaml/);
+
 		await writeFile(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
 		await writeJson(pkg, {
 			...pinned,
@@ -656,6 +673,7 @@ it("refuses missing CI inputs, path collisions and redirected setup directories 
 
 		await writeJson(pkg, { ...pinned, scripts: { test: "exit 0" } });
 		await mkdir(join(root, ".GitHub"));
+
 		if (await pathExists(join(root, ".github")))
 			await run(addCi, /capitalization/);
 
@@ -710,5 +728,33 @@ it("refuses missing CI inputs, path collisions and redirected setup directories 
 
 		await writeJson(lockPath, lock);
 		await run(["update", "--accept-forge"], /lock.json/);
+	});
+});
+
+it("diagnoses only recorded root tools after adoption", async () => {
+	await withScenarioWorkspace("doctor-adopted", async (workspace) => {
+		const { projectRoot: root, workspaceRoot } = workspace;
+		const run = await fixture(workspace);
+		await run(init);
+		await run(["add", "vscode"]);
+
+		await writeFile(join(root, "clients/site/package.json"), "{");
+		await writeJson(join(root, "package.json"), { engines: { node: "<10" } });
+
+		const doctor = async () => {
+			const before = await projectTree(root);
+			const result = await tryRunForge(root, ["doctor", "--json"], {
+				workspaceRoot,
+			});
+
+			expect(await projectTree(root)).toEqual(before);
+			return JSON.parse(result.stdout).findings;
+		};
+
+		expect(await doctor()).toEqual([]);
+		await unlink(join(root, ".vscode/settings.json"));
+		expect(await doctor()).toMatchObject([
+			{ path: ".vscode/settings.json", severity: "error" },
+		]);
 	});
 });

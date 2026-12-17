@@ -3,6 +3,7 @@ import { ForgeError } from "./errors";
 import { hashContentHex } from "./hash";
 
 export const descriptorLimit = 256 * 1024;
+export const descriptorLimitLabel = `${descriptorLimit / 1024} KiB`;
 
 const reserved = new Set([
 	"node_modules",
@@ -80,7 +81,7 @@ export const decodeAddon = Effect.fn("Addon.decode")(function* (
 		new ForgeError({ path, message: `${path}: ${message}` });
 
 	if (bytes.length > descriptorLimit)
-		return yield* invalid("The descriptor exceeds 256 KiB.");
+		return yield* invalid(`The descriptor exceeds ${descriptorLimitLabel}.`);
 
 	const raw = yield* Effect.try({
 		try: () =>

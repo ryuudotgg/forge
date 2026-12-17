@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/bin/sh
 import { realpathSync, writeSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { checkRuntime, type EnvironmentCheck } from "@ryuugg/core";

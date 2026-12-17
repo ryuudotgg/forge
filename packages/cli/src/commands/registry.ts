@@ -80,6 +80,22 @@ export const subcommands = {
 		},
 	},
 
+	doctor: {
+		description: "Check the local project setup and suggest fixes.",
+		machineOutput: true,
+		async run(positionals, values) {
+			if (positionals.length)
+				throw new Error("Run forge doctor without positional arguments.");
+
+			const { runDoctor } = await import("./doctor");
+			const file = values["env-file"];
+			await runDoctor(
+				typeof file === "string" ? file : undefined,
+				values.json === true,
+			);
+		},
+	},
+
 	add: {
 		description: "Add an addon to your project.",
 		locksProject: true,

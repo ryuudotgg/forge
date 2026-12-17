@@ -8,6 +8,8 @@ export default defineConfig({
 
 	format: "esm",
 	platform: "node",
+	banner: ({ fileName }) =>
+		fileName === "index.mjs" ? `':' //; exec node -- "$0" "$@"` : undefined,
 	target: "esnext",
 
 	clean: ["dist", "README.md", "templates"],

@@ -113,6 +113,10 @@ export type {
 	PackageConfig,
 } from "./config";
 export { ConfigStore, GITIGNORED_MODULE_DIRS } from "./config";
+export { doctorEnvironment } from "./doctor/environment";
+export { type Finding, finding } from "./doctor/finding";
+export { doctorPackages } from "./doctor/packages";
+export { doctorState } from "./doctor/state";
 export type {
 	EnvironmentCheck,
 	PackageManager,

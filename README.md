@@ -44,7 +44,7 @@ Ryuu's Forge is a CLI that scaffolds a TypeScript monorepo from the frameworks, 
 
 ### Install
 
-Run Forge with your package manager in the directory that should hold your project.
+Run Forge with your package manager in the directory that should hold your project. On Windows, run Forge inside WSL.
 
 ```bash
 pnpm dlx @ryuugg/forge
@@ -115,7 +115,16 @@ edits it, so `forge add nextjs --name admin --client` prints the origin to add t
 | `forge list [query]`      | Browse the Forge catalog.                                   |
 | `forge info <id>`         | Show details for a catalog entry.                           |
 | `forge inspect [path]`    | Show who contributes to a file and how Forge handles edits. |
+| `forge doctor`            | Check the local project setup and suggest fixes.            |
 | `forge schema`            | Print the create config as a JSON Schema.                   |
+
+### Check local setup
+
+Run `forge doctor` at the project root. It checks Forge state, module settings, Node.js, package manager declarations, peer dependencies and required local environment variables. It reads local files without running scripts, contacting a registry or changing the project. In an adopted workspace it checks only recorded root tooling.
+
+Forge checks the process environment by default. Run `forge doctor --env-file .env` to fill missing keys from a project file of at most 256 KiB. Process values win, including empty strings. Forge reports key names and never prints their values. If you launch the entry point with Node directly, use `node -- dist/index.mjs doctor --env-file .env` so Node leaves the file for Forge to validate.
+
+`forge doctor --json` returns `forgeDoctorVersion: 1` and a `findings` array. Each finding has a `code`, `severity`, `path`, `message` and suggested `action`. An `unverified` warning means local metadata couldn't establish compatibility. The command exits 0 for a clean report or warnings alone, 2 for errors in the report and 1 for an invalid invocation.
 
 ### Check file ownership
 
@@ -330,6 +339,7 @@ Every flag, and the commands that take it. A flag that sets a config key takes t
 | --------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-h`, `--help`        | Every command                                           | Prints the help, which lists each command's flags.                                                                                                                                                                                                                                  |
 | `-v`, `--version`     | Every command                                           | Prints the version of Forge.                                                                                                                                                                                                                                                        |
+| `--env-file`          | `doctor`                                                | Reads additional local settings from a project file.                                                                                                                                                                                                                                |
 | `--kind`              | `list`                                                  | Lists only one kind of entry: `addon`, `framework`, or `template`.                                                                                                                                                                                                                  |
 | `-c`, `--config`      | `create`, `init`                                        | Reads create options or an init mapping from a JSON file.                                                                                                                                                                                                                           |
 | `--name`              | `create` and `add`                                      | Sets `name`. With `forge add <framework>`, it names the new web app.                                                                                                                                                                                                                |
@@ -364,7 +374,7 @@ Every flag, and the commands that take it. A flag that sets a config key takes t
 | `--diff`              | `update`                                                | Prints a unified patch of safe text changes. Implies `--dry-run` and cannot be combined with `--check`.                                                                                                                                                                             |
 | `--check`             | `update`                                                | Exits 2 when an update is waiting and 0 when the project is up to date, without writing anything.                                                                                                                                                                                   |
 | `--yes`               | `create`, `add`, and `remove`                           | Answers for you where it can. `create` takes the default for every value you don't pass and never prompts. `add` never asks for a web app name and stops when `--name` is missing. `remove` takes the web app over an addon of the same name and stops when several web apps match. |
-| `--json`              | `create` `init` `add` `remove` `update` `list` `info` `inspect` | Prints one JSON document on stdout and never prompts. `list`, `info`, and `inspect` print it only when they succeed.                                                                                                                                                                            |
+| `--json`              | `create` `init` `add` `remove` `update` `list` `info` `inspect` `doctor` | Prints one JSON document on stdout and never prompts. `list`, `info`, and `inspect` print it only when they succeed.                                                                                                                                                                            |
 
 Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. With `--json`, `create`, `init`, `add`, `remove`, and `update` print a result holding `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`. `list` prints `forgeListVersion: 1` with its `entries`, and `info` prints `forgeListVersion: 1` with one `entry`. `inspect` prints `forgeInspectVersion: 1` with its `files`. Forge only adds fields within a JSON version.
 

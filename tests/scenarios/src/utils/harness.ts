@@ -251,7 +251,15 @@ export async function tryRunForge(
 ) {
 	return await runCommand(
 		process.execPath,
-		[options?.cliPath ?? forgeCliPath, ...args],
+		[
+			...(args.some(
+				(arg) => arg === "--env-file" || arg.startsWith("--env-file="),
+			)
+				? ["--"]
+				: []),
+			options?.cliPath ?? forgeCliPath,
+			...args,
+		],
 		{
 			cwd,
 			env: {
@@ -316,6 +324,7 @@ export function withExplicitNones(
 ): Record<string, unknown> {
 	const given = definedEntries(config);
 	const { database: _databaseNone, ...nones } = noneInput();
+
 	if (given.orm === undefined || given.database !== undefined)
 		return { ...noneInput(), ...given };
 
@@ -362,11 +371,13 @@ async function fixtureVersions(workspaceRoot: string) {
 		...forgeEnvironment(workspaceRoot),
 		COREPACK_ENABLE_AUTO_PIN: "0",
 	};
+
 	async function probe(command: string) {
 		const result = await runCommand(command, ["--version"], {
 			cwd: workspaceRoot,
 			env,
 		});
+
 		if (result.exitCode !== 0) throw new Error(result.stderr);
 		return result.stdout.trim().replace(/^v/, "");
 	}
@@ -376,7 +387,6 @@ async function fixtureVersions(workspaceRoot: string) {
 }
 
 let versions: Awaited<ReturnType<typeof fixtureVersions>> | undefined;
-
 export async function seedProject(
 	workspace: ScenarioProject,
 	config: Record<string, unknown>,
@@ -396,6 +406,7 @@ export async function seedProject(
 	const { seedFromConfig } = await import(
 		"../../../../packages/cli/tests/seed-config"
 	);
+
 	await writeJson(
 		join(workspace.workspaceRoot, "forge.config.json"),
 		createConfig,

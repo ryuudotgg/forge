@@ -16,7 +16,7 @@ const LockHolderSchema = Schema.Struct({
 
 export type LockHolder = typeof LockHolderSchema.Type;
 
-const decodeHolder = Schema.decodeUnknownOption(
+export const decodeHolder = Schema.decodeUnknownOption(
 	Schema.fromJsonString(LockHolderSchema),
 );
 

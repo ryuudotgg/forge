@@ -153,6 +153,7 @@ export {
 } from "./frameworks/tanstack-start";
 export { default as biome } from "./linters/biome";
 export { default as oxc } from "./linters/oxc";
+export { missingLocalKeys } from "./module-environment";
 export {
 	secondaryClientOrigins,
 	standaloneBackendDevPort,

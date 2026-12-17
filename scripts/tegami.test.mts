@@ -894,7 +894,7 @@ describe("public release verification", () => {
 		write(
 			root,
 			"package/dist/index.mjs",
-			`${output.shebang ?? "#!/usr/bin/env node"}
+			`${output.shebang ?? '#!/bin/sh\n\':\' //; exec node -- "$0" "$@"'}
 			import { appendFileSync } from "node:fs";
 			import output from "./output.mjs";
 			appendFileSync(${JSON.stringify(calls)}, process.argv[2] + "\\n");
@@ -1185,6 +1185,7 @@ describe("release workflows", () => {
 		const published = decide({ isDraft: false });
 		assert.match(published.output, /tag=v0\.0\.0\b/);
 		assert.equal(published.outputs, "version=true");
+
 		assert.equal(decide(null).outputs, "version=false");
 		assert.equal(decide({ isDraft: true }).outputs, "version=false");
 		assert.equal(decide(null, "workflow_dispatch").outputs, "version=true");
@@ -1205,6 +1206,7 @@ describe("release workflows", () => {
 		}
 
 		assert.equal(retry().outputs, "publish=false");
+
 		const result = tegami(cwd, "version");
 		assert.equal(result.status, 0, result.output);
 		git(cwd, "add", "-A");
@@ -1524,6 +1526,7 @@ describe("tegami version branch", () => {
 		write(cwd, "later.txt", "newer work\n");
 		git(cwd, "add", "-A");
 		git(cwd, "commit", "--quiet", "-m", "feat: newer work (#60)");
+
 		const latest = git(cwd, "rev-parse", "HEAD");
 		git(cwd, "push", "--quiet", sandbox.origin, "HEAD:refs/heads/main");
 		git(cwd, "reset", "--quiet", "--hard", "HEAD~1");
