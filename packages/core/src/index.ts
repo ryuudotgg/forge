@@ -153,6 +153,7 @@ export {
 	trackedReferenceHits,
 	workingTreeStatus,
 } from "./git";
+export { type InspectedFile, inspectProject } from "./inspect";
 export { formatSchemaError } from "./json";
 export { CoreLive, NativeRealPath } from "./layer";
 export { mergeJson } from "./merge/json";

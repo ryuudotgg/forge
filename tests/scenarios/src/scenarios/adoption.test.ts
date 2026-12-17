@@ -172,6 +172,33 @@ it("adopts only explicit packages and limits lifecycle writes to selected root t
 		await unchanged();
 
 		expect(await run(["add", "vscode"])).toMatchObject({ written: editors });
+
+		const beforeInspect = await projectTree(root);
+		const files = editors.map((path) => ({
+			path,
+			contributors: ["vscode"],
+			targets: ["project"],
+			policy: "managed",
+			status: "unchanged",
+		}));
+
+		for (const paths of [[], [".vscode/settings.json"]]) {
+			const inspected = await tryRunForge(
+				root,
+				["inspect", ...paths, "--json"],
+				{ workspaceRoot },
+			);
+
+			expect(inspected.exitCode, inspected.stderr).toBe(0);
+			expect(JSON.parse(inspected.stdout)).toEqual({
+				forgeInspectVersion: 1,
+				files: paths.length
+					? files.filter((file) => file.path === paths[0])
+					: files,
+			});
+		}
+
+		expect(await projectTree(root)).toEqual(beforeInspect);
 		await unchanged(["project/.vscode", ...editors.map((p) => `project/${p}`)]);
 		await run(["update", "--check"]);
 

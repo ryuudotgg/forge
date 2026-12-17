@@ -425,11 +425,15 @@ function mappingIdentity({ name, modules }: Adoption) {
 const state = ".forge/manifest.json";
 const fileId = (path: string) => artifactId({ kind: "project" }, "file", path);
 
-const checkOwnership = Effect.fn("Adoption.checkOwnership")(function* (
-	root: string,
+export const checkAdoption = Effect.fn("Adoption.checkAdoption")(function* (
+	adoption: Adoption,
 	manifest: Manifest,
 	lock: Lockfile,
 ) {
+	const adoptionHash = yield* hashContent(mappingIdentity(adoption));
+	if (!manifest.adoption)
+		return { adoptionHash, installed: new Set<AdoptedAddon>() };
+
 	if (
 		Object.keys(manifest.modules).length ||
 		Object.keys(manifest.config).length
@@ -485,11 +489,15 @@ const checkOwnership = Effect.fn("Adoption.checkOwnership")(function* (
 				".forge/lock.json",
 				"The workspace file base hash is invalid.",
 			);
-
-		yield* entry(root, `.forge/bases/${base.hash}`);
 	}
 
-	return installed;
+	if (lock.adoptionHash !== adoptionHash)
+		return yield* invalid(
+			state,
+			"The adoption mapping doesn't match .forge/lock.json. Restore both state files from the same revision.",
+		);
+
+	return { adoptionHash, installed };
 });
 
 export const adoptedProject = Effect.fn("Adoption.adoptedProject")(function* (
@@ -524,17 +532,15 @@ export const adoptedProject = Effect.fn("Adoption.adoptedProject")(function* (
 	for (const path of [".forge/bases", ".forge/declined"])
 		yield* entry(root, path);
 
-	const adoptionHash = yield* hashContent(mappingIdentity(adoption));
-	const installed = manifest.adoption
-		? yield* checkOwnership(root, manifest, lock)
-		: new Set<AdoptedAddon>();
+	const { adoptionHash, installed } = yield* checkAdoption(
+		adoption,
+		manifest,
+		lock,
+	);
 
 	if (manifest.adoption) {
-		if (lock.adoptionHash !== adoptionHash)
-			return yield* invalid(
-				state,
-				"The adoption mapping doesn't match .forge/lock.json. Restore both state files from the same revision.",
-			);
+		for (const { base } of Object.values(lock.artifacts))
+			if (base) yield* entry(root, `.forge/bases/${base.hash}`);
 
 		const current = yield* resolveMapping(root, adoption.modules);
 		if (current.name !== adoption.name)

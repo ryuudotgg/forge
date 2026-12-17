@@ -194,6 +194,7 @@ const trailingOptions = {
 			update: resultJson,
 			list: "Print stable version 1 JSON; fields are added only.",
 			info: "Print stable version 1 JSON; fields are added only.",
+			inspect: "Print stable version 1 JSON. Fields are added only.",
 		},
 	},
 } as const satisfies Record<string, CLIOption>;

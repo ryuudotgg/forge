@@ -100,6 +100,17 @@ it("confirms the previewed bytes and keeps local ownership through offline updat
 		await run(["update", "--check"]);
 		await run(["update"], "write");
 
+		const imported = {
+			path: output,
+			contributors: [name],
+			targets: ["project"],
+			policy: "managed",
+			status: "unchanged",
+		};
+
+		expect((await run(["inspect"])).files).toContainEqual(imported);
+		expect((await run(["inspect", output])).files).toEqual([imported]);
+
 		const entry = (await run(["info", name])).entry;
 		expect(entry).toMatchObject({ id: name, ...details });
 		expect(await run(["list"])).toEqual({

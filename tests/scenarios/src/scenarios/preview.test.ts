@@ -1,5 +1,6 @@
-import { readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { InspectedFile } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
 import {
 	commitFixture,
@@ -7,6 +8,7 @@ import {
 	pathExists,
 	projectTree,
 	readJson,
+	readLockfile,
 	type ScenarioProject,
 	seedProject,
 	tryRunForge,
@@ -313,6 +315,198 @@ describe("preview and exit status", () => {
 
 			expect(result.exitCode, result.output).toBe(1);
 			expect(result.output).toContain("can't preview it");
+		});
+	});
+});
+
+describe("forge inspect", () => {
+	it("reports recorded ownership and local edits without running project code", async () => {
+		await withScenarioWorkspace("inspect", async (workspace) => {
+			const root = workspace.projectRoot;
+			await seedProject(workspace, {
+				platforms: ["web", "mobile"],
+				web: "nextjs",
+				mobile: "expo",
+				addons: ["vitest", "vscode"],
+			});
+
+			const page = "apps/web/app/page.tsx";
+			const source = "apps/web/src/local.ts";
+			const missing = "apps/web/vitest.config.ts";
+			const settings = ".vscode/settings.json";
+			const { id } = await readJson<{ id: string }>(
+				join(root, "apps/web/forge.json"),
+			);
+
+			const mobile = await readJson<{ id: string }>(
+				join(root, "apps/mobile/forge.json"),
+			);
+
+			await writeFile(join(root, page), "throw new Error('private starter')");
+			await writeFile(join(root, source), "private source");
+			await writeFile(
+				join(root, "apps/web/next.config.ts"),
+				"throw new Error('private config')",
+			);
+
+			await rm(join(root, missing));
+			const extensions = ".vscode/extensions.json";
+			const original = await readFile(join(root, extensions));
+			await writeFile(
+				join(root, extensions),
+				Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), original]),
+			);
+
+			async function inspect(...paths: string[]) {
+				const result = await forgeWithoutWrites(workspace, [
+					"inspect",
+					...paths,
+					"--json",
+				]);
+
+				expect(result.exitCode, result.output).toBe(0);
+				expect(result.output).not.toContain("private");
+				const report: { forgeInspectVersion: number; files: InspectedFile[] } =
+					JSON.parse(result.stdout);
+
+				expect(report.forgeInspectVersion).toBe(1);
+
+				return report.files;
+			}
+
+			const files = await inspect();
+			expect(files).toContainEqual(
+				expect.objectContaining({ path: extensions, status: "modified" }),
+			);
+
+			const lock = await readLockfile(root);
+			expect(files.map((file) => file.path)).toEqual(
+				Object.values(lock.artifacts)
+					.map((artifact) => artifact.path)
+					.sort(),
+			);
+
+			for (const expected of [
+				{
+					path: ".env.example",
+					contributors: ["expo/base"],
+					targets: [`module:${mobile.id}`],
+					policy: "shared",
+					status: "unchanged",
+				},
+				{
+					path: "apps/web/package.json",
+					contributors: ["nextjs/base", "vitest"],
+					targets: [`module:${id}`, "project"],
+					policy: "shared",
+					status: "unchanged",
+				},
+				{
+					path: settings,
+					contributors: ["vscode"],
+					targets: ["project"],
+					policy: "managed",
+					status: "unchanged",
+				},
+				{
+					path: page,
+					contributors: ["nextjs/base"],
+					targets: [`module:${id}`],
+					policy: "starter",
+					status: "modified",
+				},
+				{
+					path: missing,
+					contributors: ["vitest"],
+					targets: ["project"],
+					policy: "managed",
+					status: "missing",
+				},
+			]) {
+				expect(files).toContainEqual(expected);
+				expect(await inspect(`./${expected.path}`)).toEqual([expected]);
+			}
+
+			const alias = settings.toUpperCase();
+			if (await pathExists(join(root, alias)))
+				expect(await inspect(alias)).toEqual(await inspect(settings));
+
+			expect(await inspect(source)).toEqual([
+				{
+					path: source,
+					contributors: [],
+					targets: [],
+					policy: "unmanaged",
+					status: "unknown",
+				},
+			]);
+
+			const human = await forgeWithoutWrites(workspace, ["inspect", page]);
+			expect(human.exitCode, human.output).toBe(0);
+			expect(human.stdout).toContain("nextjs/base");
+			expect(human.stdout).toContain("modified");
+			expect(human.stdout).toContain("preserves your edits");
+
+			await writeFile(join(root, extensions), original);
+			await updateProject(root);
+			expect(await inspect(page)).toMatchObject([
+				{ policy: "user", status: "modified" },
+			]);
+		});
+	});
+
+	it("refuses directories, escapes, symlinks and invalid state without leaking data", async () => {
+		await withScenarioWorkspace("inspect-invalid", async (workspace) => {
+			const { projectRoot: root, workspaceRoot } = workspace;
+			await seedProject(workspace, { web: "nextjs" });
+
+			async function refuses(...paths: string[]) {
+				const result = await forgeWithoutWrites(workspace, [
+					"inspect",
+					...paths,
+					"--json",
+				]);
+
+				expect(result.exitCode, result.output).toBe(1);
+				expect(result.stdout).toBe("");
+				expect(result.stderr).not.toContain("private value");
+			}
+
+			await refuses("apps");
+			await refuses("../outside");
+			await refuses("package.json", "README.md");
+
+			const outside = join(workspaceRoot, "outside");
+			await writeFile(outside, "private value");
+			await symlink(workspaceRoot, join(root, "link"));
+			await refuses("link/outside");
+
+			const readme = join(root, "README.md");
+			await rm(readme);
+			await symlink(outside, readme);
+			await refuses();
+			await rm(readme);
+
+			const lock = join(root, ".forge/lock.json");
+			await writeFile(outside, await readFile(lock));
+			await writeJson(lock, {
+				schemaVersion: 2,
+				artifacts: {
+					"project:file:../outside": {
+						definitionIds: ["root"],
+						hash: "0".repeat(64),
+					},
+				},
+			});
+
+			await refuses();
+
+			await writeFile(lock, "private value");
+			await refuses("package.json");
+
+			await rm(lock);
+			await symlink(outside, lock);
+			await refuses();
 		});
 	});
 });

@@ -24,6 +24,7 @@ const helpOrder: ReadonlyArray<readonly [CommandName, string]> = [
 	["init", "forge init options"],
 	["list", "forge list options"],
 	["info", "forge info options"],
+	["inspect", "forge inspect options"],
 	["add", "forge add options"],
 	["remove", "forge remove options"],
 	["update", "forge update options"],
