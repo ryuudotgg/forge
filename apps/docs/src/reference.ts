@@ -1,5 +1,3 @@
-import { execFileSync } from "node:child_process";
-import { stripVTControlCharacters } from "node:util";
 import { Schema } from "effect";
 
 const values = Schema.Array(Schema.String);
@@ -92,15 +90,20 @@ function choices(input: typeof field.Type, enabled: boolean) {
 	);
 }
 
-export function readReference(bin: string) {
-	function forge(...args: string[]) {
-		return stripVTControlCharacters(
-			execFileSync(process.execPath, [bin, ...args], { encoding: "utf8" }),
-		).trim();
-	}
+const input = Schema.fromJsonString(
+	Schema.Struct({
+		version: Schema.String,
+		help: Schema.String,
+		schema: Schema.String,
+		catalog: Schema.String,
+		preview: Schema.Boolean,
+	}),
+);
 
-	const version = forge("--version").match(/ v(\S+)$/)?.[1];
-	const help = helpSections(forge("--help"));
+export function readReference(json: string) {
+	const cli = Schema.decodeUnknownSync(input)(json);
+	const version = cli.version.match(/ v(\S+)$/)?.[1];
+	const help = helpSections(cli.help);
 	const commands = help.get("Commands");
 	const globals = help.get("Global");
 	if (!version || !commands?.length || !globals?.length)
@@ -108,10 +111,10 @@ export function readReference(bin: string) {
 
 	const { properties } = Schema.decodeUnknownSync(
 		Schema.fromJsonString(config),
-	)(forge("schema"));
+	)(cli.schema);
 
 	const { entries } = Schema.decodeUnknownSync(Schema.fromJsonString(catalog))(
-		forge("list", "--json"),
+		cli.catalog,
 	);
 
 	const platforms = choices(properties.platforms ?? {}, true);
@@ -155,6 +158,7 @@ export function readReference(bin: string) {
 
 	return {
 		version,
+		preview: cli.preview,
 		globals,
 		keys,
 		entries,

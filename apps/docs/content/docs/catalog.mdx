@@ -1,0 +1,17 @@
+---
+title: Catalog
+description: Find a framework, template or addon by its Forge ID.
+---
+
+A **framework** defines an app, a **template** supplies its starting files, and an **addon** adds a capability such as testing. An available addon may still need a particular framework or package manager.
+
+Search by keyword, then use the ID to see the entry's requirements.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION list test
+pnpm dlx @ryuugg/forge@VERSION info vitest
+```
+
+Try [adding Vitest to an existing app](/recipes/#vitest). The list below comes from `forge list --json` and includes announced entries so you can tell which ones are ready to use.
+
+<Catalog />

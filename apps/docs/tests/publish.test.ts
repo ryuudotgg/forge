@@ -133,6 +133,7 @@ test("the deployment entry point refuses pull requests before accessing Vercel",
 		() =>
 			execFileSync(process.execPath, ["src/publish.ts"], {
 				env: {
+					NODE_ENV: "test",
 					GITHUB_EVENT_NAME: "pull_request",
 					GITHUB_REF: "refs/heads/main",
 					GITHUB_REPOSITORY: "ryuudotgg/forge",

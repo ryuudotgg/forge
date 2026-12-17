@@ -47,7 +47,7 @@ export async function verifyShares(
 		await share.press("Enter");
 		await page.getByText("Stack link copied.").waitFor();
 		assert(await share.evaluate((node) => node.matches(":focus-visible")));
-		assert.deepEqual(requests, []);
+		assert.equal(requests.length, 0, requests.join(", "));
 		assert.equal(copies.length, 1);
 
 		const link = copies.pop();
@@ -64,28 +64,29 @@ export async function verifyShares(
 		recipient.setDefaultTimeout(5000);
 		await observeClipboard(recipient);
 		recipient.on("request", track);
-		await recipient.goto(link);
-		assert.equal(recipient.url(), base);
-		const allowed = [
-			"/builder/",
-			"/site.css",
-			"/site.js",
-			"/builder.js",
-			"/builder-link.js",
-			"/plex.woff2",
-		];
 
-		for (const request of requests)
+		await recipient.goto(link);
+		await recipient.locator("#builder[data-ready=true]").waitFor();
+		assert.equal(recipient.url(), base);
+
+		for (const request of requests) {
+			const asset = request.slice(`GET ${origin}`.length);
+			assert(request.startsWith(`GET ${origin}/`), request);
 			assert(
-				allowed.some((path) => request === `GET ${origin}${path}`),
+				asset === "/builder/" ||
+					/^\/_next\/static\/(?:chunks|media)\/[\w.-]+\.(?:css|js|woff2)$/.test(
+						asset,
+					),
 				request,
 			);
+		}
 
 		requests.length = 0;
 		const field = (name: string) =>
 			recipient.locator(`#builder [name="${name}"]`);
 
 		assert.equal(await field("name").inputValue(), "my-app");
+
 		for (const key of ["slug", "path", "webName"])
 			assert.equal(await field(key).inputValue(), "");
 
@@ -104,9 +105,17 @@ export async function verifyShares(
 
 		assert(restored);
 		assert.deepEqual(JSON.parse(restored), JSON.parse(original));
-		await recipient.close();
 		assert.equal(copies.length, 0);
-		assert.deepEqual(requests, []);
+		assert.equal(requests.length, 0, requests.join(", "));
+
+		recipient.off("request", track);
+		await recipient.locator('a[href="/getting-started/"]').first().click();
+		await recipient.locator("#create").waitFor();
+
+		await recipient.goBack();
+		await recipient.locator("#builder[data-ready=true]").waitFor();
+		assert.equal(recipient.url(), base);
+		await recipient.close();
 
 		const path = identity.path ?? identity.name;
 		const [left, right] = await Promise.all([
@@ -120,6 +129,7 @@ export async function verifyShares(
 	for (const { config } of recipes) {
 		const { name, webApps, ...choices }: Preset = config;
 		await page.goto(`${base}?recipe=${name}`);
+		await page.locator("#builder[data-ready=true]").waitFor();
 		page.on("request", track);
 		await roundTrip({ name }, webApps?.map((app) => app.name) ?? [], {
 			...choices,
@@ -135,6 +145,7 @@ export async function verifyShares(
 	}
 
 	await page.goto(base);
+	await page.locator("#builder[data-ready=true]").waitFor();
 	page.on("request", track);
 	const identity = {
 		name: "Private project",
@@ -233,7 +244,8 @@ export async function verifyShares(
 	await page.locator('[name="name"]').fill("");
 	assert(await share.isDisabled());
 	assert(await manual.isHidden());
-	assert.deepEqual(requests, []);
+	assert.equal(requests.length, 0, requests.join(", "));
+
 	await page.close();
 	await verifyInvalidLinks(browser, base);
 }
@@ -242,7 +254,9 @@ async function verifyInvalidLinks(browser: Browser, base: string) {
 	const invalid = await browser.newPage();
 	invalid.setDefaultTimeout(5000);
 	await invalid.goto(base);
+	await invalid.locator("#builder[data-ready=true]").waitFor();
 	const before = await builderState(invalid);
+
 	const html = '<img src=x onerror="alert(1)">';
 	const encode = (text: string) =>
 		`#v1=${Buffer.from(text).toString("base64url")}`;
@@ -269,6 +283,7 @@ async function verifyInvalidLinks(browser: Browser, base: string) {
 	]) {
 		await invalid.goto("about:blank");
 		await invalid.goto(base + hash);
+		await invalid.locator("#builder[data-ready=true]").waitFor();
 		assert.equal(
 			await invalid.locator("#import-status").innerText(),
 			"Cannot open this stack link. Ask for a new link.",
@@ -289,6 +304,7 @@ async function verifyInvalidLinks(browser: Browser, base: string) {
 
 	await invalid.locator('[name="name"]').fill("");
 	const edited = await builderState(invalid);
+
 	await invalid.goto(`${base}#v1=!!`);
 	await invalid.getByText(/Cannot open this stack link/).waitFor();
 	assert.deepEqual(await builderState(invalid), edited);

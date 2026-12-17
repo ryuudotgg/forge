@@ -1,0 +1,242 @@
+---
+title: Recipes
+description: Build a small app, change its stack and practice an upgrade. These examples run without a database or an external account.
+---
+
+## Choose a Project [#start]
+
+| Project | Use it to try |
+| --- | --- |
+| [Studio](#studio) | One Next.js app serving pages and a tRPC API |
+| [Portal](#portal) | Two web clients sharing a Hono server |
+| [Pocket](#pocket) | An Expo app calling a local API |
+
+Use Node.js 22 or later and pnpm 10 or later. On Windows, use WSL. Start in an empty directory and save your chosen config as `forge.json` there. Each example shows the create command, the directories to look for and the commands to start development. After creation, use the versions in `.nvmrc` and `package.json`.
+
+<section id="studio">
+
+## Studio With Next.js
+
+Start here if you want one development server. Next.js handles both the browser and the tRPC endpoint on port 3000.
+
+[Customize in Stack Builder](/builder/?recipe=studio)
+
+<Recipe name="studio" />
+
+Open [localhost:3000](http://localhost:3000). Stop the server with Ctrl+C before [adding a test](#vitest).
+
+</section>
+
+<section id="portal">
+
+## Portal With TanStack Router and Hono
+
+The main site runs TanStack Router. A separate Next.js app serves the admin interface. Both clients use the tRPC package to call Hono on port 3001.
+
+[Customize in Stack Builder](/builder/?recipe=portal)
+
+<Recipe name="portal" />
+
+Open the [site](http://localhost:3000) and [admin app](http://localhost:3002) in separate tabs. If you change either port, update the allowed origins in `.env`.
+
+</section>
+
+<section id="pocket">
+
+## Pocket With Expo and NativeWind
+
+Use NativeWind for styling and Hono for the API. Have a simulator, emulator or phone ready before you start Expo.
+
+[Customize in Stack Builder](/builder/?recipe=pocket)
+
+<Recipe name="pocket" />
+
+Choose a device in the Expo terminal. If it cannot reach Hono, set `EXPO_PUBLIC_SERVER_URL` in `.env` and restart Expo. Use `http://10.0.2.2:3001` on the Android emulator. On a phone, use your computer's LAN address on the same network with port 3001.
+
+</section>
+
+<section id="vitest">
+
+## Add Vitest to Studio
+
+Run the rest of this exercise from the original `studio/` directory. Compare the `written` and `removed` fields with the excerpts below. Forge also updates its own records in `.forge/`.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION add vitest --json
+```
+
+```json
+{
+  "written": [
+    "README.md",
+    "apps/web/package.json",
+    "apps/web/src/forge.test.ts",
+    "apps/web/vitest.config.ts",
+    "package.json",
+    "pnpm-workspace.yaml",
+    "turbo.json"
+  ],
+  "removed": []
+}
+```
+
+Run `pnpm install` to refresh the lockfile, then `pnpm test` to run the new test.
+
+</section>
+
+<section id="starter">
+
+## Keep a Custom Home Page
+
+In `apps/web/app/page.tsx`, change the heading from `studio` to `Studio Calendar`. Preview the update.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --dry-run --json
+```
+
+```json
+{ "written": [], "removed": [] }
+```
+
+Both lists are empty because the page is a starter file. Forge can stop managing it without rewriting it. Apply the update to record that decision.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --json
+```
+
+```json
+{ "written": [], "removed": [] }
+```
+
+Reload the home page. Your new heading stays in place.
+
+</section>
+
+<section id="remove">
+
+## Remove Vitest
+
+Leave the generated test and its config unchanged, then remove the addon.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION remove vitest --json
+```
+
+```json
+{
+  "written": [
+    "README.md",
+    "apps/web/package.json",
+    "package.json",
+    "pnpm-workspace.yaml",
+    "turbo.json"
+  ],
+  "removed": ["apps/web/src/forge.test.ts", "apps/web/vitest.config.ts"]
+}
+```
+
+Run `pnpm install` and check again. The project should be up to date with exit code 0.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --check
+```
+
+</section>
+
+<section id="conflict">
+
+## Resolve a Vite Conflict
+
+<a href="/recipes/portal-vite.tar.gz" download>Download the Vite practice project</a>. Extract it in an empty directory and enter `portal/`. This copy simulates an older template. You can use it without installing dependencies.
+
+In `pnpm-workspace.yaml`, change `vite: 7.1.0` to `vite: 7.0.0`. The current template raises the same value.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --json
+```
+
+Forge exits with code 2 before it writes anything. Compare the original version with your edit in this excerpt.
+
+```json
+{
+  "status": "refused",
+  "conflicts": [{
+    "path": "pnpm-workspace.yaml",
+    "key": "catalog.vite",
+    "base": "7.1.0",
+    "user": "7.0.0"
+  }]
+}
+```
+
+Read every conflict. If you want your value for all of them, run the following command.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --keep-user
+```
+
+Vite stays at `7.0.0`. Review `.forge/declined/pnpm-workspace.yaml.diff` for the change you declined. For a mixed result, edit individual keys and preview again.
+
+</section>
+
+<section id="upgrade">
+
+## Upgrade an Older CI Workflow
+
+<a href="/recipes/studio-0.1.1.tar.gz" download>Download the CI example</a>. Extract it in a separate directory and enter `studio/`. Forge 0.1.1 created this copy with `github-ci` and `vitest`. The workflow checks types but skips tests.
+
+To see what survives an upgrade, add `"hello": "echo hello"` to the root scripts. In `pnpm-workspace.yaml`, set `@biomejs/biome` to one minor version above the one in your original Studio project.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --dry-run --json
+```
+
+Look for `.github/workflows/ci.yml` under `written`. Review the other paths before applying the plan.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --json
+```
+
+The workflow now runs `pnpm run test` when the root package defines the script. Check that the newer Biome version and your `hello` script survived. Restore the original Studio version of Biome before installing, since your test version might be unpublished. Run `pnpm install` and commit the lockfile for CI.
+
+</section>
+
+<section id="updates">
+
+## Open Weekly Update Pull Requests
+
+Return to your original Studio project. You can use `github-updates` independently of `github-ci`.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION add github-updates --json
+```
+
+Commit `.github/workflows/forge-update.yml` and `pnpm-lock.yaml`. Enable Actions and Issues. Under **Settings > Actions > General**, allow GitHub Actions to create and approve pull requests. Allow writes to `forge/updates`, issues and pull requests.
+
+Every Monday, **Forge update** checks the default branch with the latest stable CLI. Before opening a pull request it verifies a frozen install in a clean checkout. For pnpm, it runs `pnpm install --frozen-lockfile --ignore-scripts`.
+
+### Recover From a Refused Update
+
+Open the **Forge update needs attention** issue and read the listed paths and keys. Workflow changes need a local update. Check `pnpm view @ryuugg/forge@latest version` and use that exact version if it differs from the one shown here.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --check
+```
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --dry-run
+```
+
+Both commands exit with code 2 on a conflict. [Resolve the conflict](#conflict) before applying the update.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update
+```
+
+If dependencies changed, run `pnpm install`. Review and commit the changes, including the lockfile. After they reach the default branch, rerun **Forge update** there. A clean run closes the issue.
+
+</section>
+
+## Decide What to Commit [#state]
+
+Keep `.env` local. Commit `.env.example` with safe defaults and the [Forge records](/file-ownership/#decide-what-to-commit). Expo bundles `EXPO_PUBLIC_` values into the app, so only use them for public settings.

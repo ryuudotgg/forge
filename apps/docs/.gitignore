@@ -1,0 +1,3 @@
+.source/
+next-env.d.ts
+public/recipes/*.tar.gz

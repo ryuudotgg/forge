@@ -6,6 +6,8 @@
 			"!**/dist",
 			"!**/.turbo",
 			"!**/.next",
+			"!apps/docs/next-env.d.ts",
+			"!apps/docs/out",
 			"!**/.cache",
 			"!**/coverage",
 			"!**/templates",
@@ -32,6 +34,10 @@
 		"rules": { "preset": "recommended" }
 	},
 	"overrides": [
+		{
+			"includes": ["apps/docs/app/global.css"],
+			"css": { "parser": { "tailwindDirectives": true } }
+		},
 		{
 			"includes": ["packages/cli/src/**", "!packages/cli/src/prompt.ts"],
 			"linter": {

@@ -1,0 +1,84 @@
+---
+title: File Ownership
+description: See which files Forge manages with forge inspect, and which ones belong in Git.
+---
+
+Forge writes some files and leaves others to you. `forge inspect` tells you which is which before you edit, delete or commit anything.
+
+## Inspect One File
+
+Run it from the project root with a relative path.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION inspect apps/web/package.json
+```
+
+The command reads `.forge/` and hashes the file on disk. For example, add a script to the web app in [the demo](/getting-started/). Inspecting that file now shows a local change.
+
+```text title="Output"
+apps/web/package.json (shared, modified)
+  Contributors: better-auth, drizzle, nextjs/base, trpc, and ui
+  Targets: module:qpymd and project
+
+shared: Forge combines contributions to this file.
+```
+
+The default project has five contributors to this file. Forge assigns each module an ID, so your target will have a different value in place of `qpymd`.
+
+### Policy
+
+The policy decides what an update does with your edits.
+
+- `managed` files stay current. An update merges Forge's change with yours.
+- `shared` files combine contributions from several addons.
+- `starter` files are yours once you change them. Forge updates one only while it is untouched.
+- `user` files, such as `.env`, are never touched.
+- `unmanaged` means Forge has no record of the file.
+
+### Status
+
+The status compares the file's bytes with the hash Forge saved.
+
+- `unchanged` means the file matches what Forge wrote.
+- `modified` means you, or a tool, changed it.
+- `missing` means Forge tracks it but the file is gone.
+- `unknown` means Forge has no hash to compare, as with `unmanaged` and `user` files.
+
+### Contributors and Targets
+
+Contributors are the definitions that write into the file, sorted by name. Targets say where they are installed. Look for `project` for the root, or `module:<id>` for one app or package. A file with no record shows `none recorded` for both.
+
+## Inspect Everything
+
+Leave out the path to list every tracked file, sorted by path.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION inspect
+```
+
+Forge reports an unmanaged file only when you name it, so the full list never shows your own code. For scripts, add `--json`. It prints `forgeInspectVersion: 1` and a `files` array with `path`, `contributors`, `targets`, `policy` and `status` for each entry.
+
+Inspect compares raw bytes. A UTF-8 byte order mark counts as `modified`, even though `forge update --check` ignores it.
+
+If Forge was interrupted mid-command, inspect stops with `A Forge command is unfinished. Rerun it with the same options before inspecting this project.` Rerun that command first.
+
+## Decide What to Commit
+
+Commit the records Forge compares against during an update.
+
+- `.forge/manifest.json` and `.forge/lock.json`
+- `.forge/bases/`
+- each module's `forge.json`
+- `.env.example`, with safe defaults
+
+Keep `.env` out of Git. Forge writes it once, never records it and never edits it afterward. Values in an Expo app prefixed with `EXPO_PUBLIC_` ship inside the app bundle, so keep secrets out of them.
+
+Generated files such as `.forge/declined/*.diff` appear when an update keeps your version of a file. They are worth reviewing, but you do not need to commit them.
+
+## Before You Edit
+
+1. Run `forge inspect <path>` on the file.
+2. If the policy is `starter` or `user`, edit freely. Forge will not overwrite it.
+3. If it is `managed`, edit, then preview with `forge update --dry-run`. [Updates](/updates/) covers what you will see.
+
+For a map of a fresh project, see [Getting Started](/getting-started/). The decisions around `.env` and lockfiles also appear in [Recipes](/recipes/#state).

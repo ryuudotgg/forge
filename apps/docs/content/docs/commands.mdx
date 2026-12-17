@@ -1,0 +1,40 @@
+---
+title: Commands
+description: Look up a command, check its flags or decide how a script should handle an update.
+---
+
+Run `forge` to create a project interactively. If you do not have the CLI installed, use pnpm to run the version documented here.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION --help
+```
+
+The tables below come from the CLI's help output. A flag or choice marked `(soon)` is unavailable in this release. For the values accepted by `create --config`, see [Configuration](/configuration/).
+
+<Commands />
+
+## forge init --config [#init-mapping]
+
+Use [a module mapping](/existing-projects/#write-the-mapping) to identify the Next.js and Hono packages in an existing pnpm workspace. Check the paths with `--dry-run` before recording them.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION init --config mapping.json --dry-run
+```
+
+## forge update --check [#update-check]
+
+Check from the project root. The command reads the files without changing them.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --check
+```
+
+### Exit Codes
+
+| Code | What to do |
+| --- | --- |
+| 0 | The project is up to date. Continue the build. |
+| 1 | The check failed. Read the error and correct the input or project state. |
+| 2 | A change or conflict is pending. Replace `--check` with `--dry-run` and [review the preview](/updates/). |
+
+A change in ownership counts as pending even when Forge would write no project files.

@@ -32,6 +32,7 @@ export async function verifyBuilder(
 		recipes.setDefaultTimeout(5000);
 
 		await builder.goto(`${origin}/builder/`);
+		await builder.locator("#builder[data-ready=true]").waitFor();
 		await together(
 			exercise(builder, version, root, env),
 			verifyShares(browser, origin, root, env),
@@ -474,6 +475,7 @@ async function exercise(
 	await docker.uncheck();
 	await blocked("addons");
 	await railway.uncheck();
+
 	await docker.check();
 	await cloudflare.check();
 	await blocked("addons");

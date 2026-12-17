@@ -1,0 +1,101 @@
+---
+title: Existing Projects
+description: Map the Next.js and Hono packages in a pnpm workspace, then add root tooling.
+---
+
+`forge init` teaches Forge about a pnpm workspace you already have. It records which packages are Next.js or Hono apps and leaves your code, dependencies and scripts as they are. For a new project, follow [Getting Started](/getting-started/).
+
+Forge can map only pnpm workspaces. Use Node.js 22 or later and pnpm 10 or later. On Windows, run Forge inside WSL.
+
+## Write the Mapping
+
+Save a file named `mapping.json` in the workspace root. Each entry names a package directory and its framework, either `nextjs` or `hono`.
+
+```json title="mapping.json"
+{
+  "modules": [
+    { "path": "clients/site", "framework": "nextjs" },
+    { "path": "services/api", "framework": "hono" }
+  ]
+}
+```
+
+Forge checks each entry before it writes anything:
+
+- The path matches a package in `pnpm-workspace.yaml`, with exact capitalization and no symlinks.
+- The package has a unique `name`, which becomes its ID.
+- The package depends directly on `next` for `nextjs` or on `hono` for `hono`.
+- No path sits inside another mapped path.
+
+Forge rejects other keys in the file. The full list of flags is under [Commands](/commands/#init-mapping).
+
+## Preview and Record
+
+Run the preview from the workspace root.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION init --config mapping.json --dry-run
+```
+
+It lists the two state files it would write, `.forge/lock.json` and `.forge/manifest.json`, without writing them. A bad path or a missing dependency stops here with a sentence naming the file.
+
+Drop `--dry-run` to save the mapping.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION init --config mapping.json
+```
+
+```text title="Output"
+Forge recorded the mapped packages in .forge/.
+```
+
+Run it again and Forge answers `Forge already has this mapping.` without touching a file. If a run was interrupted, rerun the same command to finish it.
+
+Your apps now count as modules, but Forge tracks none of their files. Check the site package to confirm.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION inspect clients/site/package.json
+```
+
+```text title="Output"
+clients/site/package.json (unmanaged, unknown)
+  Contributors: none recorded
+  Targets: none recorded
+
+unmanaged: Forge has no ownership record for this file.
+```
+
+That is the intended state. See [File Ownership](/file-ownership/) for what each line means.
+
+## Add Root Tooling
+
+Two addons work at the workspace root of a mapped project. Forge refuses to overwrite a file that already exists at one of their paths, so check for collisions with `--dry-run` and back up any existing settings before you proceed.
+
+### VS Code
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION add vscode
+```
+
+This writes `.vscode/settings.json` and `.vscode/extensions.json`. Run `forge inspect .vscode/settings.json` afterward and the first line reads `.vscode/settings.json (managed, unchanged)`, with `vscode` as its contributor.
+
+### GitHub CI
+
+`github-ci` runs your root scripts on GitHub Actions. It checks four things before it writes a file.
+
+- `packageManager` in the root `package.json` pins an exact version, such as `pnpm@10.0.0`.
+- `.nvmrc` names a Node.js version.
+- `pnpm-lock.yaml` is committed.
+- The root `package.json` defines at least one of `check`, `check:ws`, `typecheck` or `test`.
+
+Add the workflow from the repository root.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION add github-ci
+```
+
+Forge writes `.github/workflows/ci.yml` and `tooling/github/setup/action.yml`. Each CI run installs with the frozen lockfile and runs whichever of those four scripts exist. A repo with only a `test` script gets a workflow that runs only `test`.
+
+## Commit the State
+
+Commit `.forge/` with the tooling files it describes, so every clone sees the same ownership records. Preview later changes with the steps in [Updates](/updates/), and see [Recipes](/recipes/#updates) for weekly update pull requests.

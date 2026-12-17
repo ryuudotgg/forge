@@ -1,0 +1,35 @@
+---
+title: Configuration
+description: Save the choices for a new project in JSON and reuse them across machines.
+---
+
+Pass `--config` a JSON file. This example starts a Next.js app with its API in the same process. Save it as `forge.json` beside the directory you want to create.
+
+```json title="forge.json"
+{
+  "name": "notebook",
+  "web": "nextjs",
+  "backend": "self",
+  "database": "none",
+  "authentication": "none",
+  "emailProvider": "none",
+  "packageManager": "pnpm",
+  "addons": ["vitest"]
+}
+```
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION create --config forge.json --no-install --no-git
+```
+
+To choose a compatible combination interactively, use the [Stack Builder](/builder/). For an existing workspace, [`init` takes a different file](/existing-projects/).
+
+## Read the Schema
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION schema
+```
+
+The keys below come from that JSON Schema. `webApps[].name` means the `name` field on each item in the `webApps` array. Choices marked **announced** are reserved for a future release.
+
+<ConfigKeys />

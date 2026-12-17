@@ -1,0 +1,87 @@
+---
+title: Updates
+description: Preview a Forge update, apply it, and handle a refusal or a local edit.
+---
+
+A newer Forge can change what it would write into your project. `forge update` brings the project in line and keeps your edits. Commit your work first so the update shows up as a diff you can review.
+
+## Check First
+
+From the project root, ask whether anything is waiting.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --check
+```
+
+This is a read-only check. Exit code 0 means the project is up to date. Exit code 2 means an update is waiting or a conflict needs attention. Exit code 1 means the check itself failed. The [full table](/commands/#update-check) lists every case.
+
+An update also counts as waiting when Forge would only stop managing a starter file you edited. `--check` can exit 2 while the update writes no file.
+
+## Preview the Changes
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --dry-run
+```
+
+The preview lists the files the update would write, remove and move, or names the conflict that would stop it. Add `--json` for the same data in a script, as `written`, `removed` and `moved` arrays.
+
+To see the lines that would change, save a patch outside the project.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --diff > ../update.patch
+```
+
+`--diff` implies `--dry-run`. Run it separately from `--check`. Forge writes the patch to standard output and reports moves, files it keeps and omissions on standard error. If a conflict stops the preview, Forge exits with code 2 and leaves the patch empty.
+
+## Apply the Update
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update
+```
+
+Forge merges its changes into managed files and leaves your other edits in place. If dependencies changed, run `pnpm install` afterward. Review the diff and commit it, lockfile included.
+
+## Handle a Refusal
+
+A conflict happens when your edit and Forge's change set the same value differently, such as a dependency version you lowered by hand that Forge raises. In a terminal, Forge asks which value to keep. In CI or with `--json` it refuses with exit code 2 before writing any files. This excerpt shows a Vite version conflict.
+
+```json title="Output"
+{
+  "status": "refused",
+  "conflicts": [
+    {
+      "path": "pnpm-workspace.yaml",
+      "key": "catalog.vite",
+      "base": "7.1.0",
+      "user": "7.0.0"
+    }
+  ]
+}
+```
+
+The message names the flag that resolves it. Read every conflict before you choose one.
+
+- `--keep-user` keeps your value in each conflict and applies Forge's other changes.
+- `--accept-forge` takes Forge's value in each conflict. It also deletes files Forge no longer needs, including ones you edited.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION update --keep-user
+```
+
+For a mixed result, edit the conflicting keys by hand and preview again. [Recipes](/recipes/#conflict) walks through a Vite conflict you can reproduce without installing anything.
+
+Some refusals have no flag, such as a file of yours sitting where Forge wants to write a new one. Move your file out of the way, then rerun. If a run was interrupted, rerun the same command with the same flags.
+
+## Keep Local Edits
+
+How Forge treats an edit depends on the file.
+
+- A managed file you edited is merged. When Forge cannot merge it, Forge keeps your version and saves its change as a diff under `.forge/declined/`, such as `.forge/declined/pnpm-workspace.yaml.diff`.
+- A starter file you edited is yours for good. Delete it to get Forge's version back on the next update.
+- `.env` is never touched.
+
+Not sure which one a file is? Run `forge inspect <path>`, described in [File Ownership](/file-ownership/).
+
+## Schedule Updates
+
+To get a weekly pull request instead of running this by hand, see [Open Weekly Update Pull Requests](/recipes/#updates). For a mapped workspace, start with [Existing Projects](/existing-projects/).
