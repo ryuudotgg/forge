@@ -196,6 +196,7 @@ export {
 	optionalAddonIssue,
 } from "./tooling/availability";
 export { dockerApiFiles } from "./tooling/docker-api";
+export { flyApiFiles } from "./tooling/fly-api";
 export { adoptedCiFiles } from "./tooling/github-ci";
 export { default as gitignore } from "./tooling/gitignore";
 export { localServicesFiles } from "./tooling/local-services";

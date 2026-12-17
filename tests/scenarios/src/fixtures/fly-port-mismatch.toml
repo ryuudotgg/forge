@@ -1,0 +1,14 @@
+[build]
+  dockerfile = "Dockerfile.api"
+  ignorefile = "Dockerfile.api.dockerignore"
+
+[env]
+  PORT = "3001"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/"

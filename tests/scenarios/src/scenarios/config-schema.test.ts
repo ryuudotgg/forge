@@ -41,6 +41,7 @@ describe("forge schema", () => {
 							enum: expect.arrayContaining([
 								"cloudflare-api",
 								"docker-api",
+								"fly-api",
 								"github-updates",
 								"local-services",
 								"production-check",

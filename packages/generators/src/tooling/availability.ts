@@ -107,14 +107,20 @@ export function localServiceNames(config: ForgeConfig) {
 	return services;
 }
 
+const dockerProviders: ReadonlySet<OptionalAddon> = new Set([
+	"fly-api",
+	"railway-api",
+]);
+
 export function offeredAddons(config: ForgeConfig, node?: string) {
 	const candidates: Partial<Record<OptionalAddon, ForgeConfig>> = {
 		"local-services":
 			optionalAddonIssue("redis-cache", config) === undefined
 				? withAddon(config, "redis-cache")
 				: config,
-		"railway-api": withAddon(config, "docker-api"),
 	};
+	const docker = withAddon(config, "docker-api");
+	for (const id of dockerProviders) candidates[id] = docker;
 
 	return optionalAddons.ids.filter(
 		(id) =>
@@ -124,7 +130,7 @@ export function offeredAddons(config: ForgeConfig, node?: string) {
 
 const deploymentProviders: ReadonlySet<OptionalAddon> = new Set([
 	"cloudflare-api",
-	"railway-api",
+	...dockerProviders,
 	"vercel-web",
 ]);
 
@@ -144,10 +150,10 @@ export function optionalAddonIssue(
 
 	if (addon === "cloudflare-api") return cloudflareApiIssue(config, node);
 
-	if (addon === "railway-api" && !hasAddon(config, "docker-api"))
-		return "railway-api needs docker-api. Select both or add docker-api first.";
+	if (dockerProviders.has(addon) && !hasAddon(config, "docker-api"))
+		return `${addon} needs docker-api. Select both or add docker-api first.`;
 
-	if (addon === "docker-api" || addon === "railway-api") {
+	if (addon === "docker-api" || dockerProviders.has(addon)) {
 		if (!supportsDockerApi(config))
 			return "docker-api needs pnpm, one TanStack Router app and Hono without RPC, email or a worker. Choose no auth or database, or use Better Auth with Drizzle and PostgreSQL without a hosted provider.";
 

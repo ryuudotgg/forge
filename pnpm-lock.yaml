@@ -208,6 +208,9 @@ catalogs:
     playwright-core:
       specifier: 1.66.0
       version: 1.66.0
+    smol-toml:
+      specifier: 1.9.1
+      version: 1.9.1
     typescript:
       specifier: 7.0.2
       version: 7.0.2
@@ -668,6 +671,9 @@ importers:
       jsonschema:
         specifier: catalog:dev
         version: 1.5.0
+      smol-toml:
+        specifier: catalog:dev
+        version: 1.9.1
       typescript:
         specifier: catalog:dev
         version: 7.0.2
@@ -5761,6 +5767,10 @@ packages:
   slugify@1.6.9:
     resolution: {integrity: sha512-vZ7rfeehZui7wQs438JXBckYLkIIdfHOXsaVEUMyS5fHo1483l1bMdo0EDSWYclY0yZKFOipDy4KHuKs6ssvdg==}
     engines: {node: '>=8.0.0'}
+
+  smol-toml@1.9.1:
+    resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
+    engines: {node: '>= 18'}
 
   socket.io-adapter@2.5.9:
     resolution: {integrity: sha512-SEuWaysGaqPiGApa6nvwVI5u/7k0U6em6XF4A4RbR8GY1kZUbNDAzw6v9HK/cZ0UQFcdayjLjBYxKjaB1/yPQw==}
@@ -11750,6 +11760,8 @@ snapshots:
   sisteransi@2.0.1: {}
 
   slugify@1.6.9: {}
+
+  smol-toml@1.9.1: {}
 
   socket.io-adapter@2.5.9(supports-color@8.1.1):
     dependencies:

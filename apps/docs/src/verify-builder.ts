@@ -458,25 +458,37 @@ async function exercise(
 	const cloudflare = page.getByLabel("Cloudflare API", { exact: true });
 	const docker = page.getByLabel("Docker API", { exact: true });
 	const railway = page.getByLabel("Railway API", { exact: true });
+	const fly = page.getByLabel("Fly.io API", { exact: true });
 	await railway.check();
-	await compare(
-		{
-			name: "my-app",
-			web: "tanstack-router",
-			backend: "hono",
-			rpc: "none",
-			database: "none",
-			addons: ["docker-api", "railway-api"],
-		},
-		"my-app",
-		true,
-	);
-
-	await docker.uncheck();
+	await fly.check();
 	await blocked("addons");
+	await fly.uncheck();
 	await railway.uncheck();
 
-	await docker.check();
+	for (const { provider, id } of [
+		{ provider: railway, id: "railway-api" },
+		{ provider: fly, id: "fly-api" },
+	]) {
+		await provider.check();
+		await compare(
+			{
+				name: "my-app",
+				web: "tanstack-router",
+				backend: "hono",
+				rpc: "none",
+				database: "none",
+				addons: ["docker-api", id],
+			},
+			"my-app",
+			true,
+		);
+
+		await docker.uncheck();
+		await blocked("addons");
+		await provider.uncheck();
+		await docker.check();
+	}
+
 	await cloudflare.check();
 	await blocked("addons");
 	await docker.uncheck();

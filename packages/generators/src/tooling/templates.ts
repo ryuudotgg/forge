@@ -29,6 +29,13 @@ export const toolingRecipes = {
 	"Dockerfile.api.dockerignore": defineRecipe(
 		"tooling/Dockerfile.api.dockerignore",
 	),
+	"fly.toml": defineRecipe("tooling/fly.toml", {
+		markers: {
+			DOCKERFILE: marker.token,
+			IGNORE_FILE: marker.token,
+			PORT: marker.tokens(2),
+		},
+	}),
 	"github/ci.adopted.yml": defineRecipe("tooling/github/ci.adopted.yml", {
 		markers: { SCRIPTS: marker.token },
 	}),

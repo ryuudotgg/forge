@@ -77,6 +77,7 @@ import { templates } from "../template";
 import cloudflareApi from "../tooling/cloudflare-api";
 import commitlint from "../tooling/commitlint";
 import dockerApi from "../tooling/docker-api";
+import flyApi from "../tooling/fly-api";
 import githubCi from "../tooling/github-ci";
 import githubUpdates from "../tooling/github-updates";
 import gitignore from "../tooling/gitignore";
@@ -138,6 +139,7 @@ const addons = [
 	githubUpdates,
 	cloudflareApi,
 	dockerApi,
+	flyApi,
 	localServices,
 	productionCheck,
 	railwayApi,

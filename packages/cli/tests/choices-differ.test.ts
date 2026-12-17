@@ -54,7 +54,9 @@ const walks = new Map<string, ReadonlyArray<unknown>>([
 	[
 		"addons",
 		toggles(optionalAddons).map((addons) =>
-			addons.includes("railway-api") ? ["docker-api", ...addons] : addons,
+			addons.includes("fly-api") || addons.includes("railway-api")
+				? ["docker-api", ...addons]
+				: addons,
 		),
 	],
 	[

@@ -28,6 +28,7 @@ const visibleAddonIds = [
 	"commitlint",
 	"docker-api",
 	"drizzle",
+	"fly-api",
 	"github-ci",
 	"github-updates",
 	"gitignore",

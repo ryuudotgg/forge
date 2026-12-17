@@ -15,7 +15,7 @@ import { dockerApiImage, optionalAddonIssue } from "./availability";
 import { toolingRecipes } from "./templates";
 
 export const dockerfilePath = "Dockerfile.api";
-const ignorePath = "Dockerfile.api.dockerignore";
+export const ignorePath = "Dockerfile.api.dockerignore";
 export const dockerApiFiles = [dockerfilePath, ignorePath];
 
 const dockerApi = defineAddon<ResolvedForgeConfig, "docker-api">({
