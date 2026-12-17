@@ -77,7 +77,18 @@ function cells(line: string): ReadonlyArray<string> {
 }
 
 describe("the README", () => {
-	it("ships the repository README in the CLI tarball", async () => {
+	it("ships the repository README with Docs and Stack Builder links in the CLI tarball", async () => {
+		const readme = await readFile(join(repoRoot, "README.md"), "utf8");
+		const header = readme.split(/^## /m)[0] ?? "";
+		const links = header.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g);
+		expect(Array.from(links, ([, href, label]) => [label, href])).toEqual([
+			["GitHub", "https://github.com/ryuudotgg/forge"],
+			["Docs", "https://forge.ryuu.gg/"],
+			["Stack Builder", "https://forge.ryuu.gg/builder/"],
+			["Releases", "https://github.com/ryuudotgg/forge/releases"],
+			["Issues", "https://github.com/ryuudotgg/forge/issues"],
+		]);
+
 		await withScenarioWorkspace("readme-pack", async ({ workspaceRoot }) => {
 			const { tarballPath } = await packPackage("cli", workspaceRoot);
 			const result = await runCommand(
@@ -87,9 +98,7 @@ describe("the README", () => {
 			);
 
 			expect(result.exitCode, result.stderr).toBe(0);
-			expect(result.stdout).toBe(
-				await readFile(join(repoRoot, "README.md"), "utf8"),
-			);
+			expect(result.stdout).toBe(readme);
 		});
 	});
 
