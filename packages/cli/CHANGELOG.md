@@ -1,3 +1,20 @@
+## 0.3.0
+
+_December 17, 2026_
+
+### ✨ New
+
+- **Cloudflare Workers for Hono** ([#885](https://github.com/ryuudotgg/forge/pull/885))\
+  Run `forge add cloudflare-api` to preview and deploy a stateless Hono API on Cloudflare Workers. Node and Workers share the routes in `apps/server/src/app.ts`.
+- **File ownership** ([#881](https://github.com/ryuudotgg/forge/pull/881))\
+  Run `forge inspect [path]` to see which addons contribute to a file, whether it has changed, and how Forge handles your edits. Omit the path to list all tracked files or add `--json` for scripts.
+- **Import a Forge config** ([#880](https://github.com/ryuudotgg/forge/pull/880))\
+  Open a local `forge.json` in Stack Builder to change your stack and download the updated config. Your file stays in the browser.
+- **Local services with Docker Compose** ([#879](https://github.com/ryuudotgg/forge/pull/879))\
+  Run `forge add local-services` to generate a Docker Compose file for local PostgreSQL, Redis with `redis-cache`, or both. The generated README explains how to connect, start and stop the services, and keep or delete their data.
+- **Share a stack link** ([#883](https://github.com/ryuudotgg/forge/pull/883))\
+  Use Share Stack Link in Stack Builder to copy a link to your stack choices and ports. The link omits project, recipe and app names, the slug and the path.
+
 ## 0.2.1
 
 _December 17, 2026_
