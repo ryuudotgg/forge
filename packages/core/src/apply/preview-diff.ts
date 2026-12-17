@@ -24,9 +24,16 @@ export interface PreviewDiff {
 	readonly kept: ReadonlyArray<string>;
 }
 
+const credentialName =
+	/(?:password|passwd|passphrase|[_-](?:pass|key)|pwd|dsn|secret|token|api[-_]?key|private[-_]?key|access[-_]?key|authorization|credentials?|_auth|database_url|connection[-_]?string)(?:[-_][\w-]+)?/;
+
 const credentialPatterns = [
+	new RegExp(credentialName.source + /["'`\]]*\s*[:=]/.source, "i"),
+	new RegExp(
+		/<[\w.:-]*/.source + credentialName.source + /(?=[\s/>])/.source,
+		"i",
+	),
 	/\beyJ[\w-]+\.[\w-]+\.[\w-]+|hooks\.slack\.com\/services\//,
-	/(?:password|passwd|passphrase|[_-](?:pass|key)|pwd|dsn|secret|token|api[-_]?key|private[-_]?key|access[-_]?key|authorization|credentials?|_auth|database_url|connection[-_]?string)(?:[-_][\w-]+)?["'`\]]*\s*[:=]/i,
 	/\bbearer\s+[\w+/.-]+|\bBasic\s+[\w+/=]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|:\/\/[^/\s@]+@/i,
 	/\b(?:gh[pousr]_|glpat-|github_pat_|whsec_|rk_live_|re_|npm_|AIza|sk[-_](?:live_|test_)?|AKIA|xox[baprs]-)[\w-]{12,}/,
 ];

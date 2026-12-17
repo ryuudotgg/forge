@@ -355,6 +355,17 @@ describe("update --diff", () => {
 
 			await writeFile(join(app, "custom.txt"), "custom text");
 			await writeFile(join(app, "empty.txt"), "");
+			await writeFile(join(app, "public.xml"), "<server>local</server>\n");
+			await writeFile(
+				join(app, "server.xml"),
+				"<server>context-sentinel</server>\n<password>xml-sentinel</password>\n",
+			);
+
+			await writeFile(
+				join(app, "client.xml"),
+				'<app:accessToken type="text">\nclient-sentinel\n</app:accessToken>\n',
+			);
+
 			await writeFile(
 				join(app, "ci.yml"),
 				`TURBO_TOKEN: \${{ secrets.TURBO_TOKEN }}\n`,
@@ -420,11 +431,14 @@ describe("update --diff", () => {
 					{ path: "apps/web/.dev.vars", reason: "environment file" },
 					{ path: "apps/web/config.ini", reason: "possible credentials" },
 					{ path: "apps/web/settings.json", reason: "possible credentials" },
+					{ path: "apps/web/server.xml", reason: "possible credentials" },
+					{ path: "apps/web/client.xml", reason: "possible credentials" },
 				]),
 			});
 
 			const moved = [
 				"custom.txt",
+				"public.xml",
 				"ci.yml",
 				"empty.txt",
 				"run.sh",
