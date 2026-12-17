@@ -1,17 +1,14 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { chromium, type Page } from "playwright-core";
 import { equalProjects } from "../../../tests/scenarios/src/byte-identity.ts";
+import { builderState, generate, run, switches } from "./builder-fixtures.ts";
 import { recipes } from "./recipes.ts";
 import { listen } from "./registry.ts";
 import { staticServer } from "./server.ts";
 import { verifyRecipes } from "./verify-recipes.ts";
-
-const run = promisify(execFile);
-const switches = ["--no-git", "--no-install", "--json"];
+import { verifyShares } from "./verify-shares.ts";
 
 async function together(...tasks: Promise<unknown>[]) {
 	const results = await Promise.allSettled(tasks);
@@ -37,6 +34,7 @@ export async function verifyBuilder(
 		await builder.goto(`${origin}/builder/`);
 		await together(
 			exercise(builder, version, root, env),
+			verifyShares(browser, origin, root, env),
 			verifyRecipes(recipes, origin, version, root, env),
 		);
 	} finally {
@@ -77,24 +75,6 @@ async function verifyImports(page: Page, root: string, env: NodeJS.ProcessEnv) {
 		return JSON.parse(text);
 	}
 
-	async function generate(bytes: Buffer, name: string) {
-		const cwd = await mkdtemp(join(root, "import-"));
-		await writeFile(join(cwd, "forge.json"), bytes);
-		await run(
-			process.execPath,
-			[
-				join(root, "package/dist/index.mjs"),
-				"create",
-				"--config",
-				"forge.json",
-				...switches,
-			],
-			{ cwd, env, timeout: 30000 },
-		);
-
-		return join(cwd, name);
-	}
-
 	const apps = [
 		{ name: "shop", framework: "nextjs", client: false, port: 4010 },
 		{ name: "admin", framework: "react-router" },
@@ -128,8 +108,8 @@ async function verifyImports(page: Page, root: string, env: NodeJS.ProcessEnv) {
 		assert.deepEqual(JSON.parse(bytes.toString()), config);
 
 		const [left, right] = await Promise.all([
-			generate(original, config.name),
-			generate(bytes, config.name),
+			generate(root, env, original, config.name),
+			generate(root, env, bytes, config.name),
 		]);
 
 		await equalProjects(left, right);
@@ -162,22 +142,9 @@ async function verifyImports(page: Page, root: string, env: NodeJS.ProcessEnv) {
 	await page.getByLabel("Mobile", { exact: true }).uncheck();
 	assert.deepEqual((await exported()).platforms, ["web"]);
 
-	const state = () =>
-		page.evaluate(() => ({
-			controls: Array.from(
-				document.querySelectorAll<HTMLInputElement>(
-					"#builder input,#builder select",
-				),
-				(node) => [node.name, node.value, node.checked, node.disabled],
-			),
-			command: document.querySelector("#export code")?.textContent,
-			json: document.querySelector("#export details pre")?.textContent,
-			disabled: document.querySelectorAll("#export button:disabled").length,
-		}));
-
-	const before = await state();
+	const before = await builderState(page);
 	await (await choose()).setFiles([]);
-	assert.deepEqual(await state(), before);
+	assert.deepEqual(await builderState(page), before);
 
 	const secret = "private-value";
 	const manifest = await readFile(join(root, "demo/.forge/manifest.json"));
@@ -225,7 +192,7 @@ async function verifyImports(page: Page, root: string, env: NodeJS.ProcessEnv) {
 		const message = await status.innerText();
 		assert(message.includes(key), message);
 		assert(!message.includes(secret));
-		assert.deepEqual(await state(), before);
+		assert.deepEqual(await builderState(page), before);
 	}
 
 	await open(Buffer.from(valid.padEnd(256 * 1024)));
@@ -341,6 +308,7 @@ async function exercise(
 
 	async function blocked(key: string) {
 		assert(await copy.isDisabled());
+		assert(await page.locator("#share").isDisabled());
 		assert(await download.isDisabled());
 		assert.equal(await command.textContent(), "");
 		assert(

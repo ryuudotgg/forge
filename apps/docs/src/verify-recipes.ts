@@ -74,6 +74,8 @@ export async function verifyRecipes(
 			.getByRole("link", { name: "Customize in Stack Builder" })
 			.click();
 
+		await page.waitForURL(`${origin}/builder/?recipe=${name}`);
+
 		assert(await page.locator("#download").isEnabled());
 		const exported = await page.locator("#export details pre").textContent();
 		assert(exported);
