@@ -13,7 +13,7 @@ import {
 } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -36,17 +36,13 @@ export async function verifyExamples(
 		root: string,
 		env: NodeJS.ProcessEnv,
 	) => Promise<void>,
-	release?: Buffer,
+	release: Buffer,
 ) {
 	const cwd = await mkdtemp(join(tmpdir(), "forge-docs-"));
 	try {
 		const pnpm = process.env.npm_execpath ?? "pnpm";
 		const file = join(cwd, "forge.tgz");
-		if (release) await writeFile(file, release);
-		else
-			await run(pnpm, ["pack", "--out", file], {
-				cwd: resolve("../../packages/cli"),
-			});
+		await writeFile(file, release);
 
 		const { stdout } = await run("tar", ["-tzf", file]);
 		assert.doesNotMatch(stdout, /apps\/docs\//);
