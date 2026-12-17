@@ -80,23 +80,21 @@ async function expectLintClean(config: ForgeConfig, linter: "biome" | "oxc") {
 }
 
 describe("generated lint", () => {
-	it.each(["biome", "oxc"] as const)(
-		"passes %s with a Cloudflare Worker",
-		async (linter) => {
-			await expectLintClean(
-				{
-					web: "tanstack-router",
-					backend: "hono",
-					addons: ["cloudflare-api"],
-					linter,
-					packageManager: "pnpm",
-					name: "edge",
-					slug: "edge",
-				},
+	const linters: ReadonlyArray<"biome" | "oxc"> = ["biome", "oxc"];
+	it.each(linters)("passes %s with a Cloudflare Worker", async (linter) => {
+		await expectLintClean(
+			{
+				web: "tanstack-router",
+				backend: "hono",
+				addons: ["cloudflare-api"],
 				linter,
-			);
-		},
-	);
+				packageManager: "pnpm",
+				name: "edge",
+				slug: "edge",
+			},
+			linter,
+		);
+	});
 
 	it.each([
 		{ linter: "biome", rpc: "trpc", web: "nextjs" },

@@ -1,4 +1,4 @@
-import { basename, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { intro, log } from "@clack/prompts";
 import type { InstallRecord } from "@ryuugg/core";
 import {
@@ -546,23 +546,24 @@ export async function runRemove(
 			(module) => module.type === "app" && module.framework === "hono",
 		);
 
-		if (server) {
-			const files = await runCliEffectValue(
-				Effect.gen(function* () {
-					const fs = yield* FileSystem.FileSystem;
-					const directory = resolve(project.projectRoot, server.root);
-					if (!(yield* fs.exists(directory))) return [];
+		const secret = await runCliEffectValue(
+			Effect.gen(function* () {
+				const fs = yield* FileSystem.FileSystem;
+				for (const root of server ? ["", server.root] : [""]) {
+					const directory = resolve(project.projectRoot, root);
+					if (!(yield* fs.exists(directory))) continue;
 
-					return yield* fs.readDirectory(directory);
-				}),
+					const files = yield* fs.readDirectory(directory);
+					const file = files.find((name) => name.startsWith(".dev.vars"));
+					if (file) return join(root, file);
+				}
+			}),
+		);
+
+		if (secret)
+			fail(
+				`Move ${secret} outside the project before removing cloudflare-api. Git would stop ignoring it.`,
 			);
-
-			const secrets = files.find((file) => file.startsWith(".dev.vars"));
-			if (secrets)
-				fail(
-					`Move ${server.root}/${secrets} outside the project before removing cloudflare-api. Git would stop ignoring it.`,
-				);
-		}
 	}
 
 	let nextInstalls = project.manifest.installs;

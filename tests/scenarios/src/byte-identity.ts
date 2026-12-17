@@ -71,6 +71,18 @@ function idReplacements(
 		.map(({ id, root }) => [`"id": "${id}"`, `"id": "${root}"`]);
 }
 
+function normalizeArtifactOrder(text: string): string {
+	const lock = readObject(text, ".forge/lock.json");
+	if (!isRecord(lock.artifacts))
+		throw new Error("Invalid Lockfile Artifacts: .forge/lock.json");
+
+	if (`${JSON.stringify(lock, null, 2)}\n` !== text) return text;
+
+	const entries = Object.entries(lock.artifacts);
+	entries.sort(([a], [b]) => a.localeCompare(b));
+	return `${JSON.stringify({ ...lock, artifacts: Object.fromEntries(entries) }, null, 2)}\n`;
+}
+
 export async function normalizedProject(
 	root: string,
 ): Promise<Map<string, Buffer>> {
@@ -104,6 +116,9 @@ export async function normalizedProject(
 		if (text !== undefined)
 			for (const [id, root] of idReplacements(path, moduleRoots))
 				text = text.replaceAll(id, root);
+
+		if (text !== undefined && path === join(".forge", "lock.json"))
+			text = normalizeArtifactOrder(text);
 
 		const content = text === undefined ? rawContent : Buffer.from(text);
 		normalizedFiles.set(path, content);
@@ -165,6 +180,36 @@ export async function equalProjects(left: string, right: string) {
 			);
 		else assert(bytes.equals(actual), file);
 	}
+}
+
+function availableAddons(cli: string): ReadonlySet<string> {
+	const result = spawnSync(
+		process.execPath,
+		[cli, "list", "--kind", "addon", "--json"],
+		{ encoding: "utf-8" },
+	);
+
+	if (result.error) throw result.error;
+	if (result.status !== 0)
+		throw new Error(`Addon Catalog Failed: ${cli}\n${result.stderr}`);
+
+	const { entries } = readObject(result.stdout, cli);
+	if (!Array.isArray(entries) || entries.length === 0)
+		throw new Error(`Invalid Addon Catalog: ${cli}`);
+
+	const ids = new Set<string>();
+	for (const entry of entries) {
+		if (
+			!isRecord(entry) ||
+			typeof entry.id !== "string" ||
+			typeof entry.available !== "boolean"
+		)
+			throw new Error(`Invalid Addon Entry: ${cli}`);
+
+		if (entry.available) ids.add(entry.id);
+	}
+
+	return ids;
 }
 
 function baseLacksWorkos(cli: string): boolean {
@@ -255,6 +300,7 @@ async function main(): Promise<void> {
 	let skipped = 0;
 	let differences = 0;
 	let failures = 0;
+	let baseAddons: ReadonlySet<string> | undefined;
 	for (const configFile of configFiles) {
 		try {
 			const config = readObject(
@@ -276,6 +322,16 @@ async function main(): Promise<void> {
 				join(directory, "head"),
 				config,
 			);
+
+			if (Array.isArray(config.addons) && config.addons.length > 0) {
+				baseAddons ??= availableAddons(baseCli);
+				const available = baseAddons;
+
+				if (config.addons.some((id) => !available.has(id))) {
+					skipped += 1;
+					continue;
+				}
+			}
 
 			if (config.authentication === "workos" && baseLacksWorkos(baseCli)) {
 				skipped += 1;

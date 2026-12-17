@@ -1,2 +1,3 @@
 packages/core/tests/fixtures/** -text
 tests/scenarios/src/fixtures/vercel.json.fixture -text
+tests/scenarios/src/fixtures/wrangler-*.json.fixture -text

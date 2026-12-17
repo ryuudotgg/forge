@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { catalogRef } from "@ryuugg/generators";
+import { Schema } from "effect";
 import { validate } from "jsonschema";
 import { describe, expect, it } from "vitest";
 import { dockerBase } from "../docker-configs";
@@ -45,7 +46,10 @@ describe("cloudflare-api", () => {
 				wranglerSchemaDigest,
 			);
 
-			const schema = JSON.parse(fixture.toString());
+			const schema = Schema.decodeUnknownSync(
+				Schema.fromJsonString(Schema.JsonObject),
+			)(fixture.toString());
+
 			const config = await readJson<Record<string, unknown>>(
 				join(server, "wrangler.jsonc"),
 			);
@@ -133,6 +137,16 @@ describe("cloudflare-api", () => {
 			await updateProject(root);
 			expect(await projectTree(root)).toEqual(updated);
 
+			const backup = ".dev.vars.local";
+			await writeFile(join(root, backup), "");
+			await expectRun(workspace, "git", ["check-ignore", backup]);
+
+			const protectedTree = await projectTree(root);
+			await expect(removeAddon(root, "cloudflare-api")).rejects.toThrow(backup);
+			expect(await projectTree(root)).toEqual(protectedTree);
+			await expectRun(workspace, "git", ["check-ignore", backup]);
+
+			await rm(join(root, backup));
 			await removeAddon(root, "cloudflare-api");
 			const removed = await projectTree(root);
 			expect(removed["apps/server/src/worker.ts"]).toBeUndefined();

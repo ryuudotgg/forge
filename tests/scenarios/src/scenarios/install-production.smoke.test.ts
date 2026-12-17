@@ -112,7 +112,12 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 				canary,
 			);
 
-			for (const launch of ["start", "preview:worker"] as const) {
+			const launches: ReadonlyArray<"start" | "preview:worker"> = [
+				"start",
+				"preview:worker",
+			];
+
+			for (const launch of launches) {
 				const port = await reservePort();
 				const origin = `http://127.0.0.1:${port}`;
 				await withGeneratedServer(
