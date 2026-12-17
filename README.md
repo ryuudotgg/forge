@@ -13,6 +13,10 @@
 <p align="center">
   <a href="https://github.com/ryuudotgg/forge">GitHub</a>
   ·
+  <a href="https://forge.ryuu.gg/">Docs</a>
+  ·
+  <a href="https://forge.ryuu.gg/builder/">Stack Builder</a>
+  ·
   <a href="https://github.com/ryuudotgg/forge/releases">Releases</a>
   ·
   <a href="https://github.com/ryuudotgg/forge/issues">Issues</a>
