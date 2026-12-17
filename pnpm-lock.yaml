@@ -281,7 +281,7 @@ catalogs:
       specifier: 1.17.4
       version: 1.17.4
     '@polar-sh/better-auth':
-      specifier: ^3.0.1
+      specifier: ^3.0.2
       version: 3.0.2
     '@polar-sh/sdk':
       specifier: ^1.6.0
