@@ -258,7 +258,7 @@ catalogs:
       specifier: ^16.5.2
       version: 16.5.2
     postcss:
-      specifier: ^8.5.28
+      specifier: ^8.5.35
       version: 8.5.35
     tailwindcss:
       specifier: ^4.3.3
