@@ -1,4 +1,4 @@
-import { basename, join, resolve } from "node:path";
+import { basename, join } from "node:path";
 import { intro, log } from "@clack/prompts";
 import type { InstallRecord } from "@ryuugg/core";
 import {
@@ -37,6 +37,26 @@ import {
 } from "./lifecycle";
 import { resolutionArguments } from "./resolution";
 import { secondaryAppModules } from "./secondary-apps";
+
+const findWorkerSecret = Effect.fn("findWorkerSecret")(function* (
+	root: string,
+) {
+	const fs = yield* FileSystem.FileSystem;
+	const pending = [""];
+	while (pending.length > 0) {
+		const directory = pending.pop();
+		if (directory === undefined) break;
+
+		const entries = yield* fs.readDirectoryEntries(join(root, directory));
+		for (const { name, type } of entries) {
+			if (name.toLowerCase().startsWith(".dev.vars"))
+				return join(directory, name);
+
+			if (type === "Directory" && name !== ".git" && name !== "node_modules")
+				pending.push(join(directory, name));
+		}
+	}
+});
 
 function moduleLabel(
 	moduleId: string,
@@ -542,22 +562,8 @@ export async function runRemove(
 		fail("We can't remove your package manager setup.");
 
 	if (addon.id === "cloudflare-api") {
-		const server = project.modules.find(
-			(module) => module.type === "app" && module.framework === "hono",
-		);
-
 		const secret = await runCliEffectValue(
-			Effect.gen(function* () {
-				const fs = yield* FileSystem.FileSystem;
-				for (const root of server ? ["", server.root] : [""]) {
-					const directory = resolve(project.projectRoot, root);
-					if (!(yield* fs.exists(directory))) continue;
-
-					const files = yield* fs.readDirectory(directory);
-					const file = files.find((name) => name.startsWith(".dev.vars"));
-					if (file) return join(root, file);
-				}
-			}),
+			findWorkerSecret(project.projectRoot),
 		);
 
 		if (secret)

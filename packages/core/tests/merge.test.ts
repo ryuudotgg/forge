@@ -68,6 +68,18 @@ describe("text merge", () => {
 	const base = "const a = 1;\nconst b = 2;\nconst c = 3;\n";
 	const forge = "const a = 1;\nconst b = 20;\nconst c = 3;\n";
 
+	it("keeps appended code when only a trailing blank line changes", () => {
+		const spaced = `${base}\n`;
+		const current = `${spaced}export const mine = 1;\n`;
+		const kept = { kind: "merged", content: current, combined: false };
+
+		expect(threeWayMergeText(spaced, current, base)).toEqual(kept);
+		expect(threeWayMergeText(base, current, spaced)).toEqual(kept);
+		expect(threeWayMergeText(base, current, `${base}other();\n`)).toEqual({
+			kind: "overlap",
+		});
+	});
+
 	it.each([
 		{
 			name: "an append beside a Forge change",

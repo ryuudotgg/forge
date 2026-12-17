@@ -65,7 +65,15 @@ export function threeWayMergeText(
 		return { kind: "overlap" };
 
 	const result = threeWayMergeLines(lfBase, lfCurrent, lfIncoming);
-	if (result.conflicts.length > 0) return { kind: "overlap" };
+	if (result.conflicts.length > 0) {
+		if (
+			(lfBase.endsWith("\n\n") && lfBase === `${lfIncoming}\n`) ||
+			(lfIncoming.endsWith("\n\n") && lfIncoming === `${lfBase}\n`)
+		)
+			return { kind: "merged", content: current, combined: false };
+
+		return { kind: "overlap" };
+	}
 
 	const finalNewline =
 		endsWithNewline(lfCurrent) === endsWithNewline(lfBase)

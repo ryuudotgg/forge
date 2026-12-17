@@ -261,12 +261,7 @@ function contributions<Id extends string>(
 		surfaceLines(projectTarget(), "rootEnvExample", envLines, {
 			section: spec.name,
 		}),
-		leafTextFile(
-			target,
-			"src/app.ts",
-			cloudflare ? `${app.trimEnd()}\n` : app,
-			cloudflare ? { update: "starter" } : {},
-		),
+		leafTextFile(target, "src/app.ts", cloudflare ? `${app.trimEnd()}\n` : app),
 		leafTextFile(
 			target,
 			"src/index.ts",

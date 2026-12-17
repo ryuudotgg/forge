@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
+import {
+	appendFile,
+	mkdir,
+	readFile,
+	rename,
+	rm,
+	symlink,
+	writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { catalogRef } from "@ryuugg/generators";
 import { Schema } from "effect";
@@ -161,6 +169,60 @@ describe("cloudflare-api", () => {
 				".gitignore",
 			])
 				expect(removed[path], path).toBe(before[path]);
+		});
+	});
+
+	it("registers RPC routes after a Worker project with custom routes returns to Node", async () => {
+		await withScenarioWorkspace("cloudflare-rpc", async (workspace) => {
+			await createProject(workspace, cloudflareApiConfig);
+			const root = workspace.projectRoot;
+			const app = join(root, "apps/server/src/app.ts");
+			const custom = 'app.get("/custom", (c) => c.text("shared"));';
+			const original = await readFile(app, "utf8");
+			await writeFile(
+				app,
+				original.replace('app.get("/",', `${custom}\napp.get("/",`),
+			);
+
+			await expectRun(workspace, "git", ["init", "-q"]);
+			await commitFixture(workspace);
+			await updateProject(root);
+			await removeAddon(root, "cloudflare-api");
+			await addAddon(root, "trpc");
+
+			const routes = await readFile(app, "utf8");
+			expect(routes).toContain(custom);
+			expect(routes).toContain(
+				'import { trpcRoutes } from "./routes/trpc.js";',
+			);
+
+			expect(routes).toContain('app.route("/", trpcRoutes);');
+		});
+	});
+
+	it("protects ignored Worker secrets inside nested backup directories", async () => {
+		await withScenarioWorkspace("cloudflare-backup", async (workspace) => {
+			await seedProject(workspace, cloudflareApiConfig);
+			const root = workspace.projectRoot;
+			await expectRun(workspace, "git", ["init", "-q"]);
+
+			await mkdir(join(root, ".backup/server"), { recursive: true });
+			const backup = ".backup/server/.dev.vars";
+			await writeFile(join(root, backup), "");
+			await expectRun(workspace, "git", ["check-ignore", backup]);
+
+			const before = await projectTree(root);
+			await expect(removeAddon(root, "cloudflare-api")).rejects.toThrow(backup);
+			expect(await projectTree(root)).toEqual(before);
+			await expectRun(workspace, "git", ["check-ignore", backup]);
+
+			const outside = join(workspace.workspaceRoot, "outside");
+			await rename(join(root, ".backup"), outside);
+			await symlink(outside, join(root, ".backup"), "dir");
+			await removeAddon(root, "cloudflare-api");
+			expect(await readFile(join(outside, "server/.dev.vars"), "utf8")).toBe(
+				"",
+			);
 		});
 	});
 
