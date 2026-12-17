@@ -5,6 +5,11 @@ on:
     branches: ["main"]
     paths: [".tegami/publish-lock.yaml"]
   workflow_dispatch:
+    inputs:
+      docs_only:
+        description: Publish the current stable documentation without writing to npm
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,7 +21,7 @@ env:
 jobs:
   pending:
     name: Check Publish Lock
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.docs_only
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -134,7 +139,13 @@ jobs:
   verify:
     name: Verify Release
     needs: publish
-    if: needs.publish.result == 'success'
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.publish.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.docs_only))
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      integrity: ${{ steps.release.outputs.integrity }}
+      archive: ${{ steps.archive.outputs.artifact-id }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -151,6 +162,153 @@ jobs:
           package-manager-cache: false
 
       - name: Verify Release
+        id: release
         run: |
           version=$(node -p "require('./packages/cli/package.json').version")
-          node scripts/verify-release.mts "$version"
+          node scripts/verify-release.mts "$version" --docs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: archive
+        with:
+          name: forge-cli-${{ github.run_attempt }}
+          path: forge.tgz
+          if-no-files-found: error
+
+  docs:
+    name: Build Release Docs
+    needs: verify
+    if: "!cancelled() && needs.verify.result == 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.check.outputs.digest }}
+      artifact: ${{ steps.site.outputs.artifact-id }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/tags/v${{ needs.verify.outputs.version }}
+          persist-credentials: false
+
+      - uses: ./tooling/github/setup
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: .cache/automation
+          sparse-checkout: |
+            apps/docs/src
+            tests/scenarios/src
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.verify.outputs.archive }}
+          merge-multiple: true
+
+      - name: Build and Check Release Docs
+        id: check
+        working-directory: apps/docs
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          INTEGRITY: ${{ needs.verify.outputs.integrity }}
+        run: |
+          test "$(node -p "require('../../packages/cli/package.json').version")" = "$VERSION"
+          pnpm exec playwright-core install --with-deps --only-shell chromium
+          pnpm build --release "$GITHUB_WORKSPACE/forge.tgz" --integrity "$INTEGRITY"
+          check=src/check-release.ts
+          if [ ! -f "$check" ]; then check=../../.cache/automation/apps/docs/src/check-release.ts; fi
+          node "$check" build ../../forge.tgz "$VERSION" "$INTEGRITY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: site
+        with:
+          name: forge-docs-${{ github.run_attempt }}
+          path: apps/docs/dist
+          if-no-files-found: error
+
+  deploy:
+    name: Promote Release Docs
+    needs: [verify, docs]
+    if: "!cancelled() && needs.docs.result == 'success' && github.ref == 'refs/heads/main'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: docs
+    permissions:
+      contents: read
+    concurrency:
+      group: forge-docs-production
+      queue: max
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/docs/src
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: ".nvmrc"
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.docs.outputs.artifact }}
+          merge-multiple: true
+          path: apps/docs/dist
+
+      - name: Install Vercel CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsS https://registry.npmjs.org/@vercel/vc-native-linux-x64/-/vc-native-linux-x64-67.0.0.tgz -o vercel.tgz
+          echo '99de1ad6a673b31b9f4721198234f8484302065deba839a0378c0c268fb778d2  vercel.tgz' | sha256sum -c -
+          tar -xzf vercel.tgz package/bin/vercel
+          echo "$PWD/package/bin" >> "$GITHUB_PATH"
+
+      - name: Promote Verified Static Files
+        working-directory: apps/docs
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          SITE_DIGEST: ${{ needs.docs.outputs.digest }}
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+        run: node src/publish.ts
+
+  public:
+    name: Check Public Docs
+    needs: [verify, docs, deploy]
+    if: "!cancelled() && needs.deploy.result == 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: ./tooling/github/setup
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.verify.outputs.archive }}
+          merge-multiple: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.docs.outputs.artifact }}
+          merge-multiple: true
+          path: apps/docs/dist
+
+      - name: Check Public Routes and Studio
+        working-directory: apps/docs
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          INTEGRITY: ${{ needs.verify.outputs.integrity }}
+        run: |
+          pnpm exec playwright-core install --with-deps --only-shell chromium
+          node src/check-release.ts public ../../forge.tgz "$VERSION" "$INTEGRITY"

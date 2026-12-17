@@ -37,6 +37,20 @@ For a release build, pass the absolute path to the published Forge tarball and i
 Run `pnpm --dir apps/docs build --release /path/to/forge.tgz --integrity "$INTEGRITY"`.
 The build checks the SHA-512 digest, generates the reference from that package and runs the examples against a local registry. It also checks the builder in Chromium and compares projects created from its two exports before replacing the site.
 
+### Publish the latest docs
+
+The Publish workflow verifies the public npm tarball, builds the docs from the matching Git tag, and checks the static files in Chromium.
+Only the Promote Release Docs job receives Vercel credentials. It checks the file digest and npm `latest` before it promotes the staged deployment.
+Check Public Docs then tests the routes anonymously and compares the two projects generated from the Studio recipe and builder export.
+
+1. Use a dedicated Vercel project named `forge-docs`. Disconnect Git, disable previews, and protect every domain except custom domains with Vercel Authentication.
+2. Add `forge.ryuu.gg` as the only custom domain. Point its DNS record at the CNAME that Vercel recommends.
+3. Restrict the GitHub `docs` environment to the `main` branch. Set the `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` environment variables. Store a token scoped to that project in the `VERCEL_TOKEN` environment secret.
+4. For the first deployment or a retry without npm writes, run **Publish** on `main` with `docs_only` selected. Later releases run automatically.
+
+If an upload fails, the previous site stays live. Rerun failed jobs on the original run to reuse its verified artifact.
+If only Check Public Docs fails, check the DNS record and deployment protection before rerunning that job.
+
 ## Getting Started
 
 1. Clone the repository:

@@ -5,7 +5,7 @@
 	"scripts": {
 		"build": "node src/build.ts",
 		"check": "biome check",
-		"test": "pnpm build && node --test tests/site.test.ts",
+		"test": "pnpm build && node --test tests/*.test.ts",
 		"typecheck": "tsc --noEmit"
 	},
 	"devDependencies": {

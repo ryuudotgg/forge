@@ -963,7 +963,13 @@ describe("public release verification", () => {
 		});
 
 		assert.deepEqual(waits, Array(6).fill(15_000));
-		assert.deepEqual(result, { version, latest: "0.10.0" });
+		assert.equal(result.version, version);
+		assert.equal(result.latest, "0.10.0");
+		assert.equal(
+			result.integrity,
+			`sha512-${createHash("sha512").update(result.bytes).digest("base64")}`,
+		);
+
 		assert.equal(readFileSync(calls, "utf8"), "--version\n--help\n");
 	});
 
@@ -986,7 +992,7 @@ describe("public release verification", () => {
 		assert.equal(runtime.now(), 600_000);
 
 		routes.set(tags, () => Response.json({ latest: version }));
-		assert.deepEqual(await verifyRelease(version, runtime), {
+		assert.partialDeepStrictEqual(await verifyRelease(version, runtime), {
 			version,
 			latest: version,
 		});
@@ -1215,11 +1221,20 @@ describe("release workflows", () => {
 		const { on, jobs } = workflow("publish");
 		assert.deepEqual(on, {
 			push: { branches: ["main"], paths: [".tegami/publish-lock.yaml"] },
-			workflow_dispatch: null,
+			workflow_dispatch: {
+				inputs: {
+					docs_only: {
+						description:
+							"Publish the current stable documentation without writing to npm",
+						type: "boolean",
+						default: false,
+					},
+				},
+			},
 		});
 
 		assert.partialDeepStrictEqual(jobs, {
-			pending: { if: "github.ref == 'refs/heads/main'" },
+			pending: { if: "github.ref == 'refs/heads/main' && !inputs.docs_only" },
 			smoke: {
 				needs: "pending",
 				if: "needs.pending.outputs.publish == 'true'",
@@ -1279,14 +1294,18 @@ describe("release workflows", () => {
 		);
 	});
 
-	test("only a successful publish starts anonymous verification of the release commit", () => {
+	test("a successful publish or docs-only dispatch verifies the main release anonymously", () => {
 		const {
 			env,
 			jobs: { verify },
 		} = workflow("publish");
 
 		assert.equal(verify.needs, "publish");
-		assert.equal(verify.if, "needs.publish.result == 'success'");
+		assert.equal(
+			verify.if,
+			"!cancelled() && github.ref == 'refs/heads/main' && (needs.publish.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.docs_only))",
+		);
+
 		assert.deepEqual(verify.permissions, { contents: "read" });
 		assert.ok(!("environment" in verify || "env" in verify));
 		assert.doesNotMatch(
@@ -1294,8 +1313,9 @@ describe("release workflows", () => {
 			/secrets\.|token|registry-url|npm_config/i,
 		);
 
-		const [checkout, setup, check] = verify.steps;
-		assert.equal(verify.steps.length, 3);
+		const [checkout, setup, check, upload] = verify.steps;
+		assert.equal(verify.steps.length, 4);
+		assert.equal(upload.with?.path, "forge.tgz");
 		assert.match(checkout.uses ?? "", /^actions\/checkout@/);
 		assert.deepEqual(checkout.with, { "persist-credentials": false });
 
@@ -1312,7 +1332,52 @@ describe("release workflows", () => {
 
 		const result = workflowStep(cwd, verify, "Verify Release");
 		assert.equal(result.status, 0, result.output);
-		assert.equal(result.stdout, "0.0.0");
+		assert.equal(result.stdout, "0.0.0 --docs");
+	});
+
+	test("only the docs environment can promote the verified artifact without npm authority", () => {
+		const { docs, deploy, public: check } = workflow("publish").jobs;
+		assert.equal(docs.needs, "verify");
+		assert.equal(
+			docs.steps[0].with?.ref,
+			`refs/tags/v\${{ needs.verify.outputs.version }}`,
+		);
+
+		assert.equal(docs.steps.at(-1)?.with?.path, "apps/docs/dist");
+		assert.deepEqual(deploy.needs, ["verify", "docs"]);
+		assert.partialDeepStrictEqual(deploy, {
+			environment: "docs",
+			concurrency: {
+				group: "forge-docs-production",
+				queue: "max",
+				"cancel-in-progress": false,
+			},
+		});
+
+		assert.deepEqual(deploy.permissions, { contents: "read" });
+		assert.equal(
+			deploy.steps.find((step) =>
+				step.uses?.startsWith("actions/download-artifact@"),
+			)?.with?.["artifact-ids"],
+			`\${{ needs.docs.outputs.artifact }}`,
+		);
+
+		assert.equal(
+			deploy.steps.at(-1)?.env?.SITE_DIGEST,
+			`\${{ needs.docs.outputs.digest }}`,
+		);
+
+		assert.doesNotMatch(
+			JSON.stringify(deploy),
+			/id-token|NPM_|tegami publish|pnpm build/i,
+		);
+
+		assert.doesNotMatch(
+			JSON.stringify([docs, check, ...deploy.steps.slice(0, -1)]),
+			/secrets\.|VERCEL_TOKEN/,
+		);
+
+		assert.deepEqual(check.needs, ["verify", "docs", "deploy"]);
 	});
 
 	test("warns about late notes before publishing and leaves them for the next release", () => {

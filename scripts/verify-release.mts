@@ -1,6 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	appendFileSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -225,12 +231,23 @@ export async function verifyRelease(
 		},
 	);
 
-	return { version, latest };
+	return { version, latest, bytes, integrity };
 }
 
 if (import.meta.main) {
 	try {
-		const { version, latest } = await verifyRelease(process.argv[2] ?? "");
+		const { version, latest, bytes, integrity } = await verifyRelease(
+			process.argv[2] ?? "",
+		);
+
+		if (process.argv[3] === "--docs") {
+			const output = process.env.GITHUB_OUTPUT;
+			if (!output) throw new Error("Missing Output: set GITHUB_OUTPUT.");
+
+			writeFileSync("forge.tgz", bytes);
+			appendFileSync(output, `version=${version}\nintegrity=${integrity}\n`);
+		}
+
 		console.log(`Verified ${name}@${version} (SHA-512, --version, --help).`);
 		console.log(`latest: ${latest}`);
 	} catch (error) {
