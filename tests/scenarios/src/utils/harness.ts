@@ -330,6 +330,28 @@ export async function createCanonicalProject(workspace: ScenarioProject) {
 	);
 }
 
+export function scenarioConfig(
+	config: Record<string, unknown>,
+	baseline = false,
+) {
+	const given = definedEntries({
+		name: "acme",
+		path: "./project",
+		platforms: ["web"],
+		runtime: "Node.js",
+		slug: "acme",
+		...config,
+	});
+
+	if (baseline) return { given, createConfig: given };
+
+	const createConfig = withExplicitNones(given);
+	const issue = configSchemaIssue(createConfig);
+	if (issue !== undefined) throw new Error(`Config Outside Schema: ${issue}`);
+
+	return { given, createConfig };
+}
+
 export async function createProject(
 	workspace: ScenarioProject,
 	config: Record<string, unknown>,
@@ -341,24 +363,7 @@ export async function createProject(
 	},
 ) {
 	const configPath = join(workspace.workspaceRoot, "forge.config.json");
-
-	const given = definedEntries({
-		name: "acme",
-		path: "./project",
-		platforms: ["web"],
-		runtime: "Node.js",
-		slug: "acme",
-		...config,
-	});
-
-	const createConfig =
-		options?.baseline === true ? given : withExplicitNones(given);
-
-	const schemaIssue =
-		options?.baseline === true ? undefined : configSchemaIssue(createConfig);
-
-	if (schemaIssue !== undefined)
-		throw new Error(`Config Outside Schema: ${schemaIssue}`);
+	const { createConfig } = scenarioConfig(config, options?.baseline);
 
 	await writeJson(configPath, createConfig);
 
