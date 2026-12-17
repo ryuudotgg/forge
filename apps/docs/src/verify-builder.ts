@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { chromium, type Page } from "playwright-core";
 import { equalProjects } from "../../../tests/scenarios/src/byte-identity.ts";
+import { recipes } from "./recipes.ts";
 import { listen } from "./registry.ts";
 import { staticServer } from "./server.ts";
 import { verifyRecipes } from "./verify-recipes.ts";
@@ -41,6 +42,268 @@ export async function verifyBuilder(
 	} finally {
 		await browser.close();
 	}
+}
+
+async function verifyImports(page: Page, root: string, env: NodeJS.ProcessEnv) {
+	const button = page.getByRole("button", { name: "Import forge.json" });
+	const status = page.locator("#import-status");
+	const field = (key: string) => page.locator(`#builder [name="${key}"]`);
+	const json = page.locator("#export details pre");
+
+	const url = page.url();
+	const requests: string[] = [];
+	page.on("request", (request) => requests.push(request.url()));
+
+	async function choose() {
+		const pending = page.waitForEvent("filechooser");
+		await button.press("Enter");
+		assert(await button.evaluate((node) => node.matches(":focus-visible")));
+		return pending;
+	}
+
+	async function open(buffer: Buffer, name = "forge.json") {
+		const chooser = await choose();
+		await chooser.setFiles({ name, mimeType: "application/json", buffer });
+		await page.waitForFunction(
+			() =>
+				!document.querySelector<HTMLInputElement>("#config-file")?.files
+					?.length,
+		);
+	}
+
+	async function exported() {
+		const text = await json.textContent();
+		assert(text, await page.locator("#issue").innerText());
+		return JSON.parse(text);
+	}
+
+	async function generate(bytes: Buffer, name: string) {
+		const cwd = await mkdtemp(join(root, "import-"));
+		await writeFile(join(cwd, "forge.json"), bytes);
+		await run(
+			process.execPath,
+			[
+				join(root, "package/dist/index.mjs"),
+				"create",
+				"--config",
+				"forge.json",
+				...switches,
+			],
+			{ cwd, env, timeout: 30000 },
+		);
+
+		return join(cwd, name);
+	}
+
+	const apps = [
+		{ name: "shop", framework: "nextjs", client: false, port: 4010 },
+		{ name: "admin", framework: "react-router" },
+	];
+
+	const ordered = {
+		name: "ordered",
+		platforms: ["mobile", "web"],
+		web: "tanstack-router",
+		webApps: apps,
+		backend: "hono",
+		addons: ["vitest", "github-ci"],
+		authMethods: ["google", "email-password"],
+		authPlugins: ["username", "admin"],
+	};
+
+	for (const config of [
+		{ name: "solo" },
+		{ name: "cache", web: "tanstack-router", addons: ["redis-cache"] },
+		...recipes.map((recipe) => recipe.config),
+		ordered,
+	]) {
+		const original = Buffer.from(JSON.stringify(config));
+		await open(original);
+		assert.equal(await status.innerText(), "Configuration imported.");
+		assert.deepEqual(await exported(), config);
+
+		const pending = page.waitForEvent("download");
+		await page.locator("#download").click();
+		const bytes = await readFile(await (await pending).path());
+		assert.deepEqual(JSON.parse(bytes.toString()), config);
+
+		const [left, right] = await Promise.all([
+			generate(original, config.name),
+			generate(bytes, config.name),
+		]);
+
+		await equalProjects(left, right);
+	}
+
+	await field("name").fill("edited");
+	assert.deepEqual(await exported(), { ...ordered, name: "edited" });
+
+	await field("appName").first().fill("store");
+	await field("webApps[].framework").first().selectOption("tanstack-start");
+	await field("port").first().fill("4555");
+	await field("client").first().check();
+	assert.deepEqual((await exported()).webApps, [
+		{ name: "store", framework: "tanstack-start", port: 4555, client: true },
+		apps[1],
+	]);
+
+	const additions = {
+		authPlugins: "organization",
+		authMethods: "apple",
+		addons: "vscode",
+	};
+
+	for (const [key, value] of Object.entries(additions)) {
+		const prior = await exported();
+		await page.locator(`[name="${key}"][value="${value}"]`).check();
+		assert.deepEqual((await exported())[key], [...prior[key], value]);
+	}
+
+	await page.getByLabel("Mobile", { exact: true }).uncheck();
+	assert.deepEqual((await exported()).platforms, ["web"]);
+
+	const state = () =>
+		page.evaluate(() => ({
+			controls: Array.from(
+				document.querySelectorAll<HTMLInputElement>(
+					"#builder input,#builder select",
+				),
+				(node) => [node.name, node.value, node.checked, node.disabled],
+			),
+			command: document.querySelector("#export code")?.textContent,
+			json: document.querySelector("#export details pre")?.textContent,
+			disabled: document.querySelectorAll("#export button:disabled").length,
+		}));
+
+	const before = await state();
+	await (await choose()).setFiles([]);
+	assert.deepEqual(await state(), before);
+
+	const secret = "private-value";
+	const manifest = await readFile(join(root, "demo/.forge/manifest.json"));
+	const valid = JSON.stringify({ name: secret });
+	const rejected: [string, Buffer, string?][] = [
+		["JSON", Buffer.from(valid.slice(0, -1))],
+		["256 KiB", Buffer.from(valid.padEnd(256 * 1024 + 1))],
+		["schemaVersion", manifest, "manifest.json"],
+		[
+			"addons",
+			Buffer.from(
+				JSON.stringify({
+					name: secret,
+					web: "nextjs",
+					mobile: "expo",
+					backend: "hono",
+					addons: ["production-check"],
+				}),
+			),
+		],
+	];
+
+	for (const [key, config] of Object.entries({
+		unknown: { unknown: secret },
+		runtime: { runtime: "Node.js" },
+		gitInit: { gitInit: secret },
+		installDeps: { installDeps: false },
+		$schema: { $schema: secret },
+		web: { web: secret },
+		platforms: { platforms: ["mobile"], web: "nextjs" },
+		addons: { addons: ["vitest", "vitest"] },
+		"webApps[0].token": { webApps: [{ ...apps[0], token: secret }] },
+		"webApps[0].client": { webApps: [{ ...apps[0], client: secret }] },
+		"webApps[0].port": { webApps: [{ ...apps[0], port: 3000 }] },
+		databaseProvider: { database: "sqlite", databaseProvider: "neon" },
+		backend: { web: "tanstack-router", backend: "self" },
+	}))
+		rejected.push([
+			key,
+			Buffer.from(JSON.stringify({ name: secret, ...config })),
+		]);
+
+	for (const [key, bytes, name] of rejected) {
+		await open(bytes, name);
+		const message = await status.innerText();
+		assert(message.includes(key), message);
+		assert(!message.includes(secret));
+		assert.deepEqual(await state(), before);
+	}
+
+	await open(Buffer.from(valid.padEnd(256 * 1024)));
+	assert.deepEqual(await exported(), { name: secret });
+	await page.getByLabel("Mobile", { exact: true }).check();
+	await field("mobile").selectOption("expo");
+	assert.deepEqual(await exported(), {
+		name: secret,
+		platforms: ["web", "mobile"],
+		mobile: "expo",
+	});
+
+	await field("web").selectOption("nextjs");
+	assert.deepEqual(await exported(), {
+		name: secret,
+		web: "nextjs",
+		mobile: "expo",
+	});
+
+	assert.match(
+		await page.locator("#export pre code").innerText(),
+		/--web nextjs/,
+	);
+
+	for (const [key, value] of Object.entries({
+		packageManager: "pnpm",
+		catalogs: "scoped",
+		linter: "none",
+		nativeStyleFramework: "none",
+		backend: "hono",
+		rpc: "orpc",
+		database: "postgresql",
+		orm: "prisma",
+		databaseProvider: "neon",
+		authentication: "better-auth",
+		emailProvider: "smtp",
+		style: "tailwind",
+		uiLibrary: "radix",
+	})) {
+		await field(key).selectOption(value);
+		assert.equal((await exported())[key], value);
+	}
+
+	for (const [key, value] of Object.entries({
+		slug: "project",
+		path: "local/project",
+		webName: "site",
+	})) {
+		await field(key).fill(value);
+		assert.equal((await exported())[key], value);
+	}
+
+	await open(
+		Buffer.from(
+			JSON.stringify({
+				name: secret,
+				webApps: [],
+				addons: [],
+				authPlugins: [],
+			}),
+		),
+	);
+
+	assert.deepEqual(await exported(), {
+		name: secret,
+		webApps: [],
+		addons: [],
+		authPlugins: [],
+	});
+
+	assert.deepEqual(requests, []);
+	assert.equal(page.url(), url);
+	assert.deepEqual(await page.context().storageState({ indexedDB: true }), {
+		cookies: [],
+		origins: [],
+	});
+
+	assert.equal(await page.evaluate(() => sessionStorage.length), 0);
 }
 
 async function exercise(
@@ -540,6 +803,10 @@ async function exercise(
 		await page.evaluate(() => window.getSelection()?.toString()),
 		defaults,
 	);
+
+	await verifyImports(page, root, env);
+	await reset.click();
+	assert.equal(await command.innerText(), defaults);
 
 	for (let i = 0; i < checks.length; i += 4)
 		await together(...checks.slice(i, i + 4).map((check) => check()));

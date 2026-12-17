@@ -631,6 +631,10 @@ main:has(#builder) {
 #builder summary:hover {
 	text-decoration: underline;
 }
+#import-status {
+	margin-bottom: 1rem;
+	overflow-wrap: anywhere;
+}
 #builder #add-app,
 #builder #secondary button {
 	margin: 0.8rem 0 1rem;

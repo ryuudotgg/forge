@@ -1,5 +1,3 @@
-import type { Preset } from "./recipes.ts";
-
 interface App {
 	name: string;
 	framework: string;
@@ -41,6 +39,21 @@ const save = element("#save");
 const flags = new Set(command.dataset.flags?.split(" "));
 const lists = form.querySelectorAll<HTMLInputElement>("[data-default]");
 
+const fields = new Map<string, HTMLInputElement | HTMLSelectElement>();
+for (const node of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+	"input:not([type]),select",
+))
+	fields.set(node.name, node);
+
+const boxes = form.querySelectorAll<HTMLInputElement>(
+	'input[type="checkbox"][name]',
+);
+
+const picker = element<HTMLInputElement>("#config-file");
+const status = element("#import-status");
+let listOrder: Draft["lists"] = {};
+let explicitPlatforms = false;
+
 function control(name: string, root: ParentNode = form) {
 	return element<HTMLInputElement | HTMLSelectElement>(
 		`[name="${name}"]`,
@@ -48,23 +61,51 @@ function control(name: string, root: ParentNode = form) {
 	);
 }
 
-function selected(name: string) {
-	return element<HTMLSelectElement>(`select[name="${name}"]`, form)
-		.selectedOptions[0]?.dataset;
+function option(name: string, value: string | undefined) {
+	const select = fields.get(name);
+	if (select instanceof HTMLSelectElement)
+		return Array.from(select.options).find((item) => item.value === value);
 }
 
-function facts() {
+function impliedPlatforms(values: Draft["values"]) {
+	const implied = ["web", "mobile"].filter((key) => values[key]);
+	return implied.length ? implied : ["web"];
+}
+
+function effective(draft: Draft) {
+	const values = { ...draft.values };
+	const platforms = draft.lists.platforms ?? impliedPlatforms(values);
+	for (const key of platforms)
+		values[key] ??= element<HTMLOptionElement>(
+			`select[name="${key}"] option[selected]`,
+		).value;
+
+	values.packageManager ??= "pnpm";
+	values.backend ??= option("web", values.web)
+		?.dataset.slots?.split(" ")
+		.includes("api")
+		? "self"
+		: "hono";
+
+	return { ...draft, values };
+}
+
+function factsFor(values: Draft["values"]) {
 	return {
 		limit: Number(control("name").dataset.limit),
 		slug: control("slug").dataset,
 		app: control("webName").dataset,
-		web: selected("web")?.slots?.split(" ") ?? [],
-		backend: selected("backend")?.slots?.split(" ") ?? [],
-		nativeHosts: selected("nativeStyleFramework")?.hosts?.split(" ") ?? [],
+		web: option("web", values.web)?.dataset.slots?.split(" ") ?? [],
+		backend: option("backend", values.backend)?.dataset.slots?.split(" ") ?? [],
+		nativeHosts:
+			option(
+				"nativeStyleFramework",
+				values.nativeStyleFramework,
+			)?.dataset.hosts?.split(" ") ?? [],
 	};
 }
 
-type Facts = ReturnType<typeof facts>;
+type Facts = ReturnType<typeof factsFor>;
 
 function syncControls() {
 	const platforms = new FormData(form).getAll("platforms");
@@ -74,7 +115,8 @@ function syncControls() {
 		);
 
 	add.disabled = control("web").disabled;
-	emptyApps.disabled = add.disabled || secondary.childElementCount > 0;
+	emptyApps.disabled =
+		secondary.childElementCount > 0 || (add.disabled && !emptyApps.checked);
 
 	for (const toggle of lists)
 		for (const input of form.querySelectorAll<HTMLInputElement>(
@@ -86,27 +128,41 @@ function syncControls() {
 function readDraft(): Draft {
 	const data = new FormData(form);
 	const values: Record<string, string> = {};
-	for (const node of form.querySelectorAll<
-		HTMLInputElement | HTMLSelectElement
-	>("input:not([type]),select")) {
-		if (node.disabled || node.closest("#secondary")) continue;
-		const value = node.value.trim();
-		if (node.value) values[node.name] = value;
+	for (const node of fields.values())
+		if (!node.disabled && node.value) values[node.name] = node.value.trim();
+
+	function ordered(key: string) {
+		const current = data.getAll(key).map(String);
+		const previous = listOrder[key] ?? [];
+		return [
+			...previous.filter((id) => current.includes(id)),
+			...current.filter((id) => !previous.includes(id)),
+		];
 	}
 
 	const chosen: Record<string, string[]> = {};
+	const platforms = ordered("platforms");
+	const implied = impliedPlatforms(values);
+	if (
+		explicitPlatforms ||
+		platforms.length !== implied.length ||
+		platforms.some((key) => !implied.includes(key))
+	)
+		chosen.platforms = platforms;
+
 	for (const toggle of lists) {
 		const key = toggle.dataset.default;
-		if (key && !toggle.checked) chosen[key] = data.getAll(key).map(String);
+		if (key && !toggle.checked) chosen[key] = ordered(key);
 	}
 
 	const apps = Array.from(secondary.querySelectorAll("fieldset"), (row) => {
 		const port = element<HTMLInputElement>('[name="port"]', row);
+		const client = element<HTMLInputElement>('[name="client"]', row);
 		return {
 			name: control("appName", row).value.trim(),
 			framework: control("webApps[].framework", row).value,
-			...(element<HTMLInputElement>('[name="client"]', row).checked
-				? { client: true }
+			...(client.checked || client.hasAttribute("data-explicit")
+				? { client: client.checked }
 				: {}),
 			...(port.value || port.validity.badInput
 				? { port: port.valueAsNumber }
@@ -247,16 +303,16 @@ function appIssue(
 	}
 }
 
-function validate(draft: Draft, facts: Facts) {
+function validate(input: Draft) {
+	const draft = effective(input);
+	const facts = factsFor(draft.values);
 	const { values: v, lists } = draft;
+
 	const webSlots = v.web ? facts.web : [];
-	const standalone = v.backend
-		? !["self", "none"].includes(v.backend)
-		: !webSlots.includes("api");
+	const standalone = v.backend !== "self" && v.backend !== "none";
+	const slots = standalone ? facts.backend : webSlots;
+	const host = slots.includes("auth");
 
-	const slots = standalone && v.backend ? facts.backend : webSlots;
-
-	const host = (standalone && !v.backend) || slots.includes("auth");
 	const problem = projectIssue(v, facts) ?? appIssue(draft, standalone, facts);
 	if (problem) return problem;
 
@@ -312,12 +368,6 @@ function validate(draft: Draft, facts: Facts) {
 				field: "backend",
 				message: "Elysia supports email and password without auth plugins.",
 			};
-
-		if (lists.addons?.includes("production-check"))
-			return {
-				field: "backend",
-				message: "Remove Production Check to use Elysia.",
-			};
 	}
 
 	if (v.backend === "self" && !webSlots.includes("api"))
@@ -327,12 +377,7 @@ function validate(draft: Draft, facts: Facts) {
 				"Choose a separate backend or a web framework that can host the API.",
 		};
 
-	if (
-		v.rpc &&
-		v.rpc !== "none" &&
-		!(standalone && !v.backend) &&
-		!slots.includes(v.rpc)
-	)
+	if (v.rpc && v.rpc !== "none" && !slots.includes(v.rpc))
 		return {
 			field: "rpc",
 			message: "Choose a backend that supports this RPC provider.",
@@ -359,6 +404,20 @@ function validate(draft: Draft, facts: Facts) {
 
 	const orm =
 		v.orm ?? (database && database !== "none" ? "drizzle" : undefined);
+
+	if (lists.addons?.includes("production-check")) {
+		const supported =
+			v.backend === "hono"
+				? v.web === "nextjs" || v.web === "tanstack-router"
+				: v.web === "nextjs" && !standalone;
+
+		if (!supported || v.mobile || draft.apps?.length)
+			return {
+				field: "addons",
+				message:
+					"Production Check needs one Next.js or TanStack Router app with Hono, or one self-hosted Next.js app.",
+			};
+	}
 
 	if (lists.addons?.includes("redis-cache") && v.backend !== "hono")
 		return {
@@ -555,7 +614,7 @@ function exportDraft({ values, lists, apps }: Draft) {
 	let needsFile =
 		Object.keys(lists).length > 0 ||
 		apps?.length === 0 ||
-		!!apps?.some((app) => app.port !== undefined);
+		!!apps?.some((app) => app.port !== undefined || app.client === false);
 
 	for (const [key, value] of Object.entries(values)) {
 		const flag = `--${aliases[key] ?? key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
@@ -576,14 +635,18 @@ function exportDraft({ values, lists, apps }: Draft) {
 }
 
 function update() {
+	picker.value = "";
+	status.textContent = "";
 	syncControls();
 	const draft = readDraft();
+	listOrder = draft.lists;
+
 	const scope = projectSlug(draft.values);
 	element<HTMLInputElement>('[name="path"]').placeholder = scope
 		? `./${scope}`
 		: "Project directory";
 
-	const problem = validate(draft, facts());
+	const problem = validate(draft);
 	const output = problem ? undefined : exportDraft(draft);
 
 	copy.disabled = download.disabled = !output;
@@ -649,45 +712,214 @@ download.addEventListener("click", () => {
 	setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
+function record(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readApp(value: unknown, index: number): App | string {
+	const path = `webApps[${index}]`;
+	if (!record(value)) return path;
+
+	for (const key of Object.keys(value))
+		if (!["name", "framework", "client", "port"].includes(key))
+			return `${path}.${key}`;
+
+	const { name, framework, client, port } = value;
+	if (typeof name !== "string" || name !== name.trim()) return `${path}.name`;
+	if (typeof framework !== "string" || !framework || !option("web", framework))
+		return `${path}.framework`;
+
+	if (client !== undefined && typeof client !== "boolean")
+		return `${path}.client`;
+
+	if (port !== undefined && typeof port !== "number") return `${path}.port`;
+
+	return { name, framework, client, port };
+}
+
+function decode(input: unknown): Draft | string {
+	if (!record(input)) return "JSON";
+
+	const draft: Draft = { values: {}, lists: {} };
+	for (const [key, value] of Object.entries(input)) {
+		if (key === "webApps") {
+			if (!Array.isArray(value)) return key;
+
+			draft.apps = [];
+
+			for (const [index, item] of value.entries()) {
+				const app = readApp(item, index);
+				if (typeof app === "string") return app;
+				draft.apps.push(app);
+			}
+
+			continue;
+		}
+
+		const field = fields.get(key);
+		if (field) {
+			if (
+				typeof value !== "string" ||
+				!value ||
+				value !== value.trim() ||
+				/[\r\n\0]/.test(value)
+			)
+				return key;
+
+			if (field instanceof HTMLSelectElement && !option(key, value)) return key;
+
+			draft.values[key] = value;
+			continue;
+		}
+
+		const choices = Array.from(boxes).filter((box) => box.name === key);
+		if (
+			!choices.length ||
+			!Array.isArray(value) ||
+			new Set(value).size !== value.length
+		)
+			return key;
+
+		const selected: string[] = [];
+		for (const id of value) {
+			if (typeof id !== "string" || !choices.some((box) => box.value === id))
+				return key;
+
+			selected.push(id);
+		}
+
+		draft.lists[key] = selected;
+	}
+
+	const { values, lists } = draft;
+	const platforms = lists.platforms ?? impliedPlatforms(values);
+	if (
+		!platforms.length ||
+		(values.web && !platforms.includes("web")) ||
+		(values.mobile && !platforms.includes("mobile"))
+	)
+		return "platforms";
+
+	if (!platforms.includes("web")) {
+		if (values.webName) return "webName";
+		if (draft.apps?.length) return "webApps";
+	}
+
+	const problem = validate(draft);
+	if (!problem) return draft;
+	if (
+		"index" in problem &&
+		typeof problem.index === "number" &&
+		problem.index >= 0
+	)
+		return `webApps[${problem.index}].${problem.field === "appName" ? "name" : problem.field}`;
+
+	return problem.field;
+}
+
+function replaceDraft(draft: Draft) {
+	form.reset();
+	secondary.replaceChildren();
+	listOrder = draft.lists;
+	explicitPlatforms = draft.lists.platforms !== undefined;
+
+	for (const field of fields.values())
+		field.value = draft.values[field.name] ?? "";
+
+	const platforms = listOrder.platforms ?? impliedPlatforms(draft.values);
+	for (const box of boxes) {
+		const list = box.name === "platforms" ? platforms : listOrder[box.name];
+		box.checked = list?.includes(box.value) ?? false;
+	}
+
+	for (const toggle of lists)
+		toggle.checked = !listOrder[toggle.dataset.default ?? ""];
+
+	emptyApps.checked = draft.apps?.length === 0;
+
+	for (const app of draft.apps ?? []) {
+		const row = addApp();
+		control("appName", row).value = app.name;
+		control("webApps[].framework", row).value = app.framework;
+		control("port", row).value = app.port?.toString() ?? "";
+
+		const client = element<HTMLInputElement>('[name="client"]', row);
+		client.checked = app.client ?? false;
+		client.toggleAttribute("data-explicit", app.client !== undefined);
+	}
+
+	update();
+}
+
+element("#import").addEventListener("click", () => picker.click());
+picker.addEventListener("change", async () => {
+	const file = picker.files?.[0];
+	if (!file) return;
+
+	if (file.size > 256 * 1024) {
+		picker.value = "";
+		status.textContent = "Choose a JSON file of 256 KiB or less.";
+		return;
+	}
+
+	let input: unknown;
+	try {
+		input = JSON.parse(await file.text());
+	} catch {
+		if (picker.files?.[0] !== file) return;
+
+		picker.value = "";
+		status.textContent = "Choose a valid JSON file.";
+		return;
+	}
+
+	if (picker.files?.[0] !== file) return;
+
+	picker.value = "";
+	const result = decode(input);
+	if (typeof result === "string") {
+		status.textContent =
+			result === "$schema"
+				? 'Remove "$schema" from a copy of your config before importing it.'
+				: `Cannot import "${result}". Check this field in your Forge create config.`;
+
+		return;
+	}
+
+	replaceDraft(result);
+	status.textContent = "Configuration imported.";
+});
+
 form.addEventListener("submit", (event) => event.preventDefault());
-form.addEventListener("input", update);
+form.addEventListener("input", (event) => {
+	if (event.target !== picker) update();
+});
+
 element("#reset-stack").addEventListener("click", () => {
 	form.reset();
 	secondary.replaceChildren();
+	listOrder = {};
+	explicitPlatforms = false;
 	update();
 });
 
 function loadRecipe(name: string) {
-	const presets: Preset[] = JSON.parse(
+	const presets: unknown = JSON.parse(
 		element("#presets").dataset.configs ?? "[]",
 	);
 
-	const preset = presets.find((config) => config.name === name);
+	if (!Array.isArray(presets)) return;
+
+	const preset = presets.find((value) => record(value) && value.name === name);
 	if (!preset) return;
 
-	const { webApps, addons, ...values } = preset;
-	for (const input of form.querySelectorAll<HTMLInputElement>(
-		'[name="platforms"]',
-	))
-		input.checked = input.value === "web" ? !!values.web : !!values.mobile;
-
-	for (const [key, value] of Object.entries(values)) control(key).value = value;
-
-	element<HTMLInputElement>('[data-default="addons"]').checked = false;
-
-	for (const input of form.querySelectorAll<HTMLInputElement>(
-		'[name="addons"]',
-	))
-		input.checked = addons.includes(input.value);
-
-	for (const app of webApps ?? []) {
-		const row = addApp();
-		control("appName", row).value = app.name;
-		control("webApps[].framework", row).value = app.framework;
-		element<HTMLInputElement>('[name="client"]', row).checked = app.client;
-	}
+	const draft = decode(preset);
+	if (typeof draft === "string")
+		status.textContent = `Cannot load this recipe. Check "${draft}".`;
+	else replaceDraft(draft);
 }
+
+update();
 
 const recipe = new URLSearchParams(location.search).get("recipe");
 if (recipe) loadRecipe(recipe);
-update();
