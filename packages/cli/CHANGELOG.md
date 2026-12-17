@@ -1,3 +1,14 @@
+## 0.3.0
+
+_December 17, 2026_
+
+### ✨ New
+
+- **Import a Forge config** ([#880](https://github.com/ryuudotgg/forge/pull/880))\
+  Open a local `forge.json` in Stack Builder to change your stack and download the updated config. Your file stays in the browser.
+- **Local services with Docker Compose** ([#879](https://github.com/ryuudotgg/forge/pull/879))\
+  Run `forge add local-services` to generate a Docker Compose file for local PostgreSQL, Redis with `redis-cache`, or both. The generated README explains how to connect, start and stop the services, and keep or delete their data.
+
 ## 0.2.1
 
 _December 17, 2026_
