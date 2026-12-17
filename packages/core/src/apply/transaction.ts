@@ -68,6 +68,7 @@ export interface Transaction {
 }
 
 export interface Decisions {
+	readonly customized: ReadonlySet<string>;
 	readonly decisions: ReadonlyArray<Decision>;
 	readonly consumed: ReadonlySet<string>;
 	readonly writeObservations: ReadonlyArray<WriteObservation>;

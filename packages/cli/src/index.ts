@@ -47,7 +47,7 @@ interface CliDependencies {
 	readonly onExit: (listener: (code: number) => void) => void;
 	readonly printHelp: () => void;
 	readonly setExitCode: (code: number) => void;
-	readonly writeResult: (line: string) => void;
+	readonly writeResult: (text: string) => void;
 }
 
 function claimStdout() {
@@ -74,8 +74,8 @@ const dependencies: CliDependencies = {
 	setExitCode: (code) => {
 		process.exitCode = code;
 	},
-	writeResult: (line) => {
-		writeAll(1, `${line}\n`);
+	writeResult: (text) => {
+		writeAll(1, text);
 	},
 };
 
@@ -133,7 +133,17 @@ function reportResults(
 	const release = cli.claimStdout();
 	cli.onExit((code) => {
 		release();
-		cli.writeResult(JSON.stringify(resultEnvelope(command, context, code)));
+
+		if (context.mode === "diff" && !context.json) {
+			const { ending } = context.report;
+			const patch = ending?.status === "preview" && ending.changes.diff?.patch;
+			if (patch) cli.writeResult(patch);
+			return;
+		}
+
+		cli.writeResult(
+			`${JSON.stringify(resultEnvelope(command, context, code))}\n`,
+		);
 	});
 }
 
@@ -225,7 +235,7 @@ export async function runCli(
 		);
 
 		const resultCommand =
-			command.result === true && values.json === true
+			command.result === true && (values.json === true || mode === "diff")
 				? resultCommandOf(name)
 				: undefined;
 
@@ -250,6 +260,9 @@ export async function runCli(
 			(command.machineOutput === true && values.json === true);
 
 		if (!machineOutput) cli.log();
+
+		if (mode === "diff" && commandArgs.length)
+			throw new Error("Run forge update --diff without positional arguments.");
 
 		if (command.arg && command.argRequired && commandArgs.length === 0) {
 			const usage = `Usage: forge ${subcommand} ${command.arg}`;

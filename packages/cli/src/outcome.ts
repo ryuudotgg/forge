@@ -1,5 +1,10 @@
 import { log } from "@clack/prompts";
-import type { AddonDetails, ApplyChanges, ApplyRefused } from "@ryuugg/core";
+import type {
+	AddonDetails,
+	ApplyChanges,
+	ApplyRefused,
+	PreviewDiff,
+} from "@ryuugg/core";
 import { resolutionFlag } from "./commands/resolution";
 import {
 	activeRun,
@@ -11,7 +16,7 @@ import {
 
 export type ResultCommand = "init" | "create" | "add" | "remove" | "update";
 
-export interface ResultEnvelope {
+export interface ResultEnvelope extends Partial<PreviewDiff> {
 	readonly addon?: AddonDetails;
 	readonly forgeResultVersion: 1;
 	readonly command: ResultCommand;
@@ -68,16 +73,19 @@ export function recordChanges(changes: ApplyChanges) {
 	report.moved.push(...changes.moved);
 }
 
-export function conflictsOf(error: ApplyRefused): ReadonlyArray<Conflict> {
+export function conflictsOf(
+	error: ApplyRefused,
+	hideValues = false,
+): ReadonlyArray<Conflict> {
 	return (error.preflight.conflicts ?? []).map((conflict) => {
 		const separator = conflict.label.indexOf(" -> ");
 		return {
 			path:
 				separator === -1 ? conflict.label : conflict.label.slice(0, separator),
 			key: separator === -1 ? "" : conflict.label.slice(separator + 4),
-			base: conflict.base ?? null,
-			user: conflict.user ?? null,
-			forge: conflict.forge ?? null,
+			base: hideValues ? null : (conflict.base ?? null),
+			user: hideValues ? null : (conflict.user ?? null),
+			forge: hideValues ? null : (conflict.forge ?? null),
 		};
 	});
 }
@@ -115,6 +123,7 @@ export function resultEnvelope(
 		...(report.addon ? { addon: report.addon } : {}),
 		command,
 		status,
+		...(ending?.status === "preview" ? ending.changes.diff : {}),
 		written: changes.written,
 		removed: changes.removed,
 		moved: changes.moved.map(({ from, to }) => ({ from, to })),
