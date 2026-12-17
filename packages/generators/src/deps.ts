@@ -5,6 +5,7 @@ function dep(key: VersionKey) {
 }
 
 export const deps = {
+	wrangler: dep("wrangler"),
 	biome: dep("biome"),
 	oxlint: dep("oxlint"),
 	oxfmt: dep("oxfmt"),

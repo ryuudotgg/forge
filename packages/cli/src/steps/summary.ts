@@ -81,7 +81,9 @@ const summaryStep = defineStep({
 		const planExit = await runCliEffect(
 			Effect.gen(function* () {
 				const planner = yield* Planner;
-				const node = forgeConfig.addons?.includes("docker-api")
+				const node = forgeConfig.addons?.some(
+					(id) => id === "docker-api" || id === "cloudflare-api",
+				)
 					? yield* CommandProbe.readVersion("node")
 					: process.versions.node;
 

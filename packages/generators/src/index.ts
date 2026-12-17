@@ -201,7 +201,7 @@ export { default as typescript } from "./tooling/typescript";
 export { vscodeFiles } from "./tooling/vscode";
 export { default as ui } from "./ui";
 export { hasUiPackage, recordsUnstyledUi } from "./ui/web";
-export { catalogRef, type VersionKey } from "./versions";
+export { catalogRef, type VersionKey, wranglerMinimumNode } from "./versions";
 export {
 	addWebAppConfig,
 	primaryWebAppName,

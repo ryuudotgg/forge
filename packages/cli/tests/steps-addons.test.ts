@@ -114,7 +114,7 @@ describe("addons step", () => {
 		});
 	});
 
-	it("offers Docker and Redis on pnpm Hono projects without selecting either", async () => {
+	it("offers Cloudflare, Docker and Redis on pnpm Hono projects without preselecting them", async () => {
 		promptMocks.multiselect.mockResolvedValue(["docker-api"]);
 
 		await expect(
@@ -125,6 +125,7 @@ describe("addons step", () => {
 			}),
 		).resolves.toEqual(["docker-api"]);
 
+		expect(generators.recommendedAddons).not.toContain("cloudflare-api");
 		expect(generators.recommendedAddons).not.toContain("docker-api");
 		expect(generators.recommendedAddons).not.toContain("redis-cache");
 		expect(generators.recommendedAddons).not.toContain("local-services");
@@ -132,9 +133,57 @@ describe("addons step", () => {
 			expect.objectContaining({
 				initialValues: generators.recommendedAddons,
 				options: expect.arrayContaining([
+					expect.objectContaining({ value: "cloudflare-api" }),
 					expect.objectContaining({ value: "docker-api" }),
 					expect.objectContaining({ value: "redis-cache" }),
 					expect.objectContaining({ value: "local-services" }),
+				]),
+			}),
+		);
+	});
+
+	it("hides Cloudflare for stateful APIs and prompts again for a conflicting worker", async () => {
+		const config = { web: "tanstack-router", backend: "hono" } as const;
+		promptMocks.multiselect
+			.mockResolvedValueOnce([])
+			.mockResolvedValueOnce(["cloudflare-api", "worker"])
+			.mockResolvedValueOnce(["cloudflare-api"]);
+
+		await addonsStep.execute({
+			...config,
+			database: "postgresql",
+			orm: "drizzle",
+		});
+
+		expect(promptMocks.multiselect).toHaveBeenCalledWith(
+			expect.objectContaining({
+				options: expect.not.arrayContaining([
+					expect.objectContaining({ value: "cloudflare-api" }),
+				]),
+			}),
+		);
+
+		await expect(addonsStep.execute(config)).resolves.toEqual([
+			"cloudflare-api",
+		]);
+
+		expect(promptMocks.warn).toHaveBeenCalledWith(
+			expect.stringMatching(/cloudflare-api.*worker/),
+		);
+	});
+
+	it("hides Cloudflare when the project cannot run Wrangler", async () => {
+		vi.mocked(CommandProbe.readVersion).mockReturnValue(
+			Effect.succeed("22.18.0"),
+		);
+
+		promptMocks.multiselect.mockResolvedValue([]);
+		await addonsStep.execute({ web: "tanstack-router", backend: "hono" });
+
+		expect(promptMocks.multiselect).toHaveBeenCalledWith(
+			expect.objectContaining({
+				options: expect.not.arrayContaining([
+					expect.objectContaining({ value: "cloudflare-api" }),
 				]),
 			}),
 		);

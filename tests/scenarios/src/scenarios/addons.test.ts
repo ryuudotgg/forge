@@ -59,6 +59,7 @@ interface AddonsManifest {
 
 describe("addons", () => {
 	it.each([
+		"cloudflare-api",
 		"docker-api",
 		"github-updates",
 		"local-services",

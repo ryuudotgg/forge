@@ -1,4 +1,4 @@
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { intro, log } from "@clack/prompts";
 import type { InstallRecord } from "@ryuugg/core";
 import {
@@ -19,8 +19,10 @@ import {
 	resolveAuthMethods,
 	webFrameworks,
 } from "@ryuugg/generators";
+import { Effect, FileSystem } from "effect";
 import { fail, succeed } from "../outcome";
 import { multiselect, select } from "../prompt";
+import { runCliEffectValue } from "../runtime";
 import { completionLine, completionNext } from "../utils/completion";
 import { listAnd } from "../utils/list";
 import { reportRetainedFiles } from "../utils/retained";
@@ -35,6 +37,26 @@ import {
 } from "./lifecycle";
 import { resolutionArguments } from "./resolution";
 import { secondaryAppModules } from "./secondary-apps";
+
+const findWorkerSecret = Effect.fn("findWorkerSecret")(function* (
+	root: string,
+) {
+	const fs = yield* FileSystem.FileSystem;
+	const pending = [""];
+	while (pending.length > 0) {
+		const directory = pending.pop();
+		if (directory === undefined) break;
+
+		const entries = yield* fs.readDirectoryEntries(join(root, directory));
+		for (const { name, type } of entries) {
+			if (name.toLowerCase().startsWith(".dev.vars"))
+				return join(directory, name);
+
+			if (type === "Directory" && name !== ".git" && name !== "node_modules")
+				pending.push(join(directory, name));
+		}
+	}
+});
 
 function moduleLabel(
 	moduleId: string,
@@ -538,6 +560,17 @@ export async function runRemove(
 
 	if (addon.category === "packageManager")
 		fail("We can't remove your package manager setup.");
+
+	if (addon.id === "cloudflare-api") {
+		const secret = await runCliEffectValue(
+			findWorkerSecret(project.projectRoot),
+		);
+
+		if (secret)
+			fail(
+				`Move ${secret} outside the project before removing cloudflare-api. Git would stop ignoring it.`,
+			);
+	}
 
 	let nextInstalls = project.manifest.installs;
 	if (

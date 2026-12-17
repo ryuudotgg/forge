@@ -176,6 +176,7 @@ function contributions<Id extends string>(
 
 	const slug = config.slug;
 	const cache = hasAddon(config, "redis-cache");
+	const cloudflare = hasAddon(config, "cloudflare-api");
 	const usesAuth = config.authentication === "better-auth";
 
 	const webOrigin = webDevOrigin(config);
@@ -260,7 +261,7 @@ function contributions<Id extends string>(
 		surfaceLines(projectTarget(), "rootEnvExample", envLines, {
 			section: spec.name,
 		}),
-		leafTextFile(target, "src/app.ts", app),
+		leafTextFile(target, "src/app.ts", cloudflare ? `${app.trimEnd()}\n` : app),
 		leafTextFile(
 			target,
 			"src/index.ts",

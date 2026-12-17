@@ -24,6 +24,7 @@ const visibleAddonIds = [
 	"better-auth",
 	"biome",
 	"bun",
+	"cloudflare-api",
 	"commitlint",
 	"docker-api",
 	"drizzle",

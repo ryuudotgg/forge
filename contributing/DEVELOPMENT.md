@@ -162,13 +162,28 @@ The script checks configs with no secondary web apps. If the base CLI's
 `info workos --json` reports WorkOS as unavailable, the head CLI must still
 generate each WorkOS project. The script counts those comparisons as skipped.
 When both CLIs support WorkOS, it compares their output as usual.
+For configs with optional addons, the script checks the base CLI's addon
+catalog after generating the head project. It skips the comparison if the
+base lacks a selected addon. A failed catalog query counts as a failure.
 
 The script skips `.env`,
 replaces module ids with their roots where the manifest, the lock and each
-module's `forge.json` record them as ids, and normalizes content hashes and base
-file names. It prints each differing file and exits nonzero on differences
+module's `forge.json` record them as ids, and sorts lockfile artifacts by
+their normalized keys. It normalizes content hashes and base file names.
+It prints each differing file and exits nonzero on differences
 or CLI failures. Comparing zero configs also fails the gate. Generated
 projects remain in the scratch directory.
+
+### Wrangler updates
+
+When bumping Wrangler in `packages/generators/src/versions.ts`, install the
+generated Cloudflare API project with pnpm. Copy `config-schema.json` from
+the server's installed Wrangler package into `tests/scenarios/src/fixtures`.
+Replace the old fixture with `wrangler-<version>.json.fixture` using the new
+version. Run `shasum -a 256` on the fixture and update
+`wranglerSchemaDigest` in `tests/scenarios/src/smoke-configs.ts`. Check
+`engines.node` in Wrangler's package manifest against `wranglerMinimumNode`
+and the README. Install smoke verifies the digest and Node requirement.
 
 ### Install smoke snapshots
 

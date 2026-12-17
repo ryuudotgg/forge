@@ -34,7 +34,8 @@ const addonsStep = defineStep({
 
 	async execute(config) {
 		const node =
-			optionalAddonIssue("docker-api", config) === undefined
+			optionalAddonIssue("docker-api", config) === undefined ||
+			optionalAddonIssue("cloudflare-api", config) === undefined
 				? await runCliEffectValue(
 						CommandProbe.readVersion("node").pipe(
 							Effect.orElseSucceed(() => ""),

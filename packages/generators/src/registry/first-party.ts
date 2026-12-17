@@ -74,6 +74,7 @@ import shared from "../shared";
 import nativewind from "../style/nativewind";
 import tailwind from "../style/tailwind";
 import { templates } from "../template";
+import cloudflareApi from "../tooling/cloudflare-api";
 import commitlint from "../tooling/commitlint";
 import dockerApi from "../tooling/docker-api";
 import githubCi from "../tooling/github-ci";
@@ -134,6 +135,7 @@ const addons = [
 	vscode,
 	githubCi,
 	githubUpdates,
+	cloudflareApi,
 	dockerApi,
 	localServices,
 	productionCheck,

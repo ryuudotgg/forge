@@ -436,6 +436,37 @@ function validate(input: Draft) {
 				"Choose PostgreSQL with no database provider or select Redis Cache to use Local Services.",
 		};
 
+	const singleHonoApi =
+		v.packageManager === "pnpm" &&
+		v.web === "tanstack-router" &&
+		v.backend === "hono" &&
+		!draft.apps?.length &&
+		!v.mobile &&
+		!v.desktop &&
+		v.rpc === "none" &&
+		!lists.addons?.includes("worker") &&
+		(!v.emailProvider || v.emailProvider === "none");
+
+	if (lists.addons?.includes("cloudflare-api")) {
+		if (lists.addons.includes("vercel-web"))
+			return {
+				field: "addons",
+				message: "Choose either Cloudflare API or Vercel Web.",
+			};
+
+		if (
+			!singleHonoApi ||
+			database !== "none" ||
+			(v.authentication && v.authentication !== "none") ||
+			lists.addons.some((id) => id === "docker-api" || id === "redis-cache")
+		)
+			return {
+				field: "addons",
+				message:
+					"Cloudflare API needs pnpm, one TanStack Router app and Hono without RPC, storage, auth, email, Redis, Docker API or a worker.",
+			};
+	}
+
 	if (lists.addons?.includes("docker-api")) {
 		const plain =
 			database === "none" && (!v.authentication || v.authentication === "none");
@@ -447,18 +478,10 @@ function validate(input: Draft) {
 			(!v.authentication || v.authentication === "better-auth");
 
 		if (
-			v.packageManager !== "pnpm" ||
-			v.web !== "tanstack-router" ||
-			v.backend !== "hono" ||
-			draft.apps?.length ||
-			v.mobile ||
-			v.desktop ||
+			!singleHonoApi ||
 			lists.authMethods?.some(
 				(method) => method === "magic-link" || method === "email-otp",
 			) ||
-			v.rpc !== "none" ||
-			lists.addons.includes("worker") ||
-			(v.emailProvider && v.emailProvider !== "none") ||
 			(!plain && !withAuth)
 		)
 			return {

@@ -34,6 +34,13 @@ describe("email provider step", () => {
 			emailProviderStep.shouldRun({ backend: "hono", addons: ["docker-api"] }),
 		).toBe(false);
 
+		expect(
+			emailProviderStep.shouldRun({
+				backend: "hono",
+				addons: ["cloudflare-api"],
+			}),
+		).toBe(false);
+
 		expect(emailProviderStep.shouldRun({ addons: ["worker"] })).toBe(true);
 		expect(emailProviderStep.shouldRun({ addons: ["shared"] })).toBe(false);
 

@@ -553,7 +553,7 @@ export function mysqlDatabaseEnv(name: string): NodeJS.ProcessEnv {
 	return { DATABASE_URL: smokeDatabaseOn(smokeMysqlUrl(), name) };
 }
 
-type ServerLaunch = "node" | "dev" | "start";
+type ServerLaunch = "node" | "dev" | "start" | "preview:worker";
 
 export function scriptEnvironment(
 	overrides: NodeJS.ProcessEnv,
@@ -648,10 +648,14 @@ export async function withGeneratedServer(
 					]
 				: ["dist/index.js"];
 
+		const script = ["run", launch];
+		if (launch === "preview:worker")
+			script.push("--port", new URL(serverOrigin).port);
+
 		const server =
 			launch === "node"
 				? spawn("node", args, { cwd, env: { ...ambientEnv, ...env } })
-				: spawn("pnpm", ["run", launch], {
+				: spawn("pnpm", script, {
 						cwd,
 						detached: true,
 						env: { ...process.env, ...scriptEnvironment(env) },
