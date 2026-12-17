@@ -270,9 +270,10 @@ const checkPeers = Effect.fn("Doctor.checkPeers")(function* (
 				continue;
 			}
 
-			if (consumer.pkg.peerDependenciesMeta?.[name]?.optional) continue;
-
+			const optional = consumer.pkg.peerDependenciesMeta?.[name]?.optional;
 			const peer = yield* installed(root, consumer.path, name);
+			if (optional && peer === undefined) continue;
+
 			const declared = Object.hasOwn(dependencies, name)
 				? dependencies[name]
 				: undefined;
@@ -290,8 +291,9 @@ const checkPeers = Effect.fn("Doctor.checkPeers")(function* (
 					finding(
 						"incompatible-peer",
 						path,
-						`${name} doesn't meet the peer requirement of ${consumer.name}.`,
+						`${name} doesn't meet the ${optional ? "optional " : ""}peer requirement of ${consumer.name}.`,
 						`Choose a compatible version of ${name} and reinstall dependencies.`,
+						optional ? "warning" : "error",
 					),
 				);
 		}

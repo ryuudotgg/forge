@@ -1,3 +1,4 @@
+import { normalize, sep } from "node:path";
 import { authSendsEmail } from "./auth/plugins";
 import { type ForgeConfig, hasAddon } from "./config";
 import { databaseEnvVars, resolveDatabaseProvider } from "./data/providers";
@@ -72,6 +73,22 @@ function moduleKey(config: ForgeConfig, id: string) {
 	if (id === `${config.web}/base`) return primaryWebAppName(config);
 }
 
+function validSqlitePath(value: string) {
+	const scheme = /^([a-z][a-z0-9+.-]+):/i.exec(value)?.[1]?.toLowerCase();
+	if (scheme !== undefined && scheme !== "file") return true;
+
+	const path = value.replace(/^file:/i, "");
+	if (path === ":memory:" || path.startsWith(":memory:?")) return true;
+
+	const normalized = normalize(path);
+	return normalized !== ".." && !normalized.startsWith(`..${sep}`);
+}
+
+function httpUrl(value: string) {
+	const url = URL.canParse(value) ? new URL(value) : undefined;
+	return url?.protocol === "http:" || url?.protocol === "https:";
+}
+
 function validLocalValue(field: RequiredEnv, value: string | undefined) {
 	if (!value) return false;
 
@@ -85,10 +102,20 @@ function validLocalValue(field: RequiredEnv, value: string | undefined) {
 		case "callback-url":
 			return URL.canParse(value) && callbackPattern.test(value);
 
-		case "url":
+		case "sqlite":
+			return validSqlitePath(value);
+
 		case "http-url":
+			return httpUrl(value.trim());
+
 		case "web-origin":
-			return URL.canParse(value);
+			return (
+				URL.canParse(value.trim()) &&
+				value.split(",").every((part) => !part.trim() || httpUrl(part.trim()))
+			);
+
+		case "url":
+			return URL.canParse(value.trim());
 
 		default:
 			return true;

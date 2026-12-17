@@ -14,10 +14,8 @@ export function finding(
 	path: string,
 	message: string,
 	action: string,
+	severity: "warning" | "error" = code === "unverified" ? "warning" : "error",
 ) {
-	const severity: "warning" | "error" =
-		code === "unverified" ? "warning" : "error";
-
 	return { code, severity, path, message, action };
 }
 

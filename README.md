@@ -122,6 +122,8 @@ edits it, so `forge add nextjs --name admin --client` prints the origin to add t
 
 Run `forge doctor` at the project root. It checks Forge state, module settings, Node.js, package manager declarations, peer dependencies and required local environment variables. It reads local files without running scripts, contacting a registry or changing the project. In an adopted workspace it checks only recorded root tooling.
 
+Forge skips absent optional peers. An installed peer outside its supported range produces a warning if optional and an error if required.
+
 Forge checks the process environment by default. Run `forge doctor --env-file .env` to fill missing keys from a project file of at most 256 KiB. Process values win, including empty strings. Forge reports key names and never prints their values. If you launch the entry point with Node directly, use `node -- dist/index.mjs doctor --env-file .env` so Node leaves the file for Forge to validate.
 
 `forge doctor --json` returns `forgeDoctorVersion: 1` and a `findings` array. Each finding has a `code`, `severity`, `path`, `message` and suggested `action`. An `unverified` warning means local metadata couldn't establish compatibility. The command exits 0 for a clean report or warnings alone, 2 for errors in the report and 1 for an invalid invocation.

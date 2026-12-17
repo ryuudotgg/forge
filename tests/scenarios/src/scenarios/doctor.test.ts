@@ -144,6 +144,23 @@ it("checks local database and auth settings and skips production requirements", 
 
 		expect(JSON.parse(await run(0, ["--json"], env)).findings).toEqual([]);
 
+		const invalid = JSON.parse(
+			await run(2, ["--json"], {
+				...env,
+				DATABASE_URL: `file:./data/../../${sentinel}.db`,
+				WEB_URL: `file:///tmp/${sentinel}`,
+				APP_ORIGIN: `ftp://${sentinel}`,
+			}),
+		);
+
+		for (const key of ["DATABASE_URL", "WEB_URL", "APP_ORIGIN"])
+			expect(invalid.findings).toContainEqual(
+				expect.objectContaining({
+					code: "missing-env",
+					message: `${key} is invalid.`,
+				}),
+			);
+
 		const report = JSON.parse(
 			await run(2, ["--json"], {
 				...env,

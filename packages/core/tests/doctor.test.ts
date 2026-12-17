@@ -6,7 +6,7 @@ import { doctorPackages } from "../src/doctor/packages";
 import { withTempDir, writeJson } from "./harness";
 import { nodeServices } from "./layers";
 
-it("checks required peers in the consumer's pnpm store entry without using unrelated hoists", async () => {
+it("checks peers in the consumer's pnpm store entry without using unrelated hoists", async () => {
 	await withTempDir("doctor-peers", async (directory) => {
 		const root = await realpath(directory);
 		const store = join(root, "node_modules/.pnpm");
@@ -31,7 +31,6 @@ it("checks required peers in the consumer's pnpm store entry without using unrel
 				),
 			);
 
-		await writeJson(join(deps, "esbuild/package.json"), { version: "0.25.12" });
 		await writeJson(join(store, "node_modules/react/package.json"), {
 			version: "18.2.0",
 		});
@@ -45,6 +44,19 @@ it("checks required peers in the consumer's pnpm store entry without using unrel
 		]);
 
 		await writeJson(join(deps, "react/package.json"), { version: "19.4.0" });
+		expect(await run()).toEqual([]);
+
+		const esbuild = join(deps, "esbuild/package.json");
+		await writeJson(esbuild, { version: "0.25.12" });
+		expect(await run()).toMatchObject([
+			{
+				code: "incompatible-peer",
+				severity: "warning",
+				message: expect.stringContaining("esbuild"),
+			},
+		]);
+
+		await writeJson(esbuild, { version: "0.28.0" });
 		expect(await run()).toEqual([]);
 
 		await writeJson(join(deps, "react/package.json"), { version: "18.2.0" });
