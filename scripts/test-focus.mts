@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { posix, resolve } from "node:path";
+import { posix, resolve, sep } from "node:path";
 import { createVitest } from "vitest/node";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -15,9 +15,8 @@ function packageRoot(file: string) {
 		file !== posix.normalize(file) ||
 		file.includes("\\") ||
 		file.endsWith("/")
-	) {
+	)
 		throw new Error(`Unsupported Test Path: ${file}`);
-	}
 
 	if (!existsSync(resolve(repo, file)))
 		throw new Error(`Test Not Found: ${file}`);
@@ -36,7 +35,8 @@ async function runPackage(root: string, files: string[]) {
 	try {
 		await vitest.standalone();
 		const specs = files.flatMap((file) => {
-			const matches = vitest.getModuleSpecifications(resolve(repo, file));
+			const moduleId = resolve(repo, file).replaceAll(sep, "/");
+			const matches = vitest.getModuleSpecifications(moduleId);
 			if (!matches.length) throw new Error(`Test Not Found: ${file}`);
 
 			return matches;
@@ -52,14 +52,13 @@ async function runPackage(root: string, files: string[]) {
 const files = new Set(
 	process.argv.slice(2).map((path) => path.replace(/^\.\//, "")),
 );
-if (!files.size) {
+
+if (!files.size)
 	throw new Error("Missing Test Path: pnpm test:focus <test-file>...");
-}
 
 process.env.TEST = "true";
 process.env.VITEST = "true";
 process.env.NODE_ENV ??= "test";
 
-for (const [root, paths] of Map.groupBy(files, packageRoot)) {
+for (const [root, paths] of Map.groupBy(files, packageRoot))
 	await runPackage(root, paths);
-}
