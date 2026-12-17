@@ -55,15 +55,18 @@ export function builderPage(ref: Reference): Page {
 			});
 	}
 
-	function select(key: string, title: string, defaults = true) {
+	function select(key: string, title: string, first = false) {
 		const options = choices(key).map(
-			({ value, label, entry }) =>
-				`<option value="${value}" data-slots="${escapeHtml(entry?.slots?.join(" ") ?? "")}" data-hosts="${escapeHtml(entry?.frameworks?.join(" ") ?? "")}">${label}</option>`,
+			({ value, label, entry }, index) =>
+				`<option value="${value}"${first && index === 0 ? " selected" : ""} data-slots="${escapeHtml(entry?.slots?.join(" ") ?? "")}" data-hosts="${escapeHtml(entry?.frameworks?.join(" ") ?? "")}">${label}</option>`,
 		);
 
 		if (!options.length) throw new Error(`Missing Builder Options: ${key}`);
 
-		return `<label>${title}<select name="${key}">${defaults ? '<option value="">Forge default</option>' : ""}${options.join("")}</select></label>`;
+		if (key !== "webApps[].framework")
+			options.unshift('<option value="">Forge default</option>');
+
+		return `<label>${title}<select name="${key}">${options.join("")}</select></label>`;
 	}
 
 	function checks(key: string, title: string) {
@@ -109,9 +112,12 @@ export function builderPage(ref: Reference): Page {
 				id: "project",
 				title: "Project",
 				body: `<template id="presets" data-configs="${escapeHtml(JSON.stringify(recipes.map(({ config }) => config)))}"></template>
+				<button type="button" id="import">Import forge.json</button>
+				<input type="file" id="config-file" accept=".json,application/json" hidden>
+				<p id="import-status" role="status"></p>
 				<div class="fields">
 				<label>Project name<input name="name" value="my-app" required data-limit="${field("name").maxLength}"></label>
-				${select("packageManager", "Package manager", false)}
+				${select("packageManager", "Package manager", true)}
 				<label>Slug (optional)<input name="slug" placeholder="From project name" data-pattern="${escapeHtml(field("slug").pattern ?? "")}" data-reserved="${escapeHtml(builtinModules.join(" "))}"></label>
 				<label>Path (optional)<input name="path" placeholder="./my-app"></label>
 				</div>`,
@@ -120,15 +126,15 @@ export function builderPage(ref: Reference): Page {
 				id: "apps",
 				title: "Apps",
 				body: `${checks("platforms", "Platforms")}
-				<div class="fields">${select("web", "Primary web framework", false)}<label>Primary app name${appName}</label></div>
+				<div class="fields">${select("web", "Primary web framework", true)}<label>Primary app name${appName}</label></div>
 				<div id="secondary"></div>
 				<label><input type="checkbox" id="empty-apps">No secondary web apps</label>
 				<template id="app"><fieldset><legend>Secondary Web App</legend><div class="fields">
-				<label>App name<input name="appName" required></label>${select("webApps[].framework", "Framework", false)}
+				<label>App name<input name="appName" required></label>${select("webApps[].framework", "Framework")}
 				<label>Port (optional)<input name="port" type="number" min="1" max="65535" placeholder="Automatic"></label>
 				<label><input name="client" type="checkbox">API client</label></div><button type="button">Remove app</button></fieldset></template>
 				<button type="button" id="add-app">Add web app</button>
-				<div class="fields">${select("mobile", "Mobile framework", false)}${select("nativeStyleFramework", "Mobile styling")}</div>`,
+				<div class="fields">${select("mobile", "Mobile framework", true)}${select("nativeStyleFramework", "Mobile styling")}</div>`,
 			},
 			{
 				id: "services",
