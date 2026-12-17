@@ -18,6 +18,19 @@ import { staticServer } from "../src/server.ts";
 import { verifyPublic } from "../src/verify-public.ts";
 import { verifySite } from "../src/verify-site.ts";
 
+test("preview rejects release options before reading the archive", () => {
+	const release = ["--release", "missing.tgz"];
+	const integrity = ["--integrity", "unused"];
+	for (const options of [release, integrity, [...release, ...integrity]])
+		assert.throws(
+			() =>
+				execFileSync(process.execPath, ["src/build.ts", "--dev", ...options], {
+					stdio: "pipe",
+				}),
+			/Conflicting Build Options/,
+		);
+});
+
 test("preview routes and keyboard search match the workspace CLI", async () => {
 	await verifySite("dist", "../../packages/cli/dist/index.mjs", true);
 });
@@ -67,6 +80,11 @@ test("release checks the packed CLI, builder, recipes and examples before replac
 	}
 
 	const digest = await integrity();
+	const lock = join(cwd, ".cache/export.lock");
+	await mkdir(lock, { recursive: true });
+	assert.throws(() => build(digest), /Docs Export Busy/);
+	await rm(lock, { recursive: true });
+
 	build(digest);
 	const version = await verifySite(output, bin);
 

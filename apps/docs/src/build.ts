@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, stripVTControlCharacters } from "node:util";
-import { NodeFileSystem } from "@effect/platform-node";
-import { Effect, FileSystem } from "effect";
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import { Cause, Effect, Exit, FileSystem, Runtime } from "effect";
+import { ChildProcess } from "effect/process";
 import { readReference } from "./reference.ts";
 import { verifyExamples } from "./registry.ts";
 
@@ -37,6 +38,11 @@ function cliInput(bin: string) {
 }
 
 const load = Effect.gen(function* () {
+	if (dev && (release !== undefined || integrity !== undefined))
+		throw new Error(
+			"Conflicting Build Options: use --dev without --release or --integrity.",
+		);
+
 	if (release === undefined && integrity === undefined) {
 		if (!process.env.TURBO_HASH)
 			execFileSync("pnpm", ["--filter", "@ryuugg/forge...", "build"], {
@@ -68,13 +74,11 @@ const load = Effect.gen(function* () {
 	};
 });
 
-const { input, bytes } = await Effect.runPromise(
-	load.pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
-);
-
-const reference = readReference(input);
-function compile(inputFile: string) {
-	execFileSync(
+const compile = Effect.fn("compile")(function* (
+	inputFile: string,
+	version: string,
+) {
+	const next = yield* ChildProcess.make(
 		process.execPath,
 		[
 			fileURLToPath(import.meta.resolve("next/dist/bin/next")),
@@ -82,16 +86,43 @@ function compile(inputFile: string) {
 		],
 		{
 			cwd: app,
+			extendEnv: true,
 			env: {
-				...process.env,
 				FORGE_DOCS_INPUT: inputFile,
-				FORGE_DOCS_VERSION: reference.version,
+				FORGE_DOCS_VERSION: version,
 				NEXT_TELEMETRY_DISABLED: "1",
 			},
-			stdio: "inherit",
+			stdin: "inherit",
+			stdout: "inherit",
+			stderr: "inherit",
 		},
 	);
-}
+
+	const code = yield* next.exitCode;
+	if (code !== 0) throw new Error(`Next Failed: exit code ${code}`);
+});
+
+const lockExport = Effect.gen(function* () {
+	const fs = yield* FileSystem.FileSystem;
+	const cache = join(app, ".cache");
+	yield* fs.makeDirectory(cache, { recursive: true });
+
+	const lock = join(cache, "export.lock");
+	yield* Effect.acquireRelease(
+		fs
+			.makeDirectory(lock)
+			.pipe(
+				Effect.mapError((error) =>
+					error.reason._tag === "AlreadyExists"
+						? new Error(
+								`Docs Export Busy: wait for the other build. If it stopped, remove ${lock}.`,
+							)
+						: error,
+				),
+			),
+		() => fs.remove(lock).pipe(Effect.orDie),
+	);
+});
 
 // Next can emit its font hint before or after the title. A release retry needs identical bytes.
 const orderHead = Effect.fn("orderHead")(function* (root: string) {
@@ -126,6 +157,11 @@ function example(guide: string, anchor: string) {
 }
 
 const build = Effect.gen(function* () {
+	if (!dev) yield* lockExport;
+
+	const { input, bytes } = yield* Effect.scoped(load);
+	const { version } = readReference(input);
+
 	const fs = yield* FileSystem.FileSystem;
 	const assets = join(app, "public/recipes");
 	yield* fs.makeDirectory(assets, { recursive: true });
@@ -138,19 +174,13 @@ const build = Effect.gen(function* () {
 	for (const file of archives)
 		yield* fs.copyFile(join(app, "tests/fixtures", file), join(assets, file));
 
-	const directory = dev
-		? join(app, ".cache")
-		: yield* fs.makeTempDirectoryScoped();
-
-	if (dev) yield* fs.makeDirectory(directory, { recursive: true });
-
-	const inputFile = join(directory, "reference.json");
+	const inputFile = join(yield* fs.makeTempDirectoryScoped(), "reference.json");
 	yield* fs.writeFileString(inputFile, input);
 
 	const output = join(app, "out");
 	if (!dev) yield* fs.remove(output, { recursive: true, force: true });
 
-	compile(inputFile);
+	yield* compile(inputFile, version);
 	if (dev) return;
 
 	yield* orderHead(output);
@@ -174,7 +204,7 @@ const build = Effect.gen(function* () {
 		yield* Effect.promise(async () => {
 			const { verifyBuilder } = await import("./verify-builder.ts");
 			await verifyExamples(
-				reference.version,
+				version,
 				example(guide, "create"),
 				example(guide, "check"),
 				(version, root, env) => verifyBuilder(version, root, env, output),
@@ -188,6 +218,15 @@ const build = Effect.gen(function* () {
 	yield* fs.copy(output, destination);
 });
 
-await Effect.runPromise(
-	build.pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+NodeRuntime.runMain(
+	build.pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+	{
+		disableErrorReporting: true,
+		teardown(exit, done) {
+			if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause))
+				console.error(Cause.pretty(exit.cause));
+
+			Runtime.defaultTeardown(exit, done);
+		},
+	},
 );
