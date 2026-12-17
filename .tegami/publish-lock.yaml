@@ -1,19 +1,19 @@
 core:changelogs:
-  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: patch\n---\n\n### 🎨 Faster project writes\n\nForge spends less time resolving file paths when you run `create`, `add`, `remove` or `update`.\n"
-    filename: 2026-12-17-faster-project-writes.md
+  - content: "---\npackages:\n  \"@ryuugg/forge\":\n    type: minor\n---\n\n### ✨ Local services with Docker Compose\n\nRun `forge add local-services` to generate a Docker Compose file for local PostgreSQL, Redis with `redis-cache`, or both. The generated README explains how to connect, start and stop the services, and keep or delete their data.\n"
+    filename: 2026-12-17-local-services-with-docker-compose.md
     v: 0.0.0
 core:packages:
   - id: npm:forge
     updated: false
-  - changelogIds:
-      - 2026-12-17-faster-project-writes.md
-    id: npm:@ryuugg/forge
-    updated: true
-  - id: npm:@ryuugg/generators
-    updated: false
   - id: npm:@ryuugg/docs
     updated: false
+  - changelogIds:
+      - 2026-12-17-local-services-with-docker-compose.md
+    id: npm:@ryuugg/forge
+    updated: true
   - id: npm:@ryuugg/core
+    updated: false
+  - id: npm:@ryuugg/generators
     updated: false
   - id: npm:@ryuugg/scenarios
     updated: false
@@ -25,10 +25,10 @@ core:packages:
     updated: false
 npm:packages:
   - id: npm:forge
-  - id: npm:@ryuugg/forge
-  - id: npm:@ryuugg/generators
   - id: npm:@ryuugg/docs
+  - id: npm:@ryuugg/forge
   - id: npm:@ryuugg/core
+  - id: npm:@ryuugg/generators
   - id: npm:@ryuugg/scenarios
   - id: npm:@ryuugg/github
   - id: npm:@ryuugg/temper
