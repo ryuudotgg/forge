@@ -2,32 +2,19 @@ import { createHash } from "node:crypto";
 import { posix, sep } from "node:path";
 import { Effect } from "effect";
 import {
-	addonBytes,
 	addonFile,
 	checkedFile,
 	installedAddons,
 	openCheckedFile,
 	sameFile,
 } from "./addon-files";
-import { ownerConflict } from "./addon-import";
-import { checkAdoption } from "./adoption";
 import { isUserOwned } from "./apply/attributes";
 import { hashContent } from "./apply/disk";
 import { artifactModuleId, targetKey } from "./artifact-id";
-import {
-	ForgeError,
-	LockfileMissing,
-	ManifestMissing,
-	Refusal,
-	THIRD_PARTY_REGISTRIES_MESSAGE,
-} from "./errors";
-import {
-	lockfilePath,
-	manifestPath,
-	State,
-	stateBundlePath,
-	validBaseHash,
-} from "./state";
+import { ForgeError, THIRD_PARTY_REGISTRIES_MESSAGE } from "./errors";
+import { readInspectionState } from "./inspection-state";
+import { projectPath } from "./project-file";
+import { validBaseHash } from "./state";
 import type { LockfileArtifact, Manifest } from "./state-format";
 
 export interface InspectedFile {
@@ -47,13 +34,6 @@ function invalidState() {
 		message:
 			"We couldn't read this project's Forge metadata. Check the files in .forge.",
 	});
-}
-
-function validPath(path: string) {
-	return (
-		!/[:\\\p{Cc}]/u.test(path) &&
-		path.split("/").every((part) => part && part !== "." && part !== "..")
-	);
 }
 
 function policyOf(artifact: LockfileArtifact) {
@@ -100,58 +80,11 @@ function installTargets(manifest: Manifest) {
 }
 
 const ownership = Effect.fn("Inspect.ownership")(function* (root: string) {
-	const readPair = Effect.gen(function* () {
-		if (yield* addonFile(root, stateBundlePath("."), "state"))
-			return yield* new Refusal({
-				message:
-					"A Forge command is unfinished. Rerun it with the same options before inspecting this project.",
-			});
-
-		const manifest = yield* addonBytes(root, manifestPath("."), "state");
-		if (!manifest)
-			return yield* new ManifestMissing({ filePath: manifestPath(root) });
-
-		const lockfile = yield* addonBytes(root, lockfilePath("."), "state");
-		if (!lockfile)
-			return yield* new LockfileMissing({ filePath: lockfilePath(root) });
-
-		return {
-			manifest: new TextDecoder().decode(manifest),
-			lockfile: new TextDecoder().decode(lockfile),
-		};
-	});
-
-	const raw = yield* readPair;
-	const { manifest, lockfile: lock } = yield* State.decodeInspectionState(
-		root,
-		raw,
-	);
-
-	const changed = new Refusal({
-		message:
-			"Forge metadata changed during inspection. Run forge inspect again.",
-	});
-
-	const verify = Effect.gen(function* () {
-		const current = yield* readPair.pipe(Effect.mapError(() => changed));
-		if (raw.manifest !== current.manifest || raw.lockfile !== current.lockfile)
-			return yield* changed;
-	});
-
-	if (manifest.adoption)
-		yield* checkAdoption(manifest.adoption, manifest, lock);
-	else if (lock.adoptionHash !== undefined) return yield* invalidState();
-
+	const { manifest, lockfile: lock, verify } = yield* readInspectionState(root);
 	const targetsOf = installTargets(manifest);
 	const files = new Map<string, Ownership>();
 	for (const [id, artifact] of Object.entries(lock.artifacts)) {
 		const { path, definitionIds, hash } = artifact;
-		if (
-			!validPath(path) ||
-			files.has(path) ||
-			definitionIds.some((name) => !name || /\p{Cc}/u.test(name))
-		)
-			return yield* invalidState();
 
 		const contributors = [...new Set(definitionIds)].sort();
 		files.set(path, {
@@ -163,8 +96,6 @@ const ownership = Effect.fn("Inspect.ownership")(function* (root: string) {
 	}
 
 	const imports = manifest.imports ?? [];
-	if (ownerConflict(imports, files.keys())) return yield* invalidState();
-
 	for (const addon of yield* installedAddons(root, imports))
 		for (const file of addon.files)
 			files.set(file.path, {
@@ -235,7 +166,7 @@ export const inspectProject = Effect.fn("Inspect.project")(function* (
 	const lookup = input === undefined ? undefined : posix.normalize(input);
 	if (
 		lookup !== undefined &&
-		(!validPath(lookup) || input?.split("/").includes(".."))
+		(!projectPath(lookup) || input?.split("/").includes(".."))
 	)
 		return yield* new ForgeError({
 			message: "Use a file path relative to the project root.",

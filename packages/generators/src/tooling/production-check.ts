@@ -8,31 +8,18 @@ import {
 	surfaceScripts,
 } from "@ryuugg/core";
 import { Effect } from "effect";
-import { authSendsEmail } from "../auth/plugins";
 import { hasAddon } from "../config";
-import { databaseEnvVars, resolveDatabaseProvider } from "../data/providers";
-import { emailFields } from "../email";
-import {
-	clientServerUrl,
-	standaloneApiOrigin,
-	standaloneBackendKey,
-} from "../origins";
+import { moduleEnvFields } from "../module-environment";
 import { ormRecipes } from "../orm/templates";
 import { catalogued } from "../registry/types";
 import {
-	authRequiredFields,
 	callbackUrl,
 	httpProtocol,
 	type RequiredEnv,
-	redisUrl,
 	redisValidation,
-	webUrl,
-	workerSecret,
-	workosFields,
 } from "../required-env";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { templates } from "../template";
-import { primaryWebAppName } from "../web-apps";
 import { optionalAddonIssue } from "./availability";
 import { toolingRecipes } from "./templates";
 
@@ -41,46 +28,10 @@ export function productionFields(
 	project: PlannedProject,
 ) {
 	const modules: Record<string, ReadonlyArray<RequiredEnv>> = {};
-	const standalone = standaloneApiOrigin(config) !== undefined;
 	for (const { key } of project.modules) {
-		switch (key) {
-			case standaloneBackendKey:
-				modules[key] = hasAddon(config, "redis-cache")
-					? [webUrl, redisUrl]
-					: [webUrl];
-				break;
-
-			case "db":
-				if (config.orm !== undefined)
-					modules[key] = databaseEnvVars(
-						resolveDatabaseProvider(config),
-						config.orm,
-					).map(({ name, format }) => ({ name, format }));
-
-				break;
-
-			case "auth":
-				modules[key] = Object.values(authRequiredFields(standalone));
-				break;
-
-			case "worker":
-				modules[key] = [workerSecret];
-				break;
-
-			case "email":
-				if (config.emailProvider !== undefined && authSendsEmail(config))
-					modules[key] = emailFields(config.emailProvider);
-
-				break;
-
-			case primaryWebAppName(config):
-				if (config.authentication === "workos")
-					modules[key] = Object.values(workosFields);
-				else if (config.web !== undefined && standalone)
-					modules[key] = [clientServerUrl(config, config.web)];
-
-				break;
-		}
+		if (!key) continue;
+		const fields = moduleEnvFields(config, key, "production");
+		if (fields.length) modules[key] = fields;
 	}
 
 	return modules;

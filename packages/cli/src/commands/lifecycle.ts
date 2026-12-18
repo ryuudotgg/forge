@@ -33,7 +33,6 @@ import {
 	UnsupportedRegistries,
 } from "@ryuugg/core";
 import {
-	backends,
 	type ForgeConfig,
 	loadDefinitionRegistry,
 	probeWorkspaceCommandVersions,
@@ -42,10 +41,8 @@ import {
 } from "@ryuugg/generators";
 import { Effect, Exit, FileSystem, Result } from "effect";
 import type { RunMode } from "../cli";
-import {
-	webAppConfigShapeIssue,
-	withFrameworkPlatforms,
-} from "../config/schema";
+import { webAppConfigShapeIssue } from "../config/schema";
+import { announcedRuntime, normalizedSettings } from "../config/settings";
 import {
 	conflictsOf,
 	fail,
@@ -437,13 +434,7 @@ export async function loadManagedProject(
 	if (Object.keys(manifest.config).length === 0)
 		fail(lifecycleUnavailableMessage());
 
-	const backend = backends.normalize(manifest.config.backend);
-	const config = withFrameworkPlatforms(
-		withOfferedRuntime(
-			backend === undefined ? manifest.config : { ...manifest.config, backend },
-		),
-	);
-
+	const config = normalizedSettings(manifest.config);
 	const normalizedManifest = { ...manifest, config };
 	const project = {
 		config,
@@ -454,19 +445,6 @@ export async function loadManagedProject(
 	};
 
 	return project;
-}
-
-function announcedRuntime(config: Manifest["config"]) {
-	const runtime = projectRuntimes.normalize(config.runtime);
-	return runtime === undefined || projectRuntimes.available(runtime)
-		? undefined
-		: runtime;
-}
-
-function withOfferedRuntime(config: Manifest["config"]): Manifest["config"] {
-	return announcedRuntime(config) === undefined
-		? config
-		: { ...config, runtime: "Node.js" };
 }
 
 function refusePendingWebAppRenames(

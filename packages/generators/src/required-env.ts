@@ -24,9 +24,9 @@ export const workosFields = {
 	redirect: { name: "NEXT_PUBLIC_WORKOS_REDIRECT_URI", format: "callback-url" },
 } satisfies Record<string, RequiredEnv>;
 
-const callbackPattern = String.raw`/^https?:\/\/[^/?#@\\\s]+\/callback$/.test(value)`;
+export const callbackPattern = /^https?:\/\/[^/?#@\\\s]+\/callback$/;
 export function callbackUrl(separator = " ") {
-	return `URL.canParse(value) &&${separator}${callbackPattern}`;
+	return `URL.canParse(value) &&${separator}${callbackPattern}.test(value)`;
 }
 
 export const redisUrl: RequiredEnv = { name: "REDIS_URL", format: "redis-url" };

@@ -86,9 +86,13 @@ function checkCli(bytes: Buffer, version: string, remaining: () => number) {
 			throw new Error("Invalid Binary: expected forge to run dist/index.mjs.");
 
 		const executable = join(cwd, "package", entry);
-		if (!readFileSync(executable, "utf8").startsWith("#!/usr/bin/env node\n"))
+		if (
+			!readFileSync(executable, "utf8").startsWith(
+				'#!/bin/sh\n\':\' //; exec node -- "$0" "$@"\n',
+			)
+		)
 			throw new Error(
-				"Invalid Launcher: expected a Node shebang on the forge binary.",
+				"Invalid Launcher: expected the Forge launcher to pass arguments directly to the CLI.",
 			);
 
 		function run(flag: string) {

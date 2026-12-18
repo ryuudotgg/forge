@@ -192,6 +192,13 @@ const trailingOptions = {
 		},
 	},
 
+	"env-file": {
+		type: "string",
+		appliesTo: {
+			doctor: "Read a project env file. Process values take precedence.",
+		},
+	},
+
 	json: {
 		type: "boolean",
 		appliesTo: {
@@ -202,6 +209,7 @@ const trailingOptions = {
 			update: resultJson,
 			list: "Print stable version 1 JSON; fields are added only.",
 			info: "Print stable version 1 JSON; fields are added only.",
+			doctor: "Print version 1 JSON findings.",
 			inspect: "Print stable version 1 JSON. Fields are added only.",
 		},
 	},

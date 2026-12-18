@@ -93,7 +93,7 @@ test("release checks the packed CLI, builder, recipes and examples before replac
 	const published = await siteDigest(output, version);
 
 	const code = await readFile(bin, "utf8");
-	const launcher = "#!/usr/bin/env node\n";
+	const launcher = '#!/bin/sh\n\':\' //; exec node -- "$0" "$@"\n';
 	assert(code.startsWith(launcher));
 
 	await writeFile(

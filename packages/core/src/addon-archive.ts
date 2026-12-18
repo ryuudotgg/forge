@@ -1,6 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { Effect } from "effect";
-import { descriptorLimit } from "./addon-descriptor";
+import { descriptorLimit, descriptorLimitLabel } from "./addon-descriptor";
 import { addonError } from "./addon-files";
 
 const block = 512;
@@ -85,7 +85,10 @@ export const unpackAddon = Effect.fn("Addon.unpack")(function* (
 
 		if (path === "package/forge-addon.json") {
 			if (size > descriptorLimit)
-				return yield* addonError(source, "The descriptor exceeds 256 KiB.");
+				return yield* addonError(
+					source,
+					`The descriptor exceeds ${descriptorLimitLabel}.`,
+				);
 
 			descriptor = tar.subarray(offset, end);
 		}

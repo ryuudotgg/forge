@@ -51,7 +51,7 @@ function basesPath(projectRoot: string) {
 	return join(projectRoot, PROJECT_STATE_DIR, BASES_DIR);
 }
 
-function basePath(projectRoot: string, hash: string) {
+export function basePath(projectRoot: string, hash: string) {
 	return join(basesPath(projectRoot), hash);
 }
 

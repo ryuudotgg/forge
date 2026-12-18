@@ -24,6 +24,7 @@
 	"dependencies": {
 		"effect": "catalog:effect",
 		"minimatch": "catalog:node",
+		"semver": "catalog:node",
 		"yaml": "catalog:dev"
 	},
 	"devDependencies": {
@@ -32,6 +33,7 @@
 		"@effect/vitest": "catalog:effect",
 		"@ryuugg/tsconfig": "workspace:*",
 		"@types/node": "catalog:dev",
+		"@types/semver": "catalog:dev",
 		"@vitest/coverage-v8": "catalog:dev",
 		"rolldown": "catalog:build",
 		"tsdown": "catalog:build",
