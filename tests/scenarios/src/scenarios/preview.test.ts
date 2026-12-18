@@ -79,6 +79,148 @@ async function pinDatabaseDependency(projectRoot: string) {
 }
 
 describe("preview and exit status", () => {
+	it("keeps unrelated updates pending across scoped previews and conflict policies", async () => {
+		await withScenarioWorkspace("only", async (workspace) => {
+			const { projectRoot: root, workspaceRoot } = workspace;
+			await seedProject(workspace, {
+				...acme,
+				packageManager: "pnpm",
+				addons: ["vscode", "github-ci"],
+			});
+
+			const editor = ".vscode/settings.json";
+			const ci = ".github/workflows/ci.yml";
+			for (const path of [editor, ci]) {
+				const stale = await plantBase(
+					workspace,
+					path,
+					(content) => `obsolete\n${content}`,
+				);
+
+				await writeFile(join(root, path), stale);
+			}
+
+			const control = join(workspaceRoot, "control");
+			await cp(root, control, { recursive: true });
+
+			const only = ["update", "--only", "vscode"];
+			const both = [...only, "--only", "github-ci"];
+
+			for (const args of [
+				["update", "--only", "unknown"],
+				[...only, "--only", "lefthook"],
+			]) {
+				const invalid = await forgeWithoutWrites(workspace, [
+					...args,
+					"--json",
+				]);
+
+				expect(invalid.exitCode, invalid.output).toBe(1);
+				expect(JSON.parse(invalid.stdout)).toMatchObject({ status: "error" });
+			}
+
+			for (const flag of ["--check", "--dry-run", "--diff"]) {
+				const preview = await forgeWithoutWrites(workspace, [
+					...only,
+					flag,
+					"--json",
+				]);
+
+				expect(preview.exitCode, preview.output).toBe(
+					flag === "--check" ? 2 : 0,
+				);
+
+				expect(JSON.parse(preview.stdout)).toMatchObject({
+					written: [editor],
+					next: "forge update --only vscode",
+				});
+
+				expect(preview.output).not.toContain(ci);
+			}
+
+			const run = async (project: string, args: string[]) => {
+				const result = await tryRunForge(project, [...args, "--json"], {
+					workspaceRoot,
+				});
+
+				expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+				return JSON.parse(result.stdout);
+			};
+
+			await run(control, ["update"]);
+			const copy = join(workspaceRoot, "both");
+			await cp(root, copy, { recursive: true });
+			await run(copy, both);
+			expect(await projectTree(copy)).toEqual(await projectTree(control));
+
+			const lock = await readLockfile(root);
+			const id = `project:file:${ci}`;
+			const record = lock.artifacts[id];
+			if (!record?.base) throw new Error("Missing CI Base");
+
+			const base = join(root, ".forge/bases", record.base.hash);
+			const bytes = await readFile(base, "utf8");
+			const local = bytes.replace("obsolete", "local");
+			await writeFile(join(root, ci), local);
+
+			expect(await run(root, [...only, "--accept-forge"])).toMatchObject({
+				written: [editor],
+			});
+
+			expect(await readFile(join(root, ci), "utf8")).toBe(local);
+			expect((await readLockfile(root)).artifacts[id]).toEqual(record);
+			expect(await readFile(base, "utf8")).toBe(bytes);
+
+			const clean = await forgeWithoutWrites(workspace, [
+				...only,
+				"--check",
+				"--json",
+			]);
+
+			expect(clean.exitCode, clean.output).toBe(0);
+			const pending = await forgeWithoutWrites(workspace, [
+				"update",
+				"--check",
+			]);
+
+			expect(pending.exitCode, pending.output).toBe(2);
+			expect(pending.output).toContain(ci);
+			await run(root, ["update", "--only", "github-ci", "--keep-user"]);
+			expect(await readFile(join(root, ci), "utf8")).toBe(local);
+
+			const patch = join(root, ".forge/declined", `${ci}.diff`);
+			const declined = await readFile(patch, "utf8");
+			await run(root, only);
+			expect(await readFile(patch, "utf8")).toBe(declined);
+
+			await run(root, ["update", "--only=github-ci", "--accept-forge"]);
+			expect(await pathExists(patch)).toBe(false);
+		});
+	});
+
+	it("refuses a shared catalog change and a state migration before writing", async () => {
+		await withScenarioWorkspace("only-catalog", async (workspace) => {
+			await seedProject(workspace, acme);
+			await plantVersion(workspace, "pnpm-workspace.yaml", "vitest", {
+				base: "0.0.1",
+				project: "0.0.1",
+			});
+
+			const args = ["update", "--only", "vitest", "--accept-forge"];
+			const refusal = await forgeWithoutWrites(workspace, args);
+			expect(refusal.exitCode, refusal.output).toBe(1);
+			expect(refusal.output).toContain("pnpm");
+
+			const path = join(workspace.projectRoot, ".forge/manifest.json");
+			const manifest = await readJson<Record<string, unknown>>(path);
+			await writeJson(path, { ...manifest, schemaVersion: 1 });
+			const migration = await forgeWithoutWrites(workspace, [...args]);
+
+			expect(migration.exitCode, migration.output).toBe(1);
+			expect(migration.output).toContain("without --only");
+		});
+	});
+
 	it("previews add, remove and update without writing", async () => {
 		await withScenarioWorkspace("preview-lists", async (workspace) => {
 			await seedProject(workspace, acme);
@@ -685,6 +827,7 @@ describe("forge detach", () => {
 				if (!present) await rm(settings);
 
 				for (const args of [
+					["update", "--only", "vscode", "--accept-forge"],
 					["update"],
 					["update", "--accept-forge"],
 					["remove", "vscode", "--yes"],

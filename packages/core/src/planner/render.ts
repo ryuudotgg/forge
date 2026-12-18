@@ -18,11 +18,12 @@ import {
 	type ContributedDependency,
 	resolveWorkspaceDependencies,
 	type WorkspaceCatalogEntry,
+	type WorkspaceDependencies,
 } from "../catalog";
 import type { ModuleId } from "../config";
 import { dependencyFormatFor } from "../environment";
 import { ForgeError } from "../errors";
-import { filePath } from "../operations";
+import { catalogNameFor, filePath } from "../operations";
 import {
 	contributionFailure,
 	type EvaluatedDefinition,
@@ -39,6 +40,7 @@ import { sortScopedImports } from "../sort/imports";
 import { State } from "../state";
 import { previousRender, readUserReferences } from "../workspace-references";
 import { conflictMessage } from "./messages";
+import { checkWorkspaceScope, prerequisites, previousConsumers } from "./scope";
 import type { Selected } from "./select";
 import { resolveModuleTargets, type Targeted } from "./target";
 
@@ -130,6 +132,7 @@ const collectLeafFiles = Effect.fn("Planner.collectLeafFiles")(function* (
 	evaluated: ReadonlyArray<EvaluatedDefinition>,
 	modules: ReadonlyArray<ManagedModuleRecord>,
 	moduleIdsByKey: ReadonlyMap<string, ModuleId>,
+	required?: ReadonlySet<string>,
 ) {
 	const byId = new Map(modules.map((module) => [module.id, module]));
 	const leafFiles = new Map<
@@ -184,6 +187,13 @@ const collectLeafFiles = Effect.fn("Planner.collectLeafFiles")(function* (
 
 				const existing = leafFiles.get(relativePath);
 				if (existing !== undefined) {
+					if (
+						required &&
+						!required.has(entry.definitionId) &&
+						!existing.definitionIds.some((id) => required.has(id))
+					)
+						continue;
+
 					const sameTarget =
 						existing.bucket.kind === "project"
 							? target.kind === "project"
@@ -321,6 +331,20 @@ const collectDerivedFiles = Effect.fn("Planner.collectDerivedFiles")(function* (
 	return [...derived.values()];
 });
 
+function contributedDependencies(
+	staticInputs: readonly SurfaceRenderContribution[],
+) {
+	return staticInputs.flatMap(
+		(input): ReadonlyArray<ContributedDependency> =>
+			input.contribution._tag === "ManagedDependenciesSurfaceContribution"
+				? input.contribution.dependencies.map((dependency) => ({
+						definitionId: input.definitionId,
+						dependency,
+					}))
+				: [],
+	);
+}
+
 const expandContributions = Effect.fn("Planner.expandContributions")(function* <
 	C,
 >(selected: Selected<C>, targeted: Targeted) {
@@ -336,15 +360,7 @@ const expandContributions = Effect.fn("Planner.expandContributions")(function* <
 	);
 
 	const readBase = (hash: string) => state.readBase(projectRoot, hash);
-	const contributed = staticInputs.flatMap(
-		(input): ReadonlyArray<ContributedDependency> =>
-			input.contribution._tag === "ManagedDependenciesSurfaceContribution"
-				? input.contribution.dependencies.map((dependency) => ({
-						definitionId: input.definitionId,
-						dependency,
-					}))
-				: [],
-	);
+	const contributed = contributedDependencies(staticInputs);
 
 	const userReferences = yield* readUserReferences(
 		fs,
@@ -371,6 +387,36 @@ const expandContributions = Effect.fn("Planner.expandContributions")(function* <
 			catch: (cause) => contributionFailure(definitionId, cause),
 		});
 
+	const consumers = seed?.only ? yield* previousConsumers(selected) : [];
+	const verifyWorkspace = Effect.fn("Planner.verifyWorkspace")(function* (
+		id: string,
+		previous: readonly WorkspaceCatalogEntry[],
+		workspace: WorkspaceDependencies,
+		render: (workspace: WorkspaceDependencies) => unknown,
+	) {
+		const only = seed?.only;
+		if (!only) return;
+
+		const issue = yield* attempt(id, () =>
+			checkWorkspaceScope({
+				project: selected,
+				only,
+				workspaceId: id,
+				previous,
+				next: workspace,
+				before: consumers,
+				after: contributed.map(({ dependency, definitionId }) => ({
+					name: dependency.name,
+					owners: [definitionId],
+					catalog: catalogNameFor(dependency, dependencyFormat.catalogs),
+				})),
+				render,
+			}),
+		);
+
+		if (issue) return yield* issue;
+	});
+
 	const expandWorkspace = Effect.fn("Planner.expandWorkspace")(function* (
 		definitionId: string,
 		contribution: Contribution,
@@ -391,6 +437,13 @@ const expandContributions = Effect.fn("Planner.expandContributions")(function* <
 						: yield* attempt(definitionId, () => contribution.read(previous));
 
 				const workspace = yield* workspaceWith(previousCatalog);
+				yield* verifyWorkspace(
+					definitionId,
+					previousCatalog,
+					workspace,
+					contribution.render,
+				);
+
 				const content = yield* attempt(definitionId, () =>
 					contribution.render(workspace),
 				);
@@ -404,6 +457,13 @@ const expandContributions = Effect.fn("Planner.expandContributions")(function* <
 
 			case "WorkspaceJsonContribution": {
 				const workspace = yield* workspaceWith([]);
+				yield* verifyWorkspace(
+					definitionId,
+					workspace.catalog,
+					workspace,
+					contribution.derive,
+				);
+
 				const value = yield* attempt(definitionId, () =>
 					contribution.derive(workspace),
 				);
@@ -483,7 +543,14 @@ export const render = Effect.fn("Planner.render")(function* <C>(
 	);
 
 	const collectedLeafFiles = ordered(
-		yield* collectLeafFiles(expandedEvaluated, modules, allModuleIdsByKey),
+		yield* collectLeafFiles(
+			expandedEvaluated,
+			modules,
+			allModuleIdsByKey,
+			selected.seed?.only
+				? prerequisites(selected, selected.seed.only)
+				: undefined,
+		),
 	);
 
 	const leafFiles: ReadonlyArray<TargetedLeafFile> = [

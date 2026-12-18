@@ -167,6 +167,15 @@ const trailingOptions = {
 		},
 	},
 
+	only: {
+		type: "string",
+		multiple: true,
+		appliesTo: {
+			update:
+				"Update an installed addon by ID across all its targets. Repeat --only to select more addons.",
+		},
+	},
+
 	diff: {
 		type: "boolean",
 		appliesTo: {

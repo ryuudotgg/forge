@@ -12,7 +12,9 @@ import {
 	CliVersion,
 	CommandProbe,
 	ConfigStore,
+	type Contribution,
 	CoreLive,
+	catalogFile,
 	type DefinitionRegistry,
 	type DiscoveredModule,
 	defineAdapter,
@@ -42,6 +44,7 @@ import {
 	surfaceLines,
 	surfaceText,
 	templateModuleTarget,
+	workspaceJson,
 } from "../src/index";
 import type { ProjectPlan } from "../src/planner";
 import { retargetAdoptedContribution } from "../src/planner/evaluate";
@@ -111,7 +114,7 @@ function planInstalledWithSeedEffect(
 	config: TestConfig,
 	installs: ReadonlyArray<InstallRecord>,
 	registry: DefinitionRegistry<TestConfig>,
-	seed: Pick<InstalledPlanningSeed, "additions" | "removedRoots">,
+	seed: Pick<InstalledPlanningSeed, "additions" | "removedRoots" | "only">,
 ) {
 	return Effect.gen(function* () {
 		const planner = yield* Planner;
@@ -608,6 +611,395 @@ function templateDependencyRegistry(includeActiveAlternative: boolean) {
 		addons: [rpc],
 	});
 }
+
+describe("selected addon updates", () => {
+	function fixture(contribute: (id: string) => readonly Contribution[]) {
+		return defineRegistry({
+			frameworks: [],
+			templates: [],
+			addons: ["logs", "metrics", "workspace"].map((id) =>
+				defineAddon<TestConfig>({
+					id,
+					name: id,
+					version: "1.0.0",
+					category: "tooling",
+					exclusive: false,
+					targetMode: "single",
+					when: () => true,
+					contribute: () => [
+						leafTextFile(projectTarget(), `${id}.txt`, id),
+						...contribute(id),
+					],
+				}),
+			),
+		});
+	}
+
+	async function installed(
+		root: string,
+		initial: DefinitionRegistry<TestConfig>,
+	) {
+		const plan = await Effect.runPromise(planCreateEffect(root, {}, initial));
+		await Effect.runPromise(
+			Apply.applyPlan(root, plan).pipe(Effect.provide(coreLayer)),
+		);
+
+		return (next: DefinitionRegistry<TestConfig>, ...ids: string[]) =>
+			Effect.runPromise(
+				planInstalledWithSeedEffect(root, {}, plan.manifest.installs, next, {
+					only: new Set(ids),
+				}),
+			);
+	}
+
+	it("keeps Node's conditional exports in the incoming order", async () => {
+		await withTempDir("exports", async (root) => {
+			const mappings = (updated: boolean) =>
+				fixture((id) => [
+					surfaceJson(
+						projectTarget(),
+						"rootPackageJson",
+						id === "logs"
+							? {
+									exports: {
+										...(updated ? { node: "./node.js" } : {}),
+										default: "./index.js",
+									},
+								}
+							: { [id]: true },
+					),
+				]);
+
+			const update = await installed(root, mappings(false));
+			const plan = await update(mappings(true), "logs");
+			await Effect.runPromise(
+				Apply.applyPlan(root, plan).pipe(Effect.provide(coreLayer)),
+			);
+
+			const value = await readJson<{ exports: Record<string, string> }>(
+				join(root, "package.json"),
+			);
+
+			expect(Object.keys(value.exports)).toEqual(["node", "default"]);
+		});
+	});
+
+	it("names the owners needed to restore a missing shared package", async () => {
+		await withTempDir("missing", async (root) => {
+			const update = await installed(root, registry("old"));
+			await rm(join(root, "package.json"));
+			await expect(update(registry("old"), "logs")).rejects.toThrow(/metrics/);
+		});
+	});
+
+	it("leaves a collision between unrelated leaf files pending", async () => {
+		await withTempDir("collision", async (root) => {
+			const update = await installed(
+				root,
+				fixture(() => []),
+			);
+
+			const collision = fixture((id) =>
+				id === "logs"
+					? []
+					: [leafTextFile(projectTarget(), "duplicate.txt", id)],
+			);
+
+			const plan = await update(collision, "logs");
+			expect(plan.writes.map((write) => write.path)).toEqual(["logs.txt"]);
+			await expect(update(collision, "metrics")).rejects.toThrow(/duplicate/);
+		});
+	});
+
+	it("requires both owners when a new dependency changes build approvals", async () => {
+		await withTempDir("approvals", async (root) => {
+			const builds = (add: boolean) =>
+				fixture((id) => {
+					if (id === "workspace")
+						return [
+							workspaceJson("rootPackageJson", ({ referenced }) =>
+								referenced.has("lefthook")
+									? { trustedDependencies: ["lefthook"] }
+									: {},
+							),
+						];
+
+					if (id === "logs" && add)
+						return [
+							surfaceDependencies(projectTarget(), "rootPackageJson", [
+								{ name: "lefthook", version: "1", type: "devDependencies" },
+							]),
+						];
+
+					return [
+						surfaceJson(projectTarget(), "rootPackageJson", { [id]: true }),
+					];
+				});
+
+			const update = await installed(root, builds(false));
+			await expect(update(builds(true), "logs")).rejects.toThrow(/workspace/);
+			await expect(update(builds(true), "workspace")).rejects.toThrow(/logs/);
+			await expect(
+				update(builds(true), "logs", "workspace"),
+			).resolves.toBeDefined();
+		});
+	});
+
+	it("keeps an unchanged catalog independent of workspace JSON", async () => {
+		await withTempDir("catalog-json", async (root) => {
+			const current = fixture((id) => {
+				if (id === "workspace")
+					return [workspaceJson("rootPackageJson", () => ({ private: true }))];
+
+				if (id !== "logs") return [];
+
+				return [
+					surfaceDependencies(projectTarget(), "rootPackageJson", [
+						{
+							name: "lib",
+							version: "1",
+							type: "dependencies",
+							catalog: "tools",
+						},
+					]),
+				];
+			});
+
+			const update = await installed(root, current);
+			await expect(update(current, "logs")).resolves.toBeDefined();
+		});
+	});
+
+	it("requires the former consumer before moving a catalog entry", async () => {
+		await withTempDir("catalog", async (root) => {
+			const migration = (move: boolean) =>
+				fixture((id) => {
+					if (id === "workspace")
+						return [
+							catalogFile("pnpm-workspace.yaml", {
+								read: (content) => [
+									{ catalog: content.trim(), name: "lib", version: "1" },
+								],
+								render: ({ catalog }) => catalog[0]?.catalog ?? "",
+							}),
+						];
+
+					return id === (move ? "logs" : "metrics")
+						? [
+								surfaceDependencies(projectTarget(), "rootPackageJson", [
+									{
+										name: "lib",
+										version: "1",
+										type: move ? "devDependencies" : "dependencies",
+										catalog: move ? "modern" : "legacy",
+									},
+								]),
+							]
+						: [surfaceJson(projectTarget(), "rootPackageJson", { [id]: true })];
+				});
+
+			const config = { catalogs: "scoped" };
+			const created = await Effect.runPromise(
+				planCreateEffect(root, config, migration(false)),
+			);
+
+			await Effect.runPromise(
+				Apply.applyPlan(root, created).pipe(Effect.provide(coreLayer)),
+			);
+
+			await expect(
+				Effect.runPromise(
+					planInstalledWithSeedEffect(
+						root,
+						config,
+						created.manifest.installs,
+						migration(true),
+						{ only: new Set(["logs", "workspace"]) },
+					),
+				),
+			).rejects.toThrow(/metrics/);
+		});
+	});
+
+	it("fills missing key ownership when upgrading an unchanged merged base", async () => {
+		await withTempDir("ownership", async (root) => {
+			const current = registry("current");
+			const created = await Effect.runPromise(
+				planCreateEffect(root, {}, registry("old")),
+			);
+
+			const apply = (plan: ProjectPlan) =>
+				Effect.runPromise(
+					Apply.applyPlan(root, plan).pipe(Effect.provide(coreLayer)),
+				);
+
+			await apply(created);
+			await writeJson(join(root, "package.json"), {
+				scripts: { logs: "old", metrics: "old", local: "mine" },
+			});
+
+			const full = () =>
+				Effect.runPromise(
+					planInstalledEffect(root, {}, created.manifest.installs, current),
+				);
+
+			await apply(await full());
+			const path = join(root, ".forge/lock.json");
+			const lock = await readJson<{
+				artifacts: Record<string, { base?: { cells?: unknown } }>;
+			}>(path);
+
+			for (const artifact of Object.values(lock.artifacts))
+				if (artifact.base) delete artifact.base.cells;
+
+			await writeJson(path, { ...lock, schemaVersion: 2 });
+			const scoped = () =>
+				Effect.runPromise(
+					planInstalledWithSeedEffect(
+						root,
+						{},
+						created.manifest.installs,
+						registry("next"),
+						{ only: new Set(["logs"]) },
+					),
+				);
+
+			await expect(scoped()).rejects.toThrow(/without --only/);
+
+			await apply(await full());
+			await expect(scoped()).resolves.toBeDefined();
+			const upgraded = await readJson<{ schemaVersion: number }>(path);
+			expect(upgraded.schemaVersion).toBe(6);
+		});
+	});
+
+	function registry(version: string, shared = false, coupled = false) {
+		const addon = (id: string) =>
+			defineAddon<TestConfig>({
+				id,
+				name: id,
+				version: "1.0.0",
+				category: "tooling",
+				exclusive: false,
+				targetMode: "single",
+				when: () => true,
+				dependencies:
+					coupled && id === "logs" ? [{ type: "addon", id: "metrics" }] : [],
+				contribute: () => [
+					surfaceJson(projectTarget(), "rootPackageJson", {
+						scripts: { [shared ? "test" : id]: version },
+					}),
+					leafTextFile(projectTarget(), `${id}.txt`, version),
+				],
+			});
+
+		return defineRegistry({
+			frameworks: [],
+			templates: [],
+			addons: [addon("logs"), addon("metrics")],
+		});
+	}
+
+	it("advances just the selected script and preserves edits for the next update", async () => {
+		await withTempDir("scope", async (root) => {
+			const created = await Effect.runPromise(
+				planCreateEffect(root, {}, registry("old")),
+			);
+
+			await Effect.runPromise(
+				Apply.applyPlan(root, created).pipe(Effect.provide(coreLayer)),
+			);
+
+			const path = join(root, "package.json");
+			await writeJson(path, { scripts: { logs: "old", metrics: "mine" } });
+
+			const scoped = () =>
+				planInstalledWithSeedEffect(
+					root,
+					{},
+					created.manifest.installs,
+					registry("new"),
+					{ only: new Set(["logs"]) },
+				);
+
+			const plan = await Effect.runPromise(scoped());
+			await writeFile(path, "invalid json");
+			await expect(
+				Effect.runPromise(
+					Apply.applyPlan(root, plan, { resolutionPolicy: "forge" }).pipe(
+						Effect.provide(coreLayer),
+					),
+				),
+			).rejects.toThrow(/selected keys/);
+
+			expect(await readFile(join(root, "logs.txt"), "utf8")).toBe("old");
+			await writeJson(path, { scripts: { logs: "old", metrics: "mine" } });
+
+			await Effect.runPromise(
+				Apply.applyPlan(root, plan, { resolutionPolicy: "forge" }).pipe(
+					Effect.provide(coreLayer),
+				),
+			);
+
+			expect(await readJson(path)).toEqual({
+				scripts: { logs: "new", metrics: "mine" },
+			});
+
+			expect(await readFile(join(root, "metrics.txt"), "utf8")).toBe("old");
+
+			const repeat = await Effect.runPromise(scoped());
+			const preview = await Effect.runPromise(
+				Apply.previewPlan(root, repeat).pipe(Effect.provide(coreLayer)),
+			);
+
+			expect(preview.written).toEqual([]);
+
+			const full = await Effect.runPromise(
+				planInstalledEffect(
+					root,
+					{},
+					created.manifest.installs,
+					registry("new"),
+				),
+			);
+
+			await expect(
+				Effect.runPromise(
+					Apply.previewPlan(root, full).pipe(Effect.provide(coreLayer)),
+				),
+			).rejects.toThrow(/metrics/);
+		});
+	});
+
+	it.each([
+		{ shared: true, coupled: false },
+		{ shared: false, coupled: true },
+	])(
+		"names the other owner before changing coupled data %o",
+		async ({ shared, coupled }) => {
+			await withTempDir("coupled", async (root) => {
+				const created = await Effect.runPromise(
+					planCreateEffect(root, {}, registry("old", shared, coupled)),
+				);
+
+				await Effect.runPromise(
+					Apply.applyPlan(root, created).pipe(Effect.provide(coreLayer)),
+				);
+
+				const scoped = planInstalledWithSeedEffect(
+					root,
+					{},
+					created.manifest.installs,
+					registry("new", shared, coupled),
+					{ only: new Set(["logs"]) },
+				);
+
+				await expect(Effect.runPromise(scoped)).rejects.toThrow(/metrics/);
+				expect(await readFile(join(root, "logs.txt"), "utf8")).toBe("old");
+			});
+		},
+	);
+});
 
 function sharedModuleRegistry() {
 	const telemetryAddon = (

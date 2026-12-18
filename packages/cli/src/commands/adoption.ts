@@ -21,7 +21,11 @@ import {
 	reportLifecycleFailure,
 } from "./lifecycle";
 import type { ParsedValues } from "./registry";
-import { resolutionArguments } from "./resolution";
+import {
+	commandWithResolution,
+	resolutionArguments,
+	updateSelection,
+} from "./resolution";
 
 const statePaths = [".forge/lock.json", ".forge/manifest.json"];
 async function execute(
@@ -35,7 +39,7 @@ async function execute(
 	if (mode !== "apply") {
 		const preview = await previewLifecyclePlan(".", plan, options, mode);
 		return endWithPreview(
-			command,
+			commandWithResolution(command, options.resolutionPolicy),
 			init ? { ...preview, written: statePaths } : preview,
 			mode,
 		);
@@ -109,10 +113,15 @@ export async function runAdopted(
 	if (action === "update" && args.length)
 		fail("Run forge update without an addon name.");
 
+	const { only, args: selection } = updateSelection(values);
 	const changes: AdoptionChanges = {};
 	if (action === "update") {
-		for (const addon of project.installed)
-			changes[addon] = tooling[addon].render();
+		for (const id of only ?? project.installed) {
+			if (!isAdoptedAddon(id) || !project.installed.has(id))
+				fail(`${id} isn't installed in this workspace.`);
+
+			changes[id] = tooling[id].render();
+		}
 	} else {
 		const [addon] = args;
 		if (
@@ -125,9 +134,11 @@ export async function runAdopted(
 			const commands = Object.keys(tooling).map(
 				(id) => `forge ${action} ${id}`,
 			);
+
 			const detail = addon
 				? `Forge can't ${action} ${addon} with these arguments. `
 				: "";
+
 			fail(`${detail}At the workspace root, run ${listOr.format(commands)}.`);
 		}
 
@@ -137,6 +148,7 @@ export async function runAdopted(
 			remark(
 				install ? `${name} is already installed.` : `${name} isn't installed.`,
 			);
+
 			return true;
 		}
 
@@ -144,7 +156,7 @@ export async function runAdopted(
 	}
 
 	const plan = await runCliEffectValue(planAdoption(".", project, changes));
-	const command = [action, ...args];
-	await execute(plan, command, values);
+	const command = [action, ...args, ...selection];
+	await execute(only ? { ...plan, scoped: true } : plan, command, values);
 	return true;
 }

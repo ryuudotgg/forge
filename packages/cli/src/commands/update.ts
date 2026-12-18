@@ -8,7 +8,7 @@ import {
 	ormIssue,
 	webAppConfigShapeIssue,
 } from "../config/schema";
-import { exitWithError, suggestNext } from "../outcome";
+import { exitWithError, fail, suggestNext } from "../outcome";
 import { runMode } from "../run";
 import { runCliEffectValue } from "../runtime";
 import { completionNext, installLine } from "../utils/completion";
@@ -18,7 +18,7 @@ import {
 	loadManagedProject,
 	type ManagedProject,
 } from "./lifecycle";
-import { updateResolutionArguments } from "./resolution";
+import { updateResolutionArguments, updateSelection } from "./resolution";
 import { secondaryAppModules } from "./secondary-apps";
 import {
 	checkWebAppRenames,
@@ -87,6 +87,7 @@ export function runUpdateEffect(
 	return Effect.gen(function* () {
 		const command = yield* UpdateCommand;
 		const resolution = updateResolutionArguments(values);
+		const { only, args } = updateSelection(values);
 		command.intro("We're reconciling your installed addons and templates...");
 
 		const project: ManagedProject = yield* Effect.promise(() =>
@@ -121,6 +122,11 @@ export function runUpdateEffect(
 			command.logError(issue);
 			exitWithError(issue);
 		}
+
+		if (only && renames.length)
+			fail(
+				"Run forge update without --only to finish renaming web apps first.",
+			);
 
 		if (renames.length > 0) {
 			const refusal = yield* Effect.promise(() =>
@@ -163,13 +169,15 @@ export function runUpdateEffect(
 				project.config,
 				project.manifest.installs,
 				undefined,
-				{ ...resolution, command: ["update"] },
-				renames.length === 0
+				{ ...resolution, command: ["update", ...args] },
+				!only && renames.length === 0
 					? undefined
 					: {
 							modules: project.modules,
 							records: project.manifest.modules,
-							directoryMoves: directoryMoves(renames),
+							...(only
+								? { only }
+								: { directoryMoves: directoryMoves(renames) }),
 						},
 			),
 		);
@@ -206,7 +214,7 @@ export function runUpdateEffect(
 		}
 
 		const config: ForgeConfig = project.config;
-		for (const app of config.webApps ?? [])
+		for (const app of only ? [] : (config.webApps ?? []))
 			if (secondaryAppModules({ ...project, modules }, app).length === 0)
 				command.logWarn(
 					`We skipped the ${app.name} web app because its folder is missing. Run forge remove ${app.name} to drop it from your config.`,

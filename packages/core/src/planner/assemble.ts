@@ -86,6 +86,9 @@ const buildLockfile = Effect.fn("Planner.buildLockfile")(function* (
 						base: {
 							hash,
 							mergeKind,
+							...(artifact.cells === undefined
+								? {}
+								: { cells: artifact.cells }),
 						},
 					}),
 			definitionIds: [...artifact.definitionIds],

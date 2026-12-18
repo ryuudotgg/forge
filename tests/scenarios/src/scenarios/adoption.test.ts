@@ -544,6 +544,16 @@ it("limits CI to the workflow and setup action and removes them independently of
 
 		await run(["update", "--check"]);
 		await run(["add", "vscode"]);
+		await unlink(join(root, workflow));
+		expect(await run(["update", "--only", "vscode"])).toMatchObject({
+			written: [],
+		});
+
+		expect(await pathExists(join(root, workflow))).toBe(false);
+		expect(await run(["update", "--only", "github-ci"])).toMatchObject({
+			written: [workflow],
+		});
+
 		await run(["remove", "vscode"]);
 		expect(await projectTree(workspaceRoot)).toEqual(after);
 		expect(await run(removeCi)).toMatchObject({ removed: [workflow, setup] });

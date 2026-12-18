@@ -1,6 +1,7 @@
 import { Result } from "effect";
 import type { ApplyRefusal, PlannedWrite } from "../apply";
-import type { ApplyRefused, ForgeError } from "../errors";
+import { type ApplyRefused, ForgeError } from "../errors";
+import { withinPackageKeys } from "../package-cells";
 import type { ArtifactBase, LockfileArtifact } from "../state-format";
 import type {
 	CurrentFile,
@@ -74,11 +75,26 @@ export function write(
 		readonly notices?: ReadonlyArray<Notice>;
 	} = {},
 ): WriteOutcome {
+	const { packageKeys, path } = writing.file;
+	const { observed } = writing.observation;
+	const content = extra.content ?? writing.file.content;
+	if (
+		packageKeys &&
+		(observed._tag !== "Present" ||
+			!withinPackageKeys(observed.file.content, content, packageKeys))
+	)
+		return Result.fail(
+			new ForgeError({
+				path,
+				message: `Forge can't limit changes in ${path} to the selected keys. Check the file or run forge update without --only.`,
+			}),
+		);
+
 	return settle(writing, {
 		_tag: "Write",
 		path: writing.file.path,
 		observed: writing.observation.observed,
-		content: extra.content ?? writing.file.content,
+		content,
 		operation: "write",
 		guard: guardOf(writing),
 		...(extra.lock === undefined ? {} : { lock: extra.lock }),
