@@ -168,6 +168,7 @@ export type { CatalogMode, Dependency } from "./operations";
 export type {
 	InstalledPlanningSeed,
 	PlannedFile,
+	ProjectPlan,
 } from "./planner";
 export { Planner } from "./planner";
 export { PROJECT_LOCK_PATH, ProjectLock } from "./project-lock";

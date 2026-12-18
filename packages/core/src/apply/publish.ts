@@ -761,6 +761,69 @@ export function stagedDeclinedPath(staging: string) {
 	return `${staging}/declined`;
 }
 
+const stageRetainedReports = Effect.fn("Apply.stageRetainedReports")(
+	function* (
+		projectRoot: string,
+		staging: string,
+		settled: ReadonlySet<string> | undefined,
+	) {
+		if (!settled) return false;
+
+		const fs = yield* FileSystem.FileSystem;
+		const root = ".forge/declined";
+		if (!(yield* pathExists(yield* ensureContained(projectRoot, root), root)))
+			return false;
+
+		const pending = [""];
+
+		let retained = false;
+		for (const prefix of pending) {
+			const directory = yield* ensureContained(
+				projectRoot,
+				`${root}/${prefix}`,
+			);
+
+			const entries = yield* fs.readDirectoryEntries(directory);
+			for (const entry of entries) {
+				const name = prefix + entry.name;
+				if (entry.type === "Directory") {
+					pending.push(`${name}/`);
+					continue;
+				}
+
+				if (entry.type !== "File")
+					return yield* new ForgeError({
+						path: `${root}/${name}`,
+						message: `Unexpected Declined Report Type: ${entry.type}`,
+					});
+
+				if (name.endsWith(".diff") && settled.has(name.slice(0, -5))) continue;
+
+				const source = yield* ensureContained(projectRoot, `${root}/${name}`);
+				const destination = yield* ensureContained(
+					projectRoot,
+					`${stagedDeclinedPath(staging)}/${name}`,
+				);
+
+				yield* fs.makeDirectory(dirname(destination), { recursive: true });
+				yield* fs.copyFile(source, destination);
+				retained = true;
+			}
+		}
+
+		return retained;
+	},
+	Effect.catchTag("PlatformError", (cause) =>
+		Effect.fail(
+			new ForgeError({
+				path: ".forge/declined",
+				message: "Declined Report Staging Failed",
+				cause,
+			}),
+		),
+	),
+);
+
 const stagePublication = Effect.fn("Apply.stagePublication")(function* (
 	projectRoot: string,
 	staging: string,
@@ -779,6 +842,12 @@ const stagePublication = Effect.fn("Apply.stagePublication")(function* (
 	const lockfile = formatJson(encodeLockfile(transaction.lockfile), {
 		compact: false,
 	});
+
+	const retained = yield* stageRetainedReports(
+		projectRoot,
+		staging,
+		transaction.settledReports,
+	);
 
 	const publication: Publication = {
 		...(transaction.imported ? { imported: transaction.imported } : {}),
@@ -805,7 +874,7 @@ const stagePublication = Effect.fn("Apply.stagePublication")(function* (
 			lockfile,
 		)).relative,
 		lockfileHash: yield* hashContent(lockfile),
-		...(transaction.declined.length === 0
+		...(!retained && transaction.declined.length === 0
 			? {}
 			: { declined: stagedDeclinedPath(staging) }),
 		...(transaction.followUp === undefined

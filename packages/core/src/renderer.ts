@@ -29,6 +29,7 @@ import {
 	dependencyValue,
 	filePath,
 } from "./operations";
+import { packageCells } from "./package-cells";
 import { sortPackageJson } from "./sort/package-json";
 import type { SurfaceMergeKind, TextMergeKind } from "./state-format";
 
@@ -58,6 +59,7 @@ export interface SurfaceRenderContribution {
 export interface RenderedArtifact {
 	readonly bucket: RenderBucket;
 	readonly content: string;
+	readonly cells?: Readonly<Record<string, readonly string[]>>;
 	readonly definitionIds: ReadonlyArray<string>;
 	readonly key: string;
 	readonly kind: "surface";
@@ -340,6 +342,31 @@ function renderLinesSurface(inputs: ReadonlyArray<SurfaceRenderContribution>) {
 	return content;
 }
 
+function packageOwners(
+	entries: ReadonlyArray<SurfaceRenderContribution>,
+	format: DependencyFormat,
+) {
+	const owners = new Map<string, Set<string>>();
+	for (const { definitionId, contribution } of entries) {
+		const value =
+			contribution._tag === "ManagedJsonSurfaceContribution"
+				? contribution.value
+				: contribution._tag === "ManagedScriptsSurfaceContribution"
+					? { scripts: contribution.scripts }
+					: contribution._tag === "ManagedDependenciesSurfaceContribution"
+						? applyDependencies({}, contribution.dependencies, format)
+						: {};
+
+		for (const key of packageCells(value).keys()) {
+			const ids = owners.get(key) ?? new Set<string>();
+			ids.add(definitionId);
+			owners.set(key, ids);
+		}
+	}
+
+	return Object.fromEntries([...owners].map(([key, ids]) => [key, [...ids]]));
+}
+
 function renderJsonSurface(
 	path: ReturnType<typeof filePath>,
 	inputs: ReadonlyArray<SurfaceRenderContribution>,
@@ -472,6 +499,11 @@ const makeRenderer = Effect.succeed({
 					rendered.push({
 						bucket: first.bucket,
 						content,
+						...(mergeKind === "json" &&
+						definitionIds.length > 1 &&
+						(path === "package.json" || path.endsWith("/package.json"))
+							? { cells: packageOwners(entries, format) }
+							: {}),
 						definitionIds,
 						key:
 							first.bucket.kind === "project"

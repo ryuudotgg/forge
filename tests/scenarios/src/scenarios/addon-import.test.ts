@@ -97,6 +97,7 @@ it("confirms the previewed bytes and keeps local ownership through offline updat
 		expect(await readFile(join(root, output), "utf8")).toBe("Hello");
 
 		await rm(join(root, "addon.json"));
+		await run(["update", "--only", name], "reject");
 		await run(["update", "--check"]);
 		await run(["update"], "write");
 

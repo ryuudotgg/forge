@@ -181,7 +181,11 @@ describe("state journal", () => {
 							? artifact
 							: {
 									...artifact,
-									base: { ...artifact.base, semanticsVersion: 1 },
+									base: {
+										...artifact.base,
+										cells: undefined,
+										semanticsVersion: 1,
+									},
 								},
 					]),
 				),

@@ -43,6 +43,7 @@ import { State } from "./state";
 import { encodeManifest, type Lockfile, type Manifest } from "./state-format";
 
 export interface PlannedWrite {
+	readonly packageKeys?: ReadonlySet<string>;
 	readonly artifactId?: string;
 	readonly content: string;
 	readonly path: string;
@@ -51,6 +52,7 @@ export interface PlannedWrite {
 }
 
 export interface ApplyPlan {
+	readonly scoped?: boolean;
 	readonly attributes?: FileAttributes;
 	readonly directoryMoves?: ReadonlyArray<DirectoryMove>;
 	readonly baseContents?: Readonly<Record<string, string>>;

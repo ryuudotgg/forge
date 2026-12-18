@@ -21,6 +21,7 @@ import {
 import {
 	commandWithResolution,
 	resolutionArguments,
+	updateSelection,
 } from "./commands/resolution";
 import { type ResultCommand, resultEnvelope } from "./outcome";
 import { InputMissing } from "./prompt";
@@ -262,6 +263,9 @@ export async function runCli(
 
 		if (!machineOutput) cli.log();
 
+		if (values.only !== undefined && commandArgs.length)
+			throw new Error("Pass each addon ID with --only.");
+
 		if (mode === "diff" && commandArgs.length)
 			throw new Error("Run forge update --diff without positional arguments.");
 
@@ -284,6 +288,7 @@ export async function runCli(
 						subcommand ?? "",
 						...commandArgs,
 						...importArguments(values),
+						...updateSelection(values).args,
 						...(typeof values.name === "string" ? ["--name", values.name] : []),
 						...(values.client === true ? ["--client"] : []),
 					],

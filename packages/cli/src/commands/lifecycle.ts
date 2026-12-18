@@ -22,6 +22,7 @@ import {
 	OlderCli,
 	type PackageManager,
 	Planner,
+	type ProjectPlan,
 	packageManagerCommand,
 	readPersistedCommandVersions,
 	runtimeCommand,
@@ -254,7 +255,9 @@ export function previewLines(
 		changes > 0
 			? `${label} would make ${changes} ${changes === 1 ? "change" : "changes"}.`
 			: mode === "check" && pending === 0
-				? "This project is up to date."
+				? command.includes("--only")
+					? "The selected addons are up to date."
+					: "This project is up to date."
 				: `${label} wouldn't change any of your files.`;
 
 	return [
@@ -512,7 +515,7 @@ async function planInstalledProject(
 	installs: ReadonlyArray<InstallRecord>,
 	providedCommandVersions?: Readonly<Record<string, string>>,
 	seed?: InstalledPlanningSeed,
-) {
+): Promise<ProjectPlan> {
 	const { registry } = loadDefinitionRegistry();
 
 	return runLifecycleEffect(
@@ -587,6 +590,11 @@ export async function applyInstalledPlan(
 	}
 
 	const dropsUi = recordsUnstyledUi(config, installs);
+	if (dropsUi && seed?.only)
+		fail(
+			"Run forge update without --only to remove the unstyled UI package first.",
+		);
+
 	if (dropsUi)
 		log.info(
 			"We're removing the UI package because this project has no styling framework. Run forge add tailwind to bring it back.",
@@ -602,36 +610,11 @@ export async function applyInstalledPlan(
 		seed,
 	);
 
-	const applyPlan: ApplyPlan = {
-		...(plan.directoryMoves === undefined
-			? {}
-			: { directoryMoves: plan.directoryMoves }),
-		...(plan.generatedRemovals === undefined
-			? {}
-			: { generatedRemovals: plan.generatedRemovals }),
-		lockfile: plan.lockfile,
-		manifest: plan.manifest,
-		...(plan.removalRootRelocations === undefined
-			? {}
-			: { removalRootRelocations: plan.removalRootRelocations }),
-		removals: plan.removals,
-		...(plan.removedRoots === undefined
-			? {}
-			: { removedRoots: plan.removedRoots }),
-		writes: plan.writes.map((write) => ({
-			artifactId: write.artifactId,
-			content: write.content,
-			path: write.path,
-			...(write.update === undefined ? {} : { update: write.update }),
-			...(write.group === undefined ? {} : { group: write.group }),
-		})),
-	};
-
 	const mode = runMode();
 	if (mode !== "apply") {
 		const preview = await previewLifecyclePlan(
 			projectRoot,
-			applyPlan,
+			plan,
 			withResolutionCommand(options),
 			mode,
 		);
@@ -666,7 +649,7 @@ export async function applyInstalledPlan(
 		),
 	);
 
-	const result = await applyLifecyclePlan(projectRoot, applyPlan, options);
+	const result = await applyLifecyclePlan(projectRoot, plan, options);
 
 	const after = await runCliEffectValue(
 		dependencySnapshot(projectRoot, dependencyPaths),

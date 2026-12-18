@@ -25,6 +25,13 @@ export function resolutionArguments(
 	return resolutionPolicy === "refuse" ? [] : [{ resolutionPolicy }];
 }
 
+export function updateSelection(
+	values: Readonly<Record<string, string | boolean | string[] | undefined>>,
+) {
+	const only = Array.isArray(values.only) ? new Set(values.only) : undefined;
+	return { only, args: [...(only ?? [])].flatMap((id) => ["--only", id]) };
+}
+
 export function updateResolutionArguments(
 	values: Readonly<Record<string, string | boolean | string[] | undefined>>,
 ): ApplyOptions {

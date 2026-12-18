@@ -9,6 +9,7 @@ import { ConfigStore, type DiscoveredModule } from "./config";
 import { assemble } from "./planner/assemble";
 import { evaluate } from "./planner/evaluate";
 import { render } from "./planner/render";
+import { scopeUpdate, validateSelection } from "./planner/scope";
 import { select } from "./planner/select";
 import { target } from "./planner/target";
 import type { DirectoryMove } from "./relocation";
@@ -33,6 +34,7 @@ export type PlanIntent<ConfigValue> =
 	PlanIntentCreate<ConfigValue> | PlanIntentInstalled<ConfigValue>;
 
 export interface PlannedFile {
+	readonly packageKeys?: ReadonlySet<string>;
 	readonly artifactId: string;
 	readonly content: string;
 	readonly definitionIds: ReadonlyArray<string>;
@@ -45,6 +47,8 @@ export interface PlannedFile {
 }
 
 export interface ProjectPlan {
+	readonly scoped?: boolean;
+	readonly baseContents?: Readonly<Record<string, string>>;
 	readonly catalogPaths?: ReadonlyArray<string>;
 	readonly directoryMoves?: ReadonlyArray<DirectoryMove>;
 	readonly generatedRemovals?: ReadonlyArray<string>;
@@ -62,6 +66,7 @@ export interface TemplateAddition {
 }
 
 export interface InstalledPlanningSeed {
+	readonly only?: ReadonlySet<string>;
 	readonly directoryMoves?: ReadonlyArray<DirectoryMove>;
 	readonly generatedRemovals?: ProjectPlan["generatedRemovals"];
 	readonly additions?: ReadonlyArray<TemplateAddition>;
@@ -81,10 +86,23 @@ const plan = Effect.fn("Planner.plan")(function* <
 	seed?: InstalledPlanningSeed,
 ) {
 	const selected = yield* select(projectRoot, registry, intent, seed);
+	if (seed?.only) yield* validateSelection(selected, seed.only);
+
 	const evaluated = yield* evaluate(selected);
 	const targeted = yield* target(selected, evaluated);
+
 	const rendered = yield* render(selected, targeted);
-	return yield* assemble(selected, targeted, rendered);
+	const result = yield* assemble(selected, targeted, rendered);
+	if (seed?.only === undefined) return result;
+
+	const scoped: ProjectPlan = yield* scopeUpdate(
+		selected,
+		result,
+		seed.only,
+		rendered.inputs,
+	);
+
+	return scoped;
 });
 
 const makePlanner = Effect.gen(function* () {

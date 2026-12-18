@@ -18,6 +18,7 @@ const STATE_SCHEMA_VERSION = 2;
 const ADOPTED_VERSION = 3;
 const IMPORT_VERSION = 4;
 const DETACHED_VERSION = 5;
+const PACKAGE_KEYS_VERSION = 6;
 
 const knownStateVersion = {
 	message: UNKNOWN_STATE_VERSION_MESSAGE,
@@ -47,6 +48,7 @@ const LockfileVersionSchema = Schema.Struct({
 		STATE_SCHEMA_VERSION,
 		ADOPTED_VERSION,
 		DETACHED_VERSION,
+		PACKAGE_KEYS_VERSION,
 	]).annotate(knownStateVersion),
 });
 
@@ -123,6 +125,9 @@ const ArtifactMergeKindSchema = Schema.Union([
 ]);
 
 const baseFields = {
+	cells: Schema.optional(
+		Schema.Record(Schema.String, Schema.Array(Schema.String)),
+	),
 	mergeKind: ArtifactMergeKindSchema,
 	origin: Schema.optional(Schema.Literal("adopted")),
 };
@@ -305,6 +310,12 @@ const DetachedLockfileSchema = Schema.Struct({
 	...storedLockFields,
 });
 
+const PackageKeysLockfileSchema = Schema.Struct({
+	schemaVersion: Schema.Literal(PACKAGE_KEYS_VERSION),
+	adoptionHash: Schema.optionalKey(Schema.Never),
+	...storedLockFields,
+});
+
 const AdoptedLockfileSchema = Schema.Struct({
 	schemaVersion: Schema.Literal(ADOPTED_VERSION),
 	adoptionHash: Schema.String,
@@ -314,7 +325,20 @@ const AdoptedLockfileSchema = Schema.Struct({
 type StoredLockfile =
 	| typeof LockfileV2Schema.Type
 	| typeof AdoptedLockfileSchema.Type
-	| typeof DetachedLockfileSchema.Type;
+	| typeof DetachedLockfileSchema.Type
+	| typeof PackageKeysLockfileSchema.Type;
+
+function baseFieldsOf({
+	mergeKind,
+	origin,
+	cells,
+}: Omit<ArtifactBase, "hash">) {
+	return {
+		mergeKind,
+		...(origin === undefined ? {} : { origin }),
+		...(cells === undefined ? {} : { cells }),
+	};
+}
 
 function storedArtifact(
 	id: string,
@@ -335,8 +359,7 @@ function storedArtifact(
 			: {
 					base: {
 						...(base.hash === artifact.hash ? {} : { hash: base.hash }),
-						mergeKind: base.mergeKind,
-						...(base.origin === undefined ? {} : { origin: base.origin }),
+						...baseFieldsOf(base),
 					},
 				}),
 		...(kind === "surface" ? { path } : {}),
@@ -355,8 +378,7 @@ function modelArtifact(id: string, artifact: StoredArtifact): LockfileArtifact {
 			: {
 					base: {
 						hash: base.hash ?? artifact.hash,
-						mergeKind: base.mergeKind,
-						...(base.origin === undefined ? {} : { origin: base.origin }),
+						...baseFieldsOf(base),
 					},
 				}),
 		kind: parts.kind,
@@ -372,6 +394,10 @@ function byId<T>(
 }
 
 export function encodeLockfile(lockfile: Lockfile): StoredLockfile {
+	const packageKeys = Object.values(lockfile.artifacts).some(
+		(file) => file.base?.cells !== undefined,
+	);
+
 	const detached = Object.values(lockfile.artifacts).some(
 		(file) => file.detached,
 	);
@@ -383,7 +409,13 @@ export function encodeLockfile(lockfile: Lockfile): StoredLockfile {
 
 	return {
 		...(lockfile.adoptionHash === undefined
-			? { schemaVersion: detached ? DETACHED_VERSION : STATE_SCHEMA_VERSION }
+			? {
+					schemaVersion: packageKeys
+						? PACKAGE_KEYS_VERSION
+						: detached
+							? DETACHED_VERSION
+							: STATE_SCHEMA_VERSION,
+				}
 			: {
 					schemaVersion: ADOPTED_VERSION,
 					adoptionHash: lockfile.adoptionHash,
@@ -429,13 +461,25 @@ export const LockfileSchema = Schema.Union([
 	LockfileV2Schema,
 	AdoptedLockfileSchema,
 	DetachedLockfileSchema,
+	PackageKeysLockfileSchema,
 ])
 	.check(
 		Schema.makeFilter(
-			({ schemaVersion, artifacts }) =>
-				(schemaVersion === DETACHED_VERSION) ===
-				Object.values(artifacts).some((file) => file.detached),
-			{ expected: "lockfile version 5 exactly when a file is detached" },
+			({ schemaVersion, artifacts }) => {
+				const files = Object.values(artifacts);
+				if (files.some((file) => file.base?.cells !== undefined))
+					return schemaVersion === PACKAGE_KEYS_VERSION;
+
+				return (
+					schemaVersion !== PACKAGE_KEYS_VERSION &&
+					(schemaVersion === DETACHED_VERSION) ===
+						files.some((file) => file.detached)
+				);
+			},
+			{
+				expected:
+					"version 6 for package key ownership or version 5 for detached files without key ownership",
+			},
 		),
 	)
 	.pipe(

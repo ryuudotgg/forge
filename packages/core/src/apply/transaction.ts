@@ -49,6 +49,7 @@ export interface StagedWrite {
 }
 
 export interface Transaction {
+	readonly settledReports?: ReadonlySet<string>;
 	readonly imported?: Publication["imported"];
 	readonly writes: ReadonlyArray<StagedWrite>;
 	readonly removals: ReadonlyArray<string>;
@@ -417,6 +418,17 @@ export const assemble = Effect.fn("Apply.assemble")(function* (
 
 	const { relocate, pending } = setting;
 	return {
+		...(setting.plan.scoped
+			? {
+					settledReports: new Set([
+						...setting.plan.writes
+							.filter((write) => !write.packageKeys)
+							.map((write) => write.path),
+						...setting.plan.removals,
+						...result.declined.map((change) => change.path),
+					]),
+				}
+			: {}),
 		writes: result.writes,
 		removals: result.removals,
 		moves: pending,
