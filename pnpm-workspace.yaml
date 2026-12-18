@@ -41,7 +41,7 @@ catalogs:
     fumadocs-mdx: 15.4.5
     fumadocs-ui: npm:@fumadocs/base-ui@16.15.17
     mdast-util-mdx-jsx: ^3.2.2
-    next: ^16.5.2
+    next: ^16.5.3
     postcss: ^8.5.35
     tailwindcss: ^4.3.3
     unist-util-visit: ^5.2.0
