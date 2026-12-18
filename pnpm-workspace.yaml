@@ -44,7 +44,7 @@ catalogs:
     next: ^16.5.2
     postcss: ^8.5.35
     tailwindcss: ^4.3.3
-    unist-util-visit: ^5.1.0
+    unist-util-visit: ^5.2.0
 
   dev:
     ajv: 8.20.0
