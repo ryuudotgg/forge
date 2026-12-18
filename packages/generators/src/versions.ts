@@ -192,17 +192,17 @@ export const versions = {
 
 	reactRouter: {
 		name: "react-router",
-		version: "8.5.4",
+		version: "8.5.5",
 		group: "Framework",
 	},
 	reactRouterDev: {
 		name: "@react-router/dev",
-		version: "8.5.4",
+		version: "8.5.5",
 		group: "Tooling",
 	},
 	reactRouterNode: {
 		name: "@react-router/node",
-		version: "8.5.4",
+		version: "8.5.5",
 		group: "Framework",
 	},
 	srvx: { name: "srvx", version: "1.0.10", group: "Framework" },
