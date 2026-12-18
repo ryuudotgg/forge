@@ -360,8 +360,8 @@ catalogs:
       specifier: ^19.3.1
       version: 19.3.1
     react-email:
-      specifier: 6.11.20
-      version: 6.11.20
+      specifier: 6.11.21
+      version: 6.11.21
 
 overrides:
   '@effect/platform-node-shared': 4.2.1
@@ -643,7 +643,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-email:
         specifier: catalog:scaffold
-        version: 6.11.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)
+        version: 6.11.21(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)
       tsdown:
         specifier: catalog:build
         version: 0.23.10(typescript@7.0.2)
@@ -5430,8 +5430,8 @@ packages:
     peerDependencies:
       react: ^19.3.1
 
-  react-email@6.11.20:
-    resolution: {integrity: sha512-gt9yTBAl8eiygodJc0l3yjiSr9fNQq+fISwX5rLcJH5CwDUoVC9kN8Ow3aTt25fUZEgmEmaA+qBikoW4FhY++Q==}
+  react-email@6.11.21:
+    resolution: {integrity: sha512-QtBVpSK8HG/vj5oOYpufHGHvO5MEFaarYKxzPWVnaATm/5EzhooeWknWkeW7neyDCdPINilfnNY2VEje+CJO7A==}
     engines: {node: '>=20.19.0'}
     hasBin: true
     peerDependencies:
@@ -11297,7 +11297,7 @@ snapshots:
       react: 19.3.1
       scheduler: 0.28.0
 
-  react-email@6.11.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1):
+  react-email@6.11.21(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1):
     dependencies:
       '@babel/parser': 7.29.2
       '@babel/traverse': 7.29.0(supports-color@8.1.1)
