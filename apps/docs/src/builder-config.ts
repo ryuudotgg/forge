@@ -310,6 +310,7 @@ export function validateDraft(draft: Draft, facts: Facts) {
 	const providers = lists.addons?.filter(
 		(id) =>
 			id === "cloudflare-api" ||
+			id === "expo-eas" ||
 			id === "fly-api" ||
 			id === "railway-api" ||
 			id === "vercel-web",
@@ -319,10 +320,16 @@ export function validateDraft(draft: Draft, facts: Facts) {
 		return {
 			field: "addons",
 			message:
-				"Choose only one deployment provider from Cloudflare API, Fly.io API, Railway API and Vercel Web.",
+				"Choose only one deployment provider from Cloudflare API, Expo EAS, Fly.io API, Railway API and Vercel Web.",
 		};
 
 	const deployment = providers?.[0];
+	if (deployment === "expo-eas" && v.mobile !== "expo")
+		return {
+			field: "addons",
+			message: "Expo EAS requires Expo. Enable Mobile or remove Expo EAS.",
+		};
+
 	if (
 		(deployment === "fly-api" || deployment === "railway-api") &&
 		!lists.addons?.includes("docker-api")

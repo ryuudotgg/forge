@@ -1,19 +1,25 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Schema, SemVerRange } from "effect";
 import { describe, expect, it } from "vitest";
-import { expoConfig, expoRpcs } from "../smoke-configs";
+import { expoConfig, expoRpcs, linkedExpoSettings } from "../smoke-configs";
 import {
 	createProject,
 	expectInstallBuildAndTypecheck,
 	expectRun,
+	forgeEnvironment,
 	pathExists,
+	readJson,
+	runCommand,
 	type ScenarioProject,
 	withScenarioWorkspace,
+	writeJson,
 } from "../utils/harness";
 import {
-	addExpoOrpcProbeRoute,
+	addExpoRpcProbeRoute,
 	expectBundledNativeWindStyles,
 	expectNativeOrpcClientBundle,
+	readGeneratedEnv,
 } from "../utils/install-smoke";
 
 const readMinimatch = Schema.decodeUnknownSync(
@@ -73,10 +79,79 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 					),
 				).toBe(true);
 
-				if (rpc === "orpc") await addExpoOrpcProbeRoute(workspace.projectRoot);
+				await addExpoRpcProbeRoute(workspace.projectRoot, rpc);
+				const mobile = join(workspace.projectRoot, "apps/mobile");
+				const { AUTH_SECRET } = await readGeneratedEnv(workspace.projectRoot);
+				if (!AUTH_SECRET)
+					throw new Error("Missing Expo Fixture Secret: AUTH_SECRET");
 
-				const bundle = await expectBundledNativeWindStyles(workspace);
-				if (rpc === "orpc") expectNativeOrpcClientBundle(bundle);
+				const credentials = {
+					AUTH_SECRET,
+					POLAR_ACCESS_TOKEN: "private-polar-token",
+					POLAR_WEBHOOK_SECRET: "private-polar-webhook",
+					DATABASE_URL: "file:private-database.db",
+				};
+
+				const env = {
+					...forgeEnvironment(workspace.workspaceRoot),
+					...credentials,
+					EXPO_PUBLIC_SERVER_URL: "https://api.example.test",
+				};
+
+				function expectPublic(output: string) {
+					for (const [key, value] of Object.entries(credentials))
+						expect(
+							output.includes(key) || output.includes(value),
+							`${key} in Expo output`,
+						).toBe(false);
+				}
+
+				async function publicConfig() {
+					const config = await runCommand(
+						"pnpm",
+						["exec", "expo", "config", "--type", "public", "--json"],
+						{ cwd: mobile, env },
+					);
+
+					expect(config.exitCode, config.stderr).toBe(0);
+					expectPublic(config.stdout);
+					return JSON.parse(config.stdout);
+				}
+
+				const app = await publicConfig();
+				expect(app).toMatchObject({ slug: "acme" });
+
+				for (const key of [
+					"owner",
+					"extra.eas.projectId",
+					"ios.bundleIdentifier",
+					"android.package",
+				])
+					expect(app).not.toHaveProperty(key);
+
+				const path = join(mobile, "app.json");
+				const { expo } = await readJson<{ expo: Record<string, unknown> }>(
+					path,
+				);
+
+				await writeJson(path, { expo: { ...expo, ...linkedExpoSettings } });
+				expect(await publicConfig()).toMatchObject(linkedExpoSettings);
+
+				expectPublic(await readFile(join(mobile, "eas.json"), "utf8"));
+
+				for (const platform of ["ios", "android"] satisfies Array<
+					"ios" | "android"
+				>) {
+					const bundle = await expectBundledNativeWindStyles(
+						workspace,
+						platform,
+						env,
+					);
+
+					expectPublic(bundle);
+					expect(bundle.includes(env.EXPO_PUBLIC_SERVER_URL)).toBe(true);
+					if (rpc === "orpc") expectNativeOrpcClientBundle(bundle);
+				}
 			});
 		},
 		600_000,

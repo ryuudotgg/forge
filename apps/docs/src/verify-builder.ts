@@ -459,6 +459,7 @@ async function exercise(
 	const docker = page.getByLabel("Docker API", { exact: true });
 	const railway = page.getByLabel("Railway API", { exact: true });
 	const fly = page.getByLabel("Fly.io API", { exact: true });
+
 	await railway.check();
 	await fly.check();
 	await blocked("addons");
@@ -563,13 +564,24 @@ async function exercise(
 	await reset.click();
 	assert.equal(await command.textContent(), defaults);
 
+	await page.locator('[data-default="addons"]').press("Space");
+	await page.getByLabel("Expo EAS", { exact: true }).check();
+	await blocked("addons");
+
 	await field("nativeStyleFramework").selectOption("nativewind");
 	await blocked("nativeStyleFramework");
+
 	await page.getByLabel("Mobile", { exact: true }).press("Space");
 	await page.getByLabel("Web", { exact: true }).press("Space");
 	await compare(
-		{ name: "my-app", mobile: "expo", nativeStyleFramework: "nativewind" },
+		{
+			name: "my-app",
+			mobile: "expo",
+			nativeStyleFramework: "nativewind",
+			addons: ["expo-eas"],
+		},
 		"my-app",
+		true,
 	);
 
 	await reset.click();

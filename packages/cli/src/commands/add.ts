@@ -50,6 +50,14 @@ import {
 import { resolutionArguments } from "./resolution";
 import { runSwitch } from "./switch";
 
+const reservedAppFiles = new Map([
+	[
+		"cloudflare-api",
+		{ framework: "hono", files: ["wrangler.json", "wrangler.toml"] },
+	],
+	["expo-eas", { framework: "expo", files: ["eas.json"] }],
+]);
+
 const reservedRootFiles = new Map<string, ReadonlyArray<string>>([
 	["docker-api", dockerApiFiles],
 	["fly-api", flyApiFiles],
@@ -454,9 +462,13 @@ export async function runAdd(
 			"You need a web app with Tailwind CSS before you can use the UI package.",
 		);
 
+	const installedIds = project.manifest.installs.map(
+		(entry) => entry.definitionId,
+	);
+
 	const change = installChange(
 		addon.id,
-		project.manifest.installs.map((entry) => entry.definitionId),
+		installedIds,
 		loadedRegistry.registry.addons,
 	);
 
@@ -465,27 +477,27 @@ export async function runAdd(
 		fail(`This project already uses ${conflict.name}.`);
 	}
 
+	const nextConfig = configWithInstall(project.config, addon.id);
+	const optional = optionalAddons.normalize(addon.id);
+	if (optional !== undefined && !installedIds.includes(optional)) {
+		const issue = optionalAddonIssue(optional, nextConfig);
+		if (issue !== undefined) fail(issue);
+	}
+
 	const record = selectInstallRecord(project, addon, loadedRegistry);
 	if (coversInstall(project.manifest.installs, record)) {
 		remark(`${addon.name} is already installed.`);
 		return;
 	}
 
-	const nextConfig = configWithInstall(project.config, addon.id);
-	const optional = optionalAddons.normalize(addon.id);
-	if (optional !== undefined) {
-		const issue = optionalAddonIssue(optional, nextConfig);
-		if (issue !== undefined) fail(issue);
-	}
-
-	const reservedFiles =
-		addon.id === "cloudflare-api"
-			? project.modules.flatMap((module) =>
-					module.type === "app" && module.framework === "hono"
-						? [`${module.root}/wrangler.json`, `${module.root}/wrangler.toml`]
-						: [],
-				)
-			: reservedRootFiles.get(addon.id);
+	const appFiles = reservedAppFiles.get(addon.id);
+	const reservedFiles = appFiles
+		? project.modules.flatMap((module) =>
+				module.type === "app" && module.framework === appFiles.framework
+					? appFiles.files.map((file) => `${module.root}/${file}`)
+					: [],
+			)
+		: reservedRootFiles.get(addon.id);
 
 	if (
 		reservedFiles !== undefined &&

@@ -280,7 +280,7 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `style`                | Web styling framework. Takes `tailwind` or `none`.                                                                                                                  |
 | `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`.                                                                                                             |
 | `uiLibrary`            | Primitive library for the shared UI components. Takes `base-ui` or `radix`.                                                                                         |
-| `addons`               | Optional addons. A list of `cloudflare-api`, `commitlint`, `docker-api`, `fly-api`, `github-ci`, `github-updates`, `lefthook`, `local-services`, `production-check`, `railway-api`, `redis-cache`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out. |
+| `addons`               | Optional addons. A list of `cloudflare-api`, `commitlint`, `docker-api`, `expo-eas`, `fly-api`, `github-ci`, `github-updates`, `lefthook`, `local-services`, `production-check`, `railway-api`, `redis-cache`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out. |
 | `emailProvider`        | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`.                                                                                                      |
 | `installDeps`          | Whether to install dependencies.                                                                                                                                    |
 | `gitInit`              | Whether to initialize Git, or the message for its first commit.                                                                                                     |
@@ -331,6 +331,14 @@ const title = await cachedExample(
 ```
 
 In development, omit `REDIS_URL` to run without a cache. Production requires the URL. The optional `production-check` addon checks its format offline. Removing `redis-cache` leaves your local `.env` and Redis data intact.
+
+### Configure Expo for EAS Build
+
+Run `forge add expo-eas` in a project with an Expo app, or pass `--addon expo-eas` when you create one. Forge writes `apps/mobile/eas.json` with an internal `preview` profile and a `production` profile for store builds on iOS and Android.
+
+Work from `apps/mobile` with the EAS CLI version in `eas.json`. In `app.json`, set `expo.owner`, `expo.ios.bundleIdentifier` and `expo.android.package`. Run `eas login`. If the app is unlinked, use `eas init --id <project-id>` to link your existing EAS project.
+
+Set `EXPO_PUBLIC_SERVER_URL` to your API's HTTPS URL in the preview and production environments in the Expo dashboard. Keep credentials out of public values. Run `eas build --profile preview --platform all` for internal builds. Use `--profile production` for store builds. EAS increments production build numbers without submitting the app.
 
 ### Configure Next.js for Vercel
 
@@ -443,7 +451,7 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Styling**: Tailwind CSS and NativeWind.
 - **UI primitives**: Base UI and Radix UI.
 - **Linters**: Biome and Oxc.
-- **Addons**: Cloudflare API, commitlint, Docker API, Fly.io API, GitHub CI, GitHub Updates, Lefthook, Local Services, Production Check, Railway API, Redis Cache, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
+- **Addons**: Cloudflare API, commitlint, Docker API, Expo EAS, Fly.io API, GitHub CI, GitHub Updates, Lefthook, Local Services, Production Check, Railway API, Redis Cache, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
 
 Elysia supports TanStack Router and Next.js clients. With Better Auth, Elysia supports email and password without plugins.
 

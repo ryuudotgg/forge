@@ -96,6 +96,7 @@ export const versions = {
 		group: "Tooling",
 		builds: ["esbuild"],
 	},
+	easCli: { name: "eas-cli", version: "28.5.0", group: "Tooling" },
 	wrangler: {
 		name: "wrangler",
 		version: "4.174.0",

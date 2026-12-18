@@ -15,6 +15,7 @@ import {
 	loadDefinitionRegistry,
 	mobileFrameworks,
 	nativeStyleFrameworks,
+	offeredAddons,
 	rpcProviders,
 	styleFrameworks,
 	webFrameworks,
@@ -28,6 +29,7 @@ const visibleAddonIds = [
 	"commitlint",
 	"docker-api",
 	"drizzle",
+	"expo-eas",
 	"fly-api",
 	"github-ci",
 	"github-updates",
@@ -56,6 +58,20 @@ const visibleAddonIds = [
 ];
 
 describe("catalog", () => {
+	it("keeps expo-eas unambiguous on projects created before the addon existed", () => {
+		expect(
+			offeredAddons({ mobile: "expo", web: "nextjs", webName: "expo-eas" }),
+		).not.toContain("expo-eas");
+
+		expect(
+			offeredAddons({
+				mobile: "expo",
+				web: "nextjs",
+				webApps: [{ name: "expo-eas", framework: "nextjs" }],
+			}),
+		).not.toContain("expo-eas");
+	});
+
 	it("lists visible first-party addons only", async () => {
 		const addons = await listVisibleAddons();
 
