@@ -33,7 +33,11 @@ import {
 import { assemble, previewOf } from "./apply/transaction";
 import type { FileUpdate, PlannedStarterGroup } from "./authoring";
 import { CliVersion } from "./cli-version";
-import { type ApplyRefusalReason, CommandInterrupted } from "./errors";
+import {
+	type ApplyRefusalReason,
+	CommandInterrupted,
+	ForgeError,
+} from "./errors";
 import type { DirectoryMove } from "./relocation";
 import { State } from "./state";
 import { encodeManifest, type Lockfile, type Manifest } from "./state-format";
@@ -194,17 +198,101 @@ const decide = Effect.fn("Apply.decide")(function* (setting: Setting) {
 	return { decisions, consumed, writeObservations, groups, customized };
 });
 
+function preserveDetached(setting: Setting) {
+	const { plan, previousById } = setting;
+	const detached = [...previousById].filter(([, file]) => file.detached);
+	if (
+		(plan.manifest.adoption || plan.lockfile.adoptionHash !== undefined) &&
+		(detached.length ||
+			Object.values(plan.lockfile.artifacts).some((file) => file.detached))
+	)
+		return Effect.fail(
+			new ForgeError({
+				message: "Forge can't adopt a workspace with detached files.",
+			}),
+		);
+
+	if (!detached.length) return Effect.succeed(setting);
+
+	const paths = new Map(
+		detached.map(([id, file]) => [file.path.toLowerCase(), id]),
+	);
+
+	const reserved = [...paths.keys()];
+	const conflict = (path: string) =>
+		Effect.fail(
+			new ForgeError({
+				path,
+				message: `Forge can't manage ${path} because it conflicts with a detached file. Choose a different destination or omit the conflicting addon.`,
+			}),
+		);
+
+	for (const move of setting.pending) {
+		const to = move.to.toLowerCase();
+		for (const file of Object.values(setting.previousLockfile.artifacts)) {
+			if (!file.detached || file.path.startsWith(`${move.from}/`)) continue;
+
+			const path = file.path.toLowerCase();
+			if (path === to || path.startsWith(`${to}/`) || to.startsWith(`${path}/`))
+				return conflict(move.to);
+		}
+	}
+
+	const { artifacts } = plan.lockfile;
+	for (const [id, file] of Object.entries(artifacts)) {
+		const owner = paths.get(file.path.toLowerCase());
+		if (owner === undefined) continue;
+
+		if (
+			owner !== id ||
+			file.definitionIds.length !== 1 ||
+			file.definitionIds[0] !== previousById.get(owner)?.definitionIds[0]
+		)
+			return conflict(file.path);
+	}
+
+	for (const write of plan.writes) {
+		const path = write.path.toLowerCase();
+		const owner = paths.get(path);
+		if (
+			(owner !== undefined && (owner !== write.artifactId || write.group)) ||
+			(write.group?.entry && paths.has(write.group.entry.toLowerCase())) ||
+			reserved.some(
+				(file) => path.startsWith(`${file}/`) || file.startsWith(`${path}/`),
+			)
+		)
+			return conflict(write.path);
+	}
+
+	return Effect.succeed({
+		...setting,
+		plan: {
+			...plan,
+			writes: plan.writes.filter(
+				(write) => !paths.has(write.path.toLowerCase()),
+			),
+			removals: plan.removals.filter((path) => !paths.has(path.toLowerCase())),
+			lockfile: {
+				...plan.lockfile,
+				artifacts: { ...artifacts, ...Object.fromEntries(detached) },
+			},
+		},
+	});
+}
+
 const makeApply = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
 	const { version } = yield* CliVersion;
 
 	const prepare = Effect.fn("Apply.prepare")(function* (
 		projectRoot: string,
-		plan: ApplyPlan,
+		proposed: ApplyPlan,
 		options: ApplyOptions,
 		target: string,
 	) {
-		const setting = yield* settingOf(projectRoot, plan, options, target);
+		const observed = yield* settingOf(projectRoot, proposed, options, target);
+		const setting = yield* preserveDetached(observed);
+		const { plan } = setting;
 		const records = setting.previousManifest.imports;
 		if (records) {
 			const conflict = ownerConflict(records, [

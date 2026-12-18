@@ -300,6 +300,36 @@ describe("exclusive addon switch", () => {
 		expect(boundaryMocks.applyInstalledPlan).toHaveBeenCalledTimes(1);
 	});
 
+	it("excludes detached files from formatting and manual recovery", async () => {
+		boundaryMocks.trackedFiles.mockReturnValue(
+			Effect.succeed(["a.ts", "apps/web/env.ts"]),
+		);
+
+		await runSwitch(
+			{
+				...project,
+				detachedPaths: new Set(["apps/web/env.ts"]),
+			},
+			request,
+		);
+
+		expect(Subprocess.run).toHaveBeenNthCalledWith(
+			2,
+			operation("pnpm", [
+				"exec",
+				"oxfmt",
+				"--no-error-on-unmatched-pattern",
+				"./a.ts",
+			]),
+		);
+
+		const followUp =
+			boundaryMocks.applyInstalledPlan.mock.calls[0]?.[4].followUp;
+
+		expect(followUp).toContain("except those marked detached");
+		expect(followUp).not.toContain("oxfmt");
+	});
+
 	it("installs, reformats, then refreshes artifacts with keep-user", async () => {
 		await runSwitch(project, request);
 

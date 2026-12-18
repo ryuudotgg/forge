@@ -100,6 +100,8 @@ it("confirms the previewed bytes and keeps local ownership through offline updat
 		await run(["update", "--check"]);
 		await run(["update"], "write");
 
+		await run(["detach", output], "reject");
+
 		const imported = {
 			path: output,
 			contributors: [name],

@@ -148,7 +148,11 @@ export async function runSwitch(
 			...paths,
 		]);
 
-	const remaining = `Run "${shellCommand(install)}", then "${shellCommand(reformat(["."]))}", then "forge update --keep-user" inside the project to finish the switch.`;
+	const formatStep = project.detachedPaths?.size
+		? `reformat the tracked files with ${addon.name} except those marked detached by "forge inspect --json"`
+		: `"${shellCommand(reformat(["."]))}"`;
+
+	const remaining = `Run "${shellCommand(install)}", then ${formatStep}, then "forge update --keep-user" inside the project to finish the switch.`;
 
 	const applied = await applyInstalledPlan(
 		project.projectRoot,
@@ -205,7 +209,11 @@ export async function runSwitch(
 		);
 	}
 
-	for (const chunk of pathChunks(files.value)) {
+	const formatPaths = files.value.filter(
+		(path) => !project.detachedPaths?.has(path.toLowerCase()),
+	);
+
+	for (const chunk of pathChunks(formatPaths)) {
 		const reformatFailure = await operationFailure(
 			project.projectRoot,
 			reformat(chunk),

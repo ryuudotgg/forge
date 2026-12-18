@@ -106,6 +106,7 @@ const resultCommands: ReadonlyArray<ResultCommand> = [
 	"add",
 	"remove",
 	"update",
+	"detach",
 ];
 
 function resultCommandOf(name: string | undefined) {

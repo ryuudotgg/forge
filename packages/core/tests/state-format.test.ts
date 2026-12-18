@@ -1,15 +1,17 @@
 import { cp, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	Apply,
 	type ApplyPlan,
 	CliVersion,
 	CoreLive,
+	LockfileSchema,
 	State,
 } from "../src/index";
+import { encodeLockfile } from "../src/state-format";
 import {
 	hashContent,
 	readJson,
@@ -86,6 +88,35 @@ const noOpUpdate = (projectRoot: string) =>
 	}).pipe(Effect.provide(coreLayer));
 
 describe("settled state format", () => {
+	it("rejects an adoption hash combined with detached ownership in either format", () => {
+		const stored = {
+			schemaVersion: 5,
+			artifacts: {
+				"project:file:logo.txt": {
+					detached: true,
+					owner: "user",
+					hash: "a".repeat(64),
+					definitionIds: ["logo"],
+				},
+			},
+		};
+
+		const lock = Schema.decodeUnknownSync(LockfileSchema)(stored);
+		const adoptionHash = "b".repeat(64);
+		expect(() => encodeLockfile({ ...lock, adoptionHash })).toThrow(
+			/detached/i,
+		);
+
+		for (const schemaVersion of [3, 5])
+			expect(
+				Schema.decodeUnknownOption(LockfileSchema)({
+					...stored,
+					schemaVersion,
+					adoptionHash,
+				})._tag,
+			).toBe("None");
+	});
+
 	it("rewrites the baseline project's state into the settled shape on a no op update", async () => {
 		await withTempDir("state-format-baseline", async (directory) => {
 			const state = join(directory, ".forge");
@@ -678,12 +709,12 @@ describe("settled state format", () => {
 			await writeJson(join(directory, ".forge/manifest.json"), {
 				cliVersion: "9.0.0",
 				modules: {},
-				schemaVersion: 5,
+				schemaVersion: 6,
 			});
 
 			await writeJson(join(directory, ".forge/lock.json"), {
 				artifacts: {},
-				schemaVersion: 5,
+				schemaVersion: 6,
 			});
 
 			const releasedLayer = CoreLive.pipe(

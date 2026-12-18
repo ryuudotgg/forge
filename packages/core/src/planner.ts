@@ -45,6 +45,7 @@ export interface PlannedFile {
 }
 
 export interface ProjectPlan {
+	readonly catalogPaths?: ReadonlyArray<string>;
 	readonly directoryMoves?: ReadonlyArray<DirectoryMove>;
 	readonly generatedRemovals?: ReadonlyArray<string>;
 	readonly lockfile: Lockfile;

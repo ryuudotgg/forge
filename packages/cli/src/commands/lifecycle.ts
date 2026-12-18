@@ -379,6 +379,7 @@ export async function applyLifecyclePlan(
 }
 
 export interface ManagedProject {
+	readonly detachedPaths?: ReadonlySet<string>;
 	readonly config: Manifest["config"];
 	readonly journal: StateBundle | undefined;
 	readonly manifest: Manifest;
@@ -407,18 +408,24 @@ export async function loadManagedProject(
 	if (journal !== undefined && journal.command?.[0] !== command)
 		fail(interruptedMessage(absoluteProjectRoot, journal));
 
-	const manifest = await runLifecycleEffect(
-		State.readLockfile(absoluteProjectRoot).pipe(
-			Effect.andThen(State.readManifest(absoluteProjectRoot)),
-			Effect.tap((manifest) =>
-				State.refuseOlderCli(absoluteProjectRoot, manifest),
-			),
-			Effect.catchTag("ManifestMissing", () => Effect.void),
-		),
+	const state = await runLifecycleEffect(
+		Effect.gen(function* () {
+			const lockfile = yield* State.readLockfile(absoluteProjectRoot);
+			const manifest = yield* State.readManifest(absoluteProjectRoot);
+			yield* State.refuseOlderCli(absoluteProjectRoot, manifest);
+			return { lockfile, manifest };
+		}).pipe(Effect.catchTag("ManifestMissing", () => Effect.void)),
 		"We couldn't read this project's Forge metadata.",
 	);
 
-	if (manifest === undefined) fail(lifecycleUnavailableMessage());
+	if (state === undefined) fail(lifecycleUnavailableMessage());
+
+	const { manifest, lockfile } = state;
+	const detachedPaths = new Set(
+		Object.values(lockfile.artifacts)
+			.filter((file) => file.detached)
+			.map((file) => file.path.toLowerCase()),
+	);
 
 	if (manifest.imports)
 		await runCliEffectValue(inspectAddons(absoluteProjectRoot, manifest));
@@ -437,6 +444,7 @@ export async function loadManagedProject(
 	const config = normalizedSettings(manifest.config);
 	const normalizedManifest = { ...manifest, config };
 	const project = {
+		...(detachedPaths.size ? { detachedPaths } : {}),
 		config,
 		journal,
 		manifest: normalizedManifest,

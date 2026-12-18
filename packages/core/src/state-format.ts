@@ -17,6 +17,7 @@ import {
 const STATE_SCHEMA_VERSION = 2;
 const ADOPTED_VERSION = 3;
 const IMPORT_VERSION = 4;
+const DETACHED_VERSION = 5;
 
 const knownStateVersion = {
 	message: UNKNOWN_STATE_VERSION_MESSAGE,
@@ -45,6 +46,7 @@ const LockfileVersionSchema = Schema.Struct({
 		1,
 		STATE_SCHEMA_VERSION,
 		ADOPTED_VERSION,
+		DETACHED_VERSION,
 	]).annotate(knownStateVersion),
 });
 
@@ -133,6 +135,7 @@ const ArtifactBaseSchema = Schema.Struct({
 export type ArtifactBase = typeof ArtifactBaseSchema.Type;
 
 const artifactFields = {
+	detached: Schema.optional(Schema.Literal(true)),
 	definitionIds: Schema.Array(Schema.String),
 	generated: Schema.optional(Schema.Literal(true)),
 	hash: Schema.String,
@@ -150,6 +153,14 @@ const LockfileArtifactSchema = Schema.Struct({
 export type LockfileArtifact = typeof LockfileArtifactSchema.Type;
 
 export function artifactDescriptorValid(artifact: LockfileArtifact): boolean {
+	if (artifact.detached)
+		return (
+			artifact.kind === "file" &&
+			artifact.owner === "user" &&
+			artifact.definitionIds.length === 1 &&
+			artifact.base === undefined
+		);
+
 	if (artifact.base === undefined) return true;
 	if (artifact.base.mergeKind === "text")
 		return artifact.base.origin === undefined;
@@ -196,7 +207,14 @@ const LockfileModelSchema = Schema.toType(
 				{ expected: "a merge kind that fits each artifact's kind" },
 			),
 		),
-	}),
+	}).check(
+		Schema.makeFilter(
+			({ adoptionHash, artifacts }) =>
+				adoptionHash === undefined ||
+				!Object.values(artifacts).some((file) => file.detached),
+			{ expected: "an adopted lockfile without detached files" },
+		),
+	),
 );
 
 export type Lockfile = typeof LockfileModelSchema.Type;
@@ -281,6 +299,12 @@ const LockfileV2Schema = Schema.Struct({
 	...storedLockFields,
 });
 
+const DetachedLockfileSchema = Schema.Struct({
+	schemaVersion: Schema.Literal(DETACHED_VERSION),
+	adoptionHash: Schema.optionalKey(Schema.Never),
+	...storedLockFields,
+});
+
 const AdoptedLockfileSchema = Schema.Struct({
 	schemaVersion: Schema.Literal(ADOPTED_VERSION),
 	adoptionHash: Schema.String,
@@ -288,7 +312,9 @@ const AdoptedLockfileSchema = Schema.Struct({
 });
 
 type StoredLockfile =
-	typeof LockfileV2Schema.Type | typeof AdoptedLockfileSchema.Type;
+	| typeof LockfileV2Schema.Type
+	| typeof AdoptedLockfileSchema.Type
+	| typeof DetachedLockfileSchema.Type;
 
 function storedArtifact(
 	id: string,
@@ -346,9 +372,18 @@ function byId<T>(
 }
 
 export function encodeLockfile(lockfile: Lockfile): StoredLockfile {
+	const detached = Object.values(lockfile.artifacts).some(
+		(file) => file.detached,
+	);
+
+	if (detached && lockfile.adoptionHash !== undefined)
+		throw new Error(
+			"Invalid Lockfile: adopted workspaces cannot have detached files",
+		);
+
 	return {
 		...(lockfile.adoptionHash === undefined
-			? { schemaVersion: STATE_SCHEMA_VERSION }
+			? { schemaVersion: detached ? DETACHED_VERSION : STATE_SCHEMA_VERSION }
 			: {
 					schemaVersion: ADOPTED_VERSION,
 					adoptionHash: lockfile.adoptionHash,
@@ -393,21 +428,31 @@ export const LockfileSchema = Schema.Union([
 	LockfileV1Schema,
 	LockfileV2Schema,
 	AdoptedLockfileSchema,
-]).pipe(
-	Schema.decodeTo(
-		LockfileModelSchema,
-		SchemaTransformation.transform<
-			Lockfile,
-			typeof LockfileV1Schema.Type | StoredLockfile
-		>({
-			decode: (stored) =>
-				stored.schemaVersion === 1
-					? migrateLockfileV1(stored)
-					: lockfileFromStored(stored),
-			encode: encodeLockfile,
-		}),
-	),
-);
+	DetachedLockfileSchema,
+])
+	.check(
+		Schema.makeFilter(
+			({ schemaVersion, artifacts }) =>
+				(schemaVersion === DETACHED_VERSION) ===
+				Object.values(artifacts).some((file) => file.detached),
+			{ expected: "lockfile version 5 exactly when a file is detached" },
+		),
+	)
+	.pipe(
+		Schema.decodeTo(
+			LockfileModelSchema,
+			SchemaTransformation.transform<
+				Lockfile,
+				typeof LockfileV1Schema.Type | StoredLockfile
+			>({
+				decode: (stored) =>
+					stored.schemaVersion === 1
+						? migrateLockfileV1(stored)
+						: lockfileFromStored(stored),
+				encode: encodeLockfile,
+			}),
+		),
+	);
 
 export const runConfigKeys = ["path", "installDeps", "gitInit"] as const;
 

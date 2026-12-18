@@ -7,7 +7,7 @@ import {
 	symlink,
 } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { Effect, Exit, FileSystem, Layer } from "effect";
+import { Effect, Exit, FileSystem, Layer, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	Apply,
@@ -19,8 +19,10 @@ import {
 	defineFramework,
 	defineRegistry,
 	defineTemplate,
+	detachFile,
 	ensureAppModule,
 	ensuredModuleTarget,
+	LockfileSchema,
 	leafTextFile,
 	Planner,
 	State,
@@ -28,7 +30,15 @@ import {
 	surfaceText,
 } from "../src/index";
 import type { ProjectPlan } from "../src/planner";
-import { hashContent, withTempDir, writeJson, writeText } from "./harness";
+import {
+	hashContent,
+	readJson,
+	readLockfile,
+	seedLockfile,
+	withTempDir,
+	writeJson,
+	writeText,
+} from "./harness";
 import { nodeServices } from "./layers";
 
 type RenameConfig = {
@@ -149,7 +159,7 @@ function killedAfterMove(destination: string) {
 
 	return CoreLive.pipe(
 		Layer.provide(Layer.succeed(CliVersion, { version: "test-cli-version" })),
-		Layer.provide(fileSystem),
+		Layer.provideMerge(fileSystem),
 		Layer.provideMerge(nodeServices),
 	);
 }
@@ -189,6 +199,191 @@ async function fixture(root: string) {
 }
 
 describe("directory publication", () => {
+	it("refuses to move untracked content over an absent detached file", async () => {
+		await withTempDir("detached-destination", async (root) => {
+			const { move } = await fixture(root);
+			const lock = await readLockfile(root);
+			const path = "apps/vault/custom.bin";
+			await Effect.runPromise(
+				seedLockfile(root, {
+					artifacts: {
+						...lock.artifacts,
+						[`project:file:${path}`]: {
+							path,
+							hash: await hashContent("removed"),
+							definitionIds: ["retired"],
+							kind: "file",
+							owner: "user",
+							detached: true,
+						},
+					},
+				}),
+			);
+
+			const next = await installed(root, [move]);
+			const before = await tree(root);
+			await expect(apply(root, next)).rejects.toThrow(
+				"conflicts with a detached file",
+			);
+
+			expect(await tree(root)).toEqual(before);
+		});
+	});
+
+	it("refuses adoption before it can publish a lock with detached files", async () => {
+		await withTempDir("detached-adoption", async (root) => {
+			const { plan } = await fixture(root);
+			await Effect.runPromise(
+				detachFile(root, "apps/web/logo.txt", false, () =>
+					Effect.succeed(plan),
+				).pipe(Effect.provide(layer)),
+			);
+
+			const adoption = {
+				name: "acme",
+				modules: [{ id: "@acme/web", path: "apps/web", framework: "nextjs" }],
+			} satisfies NonNullable<ProjectPlan["manifest"]["adoption"]>;
+
+			const before = await tree(root);
+			const lock = await readLockfile(root);
+			await expect(
+				apply(root, {
+					manifest: { config: {}, modules: {}, installs: [], adoption },
+					lockfile: {
+						artifacts: {},
+						adoptionHash: await hashContent(JSON.stringify(adoption)),
+					},
+					writes: [],
+					removals: [],
+				}),
+			).rejects.toThrow("detached files");
+
+			expect(await tree(root)).toEqual(before);
+			expect(await readLockfile(root)).toEqual(lock);
+		});
+	});
+
+	it("keeps detached ownership through an interrupted move and rejects a new owner", async () => {
+		await withTempDir("detached-move", async (root) => {
+			const { plan, move } = await fixture(root);
+			const original = "apps/web/logo.txt";
+			const detach = detachFile(root, original, false, () =>
+				Effect.succeed(plan),
+			);
+
+			const before = await readJson<{ schemaVersion: number }>(
+				join(root, ".forge/lock.json"),
+			);
+
+			expect(before.schemaVersion).toBe(2);
+
+			const abandoned = join(root, ".forge/.staging-999999-detach");
+			await writeText(join(abandoned, "lock.json"), "partial draft");
+
+			const interrupted = await Effect.runPromiseExit(
+				detach.pipe(Effect.provide(killedAfterMove(".forge/lock.json"))),
+			);
+
+			expect(Exit.isFailure(interrupted)).toBe(true);
+			expect(
+				await Effect.runPromise(detach.pipe(Effect.provide(layer))),
+			).toEqual({ path: original, changed: false });
+
+			await expect(readdir(abandoned)).rejects.toMatchObject({
+				code: "ENOENT",
+			});
+
+			const lock = await readJson<{ schemaVersion: number }>(
+				join(root, ".forge/lock.json"),
+			);
+
+			expect(lock.schemaVersion).toBe(5);
+
+			for (const schemaVersion of [1, 2, 3, 4])
+				expect(
+					Schema.decodeUnknownOption(LockfileSchema)({
+						...lock,
+						schemaVersion,
+					})._tag,
+				).toBe("None");
+
+			const next = await installed(root, [move]);
+			const killed = await Effect.runPromiseExit(
+				Apply.applyPlan(root, next, { command: ["update"] }).pipe(
+					Effect.provide(killedAfterMove(move.to)),
+				),
+			);
+
+			expect(Exit.isFailure(killed)).toBe(true);
+			const journal = await readJson<{ lockfile: unknown }>(
+				join(root, ".forge/state.json"),
+			);
+
+			expect(journal.lockfile).toEqual(lock);
+
+			await apply(root, next);
+			const path = "apps/vault/logo.txt";
+			const id = `module:${move.moduleId}:file:${path}`;
+			const moved = await Effect.runPromise(
+				State.readLockfile(root).pipe(Effect.provide(layer)),
+			);
+
+			expect(moved.artifacts[id]).toMatchObject({
+				path,
+				owner: "user",
+				detached: true,
+			});
+
+			expect(await readFile(join(root, path), "utf8")).toBe(
+				"edited opaque leaf\n",
+			);
+
+			const collision = await installed(root);
+			const file = collision.lockfile.artifacts[id];
+			if (!file) throw new Error("Fixture Leaf Missing");
+
+			const snapshot = await tree(root);
+			const refused = await Effect.runPromiseExit(
+				Apply.applyPlan(
+					root,
+					{
+						...collision,
+						lockfile: {
+							artifacts: {
+								...collision.lockfile.artifacts,
+								[id]: { ...file, definitionIds: ["other"] },
+							},
+						},
+					},
+					{ resolutionPolicy: "forge" },
+				).pipe(Effect.provide(layer)),
+			);
+
+			expect(Exit.isFailure(refused)).toBe(true);
+			expect(await tree(root)).toEqual(snapshot);
+
+			await rm(join(root, path));
+			const deleted = await tree(root);
+			const write = collision.writes.find((entry) => entry.path === path);
+			if (!write) throw new Error("Fixture Write Missing");
+
+			await expect(
+				apply(root, {
+					...collision,
+					writes: [
+						...collision.writes,
+						{ ...write, path: `${path}/image.txt` },
+					],
+				}),
+			).rejects.toThrow("conflicts with a detached file");
+
+			expect(await tree(root)).toEqual(deleted);
+			await expect(readdir(join(root, path))).rejects.toMatchObject({
+				code: "ENOENT",
+			});
+		});
+	});
+
 	it("moves an app and its nested managed module with their ids and lock artifacts", async () => {
 		await withTempDir("relocation-nested", async (root) => {
 			const { move } = await fixture(root);

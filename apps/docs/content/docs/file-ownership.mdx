@@ -42,7 +42,7 @@ The status compares the file's bytes with the hash Forge saved.
 - `unchanged` means the file matches what Forge wrote.
 - `modified` means you, or a tool, changed it.
 - `missing` means Forge tracks it but the file is gone.
-- `unknown` means Forge has no hash to compare, as with `unmanaged` and `user` files.
+- `unknown` means Forge has no hash to compare, as with unmanaged files and `.env`.
 
 ### Contributors and Targets
 
@@ -61,6 +61,21 @@ Forge reports an unmanaged file only when you name it, so the full list never sh
 Inspect compares raw bytes. A UTF-8 byte order mark counts as `modified`, even though `forge update --check` ignores it.
 
 If Forge was interrupted mid-command, inspect stops with `A Forge command is unfinished. Rerun it with the same options before inspecting this project.` Rerun that command first.
+
+## Detach One File
+
+To manage your own VS Code settings and keep extension recommendations up to date, detach just the settings file. Preview the change first.
+
+```sh
+pnpm dlx @ryuugg/forge@VERSION detach .vscode/settings.json --dry-run --json
+pnpm dlx @ryuugg/forge@VERSION detach .vscode/settings.json
+```
+
+Commit `.forge/lock.json` to share the decision. Older Forge versions that can't preserve it will refuse to update the project. The file keeps your edits, and `forge inspect --json` reports `"policy": "user"` and `"detached": true`.
+
+Detachment is permanent. Even `forge update --accept-forge` leaves the file alone. If you delete it, Forge won't recreate it when you reinstall the addon.
+
+Choose one existing file with one built-in contributor. Shared files (including dependency catalogs), grouped starters, imported files, Forge metadata and adopted workspaces don't support detachment.
 
 ## Decide What to Commit
 

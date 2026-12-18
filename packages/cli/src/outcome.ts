@@ -14,10 +14,12 @@ import {
 	type RunContext,
 } from "./run";
 
-export type ResultCommand = "init" | "create" | "add" | "remove" | "update";
+export type ResultCommand =
+	"init" | "create" | "add" | "remove" | "update" | "detach";
 
 export interface ResultEnvelope extends Partial<PreviewDiff> {
 	readonly addon?: AddonDetails;
+	readonly detached?: readonly string[];
 	readonly forgeResultVersion: 1;
 	readonly command: ResultCommand;
 	readonly status: "done" | "preview" | "refused" | "error";
@@ -120,6 +122,7 @@ export function resultEnvelope(
 
 	return {
 		forgeResultVersion: 1,
+		...(report.detached ? { detached: report.detached } : {}),
 		...(report.addon ? { addon: report.addon } : {}),
 		command,
 		status,
