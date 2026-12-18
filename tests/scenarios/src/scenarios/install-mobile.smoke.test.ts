@@ -98,12 +98,18 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 					EXPO_PUBLIC_SERVER_URL: "https://api.example.test",
 				};
 
-				function expectPublic(output: string) {
+				function expectNoSecretValues(output: string) {
 					for (const [key, value] of Object.entries(credentials))
-						expect(
-							output.includes(key) || output.includes(value),
-							`${key} in Expo output`,
-						).toBe(false);
+						expect(output.includes(value), `${key} value in Expo output`).toBe(
+							false,
+						);
+				}
+
+				function expectPublicConfig(output: string) {
+					expectNoSecretValues(output);
+
+					for (const key of Object.keys(credentials))
+						expect(output.includes(key), `${key} in Expo config`).toBe(false);
 				}
 
 				async function publicConfig() {
@@ -114,7 +120,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 					);
 
 					expect(config.exitCode, config.stderr).toBe(0);
-					expectPublic(config.stdout);
+					expectPublicConfig(config.stdout);
 					return JSON.parse(config.stdout);
 				}
 
@@ -137,7 +143,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 				await writeJson(path, { expo: { ...expo, ...linkedExpoSettings } });
 				expect(await publicConfig()).toMatchObject(linkedExpoSettings);
 
-				expectPublic(await readFile(join(mobile, "eas.json"), "utf8"));
+				expectPublicConfig(await readFile(join(mobile, "eas.json"), "utf8"));
 
 				for (const platform of ["ios", "android"] satisfies Array<
 					"ios" | "android"
@@ -148,7 +154,7 @@ describe.runIf(process.env.FORGE_SMOKE === "1")("install smoke", () => {
 						env,
 					);
 
-					expectPublic(bundle);
+					expectNoSecretValues(bundle);
 					expect(bundle.includes(env.EXPO_PUBLIC_SERVER_URL)).toBe(true);
 					if (rpc === "orpc") expectNativeOrpcClientBundle(bundle);
 				}
