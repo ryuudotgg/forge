@@ -65,7 +65,16 @@ __INSTALL__
         shell: bash
         run: |
           __REQUIRE__
-          if ! __COMMAND__ >/dev/null 2>&1; then
-            echo "::error::Deployment failed. Check the production credentials and the provider dashboard."
-            exit 1
-          fi
+          reason=$(__COMMAND__ 2>&1 | awk '
+            BEGIN { reason = "Deployment failed. Check the provider dashboard." }
+            { line = tolower($0) }
+            line ~ /build failed|failed to build|could not resolve/ { reason = "Build failed. Check the build logs and dependencies." }
+            line ~ /invalid (config|project)|project not found/ { reason = "Configuration error. Check the project settings." }
+            line ~ /etimedout|econnreset|enotfound|network error/ { reason = "Network error. Check provider availability." }
+            line ~ /unauthorized|forbidden|authentication failed/ { reason = "Access denied. Check production credentials and permissions." }
+            END { print reason }
+          ') || {
+            status=$?
+            echo "::error::$reason (exit $status)"
+            exit "$status"
+          }

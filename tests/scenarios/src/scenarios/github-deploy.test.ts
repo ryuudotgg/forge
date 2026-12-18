@@ -24,9 +24,11 @@ const path = ".github/workflows/deploy.yml";
 const fixture = await readFile(
 	new URL("../fixtures/github-workflow.json.fixture", import.meta.url),
 );
+
 const validate = new Ajv({ strict: false, validateFormats: false }).compile(
 	JSON.parse(fixture.toString()),
 );
+
 const web = { web: "nextjs", backend: "self", packageManager: "pnpm" };
 const providers = [
 	{
@@ -67,7 +69,7 @@ const providers = [
 		directory: "apps/mobile",
 		token: "EXPO_TOKEN",
 		variables: [],
-		call: "eas build --profile preview --platform android --non-interactive --no-wait",
+		call: "eas build --profile preview --platform android --non-interactive --wait",
 	},
 ];
 
@@ -114,7 +116,8 @@ async function workflow(root: string, directory: string) {
 	const setup: { runs: Job } = parse(
 		await readFile(join(root, "tooling/github/setup/action.yml"), "utf8"),
 	);
-	for (const job of [preflight, deploy]) {
+
+	for (const job of [preflight, deploy])
 		expect(job.steps.filter((step) => step.uses)).toEqual([
 			{
 				uses: expect.stringMatching(/^actions\/checkout@[a-f0-9]{40}$/),
@@ -124,7 +127,6 @@ async function workflow(root: string, directory: string) {
 				? [{ uses: "./tooling/github/setup" }]
 				: []),
 		]);
-	}
 
 	for (const step of setup.runs.steps)
 		if (step.uses) expect(step.uses).toMatch(/@[a-f0-9]{40}$/);
@@ -132,18 +134,28 @@ async function workflow(root: string, directory: string) {
 	expect(source).not.toMatch(
 		/inputs\.|upload-artifact|continue-on-error|GITHUB_(OUTPUT|ENV|STEP_SUMMARY)/,
 	);
+
 	expect(
 		JSON.stringify([preflight, setup, deploy.steps.slice(0, -1)]),
 	).not.toMatch(/secrets\.|vars\./);
-	for (const step of [...preflight.steps, ...deploy.steps])
+
+	for (const step of [
+		...preflight.steps,
+		...setup.runs.steps,
+		...deploy.steps,
+	]) {
+		expect(step).not.toHaveProperty("if");
 		expect(step.run ?? "").not.toContain("${{");
+	}
 
 	const ci: { jobs: Record<string, Job> } = parse(
 		await readFile(join(root, ".github/workflows/ci.yml"), "utf8"),
 	);
+
 	const checks = Object.values(ci.jobs).flatMap((job) =>
 		job.steps.flatMap((step) => step.run ?? []),
 	);
+
 	expect(preflight.steps.slice(1).flatMap((step) => step.run ?? [])).toEqual(
 		checks,
 	);
@@ -153,6 +165,7 @@ async function workflow(root: string, directory: string) {
 	const commands = preflight.steps.flatMap((step) =>
 		step.uses === "./tooling/github/setup" ? install : (step.run ?? []),
 	);
+
 	return { preflight: commands, deploy: deploy.steps, install };
 }
 
@@ -166,7 +179,12 @@ test "$${token}" = '${credential}'
 echo "$${token}"
 echo "$${token}" >&2
 echo "\${0##*/} $*" >> "$RUNNER_TEMP/calls"
+if [[ -n "$FAIL" ]]; then
+  echo "$FAIL: private provider output" >&2
+  exit 17
+fi
 `;
+
 	for (const name of ["flyctl", "railway", "eas", "vercel", "wrangler"])
 		await writeFile(
 			join(name === "flyctl" || name === "railway" ? temp : bin, name),
@@ -184,6 +202,7 @@ echo "\${0##*/} $*" >> "$RUNNER_TEMP/calls"
 					)
 				).scripts["deploy:worker"]
 			: "exit 1";
+
 	return `pnpm() {
   if [[ "$1" == deploy:worker ]]; then
     ${worker}
@@ -202,9 +221,11 @@ describe("github-deploy", () => {
 	it("rejects invalid triggers against the pinned GitHub workflow schema", () => {
 		const source =
 			"https://raw.githubusercontent.com/SchemaStore/schemastore/master/src/schemas/json/github-workflow.json";
+
 		expect(createHash("sha256").update(fixture).digest("hex"), source).toBe(
 			"dc7058e3ec7d8bd25530d63120544f2b0b8331c0ca34db0ec0850fe8e8aa5560",
 		);
+
 		expect(
 			validate({
 				on: "unknown_event",
@@ -223,14 +244,17 @@ describe("github-deploy", () => {
 				const temp = workspace.workspaceRoot;
 				const docker =
 					id === "fly-api" || id === "railway-api" ? ["docker-api"] : [];
+
 				await createProject(workspace, {
 					...config,
 					linter: "biome",
 					addons: ["github-ci", "github-deploy", id, ...docker, "vitest"],
 				});
+
 				const { preflight, deploy, install } = await workflow(root, directory);
 				const release = deploy.at(-1);
 				if (!release?.run) throw new Error("Missing Deployment Command");
+
 				expect(release["working-directory"]).toBe(directory);
 				expect(release.env).toEqual({
 					[token]: `\${{ secrets.${token} }}`,
@@ -242,6 +266,7 @@ describe("github-deploy", () => {
 				const readme = (await readFile(join(root, "README.md"), "utf8")).split(
 					"## Deploy from GitHub Actions",
 				)[1];
+
 				for (const term of [
 					"Required reviewers",
 					"default branch",
@@ -259,6 +284,7 @@ describe("github-deploy", () => {
 					[token]: credential,
 					...Object.fromEntries(variables.map((key) => [key, "demo"])),
 				};
+
 				const run = (
 					commands: string[],
 					cwd = root,
@@ -280,6 +306,7 @@ describe("github-deploy", () => {
 							},
 						},
 					);
+
 					expect(result.stdout + result.stderr).not.toContain(credential);
 					return result;
 				};
@@ -303,10 +330,12 @@ describe("github-deploy", () => {
 					"typecheck",
 					"run test",
 				]);
+
 				expect(run(install, root, { FAIL: "install" }).status).toBe(1);
 
 				for (const step of deploy.slice(0, -1)) {
 					if (!step.run) continue;
+
 					const cwd = join(root, step["working-directory"] ?? ".");
 					if (id === "expo-eas") {
 						expect(run([step.run], cwd).status).not.toBe(0);
@@ -314,6 +343,7 @@ describe("github-deploy", () => {
 							expo: linkedExpoSettings,
 						});
 					}
+
 					const prepared = run([step.run], cwd);
 					expect(prepared.status, prepared.stderr).toBe(0);
 				}
@@ -328,6 +358,21 @@ describe("github-deploy", () => {
 				const result = run([release.run], cwd, settings);
 				expect(result.status, result.stderr).toBe(0);
 				expect(await readFile(calls, "utf8")).toBe(`${call}\n`);
+				for (const [FAIL, reason] of Object.entries({
+					"Build failed": "Build failed",
+					ETIMEDOUT: "Network error",
+					Unauthorized: "Access denied",
+					"Invalid configuration": "Configuration error",
+					"Other failure": "Deployment failed",
+				})) {
+					const failed = run([release.run], cwd, { ...settings, FAIL });
+					expect(failed.status).toBe(17);
+					expect(failed.stdout).toContain(`::error::${reason}`);
+					expect(failed.stdout + failed.stderr).not.toContain(
+						"private provider output",
+					);
+				}
+
 				expect(Object.keys(await projectTree(root))).not.toContainEqual(
 					expect.stringMatching(/(^|\/)injected$/),
 				);
@@ -349,6 +394,7 @@ describe("github-deploy", () => {
 				await expect(
 					createProject(workspace, { ...web, addons }),
 				).rejects.toThrow(issue);
+
 				expect(await projectTree(workspace.projectRoot)).toEqual({});
 			});
 		},
@@ -363,10 +409,12 @@ describe("github-deploy", () => {
 				{ ...web, addons: ["github-ci", "github-updates"] },
 				cli,
 			);
+
 			const plain = await projectTree(root);
 			await expect(addAddon(root, "github-deploy", cli)).rejects.toThrow(
 				/deployment provider/,
 			);
+
 			expect(await projectTree(root)).toEqual(plain);
 
 			await addAddon(root, "vercel-web", cli);
@@ -376,6 +424,7 @@ describe("github-deploy", () => {
 				["add", "github-deploy", "--dry-run"],
 				cli,
 			);
+
 			expect(preview.stdout).toContain(path);
 			expect(await projectTree(root)).toEqual(before);
 
@@ -392,6 +441,7 @@ describe("github-deploy", () => {
 				await expect(removeAddon(root, id, cli)).rejects.toThrow(
 					/GitHub Deploy|github-deploy/,
 				);
+
 			expect(await projectTree(root)).toEqual(added);
 
 			await updateProject(root, cli);
@@ -417,11 +467,13 @@ describe("github-deploy", () => {
 				"name: Deploy",
 				"name: Publish",
 			);
+
 			await writeFile(file, edited);
 			await updateProject(root, cli);
 			await expect(removeAddon(root, "github-deploy", cli)).rejects.toThrow(
 				path,
 			);
+
 			expect(await readFile(file, "utf8")).toBe(edited);
 		});
 	});

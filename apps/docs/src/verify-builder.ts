@@ -621,6 +621,15 @@ async function exercise(
 		true,
 	);
 
+	await field("webName").fill("github-deploy");
+	await blocked("webName");
+	await field("webName").fill("site");
+
+	await page.locator("#add-app").click();
+	await field("appName").fill("github-deploy");
+	await blocked("appName");
+	await page.getByRole("button", { name: "Remove app" }).click();
+
 	await field("authentication").selectOption("workos");
 	await blocked("addons");
 

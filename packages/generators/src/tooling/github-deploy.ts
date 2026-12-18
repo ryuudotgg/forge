@@ -47,7 +47,7 @@ const githubDeploy = defineAddon<ResolvedForgeConfig, "github-deploy">({
 				if (!root || root.includes("${{"))
 					return Effect.fail(
 						new ForgeError({
-							message: `github-deploy needs a valid ${directory} directory.`,
+							message: `Invalid Deployment Directory: github-deploy needs a valid ${directory} directory.`,
 						}),
 					);
 

@@ -135,6 +135,14 @@ function appIssue(
 		...apps.map((app) => app.name),
 	].entries()) {
 		const app = apps[index - 1];
+		if (name === "github-deploy" && lists.addons?.includes("github-deploy"))
+			return {
+				field: app ? "appName" : "webName",
+				index: index - 1,
+				message:
+					"Rename the github-deploy web app before adding the GitHub Deploy addon.",
+			};
+
 		if (!pattern.test(name) || names.has(name))
 			return {
 				field: app ? "appName" : "webName",

@@ -50,9 +50,9 @@ const targets = {
 			installCli(versions.easCli),
 		].join("\n"),
 		command:
-			'"$RUNNER_TEMP/cli/bin/eas" build --profile preview --platform android --non-interactive --no-wait',
+			'"$RUNNER_TEMP/cli/bin/eas" build --profile preview --platform android --non-interactive --wait',
 		configure:
-			"Link the existing EAS project and commit the updated `app.json`. Configure Android signing credentials in EAS first. This workflow builds one Android preview and never submits to a store.",
+			"Link the existing EAS project and commit the updated `app.json`. Configure Android signing credentials in EAS first. The workflow waits for one Android preview build to finish and never submits to a store.",
 		verify:
 			"Install the preview from the EAS Builds page and test the API connection. To roll back, reinstall the previous working preview.",
 	},
