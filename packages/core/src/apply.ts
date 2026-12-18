@@ -201,6 +201,17 @@ const decide = Effect.fn("Apply.decide")(function* (setting: Setting) {
 function preserveDetached(setting: Setting) {
 	const { plan, previousById } = setting;
 	const detached = [...previousById].filter(([, file]) => file.detached);
+	if (
+		(plan.manifest.adoption || plan.lockfile.adoptionHash !== undefined) &&
+		(detached.length ||
+			Object.values(plan.lockfile.artifacts).some((file) => file.detached))
+	)
+		return Effect.fail(
+			new ForgeError({
+				message: "Forge can't adopt a workspace with detached files.",
+			}),
+		);
+
 	if (!detached.length) return Effect.succeed(setting);
 
 	const paths = new Map(
@@ -215,6 +226,17 @@ function preserveDetached(setting: Setting) {
 				message: `Forge can't manage ${path} because it conflicts with a detached file. Choose a different destination or omit the conflicting addon.`,
 			}),
 		);
+
+	for (const move of setting.pending) {
+		const to = move.to.toLowerCase();
+		for (const file of Object.values(setting.previousLockfile.artifacts)) {
+			if (!file.detached || file.path.startsWith(`${move.from}/`)) continue;
+
+			const path = file.path.toLowerCase();
+			if (path === to || path.startsWith(`${to}/`) || to.startsWith(`${path}/`))
+				return conflict(move.to);
+		}
+	}
 
 	const { artifacts } = plan.lockfile;
 	for (const [id, file] of Object.entries(artifacts)) {

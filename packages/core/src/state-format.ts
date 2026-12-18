@@ -207,7 +207,14 @@ const LockfileModelSchema = Schema.toType(
 				{ expected: "a merge kind that fits each artifact's kind" },
 			),
 		),
-	}),
+	}).check(
+		Schema.makeFilter(
+			({ adoptionHash, artifacts }) =>
+				adoptionHash === undefined ||
+				!Object.values(artifacts).some((file) => file.detached),
+			{ expected: "an adopted lockfile without detached files" },
+		),
+	),
 );
 
 export type Lockfile = typeof LockfileModelSchema.Type;
@@ -294,6 +301,7 @@ const LockfileV2Schema = Schema.Struct({
 
 const DetachedLockfileSchema = Schema.Struct({
 	schemaVersion: Schema.Literal(DETACHED_VERSION),
+	adoptionHash: Schema.optionalKey(Schema.Never),
 	...storedLockFields,
 });
 
@@ -367,6 +375,11 @@ export function encodeLockfile(lockfile: Lockfile): StoredLockfile {
 	const detached = Object.values(lockfile.artifacts).some(
 		(file) => file.detached,
 	);
+
+	if (detached && lockfile.adoptionHash !== undefined)
+		throw new Error(
+			"Invalid Lockfile: adopted workspaces cannot have detached files",
+		);
 
 	return {
 		...(lockfile.adoptionHash === undefined

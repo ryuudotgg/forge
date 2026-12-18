@@ -33,6 +33,8 @@ import type { ProjectPlan } from "../src/planner";
 import {
 	hashContent,
 	readJson,
+	readLockfile,
+	seedLockfile,
 	withTempDir,
 	writeJson,
 	writeText,
@@ -197,6 +199,70 @@ async function fixture(root: string) {
 }
 
 describe("directory publication", () => {
+	it("refuses to move untracked content over an absent detached file", async () => {
+		await withTempDir("detached-destination", async (root) => {
+			const { move } = await fixture(root);
+			const lock = await readLockfile(root);
+			const path = "apps/vault/custom.bin";
+			await Effect.runPromise(
+				seedLockfile(root, {
+					artifacts: {
+						...lock.artifacts,
+						[`project:file:${path}`]: {
+							path,
+							hash: await hashContent("removed"),
+							definitionIds: ["retired"],
+							kind: "file",
+							owner: "user",
+							detached: true,
+						},
+					},
+				}),
+			);
+
+			const next = await installed(root, [move]);
+			const before = await tree(root);
+			await expect(apply(root, next)).rejects.toThrow(
+				"conflicts with a detached file",
+			);
+
+			expect(await tree(root)).toEqual(before);
+		});
+	});
+
+	it("refuses adoption before it can publish a lock with detached files", async () => {
+		await withTempDir("detached-adoption", async (root) => {
+			const { plan } = await fixture(root);
+			await Effect.runPromise(
+				detachFile(root, "apps/web/logo.txt", false, () =>
+					Effect.succeed(plan),
+				).pipe(Effect.provide(layer)),
+			);
+
+			const adoption = {
+				name: "acme",
+				modules: [{ id: "@acme/web", path: "apps/web", framework: "nextjs" }],
+			} satisfies NonNullable<ProjectPlan["manifest"]["adoption"]>;
+
+			const before = await tree(root);
+			const lock = await readLockfile(root);
+			await expect(
+				apply(root, {
+					manifest: { config: {}, modules: {}, installs: [], adoption },
+					lockfile: {
+						artifacts: {},
+						adoptionHash: await hashContent(JSON.stringify(adoption)),
+					},
+					writes: [],
+					removals: [],
+				}),
+			).rejects.toThrow("detached files");
+
+			expect(await tree(root)).toEqual(before);
+			expect(await readLockfile(root)).toEqual(lock);
+		});
+	});
+
 	it("keeps detached ownership through an interrupted move and rejects a new owner", async () => {
 		await withTempDir("detached-move", async (root) => {
 			const { plan, move } = await fixture(root);
