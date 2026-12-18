@@ -80,6 +80,17 @@ export const subcommands = {
 		},
 	},
 
+	detach: {
+		description: "Permanently stop managing one generated file.",
+		arg: "<path>",
+		argRequired: true,
+		result: true,
+		async run(positionals) {
+			const { runDetach } = await import("./detach");
+			await runDetach(positionals);
+		},
+	},
+
 	doctor: {
 		description: "Check the local project setup and suggest fixes.",
 		machineOutput: true,

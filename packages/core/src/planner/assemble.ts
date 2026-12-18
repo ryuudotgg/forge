@@ -259,7 +259,14 @@ export const assemble = Effect.fn("Planner.assemble")(function* <C>(
 	const nextPaths = new Set(writes.map((write) => write.path));
 
 	const removals = [...previousPaths].filter((path) => !nextPaths.has(path));
+	const catalogPaths = targeted.allEvaluated.flatMap((entry) =>
+		entry.contributions.flatMap((item) =>
+			item._tag === "CatalogFileContribution" ? [item.path] : [],
+		),
+	);
+
 	return {
+		...(catalogPaths.length ? { catalogPaths } : {}),
 		...(seed?.directoryMoves === undefined
 			? {}
 			: { directoryMoves: seed.directoryMoves }),

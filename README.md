@@ -115,6 +115,7 @@ edits it, so `forge add nextjs --name admin --client` prints the origin to add t
 | `forge list [query]`      | Browse the Forge catalog.                                   |
 | `forge info <id>`         | Show details for a catalog entry.                           |
 | `forge inspect [path]`    | Show who contributes to a file and how Forge handles edits. |
+| `forge detach <path>`     | Permanently stop managing one generated file.               |
 | `forge doctor`            | Check the local project setup and suggest fixes.            |
 | `forge schema`            | Print the create config as a JSON Schema.                   |
 
@@ -135,6 +136,14 @@ Run `forge inspect apps/web/package.json` from the project root to see which def
 `forge inspect --json` returns `forgeInspectVersion: 1` and a `files` array sorted by relative path. Each entry has a `path`, sorted `contributors` and `targets` (`project` or `module:<id>`), a `policy` (`managed`, `shared`, `starter`, `user`, or `unmanaged`), and a `status`. Forge compares file bytes with its saved hash and reports `unchanged`, `modified`, or `missing`. Without a comparison, it reports `unknown`.
 
 Inspection compares bytes, so adding a UTF-8 byte order mark counts as a change even when `forge update --check` ignores it. The lockfile groups files that Forge writes only once with other managed files. Use `forge update --dry-run` to see what Forge would write.
+
+### Detach a generated file
+
+To keep your own VS Code settings while Forge updates extension recommendations, run `forge detach .vscode/settings.json` from the project root. The file stays exactly as you left it. If you delete it later, Forge leaves it missing, even after you remove and add `vscode` again.
+
+Preview with `forge detach .vscode/settings.json --dry-run --json`. The `detached` array lists the path on the first run and is empty on a repeat. After applying, commit `.forge/lock.json`. The first detach requires everyone working on the project to use a Forge version that supports detachment. Check with `forge inspect --json` for `"policy": "user"` and `"detached": true`.
+
+Only existing standalone files with one built-in contributor qualify. You can't detach a shared file, part of a starter group, an imported file, Forge metadata or a file in an adopted workspace.
 
 ### Import a local addon
 
@@ -378,13 +387,13 @@ Every flag, and the commands that take it. A flag that sets a config key takes t
 | `--client`            | `add`                                                   | Marks the web app that `forge add <framework>` creates as an API client.                                                                                                                                                                                                            |
 | `--keep-user`         | `add`, `remove`, and `update`                           | Keeps your value in each conflicted cell while applying Forge's other changes. Imported addons reject this flag.                                                                                                                                                                    |
 | `--accept-forge`      | `add`, `remove`, and `update`                           | Takes Forge's value in each conflicted cell and overwrites conflicting files. It removes files even if you edited them. Imported addons reject this flag.                                                                                                                           |
-| `--dry-run`           | `init`, `add`, `remove`, and `update`                   | Prints the files the command would write, remove, and move without writing anything, or the conflict that would stop it. A linter switch can't be previewed, since it also installs dependencies and reformats your files.                                                          |
+| `--dry-run`           | `init`, `add`, `remove`, `detach`, and `update`         | Prints the files the command would write, remove, and move without writing anything, or the conflict that would stop it. A linter switch can't be previewed, since it also installs dependencies and reformats your files.                                                          |
 | `--diff`              | `update`                                                | Prints a unified patch of safe text changes. Implies `--dry-run` and cannot be combined with `--check`.                                                                                                                                                                             |
 | `--check`             | `update`                                                | Exits 2 when an update is waiting and 0 when the project is up to date, without writing anything.                                                                                                                                                                                   |
 | `--yes`               | `create`, `add`, and `remove`                           | Answers for you where it can. `create` takes the default for every value you don't pass and never prompts. `add` never asks for a web app name and stops when `--name` is missing. `remove` takes the web app over an addon of the same name and stops when several web apps match. |
-| `--json`              | `create` `init` `add` `remove` `update` `list` `info` `inspect` `doctor` | Prints one JSON document on stdout and never prompts. `list`, `info`, and `inspect` print it only when they succeed.                                                                                                                                                                            |
+| `--json`              | `create` `init` `add` `remove` `update` `list` `info` `inspect` `detach` `doctor` | Prints one JSON document on stdout and never prompts. `list`, `info`, and `inspect` print it only when they succeed.                                                                                                                                                                            |
 
-Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. With `--json`, `create`, `init`, `add`, `remove`, and `update` print a result holding `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`. `list` prints `forgeListVersion: 1` with its `entries`, and `info` prints `forgeListVersion: 1` with one `entry`. `inspect` prints `forgeInspectVersion: 1` with its `files`. Forge only adds fields within a JSON version.
+Each command accepts only its own flags, and `forge --help` lists them per command. Forge exits 0 when it's done, 2 when it stops on a conflict or an edited file and names the flag or edit that resolves it, and 1 for anything else. With `--json`, `create`, `init`, `add`, `remove`, `detach`, and `update` print a result holding `forgeResultVersion: 1`, `command`, `status` (`done`, `preview`, `refused` or `error`), the `written`, `removed` and `moved` paths, `conflicts`, `refusals`, `next` and `message`. `list` prints `forgeListVersion: 1` with its `entries`, and `info` prints `forgeListVersion: 1` with one `entry`. `inspect` prints `forgeInspectVersion: 1` with its `files`. Forge only adds fields within a JSON version.
 
 ## 🔄 Keeping a project current
 

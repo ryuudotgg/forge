@@ -34,6 +34,7 @@ export type Ending =
 
 export interface RunReport {
 	addon?: AddonDetails;
+	detached?: readonly string[];
 	readonly written: Set<string>;
 	readonly removed: Set<string>;
 	readonly moved: Array<PlannedMove>;

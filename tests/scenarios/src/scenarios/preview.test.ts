@@ -12,6 +12,7 @@ import {
 import { join } from "node:path";
 import type { InspectedFile, Manifest } from "@ryuugg/core";
 import { describe, expect, it } from "vitest";
+import { emailBaselineConfig } from "../smoke-configs";
 import {
 	commitFixture,
 	expectRun,
@@ -603,6 +604,173 @@ describe("update --diff", () => {
 			]);
 
 			expect(clash.exitCode, clash.output).toBe(1);
+		});
+	});
+});
+
+describe("forge detach", () => {
+	const path = ".vscode/settings.json";
+	const sibling = ".vscode/extensions.json";
+	const lock = ".forge/lock.json";
+	const bytes = "edited settings\r\n";
+
+	it("hands off a file across checkouts, updates and reinstalls", async () => {
+		await withScenarioWorkspace("detach", async (source) => {
+			await seedProject(source, { ...acme, addons: ["vscode"] });
+			const root = source.projectRoot;
+			await writeFile(join(root, path), bytes);
+
+			const command = ["detach", path, "--json"];
+			const preview = await forgeWithoutWrites(source, [
+				...command,
+				"--dry-run",
+			]);
+
+			expect(preview.exitCode, preview.output).toBe(0);
+			const change = {
+				forgeResultVersion: 1,
+				command: "detach",
+				detached: [path],
+				written: [lock],
+			};
+
+			expect(JSON.parse(preview.stdout)).toMatchObject({
+				...change,
+				status: "preview",
+			});
+
+			const before = await projectTree(root);
+			const result = await tryRunForge(root, command, {
+				workspaceRoot: source.workspaceRoot,
+			});
+
+			expect(result.exitCode, result.stderr).toBe(0);
+			expect(JSON.parse(result.stdout)).toMatchObject({
+				...change,
+				status: "done",
+			});
+
+			const after = await projectTree(root);
+			expect(after[lock]).not.toBe(before[lock]);
+			expect({ ...after, [lock]: before[lock] }).toEqual(before);
+
+			const repeat = await forgeWithoutWrites(source, command);
+			expect(repeat.exitCode, repeat.output).toBe(0);
+			expect(JSON.parse(repeat.stdout)).toMatchObject({
+				detached: [],
+				written: [],
+			});
+
+			await expectRun(source, "git", ["init", "-q"]);
+			await commitFixture(source);
+			const projectRoot = join(source.workspaceRoot, "clone");
+			await expectRun(source, "git", ["clone", "-q", ".", projectRoot]);
+			const checkout = { ...source, projectRoot };
+			const inspect = await forgeWithoutWrites(checkout, [
+				"inspect",
+				path,
+				"--json",
+			]);
+
+			expect(JSON.parse(inspect.stdout)).toMatchObject({
+				files: [{ path, policy: "user", detached: true, status: "modified" }],
+			});
+
+			const extensions = join(projectRoot, sibling);
+			const original = await readFile(extensions, "utf8");
+			await rm(extensions);
+
+			for (const present of [true, false]) {
+				const settings = join(projectRoot, path);
+				if (!present) await rm(settings);
+
+				for (const args of [
+					["update"],
+					["update", "--accept-forge"],
+					["remove", "vscode", "--yes"],
+					["add", "vscode"],
+				]) {
+					const run = await tryRunForge(projectRoot, [...args, "--json"], {
+						workspaceRoot: source.workspaceRoot,
+					});
+
+					expect(run.exitCode, run.stdout + run.stderr).toBe(0);
+
+					if (present) expect(await readFile(settings, "utf8")).toBe(bytes);
+					else expect(await pathExists(settings)).toBe(false);
+
+					if (args[0] === "remove")
+						expect(await pathExists(extensions)).toBe(false);
+					else expect(await readFile(extensions, "utf8")).toBe(original);
+				}
+			}
+
+			const check = await forgeWithoutWrites(checkout, [
+				"update",
+				"--check",
+				"--json",
+			]);
+
+			expect(check.exitCode, check.output).toBe(0);
+		});
+	});
+
+	it("refuses unsafe paths, shared surfaces, groups and state without changes", async () => {
+		await withScenarioWorkspace("detach-invalid", async (workspace) => {
+			await seedProject(workspace, {
+				...emailBaselineConfig,
+				addons: ["vitest", "vscode"],
+			});
+
+			const root = workspace.projectRoot;
+			const reject = async (...args: string[]) => {
+				const result = await forgeWithoutWrites(workspace, [
+					"detach",
+					...args,
+					"--json",
+				]);
+
+				expect(result.exitCode, args.join(" ")).not.toBe(0);
+				expect(JSON.parse(result.stdout)).toMatchObject({
+					status: "error",
+					written: [],
+				});
+
+				return result.output;
+			};
+
+			for (const file of [
+				"../forge.config.json",
+				join(root, path),
+				`.vscode/../${path}`,
+				".vscode",
+				".vscode/*",
+				"package.json",
+				"apps/web/forge.json",
+				lock,
+				".forge/manifest.json",
+			])
+				await reject(file);
+
+			await reject(path, sibling);
+			expect(await reject("pnpm-workspace.yaml")).toContain(
+				"shared dependency catalog",
+			);
+
+			expect(await reject("packages/email/src/layout.tsx")).toContain(
+				"starter group",
+			);
+
+			await rm(join(root, path));
+			await symlink(
+				join(workspace.workspaceRoot, "forge.config.json"),
+				join(root, path),
+			);
+
+			expect(await reject(path)).toContain("symlink");
+			await rm(join(root, ".vscode"), { recursive: true });
+			await symlink(workspace.workspaceRoot, join(root, ".vscode"));
+			expect(await reject(sibling)).toContain("symlink");
 		});
 	});
 });

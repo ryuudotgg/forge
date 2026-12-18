@@ -182,6 +182,9 @@ it("adopts only explicit packages and limits lifecycle writes to selected root t
 			status: "unchanged",
 		}));
 
+		await run(["detach", "clients/site/package.json"], /adopted/);
+		await run(["detach", ".vscode/settings.json"], /adopted/);
+
 		for (const paths of [[], [".vscode/settings.json"]]) {
 			const inspected = await tryRunForge(
 				root,

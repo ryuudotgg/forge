@@ -678,12 +678,12 @@ describe("settled state format", () => {
 			await writeJson(join(directory, ".forge/manifest.json"), {
 				cliVersion: "9.0.0",
 				modules: {},
-				schemaVersion: 5,
+				schemaVersion: 6,
 			});
 
 			await writeJson(join(directory, ".forge/lock.json"), {
 				artifacts: {},
-				schemaVersion: 5,
+				schemaVersion: 6,
 			});
 
 			const releasedLayer = CoreLive.pipe(

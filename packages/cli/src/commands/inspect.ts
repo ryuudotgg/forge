@@ -14,11 +14,13 @@ const policies = {
 function describeFiles(files: readonly InspectedFile[]) {
 	if (!files.length) return "Forge tracks no files in this project.";
 
-	const lines = files.map(({ path, policy, status, contributors, targets }) => {
-		const owners = listAnd.format(contributors) || "none recorded";
-		const destinations = listAnd.format(targets) || "none recorded";
-		return `${path} (${policy}, ${status})\n  Contributors: ${owners}\n  Targets: ${destinations}`;
-	});
+	const lines = files.map(
+		({ path, policy, status, contributors, targets, detached }) => {
+			const owners = listAnd.format(contributors) || "none recorded";
+			const destinations = listAnd.format(targets) || "none recorded";
+			return `${path} (${policy}, ${status}${detached ? ", detached" : ""})\n  Contributors: ${owners}\n  Targets: ${destinations}`;
+		},
+	);
 
 	const used = new Set(files.map((file) => file.policy));
 	const legend = [...used].map((policy) => `${policy}: ${policies[policy]}`);

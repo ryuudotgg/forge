@@ -162,6 +162,7 @@ const trailingOptions = {
 			...lifecycle(
 				"Print the files this would write, remove, and move, and change nothing.",
 			),
+			detach: "Preview the ownership change without writing files.",
 			init: "Preview the Forge state files without writing them.",
 		},
 	},
@@ -207,6 +208,7 @@ const trailingOptions = {
 			add: resultJson,
 			remove: resultJson,
 			update: resultJson,
+			detach: resultJson,
 			list: "Print stable version 1 JSON; fields are added only.",
 			info: "Print stable version 1 JSON; fields are added only.",
 			doctor: "Print version 1 JSON findings.",

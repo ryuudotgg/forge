@@ -18,6 +18,7 @@ import { validBaseHash } from "./state";
 import type { LockfileArtifact, Manifest } from "./state-format";
 
 export interface InspectedFile {
+	readonly detached?: true;
 	readonly path: string;
 	readonly contributors: readonly string[];
 	readonly targets: readonly string[];
@@ -91,6 +92,7 @@ const ownership = Effect.fn("Inspect.ownership")(function* (root: string) {
 			contributors,
 			targets: targetsOf(id, contributors),
 			policy: policyOf(artifact),
+			...(artifact.detached ? { detached: artifact.detached } : {}),
 			hash,
 		});
 	}
@@ -199,6 +201,7 @@ export const inspectProject = Effect.fn("Inspect.project")(function* (
 			contributors: file?.contributors ?? [],
 			targets: file?.targets ?? [],
 			policy: file?.policy ?? "unmanaged",
+			...(file?.detached ? { detached: file.detached } : {}),
 			status: yield* statusOf(root, path, file),
 		});
 	}
