@@ -7,7 +7,6 @@ import { dockerBase, railwayProjects } from "../docker-configs";
 import {
 	addAddon,
 	createProject,
-	expectRun,
 	projectTree,
 	readJson,
 	removeAddon,
@@ -15,12 +14,13 @@ import {
 	updateProject,
 	withScenarioWorkspace,
 } from "../utils/harness";
-import { packPackage } from "../utils/packed";
+import { packedCli } from "../utils/packed";
 
 const source = "https://railway.com/railway.schema.json";
 const fixture = await readFile(
 	new URL("../fixtures/railway.schema.json.fixture", import.meta.url),
 );
+
 const validate = new Ajv2020({ strict: false }).compile(
 	JSON.parse(fixture.toString()),
 );
@@ -59,12 +59,14 @@ describe("railway-api", () => {
 					join(root, "apps/server/src/index.ts"),
 					"utf8",
 				);
+
 				expect(server).toContain("port: env.PORT");
 
 				const readme = await readFile(join(root, "README.md"), "utf8");
 				const section =
 					readme.split("## Deploy the API to Railway")[1]?.split("\n## ")[0] ??
 					"";
+
 				for (const term of [
 					"repository root",
 					"Dockerfile.api",
@@ -110,6 +112,7 @@ describe("railway-api", () => {
 				await expect(
 					createProject(workspace, { ...dockerBase, ...selection }),
 				).rejects.toThrow(issue);
+
 				expect(await projectTree(workspace.projectRoot)).toEqual({});
 			});
 		},
@@ -117,20 +120,14 @@ describe("railway-api", () => {
 
 	it("previews, adds, updates and removes Railway with the packaged CLI", async () => {
 		await withScenarioWorkspace("railway-packed", async (workspace) => {
-			const { workspaceRoot, projectRoot: root } = workspace;
-			const { tarballPath } = await packPackage("cli", workspaceRoot);
-			await expectRun(workspace, "tar", [
-				"-xzf",
-				tarballPath,
-				"-C",
-				workspaceRoot,
-			]);
-			const cli = { cliPath: join(workspaceRoot, "package/dist/index.mjs") };
+			const root = workspace.projectRoot;
+			const cli = await packedCli(workspace);
 			await createProject(workspace, { ...dockerBase, addons: [] }, cli);
 			const plain = await projectTree(root);
 			await expect(addAddon(root, "railway-api", cli)).rejects.toThrow(
 				/railway-api.*docker-api/,
 			);
+
 			expect(await projectTree(root)).toEqual(plain);
 
 			await addAddon(root, "docker-api", cli);
@@ -141,6 +138,7 @@ describe("railway-api", () => {
 				["add", "railway-api", "--dry-run"],
 				cli,
 			);
+
 			expect(preview.stdout).toContain("railway.json");
 			expect(await projectTree(root)).toEqual(before);
 
@@ -155,9 +153,11 @@ describe("railway-api", () => {
 			await expect(removeAddon(root, "docker-api", cli)).rejects.toThrow(
 				/Railway API|railway-api/,
 			);
+
 			await expect(addAddon(root, "cloudflare-api", cli)).rejects.toThrow(
 				"railway-api",
 			);
+
 			expect(await projectTree(root)).toEqual(added);
 
 			await updateProject(root, cli);
@@ -170,6 +170,7 @@ describe("railway-api", () => {
 			expect(removed["railway.json"]).toBeUndefined();
 			expect(removed["README.md"]).toBe(before["README.md"]);
 			expect(removed["Dockerfile.api"]).toBe(before["Dockerfile.api"]);
+
 			for (const path of [
 				"Dockerfile.api.dockerignore",
 				"package.json",
@@ -186,10 +187,12 @@ describe("railway-api", () => {
 		await withScenarioWorkspace("railway-owned", async (workspace) => {
 			const root = workspace.projectRoot;
 			await createProject(workspace, dockerBase);
+
 			for (const name of ["railway.json", "railway.toml"]) {
 				const path = join(root, name);
 				await writeFile(path, "");
 				const before = await projectTree(root);
+
 				await expect(addAddon(root, "railway-api")).rejects.toThrow(name);
 				expect(await projectTree(root)).toEqual(before);
 				await rm(path);
@@ -199,8 +202,10 @@ describe("railway-api", () => {
 			const file = join(root, "railway.json");
 			const edited = '{"deploy":{"healthcheckPath":"/ready"}}\n';
 			await writeFile(file, edited);
+
 			await updateProject(root);
 			expect(await readFile(file, "utf8")).toBe(edited);
+
 			await removeAddon(root, "railway-api");
 			expect(await readFile(file, "utf8")).toBe(edited);
 		});

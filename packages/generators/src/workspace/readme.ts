@@ -24,6 +24,7 @@ import type { ResolvedForgeConfig } from "../resolved-config";
 import { localServiceNames } from "../tooling/availability";
 import { productionFields } from "../tooling/production-check";
 import { vercelConfig } from "../tooling/vercel-web";
+import { versions } from "../versions";
 import { primaryWebAppName, webAppPlacements } from "../web-apps";
 
 const listAnd = new Intl.ListFormat("en", { type: "conjunction" });
@@ -201,6 +202,7 @@ function renderReadme(
 			? cloudflareApiSection(project)
 			: undefined,
 		hasAddon(config, "docker-api") ? dockerApiSection(config) : undefined,
+		hasAddon(config, "expo-eas") ? easSection(pm) : undefined,
 		hasAddon(config, "fly-api") ? flyApiSection(config) : undefined,
 		hasAddon(config, "railway-api") ? railwayApiSection(config) : undefined,
 		hasAddon(config, "vercel-web") ? vercelSection(config, project) : undefined,
@@ -493,6 +495,22 @@ function dockerApiSection(config: ForgeConfig) {
 		`${hasAddon(config, "production-check") ? "Run" : "For a preflight check, run `forge add production-check`, then run"} \`pnpm check:production\` with the full deployment environment, including \`VITE_SERVER_URL\` for the web app.`,
 		`Start the container with \`docker run --rm --name api -p ${port}:${port} -e WEB_URL${flags} forge-api-test\`. To change the port, set \`PORT\` in the container and adjust the port mapping.`,
 		`Check \`GET /\` with \`curl http://localhost:${port}/\`. Expect HTTP 200 and \`{"ok":true}\`. Stop the API with \`docker stop -t 10 api\`.`,
+	].join("\n\n");
+}
+
+function easSection(pm: PackageManagerId) {
+	const cli = `eas-cli@${versions.easCli.version}`;
+	const command = pmDlx(
+		pm,
+		pm === "yarn" || pm === "bun" ? `--package ${cli} eas` : cli,
+	);
+
+	return [
+		"## EAS Build",
+		`Run these commands from \`apps/mobile\`. Use \`${command}\` in place of \`eas\` to run the pinned CLI. In \`app.json\`, set \`expo.owner\` to your Expo account or organization. Set \`expo.ios.bundleIdentifier\` and \`expo.android.package\` to your registered app identifiers.`,
+		"Run `eas login`. If the app is unlinked, run `eas init --id <project-id>` with your existing EAS project ID. Check `expo.extra.eas.projectId` in `app.json` before you build.",
+		"In the Expo dashboard, set `EXPO_PUBLIC_SERVER_URL` to the HTTPS URL of your API in both the `preview` and `production` environments. Without it, the app falls back to the local development server. Anyone can read public values in the app bundle. Keep server secrets and signing files out of the repository.",
+		"Run `eas build --profile preview --platform all` for internal testing on registered iOS devices and Android. Run `eas build --profile production --platform all` for store builds. Neither command submits the app to a store.",
 	].join("\n\n");
 }
 

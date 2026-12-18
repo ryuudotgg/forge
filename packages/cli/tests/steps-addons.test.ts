@@ -114,6 +114,23 @@ describe("addons step", () => {
 		});
 	});
 
+	it("offers EAS Build for Expo without preselecting it", async () => {
+		promptMocks.multiselect.mockResolvedValue(["expo-eas"]);
+
+		await expect(addonsStep.execute({ mobile: "expo" })).resolves.toEqual([
+			"expo-eas",
+		]);
+
+		expect(promptMocks.multiselect).toHaveBeenCalledWith(
+			expect.objectContaining({
+				initialValues: expect.not.arrayContaining(["expo-eas"]),
+				options: expect.arrayContaining([
+					expect.objectContaining({ value: "expo-eas" }),
+				]),
+			}),
+		);
+	});
+
 	it("offers Cloudflare, Docker, Fly.io, Railway and Redis on pnpm Hono projects without preselecting them", async () => {
 		promptMocks.multiselect.mockResolvedValue(["docker-api"]);
 
@@ -129,8 +146,10 @@ describe("addons step", () => {
 		expect(generators.recommendedAddons).not.toContain("docker-api");
 		expect(generators.recommendedAddons).not.toContain("fly-api");
 		expect(generators.recommendedAddons).not.toContain("railway-api");
+
 		expect(generators.recommendedAddons).not.toContain("redis-cache");
 		expect(generators.recommendedAddons).not.toContain("local-services");
+
 		expect(promptMocks.multiselect).toHaveBeenCalledWith(
 			expect.objectContaining({
 				initialValues: generators.recommendedAddons,

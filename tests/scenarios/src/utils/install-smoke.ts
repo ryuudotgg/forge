@@ -1327,6 +1327,7 @@ export async function expectElysiaServer(
 				);
 
 				expect(session.status, output()).toBe(allowed ? 200 : 403);
+
 				if (allowed)
 					expect(await session.json()).toMatchObject({ user: { id: userId } });
 			}
@@ -2950,6 +2951,7 @@ async function buildClientProbe(
 				) => {
 					const request = new Request(input, init);
 					expect(request.credentials).toBe("include");
+
 					if (entry.endsWith("trpc-probe.tsx"))
 						expect(new URL(request.url).origin).toBe(
 							generatedEnv.VITE_SERVER_URL,
@@ -3073,9 +3075,11 @@ export async function expectDrainingWorker(
 
 export async function expectBundledNativeWindStyles(
 	workspace: ScenarioProject,
+	platform: "ios" | "android",
+	env: NodeJS.ProcessEnv,
 ) {
 	const mobileRoot = join(workspace.projectRoot, "apps/mobile");
-	const outputDir = join(mobileRoot, "dist-export");
+	const outputDir = join(mobileRoot, "dist-export", platform);
 
 	const exported = await runCommand(
 		"pnpm",
@@ -3084,12 +3088,12 @@ export async function expectBundledNativeWindStyles(
 			"expo",
 			"export",
 			"--platform",
-			"ios",
+			platform,
 			"--no-bytecode",
 			"--output-dir",
 			outputDir,
 		],
-		{ cwd: mobileRoot, env: forgeEnvironment(workspace.workspaceRoot) },
+		{ cwd: mobileRoot, env },
 	);
 
 	expect(
@@ -3097,7 +3101,7 @@ export async function expectBundledNativeWindStyles(
 		`expo export failed with code ${exported.exitCode}\n${exported.stdout}\n${exported.stderr}`,
 	).toBe(0);
 
-	const bundleRoot = join(outputDir, "_expo", "static", "js", "ios");
+	const bundleRoot = join(outputDir, "_expo", "static", "js", platform);
 	const bundleName = (await readdir(bundleRoot)).find((entry) =>
 		entry.endsWith(".js"),
 	);
@@ -3124,15 +3128,22 @@ export async function expectBundledNativeWindStyles(
 	return bundle;
 }
 
-export async function addExpoOrpcProbeRoute(projectRoot: string) {
+export async function addExpoRpcProbeRoute(
+	projectRoot: string,
+	rpc: "orpc" | "trpc",
+) {
+	const client = rpc === "orpc" ? "client" : "trpcClient";
+	const query =
+		rpc === "orpc" ? "client.health()" : "trpcClient.health.query()";
+
 	await writeFile(
-		join(projectRoot, "apps/mobile/src/app/orpc-probe.tsx"),
+		join(projectRoot, "apps/mobile/src/app/rpc-probe.tsx"),
 		[
 			'import { Text } from "react-native";',
-			'import { client } from "../lib/orpc";',
+			`import { ${client} } from "../lib/${rpc}";`,
 			"",
-			"export default function OrpcProbe() {",
-			"  return <Text onPress={() => void client.health()}>oRPC</Text>;",
+			"export default function RpcProbe() {",
+			`  return <Text onPress={() => void ${query}}>${rpc}</Text>;`,
 			"}",
 			"",
 		].join("\n"),

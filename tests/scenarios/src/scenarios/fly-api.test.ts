@@ -13,38 +13,33 @@ import {
 	projectTree,
 	removeAddon,
 	runForge,
-	type ScenarioProject,
 	updateProject,
 	withScenarioWorkspace,
 } from "../utils/harness";
-import { packPackage } from "../utils/packed";
+import { packedCli } from "../utils/packed";
 
 const source = "https://www.schemastore.org/fly.json";
 const fixture = await readFile(
 	new URL("../fixtures/fly.json.fixture", import.meta.url),
 );
+
 const validate = new Ajv({ strict: false }).compile(
 	JSON.parse(fixture.toString()),
 );
-
-async function packedCli(workspace: ScenarioProject) {
-	const { workspaceRoot } = workspace;
-	const { tarballPath } = await packPackage("cli", workspaceRoot);
-	await expectRun(workspace, "tar", ["-xzf", tarballPath, "-C", workspaceRoot]);
-	return { cliPath: join(workspaceRoot, "package/dist/index.mjs") };
-}
 
 describe("fly-api", () => {
 	it("rejects invalid service types and mismatched ports even when both ports are valid", async () => {
 		expect(createHash("sha256").update(fixture).digest("hex"), source).toBe(
 			"eeb33ca37afc2db32fd108d9fa3b26625ca2798463fa64e533e41cc80a2997fb",
 		);
+
 		expect(validate({ http_service: { internal_port: "8080" } })).toBe(false);
 
 		const mismatched = await readFile(
 			new URL("../fixtures/fly-port-mismatch.toml", import.meta.url),
 			"utf8",
 		);
+
 		expect(validate(parse(mismatched))).toBe(true);
 		expect(() => parseFlyConfig(mismatched)).toThrow("Fly Port Mismatch");
 	});
@@ -58,6 +53,7 @@ describe("fly-api", () => {
 				const { settings } = parseFlyConfig(
 					await readFile(join(root, "fly.toml"), "utf8"),
 				);
+
 				expect(validate(settings), JSON.stringify(validate.errors)).toBe(true);
 				expect(settings).toEqual({
 					build: {
@@ -76,6 +72,7 @@ describe("fly-api", () => {
 				const section =
 					readme.split("## Deploy the API to Fly.io")[1]?.split("\n## ")[0] ??
 					"";
+
 				for (const term of [
 					'flyctl apps create "$FLY_APP"',
 					"WEB_URL",
@@ -105,6 +102,7 @@ describe("fly-api", () => {
 				const deploy = section.match(
 					/`(flyctl deploy --app "\$FLY_APP")`/,
 				)?.[1];
+
 				expect(deploy).toBeDefined();
 				const mock = await expectRun(workspace, "sh", [
 					"-c",
@@ -114,6 +112,7 @@ describe("fly-api", () => {
 						deploy,
 					].join("\n"),
 				]);
+
 				expect(mock.stdout.trim().split("\n")).toEqual([
 					"deploy",
 					"--app",
@@ -136,6 +135,7 @@ describe("fly-api", () => {
 			await expect(
 				createProject(workspace, { ...dockerBase, addons }),
 			).rejects.toThrow(issue);
+
 			expect(await projectTree(workspace.projectRoot)).toEqual({});
 		});
 	});
@@ -149,6 +149,7 @@ describe("fly-api", () => {
 			await expect(addAddon(root, "fly-api", cli)).rejects.toThrow(
 				/fly-api.*docker-api/,
 			);
+
 			expect(await projectTree(root)).toEqual(plain);
 
 			await addAddon(root, "docker-api", cli);
@@ -159,6 +160,7 @@ describe("fly-api", () => {
 				["add", "fly-api", "--dry-run"],
 				cli,
 			);
+
 			expect(preview.stdout).toContain("fly.toml");
 			expect(await projectTree(root)).toEqual(before);
 
@@ -169,9 +171,11 @@ describe("fly-api", () => {
 			await expect(removeAddon(root, "docker-api", cli)).rejects.toThrow(
 				/Fly.io API|fly-api/,
 			);
+
 			await expect(addAddon(root, "railway-api", cli)).rejects.toThrow(
 				"fly-api",
 			);
+
 			expect(await projectTree(root)).toEqual(added);
 
 			await updateProject(root, cli);
@@ -183,6 +187,7 @@ describe("fly-api", () => {
 			const removed = await projectTree(root);
 			expect(removed["fly.toml"]).toBeUndefined();
 			expect(removed["README.md"]).toBe(before["README.md"]);
+
 			for (const path of [
 				"Dockerfile.api",
 				"Dockerfile.api.dockerignore",
@@ -203,9 +208,11 @@ describe("fly-api", () => {
 				...dockerBase,
 				addons: ["docker-api", "redis-cache"],
 			});
+
 			const file = join(root, "fly.toml");
 			await writeFile(file, "");
 			const before = await projectTree(root);
+
 			await expect(addAddon(root, "fly-api")).rejects.toThrow("fly.toml");
 			expect(await projectTree(root)).toEqual(before);
 			await rm(file);
@@ -216,6 +223,7 @@ describe("fly-api", () => {
 			await expect(readFile(join(root, "missing.toml"))).rejects.toMatchObject({
 				code: "ENOENT",
 			});
+
 			await rm(file);
 
 			await addAddon(root, "fly-api");
@@ -223,10 +231,13 @@ describe("fly-api", () => {
 			expect(
 				readme.split("## Deploy the API to Fly.io")[1]?.split("\n## ")[0],
 			).toContain("REDIS_URL");
+
 			const edited = `app = "custom-hono-api"\n${await readFile(file, "utf8")}`;
 			await writeFile(file, edited);
+
 			await updateProject(root);
 			expect(await readFile(file, "utf8")).toBe(edited);
+
 			await removeAddon(root, "fly-api");
 			expect(await readFile(file, "utf8")).toBe(edited);
 		});

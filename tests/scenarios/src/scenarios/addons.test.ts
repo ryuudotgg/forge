@@ -61,6 +61,7 @@ describe("addons", () => {
 	it.each([
 		"cloudflare-api",
 		"docker-api",
+		"expo-eas",
 		"fly-api",
 		"github-updates",
 		"local-services",
@@ -125,12 +126,14 @@ describe("addons", () => {
 				expect(await readFile(join(root, ".env.example"), "utf8")).toContain(
 					'REDIS_URL=""',
 				);
+
 				await appendFile(join(root, ".env"), `\nREDIS_URL="${url}"\n`);
 
 				await expectRun({ workspaceRoot, projectRoot: root }, "pnpm", [
 					"install",
 					"--no-frozen-lockfile",
 				]);
+
 				const build = await runCommand("pnpm", ["build"], {
 					cwd: join(root, "apps/web"),
 					env: { REDIS_URL: url },
@@ -143,7 +146,9 @@ describe("addons", () => {
 					recursive: true,
 					withFileTypes: true,
 				});
+
 				expect(files.some((file) => file.name.endsWith(".js"))).toBe(true);
+
 				for (const file of files)
 					if (file.isFile())
 						expect(

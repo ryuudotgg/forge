@@ -11,6 +11,7 @@
 	},
 	"devDependencies": {
 		"@effect/platform-node": "catalog:effect",
+		"@expo/eas-json": "catalog:dev",
 		"@ryuugg/core": "workspace:*",
 		"@ryuugg/generators": "workspace:*",
 		"@ryuugg/tsconfig": "workspace:*",

@@ -129,12 +129,20 @@ export function multiPmConfig(packageManager: MultiPmCase[2]): SmokeConfig {
 	};
 }
 
+export const linkedExpoSettings = {
+	owner: "acme",
+	ios: { bundleIdentifier: "com.acme.app" },
+	android: { package: "com.acme.app" },
+	extra: { eas: { projectId: "ffe12201-815e-4b26-8539-e6275409606c" } },
+};
+
 export const expoRpcs = ["trpc", "orpc"] satisfies ReadonlyArray<
 	"trpc" | "orpc"
 >;
 
 export function expoConfig(rpc: (typeof expoRpcs)[number]): SmokeConfig {
 	return {
+		addons: ["expo-eas"],
 		authentication: "better-auth",
 		authPlugins: ["polar"],
 		backend: "hono",

@@ -119,6 +119,7 @@ export function offeredAddons(config: ForgeConfig, node?: string) {
 				? withAddon(config, "redis-cache")
 				: config,
 	};
+
 	const docker = withAddon(config, "docker-api");
 	for (const id of dockerProviders) candidates[id] = docker;
 
@@ -131,6 +132,7 @@ export function offeredAddons(config: ForgeConfig, node?: string) {
 const deploymentProviders: ReadonlySet<OptionalAddon> = new Set([
 	"cloudflare-api",
 	...dockerProviders,
+	"expo-eas",
 	"vercel-web",
 ]);
 
@@ -146,6 +148,17 @@ export function optionalAddonIssue(
 
 		if (other !== undefined)
 			return `${addon} and ${other} are deployment providers. Choose only one.`;
+	}
+
+	if (addon === "expo-eas") {
+		if (config.mobile !== "expo")
+			return "expo-eas needs an Expo app. Choose Expo for mobile or remove expo-eas.";
+
+		if (
+			config.webName === addon ||
+			config.webApps?.some((app) => app.name === addon)
+		)
+			return "Rename the expo-eas web app before adding the Expo EAS addon.";
 	}
 
 	if (addon === "cloudflare-api") return cloudflareApiIssue(config, node);

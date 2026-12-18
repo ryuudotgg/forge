@@ -242,6 +242,7 @@ export const optionalAddons = defineChoices({
 	"cloudflare-api": "Cloudflare API",
 	commitlint: "commitlint",
 	"docker-api": "Docker API",
+	"expo-eas": "Expo EAS",
 	"fly-api": "Fly.io API",
 	"github-ci": "GitHub CI",
 	"github-updates": "GitHub Updates",

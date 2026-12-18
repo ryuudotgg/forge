@@ -1,7 +1,14 @@
 import { realpath } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { expect } from "vitest";
-import { forgeEnvironment, repoRoot, runCommand, writeJson } from "./harness";
+import {
+	expectRun,
+	forgeEnvironment,
+	repoRoot,
+	runCommand,
+	type ScenarioProject,
+	writeJson,
+} from "./harness";
 
 export interface PackedManifest {
 	readonly name: string;
@@ -57,6 +64,13 @@ export async function packPackage(
 	expect(listing.exitCode, `${listing.stdout}\n${listing.stderr}`).toBe(0);
 
 	return { tarballPath, manifest, entries: listing.stdout.trim().split("\n") };
+}
+
+export async function packedCli(workspace: ScenarioProject) {
+	const { workspaceRoot } = workspace;
+	const { tarballPath } = await packPackage("cli", workspaceRoot);
+	await expectRun(workspace, "tar", ["-xzf", tarballPath, "-C", workspaceRoot]);
+	return { cliPath: join(workspaceRoot, "package/dist/index.mjs") };
 }
 
 export async function installPackedForge(
