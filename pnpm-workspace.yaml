@@ -32,7 +32,7 @@ catalogs:
   docs:
     "@fontsource-variable/geist": 5.3.1
     "@fontsource-variable/noto-serif": 5.3.1
-    "@tailwindcss/postcss": ^4.3.3
+    "@tailwindcss/postcss": ^4.3.5
     "@types/mdast": ^4.0.4
     "@types/mdx": ^2.0.14
     "@types/react": ^19.3.4
@@ -43,7 +43,7 @@ catalogs:
     mdast-util-mdx-jsx: ^3.2.2
     next: ^16.5.3
     postcss: ^8.5.35
-    tailwindcss: ^4.3.3
+    tailwindcss: ^4.3.5
     unist-util-visit: ^5.2.0
 
   dev:
