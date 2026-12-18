@@ -202,8 +202,8 @@ catalogs:
       specifier: 1.17.4
       version: 1.17.4
     '@react-email/ui':
-      specifier: 6.11.20
-      version: 6.11.20
+      specifier: 6.11.21
+      version: 6.11.21
     '@t3-oss/env-core':
       specifier: ^0.13.11
       version: 0.13.11
@@ -265,8 +265,8 @@ catalogs:
       specifier: ^19.3.1
       version: 19.3.1
     react-email:
-      specifier: 6.11.20
-      version: 6.11.20
+      specifier: 6.11.21
+      version: 6.11.21
     server-only:
       specifier: ^0.0.1
       version: 0.0.1
@@ -469,7 +469,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-email:
         specifier: 'catalog:'
-        version: 6.11.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 6.11.21(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -479,7 +479,7 @@ importers:
         version: link:../../tooling/tsconfig
       '@react-email/ui':
         specifier: 'catalog:'
-        version: 6.11.20(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 6.11.21(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -1749,8 +1749,8 @@ packages:
       react: ^18.0 || ^19.0 || ^19.0.0-rc
       react-dom: ^18.0 || ^19.0 || ^19.0.0-rc
 
-  '@react-email/ui@6.11.20':
-    resolution: {integrity: sha512-m0ZLZe280De80cxDJ8WCvzZJ8PjMJ8iMtiXZ75XrR9cgg27pmpSWv3hkC+oXgMbvE3TXRNSteYRCu2TxPHIflA==}
+  '@react-email/ui@6.11.21':
+    resolution: {integrity: sha512-SnUsJZqIdF2uz4t5R/I7psmvdVEP60FHOk5jo+fo6ooUMvJ0rGGFZF+P4K0GQE5EVHSCeebQPPqWroRAV3m6yA==}
 
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
@@ -3258,8 +3258,8 @@ packages:
     peerDependencies:
       react: ^19.3.1
 
-  react-email@6.11.20:
-    resolution: {integrity: sha512-gt9yTBAl8eiygodJc0l3yjiSr9fNQq+fISwX5rLcJH5CwDUoVC9kN8Ow3aTt25fUZEgmEmaA+qBikoW4FhY++Q==}
+  react-email@6.11.21:
+    resolution: {integrity: sha512-QtBVpSK8HG/vj5oOYpufHGHvO5MEFaarYKxzPWVnaATm/5EzhooeWknWkeW7neyDCdPINilfnNY2VEje+CJO7A==}
     engines: {node: '>=20.19.0'}
     hasBin: true
     peerDependencies:
@@ -4598,7 +4598,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@react-email/ui@6.11.20(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@react-email/ui@6.11.21(@babel/core@7.29.17)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       esbuild: 0.28.2
       jiti: 2.6.1
@@ -5778,7 +5778,7 @@ snapshots:
       react: 19.3.1
       scheduler: 0.28.0
 
-  react-email@6.11.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  react-email@6.11.21(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@babel/parser': 7.29.2
       '@babel/traverse': 7.29.0
