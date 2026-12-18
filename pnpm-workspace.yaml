@@ -75,7 +75,7 @@ catalogs:
 
   # ===== MONOREPO =====
   monorepo:
-    turbo: ^2.11.16
+    turbo: ^2.11.17
 
   release:
     tegami: 1.5.1
