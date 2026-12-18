@@ -201,6 +201,7 @@ function renderReadme(
 			? cloudflareApiSection(project)
 			: undefined,
 		hasAddon(config, "docker-api") ? dockerApiSection(config) : undefined,
+		hasAddon(config, "fly-api") ? flyApiSection(config) : undefined,
 		hasAddon(config, "railway-api") ? railwayApiSection(config) : undefined,
 		hasAddon(config, "vercel-web") ? vercelSection(config, project) : undefined,
 		forgeSection(),
@@ -493,6 +494,36 @@ function dockerApiSection(config: ForgeConfig) {
 		`Start the container with \`docker run --rm --name api -p ${port}:${port} -e WEB_URL${flags} forge-api-test\`. To change the port, set \`PORT\` in the container and adjust the port mapping.`,
 		`Check \`GET /\` with \`curl http://localhost:${port}/\`. Expect HTTP 200 and \`{"ok":true}\`. Stop the API with \`docker stop -t 10 api\`.`,
 	].join("\n\n");
+}
+
+function flyApiSection(config: ForgeConfig) {
+	const auth = config.authentication === "better-auth";
+	return [
+		"## Deploy the API to Fly.io",
+		'Commit `pnpm-lock.yaml` and `fly.toml` at the repository root. Sign in with `flyctl auth login`. Set `FLY_APP` to your app name. For a new app, choose a globally unique name and run `flyctl apps create "$FLY_APP"`.',
+		"Prepare a private file outside the repository with one `NAME=value` per line. Set `WEB_URL` to the public web origin. Keep secrets out of the build and `fly.toml`. Leave `PORT` in `fly.toml` equal to `internal_port`.",
+		auth
+			? 'Use the same site for the web app and API so browsers send cookies. For example, for `https://web.example.com`, run `flyctl certs add api.example.com --app "$FLY_APP"` and follow the DNS instructions. Set `APP_ORIGIN` to `https://api.example.com`. Replace both domains with yours.'
+			: undefined,
+		auth
+			? "Include a random `AUTH_SECRET` of at least 32 characters, `DATABASE_URL`, `DATABASE_DIRECT_URL` and credentials for enabled sign-in providers and plugins. Apply migrations to your PostgreSQL database separately."
+			: undefined,
+		auth
+			? "For per-client rate limits, set `AUTH_CLIENT_IP_HEADER=fly-client-ip` only if all clients connect directly through Fly Proxy. Leave it unset if traffic can bypass Fly Proxy or another proxy sits in front."
+			: undefined,
+		hasAddon(config, "redis-cache")
+			? "Include `REDIS_URL` for your Redis instance."
+			: undefined,
+		'Run `flyctl secrets import --stage --app "$FLY_APP" < /path/to/secrets`. From the repository root, run `flyctl deploy --app "$FLY_APP"` to build `Dockerfile.api` and deploy the API.',
+		auth
+			? 'Set `VITE_SERVER_URL` to the same origin as `APP_ORIGIN` when you build the web app. Run `flyctl checks list --app "$FLY_APP"` and `curl -fsS "https://api.example.com/"` with your API domain.'
+			: 'Set `VITE_SERVER_URL` to `https://$FLY_APP.fly.dev` when you build the web app. Run `flyctl checks list --app "$FLY_APP"` and `curl -fsS "https://$FLY_APP.fly.dev/"`.',
+		'Expect HTTP 200 and `{"ok":true}`.',
+		'To roll back, run `flyctl releases --image --app "$FLY_APP"`. Restore the last working `fly.toml`. If secrets changed, stage the previous values with the import command above. For each key added since that release, run `flyctl secrets unset --stage --app "$FLY_APP" NAME` with its name.',
+		'Set `IMAGE` to the last working image reference, then run `flyctl deploy --app "$FLY_APP" --image "$IMAGE"`. Repeat the health check.',
+	]
+		.filter(Boolean)
+		.join("\n\n");
 }
 
 function railwayApiSection(config: ForgeConfig) {

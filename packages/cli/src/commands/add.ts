@@ -15,6 +15,7 @@ import {
 	configWithInstall,
 	dockerApiFiles,
 	type ForgeConfig,
+	flyApiFiles,
 	hasUiPackage,
 	installChange,
 	type LoadedDefinitionRegistry,
@@ -51,6 +52,7 @@ import { runSwitch } from "./switch";
 
 const reservedRootFiles = new Map<string, ReadonlyArray<string>>([
 	["docker-api", dockerApiFiles],
+	["fly-api", flyApiFiles],
 	["local-services", localServicesFiles],
 	["railway-api", railwayApiFiles],
 ]);
@@ -492,8 +494,19 @@ export async function runAdd(
 		const collision = await runCliEffectValue(
 			Effect.gen(function* () {
 				const fs = yield* FileSystem.FileSystem;
-				for (const file of reservedFiles)
-					if (yield* fs.exists(resolve(project.projectRoot, file))) return file;
+				for (const file of reservedFiles) {
+					const entry = yield* fs
+						.lstat(resolve(project.projectRoot, file))
+						.pipe(
+							Effect.catchTag("PlatformError", (error) =>
+								error.reason._tag === "NotFound"
+									? Effect.undefined
+									: Effect.fail(error),
+							),
+						);
+
+					if (entry !== undefined) return file;
+				}
 			}),
 		);
 

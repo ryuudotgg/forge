@@ -1,0 +1,17 @@
+[build]
+  dockerfile = "__DOCKERFILE__"
+  ignorefile = "__IGNORE_FILE__"
+
+[env]
+  PORT = "__PORT__"
+
+[http_service]
+  internal_port = __PORT__
+  force_https = true
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/"
+    interval = "15s"
+    timeout = "2s"
+    grace_period = "10s"

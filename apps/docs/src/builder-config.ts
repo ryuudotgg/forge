@@ -309,23 +309,27 @@ export function validateDraft(draft: Draft, facts: Facts) {
 
 	const providers = lists.addons?.filter(
 		(id) =>
-			id === "cloudflare-api" || id === "railway-api" || id === "vercel-web",
+			id === "cloudflare-api" ||
+			id === "fly-api" ||
+			id === "railway-api" ||
+			id === "vercel-web",
 	);
 
 	if (providers && providers.length > 1)
 		return {
 			field: "addons",
 			message:
-				"Choose only one deployment provider from Cloudflare API, Railway API and Vercel Web.",
+				"Choose only one deployment provider from Cloudflare API, Fly.io API, Railway API and Vercel Web.",
 		};
 
+	const deployment = providers?.[0];
 	if (
-		lists.addons?.includes("railway-api") &&
-		!lists.addons.includes("docker-api")
+		(deployment === "fly-api" || deployment === "railway-api") &&
+		!lists.addons?.includes("docker-api")
 	)
 		return {
 			field: "addons",
-			message: "Select Docker API to use Railway API.",
+			message: `Select Docker API to use ${deployment === "fly-api" ? "Fly.io" : "Railway"} API.`,
 		};
 
 	if (lists.addons?.includes("cloudflare-api"))

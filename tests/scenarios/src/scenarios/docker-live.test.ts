@@ -4,7 +4,8 @@ import { dirname, join } from "node:path";
 import { gunzipSync, zstdDecompressSync } from "node:zlib";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { railwayProjects } from "../docker-configs";
+import { flyProjects, railwayProjects } from "../docker-configs";
+import { parseFlyConfig } from "../fly-config";
 import {
 	createProject,
 	expectRun,
@@ -29,7 +30,33 @@ const railwayConfig = Schema.Struct({
 	}),
 });
 
-const port = 8137;
+async function deployment(root: string, addons: string[]) {
+	if (addons.includes("fly-api")) {
+		const { config } = parseFlyConfig(
+			await readFile(join(root, "fly.toml"), "utf8"),
+		);
+		return {
+			dockerfilePath: config.build.dockerfile,
+			port: config.http_service.internal_port,
+			serverPort: config.env.PORT,
+			healthcheckPath: config.http_service.checks[0].path,
+			drainingSeconds: 5,
+		};
+	}
+
+	const { build, deploy } = Schema.decodeUnknownSync(railwayConfig)(
+		await readJson<unknown>(join(root, "railway.json")),
+	);
+
+	const port = 8137;
+	return {
+		...deploy,
+		dockerfilePath: build.dockerfilePath,
+		port,
+		serverPort: String(port),
+	};
+}
+
 const webUrl = "https://web.example.com";
 
 async function seedLocalFiles(root: string) {
@@ -98,8 +125,9 @@ async function runApi(
 	workspace: ScenarioProject,
 	image: string,
 	auth: boolean,
-	deploy: typeof railwayConfig.Type.deploy,
+	deploy: Awaited<ReturnType<typeof deployment>>,
 ) {
+	const { port } = deploy;
 	const network = `${image}-net`;
 	const database = `${image}-db`;
 	const api = `${image}-api`;
@@ -110,7 +138,7 @@ async function runApi(
 	await docker("network", "create", network);
 
 	try {
-		const args = ["--network", network, "-e", `PORT=${port}`];
+		const args = ["--network", network, "-e", `PORT=${deploy.serverPort}`];
 		if (auth) {
 			const password = randomUUID();
 			await docker(
@@ -235,21 +263,15 @@ async function runApi(
 }
 
 describe.runIf(process.env.FORGE_DOCKER === "1")(
-	"Docker API on Railway",
+	"Docker API on Fly.io and Railway",
 	() => {
-		it.each(railwayProjects)(
-			"runs the $authentication image",
+		it.each([...railwayProjects, ...flyProjects])(
+			"runs the $authentication image with $addons",
 			async (config) => {
 				await withScenarioWorkspace("docker-live", async (workspace) => {
 					await createProject(workspace, config);
-					const {
-						build: { dockerfilePath },
-						deploy,
-					} = Schema.decodeUnknownSync(railwayConfig)(
-						await readJson<unknown>(
-							join(workspace.projectRoot, "railway.json"),
-						),
-					);
+					const deploy = await deployment(workspace.projectRoot, config.addons);
+					const { dockerfilePath } = deploy;
 
 					await expectRun(workspace, "pnpm", [
 						"install",

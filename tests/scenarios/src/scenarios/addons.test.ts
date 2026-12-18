@@ -61,6 +61,7 @@ describe("addons", () => {
 	it.each([
 		"cloudflare-api",
 		"docker-api",
+		"fly-api",
 		"github-updates",
 		"local-services",
 		"production-check",
