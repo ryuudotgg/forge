@@ -133,7 +133,8 @@ function storedRender(settled: Settled): WriteOutcome | undefined {
 			: {
 					lock: set(file.artifactId, {
 						...next,
-						base: next.base?.cells ? next.base : previousBase,
+						base:
+							next.base?.cells || previousBase.cells ? next.base : previousBase,
 						hash: current.hash,
 					}),
 				}),

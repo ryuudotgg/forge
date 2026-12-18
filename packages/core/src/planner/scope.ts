@@ -75,7 +75,11 @@ export const previousConsumers = Effect.fn("Planner.previousConsumers")(
 			const base = yield* storedBase(project.projectRoot, artifact.base.hash);
 			for (const { name, section, specifier } of dependencyDeclarations(base)) {
 				const key = formatJsonPath([section, name]);
-				const recorded = artifact.base.cells?.[key];
+				const recorded =
+					artifact.definitionIds.length === 1
+						? artifact.definitionIds
+						: artifact.base.cells?.[key];
+
 				consumers.push({
 					name,
 					owners: recorded ?? artifact.definitionIds,
@@ -96,10 +100,32 @@ interface WorkspaceScope<C> {
 	readonly only: ReadonlySet<string>;
 	readonly workspaceId: string;
 	readonly previous: readonly WorkspaceCatalogEntry[];
+	readonly ownsCatalog: boolean;
+	readonly userReferences: ReadonlySet<string>;
 	readonly next: WorkspaceDependencies;
 	readonly before: readonly Consumer[];
 	readonly after: readonly Consumer[];
 	readonly render: (workspace: WorkspaceDependencies) => unknown;
+}
+
+function withDependency(
+	base: WorkspaceDependencies,
+	source: WorkspaceDependencies,
+	name: string,
+): WorkspaceDependencies {
+	const referenced = new Set(base.referenced);
+	if (source.referenced.has(name)) referenced.add(name);
+	else referenced.delete(name);
+
+	const catalog = [
+		...base.catalog.filter((entry) => entry.name !== name),
+		...source.catalog.filter((entry) => entry.name === name),
+	].sort(
+		(a, b) =>
+			a.catalog.localeCompare(b.catalog) || a.name.localeCompare(b.name),
+	);
+
+	return { catalog, referenced };
 }
 
 export function checkWorkspaceScope<C>({
@@ -107,6 +133,8 @@ export function checkWorkspaceScope<C>({
 	only,
 	workspaceId,
 	previous,
+	ownsCatalog,
+	userReferences,
 	next,
 	before,
 	after,
@@ -115,7 +143,16 @@ export function checkWorkspaceScope<C>({
 	const required = new Set<string>();
 	const past = Map.groupBy(before, (entry) => entry.name);
 	const future = Map.groupBy(after, (entry) => entry.name);
-	const previousByName = Map.groupBy(previous, (entry) => entry.name);
+	const baseline = {
+		catalog: ownsCatalog
+			? previous
+			: previous.filter((entry) =>
+					past.get(entry.name)?.some((user) => user.catalog === entry.catalog),
+				),
+		referenced: new Set([...past.keys(), ...userReferences]),
+	};
+
+	const previousByName = Map.groupBy(baseline.catalog, (entry) => entry.name);
 	const nextByName = Map.groupBy(next.catalog, (entry) => entry.name);
 	const names = new Set([
 		...past.keys(),
@@ -124,12 +161,25 @@ export function checkWorkspaceScope<C>({
 		...nextByName.keys(),
 	]);
 
+	const original = render(baseline);
 	const rendered = render(next);
 	for (const name of names) {
 		const prior = past.get(name) ?? [];
 		const incoming = future.get(name) ?? [];
 		const oldEntries = previousByName.get(name) ?? [];
 		const newEntries = nextByName.get(name) ?? [];
+		const changedReference =
+			baseline.referenced.has(name) !== next.referenced.has(name);
+
+		const changedCatalog = !jsonEqual(oldEntries, newEntries);
+		if (!changedReference && !changedCatalog) continue;
+
+		const affectsOutput =
+			!jsonEqual(original, render(withDependency(baseline, next, name))) ||
+			!jsonEqual(rendered, render(withDependency(next, baseline, name)));
+
+		if (!ownsCatalog && !affectsOutput) continue;
+
 		const catalogs = new Set(
 			[...oldEntries, ...newEntries].map((entry) => entry.catalog),
 		);
@@ -154,15 +204,9 @@ export function checkWorkspaceScope<C>({
 			for (const user of users) for (const id of user.owners) owners.add(id);
 		}
 
-		if (Boolean(prior.length) !== next.referenced.has(name)) {
-			const referenced = new Set(next.referenced);
-			if (prior.length) referenced.add(name);
-			else referenced.delete(name);
-
-			if (!jsonEqual(rendered, render({ ...next, referenced })))
-				for (const user of [...prior, ...incoming])
-					for (const id of user.owners) owners.add(id);
-		}
+		if (changedReference && affectsOutput)
+			for (const user of [...prior, ...incoming])
+				for (const id of user.owners) owners.add(id);
 
 		if (
 			!owners.size ||
@@ -430,7 +474,6 @@ const scopedSurface = Effect.fn("Planner.scopedSurface")(function* <C>(
 ) {
 	const { projectRoot } = project;
 	if (
-		current.base?.cells &&
 		!(yield* pathExists(
 			yield* ensureContained(projectRoot, file.path),
 			file.path,
@@ -464,10 +507,36 @@ const scopedSurface = Effect.fn("Planner.scopedSurface")(function* <C>(
 	return yield* sharedPackage(project, only, file, old, current, stored);
 });
 
+function omittedInputs(
+	inputs: ReadonlySet<string>,
+	only: ReadonlySet<string>,
+	full: Readonly<Record<string, LockfileArtifact>>,
+	scoped: Readonly<Record<string, LockfileArtifact>>,
+) {
+	const missing = new Set<string>();
+	if (!inputs.size) return missing;
+
+	for (const id of new Set([...Object.keys(full), ...Object.keys(scoped)])) {
+		const incoming = full[id];
+		const retained = scoped[id];
+		if (lastRender(incoming) === lastRender(retained)) continue;
+
+		for (const file of [incoming, retained]) {
+			if (!file || !inputs.has(file.path)) continue;
+
+			for (const owner of file.definitionIds)
+				if (!only.has(owner)) missing.add(owner);
+		}
+	}
+
+	return missing;
+}
+
 export const scopeUpdate = Effect.fn("Planner.scopeUpdate")(function* <C>(
 	project: Selected<C>,
 	plan: ProjectPlan,
 	only: ReadonlySet<string>,
+	inputs: ReadonlySet<string>,
 ) {
 	yield* validateScope(project, plan);
 
@@ -571,6 +640,14 @@ export const scopeUpdate = Effect.fn("Planner.scopeUpdate")(function* <C>(
 			project,
 			"The selected addons need pending changes to their prerequisites.",
 			[...pending],
+		);
+
+	const missing = omittedInputs(inputs, only, next, artifacts);
+	if (missing.size)
+		return yield* requiresIds(
+			project,
+			"A derived file depends on changes outside this update.",
+			[...missing],
 		);
 
 	const updated = new Set(writes.map((write) => write.artifactId));

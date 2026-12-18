@@ -50,7 +50,13 @@ import type { ProjectPlan } from "../src/planner";
 import { retargetAdoptedContribution } from "../src/planner/evaluate";
 import type { RenderBucket } from "../src/renderer";
 import type { ModuleRecord } from "../src/state-format";
-import { readJson, withTempDir, writeJson, writeText } from "./harness";
+import {
+	readJson,
+	readLockfile,
+	withTempDir,
+	writeJson,
+	writeText,
+} from "./harness";
 
 interface TestConfig extends Record<string, unknown> {
 	readonly audit?: boolean;
@@ -692,6 +698,34 @@ describe("selected addon updates", () => {
 		});
 	});
 
+	it("requires omitted inputs before updating a derived file", async () => {
+		await withTempDir("derived-scope", async (root) => {
+			const derived = (version: string) =>
+				fixture((id) => {
+					if (id === "logs")
+						return [
+							derivedTextFile("summary.txt", (project) =>
+								Effect.succeed(project.files.get("source.txt") ?? "missing"),
+							),
+						];
+
+					if (id === "metrics")
+						return [leafTextFile(projectTarget(), "source.txt", version)];
+
+					return [];
+				});
+
+			const update = await installed(root, derived("v1"));
+			await expect(update(derived("v1"), "logs")).resolves.toBeDefined();
+			await expect(update(derived("v2"), "logs")).rejects.toThrow(/metrics/);
+
+			const together = await update(derived("v2"), "logs", "metrics");
+			expect(
+				together.writes.find((file) => file.path === "summary.txt")?.content,
+			).toBe("v2");
+		});
+	});
+
 	it("leaves a collision between unrelated leaf files pending", async () => {
 		await withTempDir("collision", async (root) => {
 			const update = await installed(
@@ -742,6 +776,193 @@ describe("selected addon updates", () => {
 			await expect(
 				update(builds(true), "logs", "workspace"),
 			).resolves.toBeDefined();
+
+			const user = join(root, "packages/local");
+			await mkdir(user, { recursive: true });
+			await writeJson(join(user, "package.json"), {
+				dependencies: { lefthook: "1" },
+			});
+
+			await expect(update(builds(true), "logs")).resolves.toBeDefined();
+		});
+	});
+
+	it("requires all providers when two incoming tools share a build approval", async () => {
+		await withTempDir("shared-build", async (root) => {
+			const tools = (add: boolean) =>
+				fixture((id) => {
+					if (id === "workspace")
+						return [
+							workspaceJson("rootPackageJson", ({ referenced }) =>
+								referenced.has("tsx") || referenced.has("vitest")
+									? { trustedDependencies: ["esbuild"] }
+									: {},
+							),
+						];
+
+					return add
+						? [
+								surfaceDependencies(projectTarget(), "rootPackageJson", [
+									{
+										name: id === "logs" ? "tsx" : "vitest",
+										type: "devDependencies",
+										version: "1",
+									},
+								]),
+							]
+						: [surfaceJson(projectTarget(), "rootPackageJson", { [id]: true })];
+				});
+
+			const update = await installed(root, tools(false));
+			await expect(update(tools(true), "workspace")).rejects.toThrow(
+				/logs.*metrics|metrics.*logs/,
+			);
+
+			await expect(update(tools(true), "workspace", "logs")).rejects.toThrow(
+				/metrics/,
+			);
+
+			await expect(update(tools(true), "logs")).rejects.toThrow(/workspace/);
+		});
+	});
+
+	it("keeps workspace JSON in step with catalog versions only when it uses them", async () => {
+		await withTempDir("catalog-derived", async (root) => {
+			const make = (version: string, usesCatalog: boolean) =>
+				fixture((id) => {
+					if (id === "workspace")
+						return [
+							workspaceJson("rootPackageJson", ({ catalog }) => ({
+								lib: usesCatalog ? catalog[0]?.version : "1",
+							})),
+						];
+
+					if (id !== "logs") return [];
+
+					return [
+						catalogFile("pnpm-workspace.yaml", {
+							read: (raw) => [
+								{ name: "lib", version: raw.trim(), catalog: "" },
+							],
+							render: ({ catalog }) => catalog[0]?.version ?? "",
+						}),
+						surfaceDependencies(projectTarget(), "rootPackageJson", [
+							{ name: "lib", version, type: "devDependencies", catalog: "" },
+						]),
+					];
+				});
+
+			const update = await installed(root, make("1", true));
+			await expect(update(make("2", false), "logs")).resolves.toBeDefined();
+			await expect(update(make("2", true), "logs")).rejects.toThrow(
+				/workspace/,
+			);
+
+			await expect(update(make("2", true), "workspace")).rejects.toThrow(
+				/logs/,
+			);
+		});
+	});
+
+	it("drops old key owners after a full update keeps identical merged bytes", async () => {
+		await withTempDir("owner-drop", async (root) => {
+			const make = (version: string, shared: boolean, initial = false) =>
+				fixture((id) => {
+					if (id === "workspace" || (id === "metrics" && !shared)) return [];
+
+					const dep = surfaceDependencies(projectTarget(), "rootPackageJson", [
+						{ name: "lib", version, type: "devDependencies", catalog: "" },
+					]);
+
+					return id === "logs"
+						? [
+								dep,
+								surfaceJson(projectTarget(), "rootPackageJson", {
+									private: !initial,
+								}),
+								catalogFile("pnpm-workspace.yaml", {
+									read: (raw) => [
+										{ name: "lib", version: raw.trim(), catalog: "" },
+									],
+									render: ({ catalog }) => catalog[0]?.version ?? "",
+								}),
+							]
+						: [dep];
+				});
+
+			const initial = await Effect.runPromise(
+				planCreateEffect(root, {}, make("1", true, true)),
+			);
+
+			const apply = (plan: ProjectPlan) =>
+				Effect.runPromise(
+					Apply.applyPlan(root, plan).pipe(Effect.provide(coreLayer)),
+				);
+
+			await apply(initial);
+			const path = join(root, "package.json");
+			await writeJson(path, {
+				private: false,
+				devDependencies: { lib: "catalog:" },
+				local: true,
+			});
+
+			const full = (shared: boolean) =>
+				Effect.runPromise(
+					planInstalledEffect(
+						root,
+						{},
+						initial.manifest.installs,
+						make("1", shared),
+					),
+				);
+
+			await apply(await full(true));
+			await apply(await full(false));
+
+			const lock = await readLockfile(root);
+			const pkg = Object.values(lock.artifacts).find(
+				(file) => file.path === "package.json",
+			);
+
+			expect(pkg?.definitionIds).toEqual(["logs"]);
+			expect(pkg?.base?.cells).toBeUndefined();
+			await expect(
+				Effect.runPromise(
+					planInstalledWithSeedEffect(
+						root,
+						{},
+						initial.manifest.installs,
+						make("2", false),
+						{ only: new Set(["logs"]) },
+					),
+				),
+			).resolves.toBeDefined();
+		});
+	});
+
+	it("requires every owner to restore a missing shared workspace config", async () => {
+		await withTempDir("missing-turbo", async (root) => {
+			const current = fixture((id) => [
+				surfaceJson(projectTarget(), "workspaceConfig", { [id]: true }),
+			]);
+
+			const update = await installed(root, current);
+			const path = join(root, "turbo.json");
+			await expect(update(current, "logs")).resolves.toBeDefined();
+			await rm(path);
+			await expect(update(current, "logs")).rejects.toThrow(/metrics/);
+
+			const plan = await update(current, "logs", "metrics", "workspace");
+			await Effect.runPromise(
+				Apply.applyPlan(root, plan).pipe(Effect.provide(coreLayer)),
+			);
+
+			expect(await readJson(path)).toEqual({
+				logs: true,
+				metrics: true,
+				workspace: true,
+			});
 		});
 	});
 

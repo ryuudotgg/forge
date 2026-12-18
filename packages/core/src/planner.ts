@@ -95,7 +95,13 @@ const plan = Effect.fn("Planner.plan")(function* <
 	const result = yield* assemble(selected, targeted, rendered);
 	if (seed?.only === undefined) return result;
 
-	const scoped: ProjectPlan = yield* scopeUpdate(selected, result, seed.only);
+	const scoped: ProjectPlan = yield* scopeUpdate(
+		selected,
+		result,
+		seed.only,
+		rendered.inputs,
+	);
+
 	return scoped;
 });
 
