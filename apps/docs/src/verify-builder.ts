@@ -606,6 +606,30 @@ async function exercise(
 		true,
 	);
 
+	await page.getByLabel("GitHub Deploy", { exact: true }).check();
+	await blocked("addons");
+	await page.getByLabel("GitHub CI", { exact: true }).check();
+	await compare(
+		{
+			name: "my-app",
+			web: "nextjs",
+			rpc: "none",
+			database: "none",
+			addons: ["vercel-web", "github-deploy", "github-ci"],
+		},
+		"my-app",
+		true,
+	);
+
+	await field("webName").fill("github-deploy");
+	await blocked("webName");
+	await field("webName").fill("site");
+
+	await page.locator("#add-app").click();
+	await field("appName").fill("github-deploy");
+	await blocked("appName");
+	await page.getByRole("button", { name: "Remove app" }).click();
+
 	await field("authentication").selectOption("workos");
 	await blocked("addons");
 

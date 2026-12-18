@@ -80,6 +80,7 @@ import dockerApi from "../tooling/docker-api";
 import expoEas from "../tooling/expo-eas";
 import flyApi from "../tooling/fly-api";
 import githubCi from "../tooling/github-ci";
+import githubDeploy from "../tooling/github-deploy";
 import githubUpdates from "../tooling/github-updates";
 import gitignore from "../tooling/gitignore";
 import lefthook from "../tooling/lefthook";
@@ -137,6 +138,7 @@ const addons = [
 	vitest,
 	vscode,
 	githubCi,
+	githubDeploy,
 	githubUpdates,
 	cloudflareApi,
 	dockerApi,

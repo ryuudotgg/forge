@@ -4,6 +4,17 @@ import expoPackage from "expo/package.json";
 import { authUsesPasskey } from "./auth/methods";
 import type { ForgeConfig } from "./config";
 
+export const deploymentBinaries = {
+	flyctl: {
+		url: "https://github.com/superfly/flyctl/releases/download/v0.5.38/flyctl_0.5.38_Linux_x86_64.tar.gz",
+		sha256: "14803c114f6fa127b84040e674bb59c59a0b02a6c4b028de522a6a7530ed3940",
+	},
+	railway: {
+		url: "https://github.com/railwayapp/cli/releases/download/v5.90.8/railway-v5.90.8-x86_64-unknown-linux-gnu.tar.gz",
+		sha256: "5130996a1ca6220306a2f0bfad390655314a520e245b38911b28d1c5c405f552",
+	},
+};
+
 export const wranglerMinimumNode = "22.19.0";
 
 export const nodeBookwormSlimDigests: ReadonlyMap<string, string> = new Map([
@@ -96,6 +107,7 @@ export const versions = {
 		group: "Tooling",
 		builds: ["esbuild"],
 	},
+	vercelCli: { name: "vercel", version: "69.5.0", group: "Tooling" },
 	easCli: { name: "eas-cli", version: "28.5.0", group: "Tooling" },
 	wrangler: {
 		name: "wrangler",

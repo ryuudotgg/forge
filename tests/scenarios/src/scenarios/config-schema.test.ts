@@ -43,6 +43,7 @@ describe("forge schema", () => {
 								"docker-api",
 								"expo-eas",
 								"fly-api",
+								"github-deploy",
 								"github-updates",
 								"local-services",
 								"production-check",

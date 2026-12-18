@@ -2,6 +2,13 @@ import { defineRecipe, marker } from "@ryuugg/core";
 import { templates } from "../template";
 import { versions } from "../versions";
 
+const ciMarkers = {
+	CHECK_STEP: marker.token,
+	CHECK_WS_COMMAND: marker.token,
+	TYPECHECK_COMMAND: marker.token,
+	TEST_COMMAND: marker.token,
+};
+
 export const toolingRecipes = {
 	"worker.ts": defineRecipe("tooling/worker.ts"),
 	"postgres.yaml": defineRecipe("tooling/postgres.yaml"),
@@ -40,11 +47,17 @@ export const toolingRecipes = {
 		markers: { SCRIPTS: marker.token },
 	}),
 	"github/ci.yml": defineRecipe("tooling/github/ci.yml", {
+		markers: ciMarkers,
+	}),
+	"github/deploy.yml": defineRecipe("tooling/github/deploy.yml", {
 		markers: {
-			CHECK_STEP: marker.token,
-			CHECK_WS_COMMAND: marker.token,
-			TYPECHECK_COMMAND: marker.token,
-			TEST_COMMAND: marker.token,
+			...ciMarkers,
+			SETUP: marker.token,
+			DIRECTORY: marker.tokens(2),
+			INSTALL: marker.token,
+			SETTINGS: marker.token,
+			REQUIRE: marker.token,
+			COMMAND: marker.token,
 		},
 	}),
 	"github/prepare.cjs": defineRecipe("tooling/github/prepare.cjs", {

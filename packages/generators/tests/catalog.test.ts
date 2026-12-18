@@ -32,6 +32,7 @@ const visibleAddonIds = [
 	"expo-eas",
 	"fly-api",
 	"github-ci",
+	"github-deploy",
 	"github-updates",
 	"gitignore",
 	"lefthook",
@@ -70,6 +71,12 @@ describe("catalog", () => {
 				webApps: [{ name: "expo-eas", framework: "nextjs" }],
 			}),
 		).not.toContain("expo-eas");
+	});
+
+	it("keeps github-deploy unambiguous on existing projects", () => {
+		expect(
+			offeredAddons({ web: "nextjs", webName: "github-deploy" }),
+		).not.toContain("github-deploy");
 	});
 
 	it("lists visible first-party addons only", async () => {

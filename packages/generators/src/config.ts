@@ -245,6 +245,7 @@ export const optionalAddons = defineChoices({
 	"expo-eas": "Expo EAS",
 	"fly-api": "Fly.io API",
 	"github-ci": "GitHub CI",
+	"github-deploy": "GitHub Deploy",
 	"github-updates": "GitHub Updates",
 	lefthook: "Lefthook",
 	"local-services": "Local Services",

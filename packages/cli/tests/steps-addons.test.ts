@@ -70,6 +70,11 @@ describe("addons step", () => {
 					value: "github-ci",
 				},
 				{
+					hint: "Deploy manually with GitHub CI and one deployment provider.",
+					label: "GitHub Deploy",
+					value: "github-deploy",
+				},
+				{
 					hint: "Open weekly Forge update pull requests.",
 					label: "GitHub Updates",
 					value: "github-updates",
@@ -112,6 +117,19 @@ describe("addons step", () => {
 			],
 			required: false,
 		});
+	});
+
+	it("requires CI and a provider before accepting GitHub Deploy", async () => {
+		const valid = ["github-ci", "vercel-web", "github-deploy"];
+		promptMocks.multiselect
+			.mockResolvedValueOnce(["github-deploy", "vercel-web"])
+			.mockResolvedValueOnce(["github-ci", "github-deploy"])
+			.mockResolvedValueOnce(valid);
+
+		await expect(
+			addonsStep.execute({ web: "nextjs", backend: "self" }),
+		).resolves.toEqual(valid);
+		expect(promptMocks.warn).toHaveBeenCalledTimes(2);
 	});
 
 	it("offers EAS Build for Expo without preselecting it", async () => {

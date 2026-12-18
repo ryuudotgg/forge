@@ -13,6 +13,7 @@ import {
 } from "../config";
 import { resolveDatabaseProvider } from "../data/providers";
 import { nodeBookwormSlimDigests, wranglerMinimumNode } from "../versions";
+import { deploymentTarget, isDeploymentProvider } from "./deploy-targets";
 
 const listAnd = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -123,32 +124,38 @@ export function offeredAddons(config: ForgeConfig, node?: string) {
 	const docker = withAddon(config, "docker-api");
 	for (const id of dockerProviders) candidates[id] = docker;
 
+	const provider = optionalAddons.ids.find(
+		(id) =>
+			isDeploymentProvider(id) &&
+			optionalAddonIssue(id, candidates[id] ?? config, node) === undefined,
+	);
+	if (provider)
+		candidates["github-deploy"] = withAddon(
+			withAddon(config, provider),
+			"github-ci",
+		);
+
 	return optionalAddons.ids.filter(
 		(id) =>
 			optionalAddonIssue(id, candidates[id] ?? config, node) === undefined,
 	);
 }
 
-const deploymentProviders: ReadonlySet<OptionalAddon> = new Set([
-	"cloudflare-api",
-	...dockerProviders,
-	"expo-eas",
-	"vercel-web",
-]);
-
 export function optionalAddonIssue(
 	addon: OptionalAddon,
 	config: ForgeConfig,
 	node?: string,
 ) {
-	if (deploymentProviders.has(addon)) {
+	if (isDeploymentProvider(addon)) {
 		const other = config.addons?.find(
-			(id) => id !== addon && deploymentProviders.has(id),
+			(id) => id !== addon && isDeploymentProvider(id),
 		);
 
 		if (other !== undefined)
 			return `${addon} and ${other} are deployment providers. Choose only one.`;
 	}
+
+	if (addon === "github-deploy") return deploymentTarget(config).issue;
 
 	if (addon === "expo-eas") {
 		if (config.mobile !== "expo")
