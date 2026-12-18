@@ -28,6 +28,18 @@ export function adoptedCiFiles() {
 	};
 }
 
+export function ciCommands(config: ResolvedForgeConfig) {
+	const pm = config.pm;
+	return {
+		CHECK_STEP: toolingFor(config)
+			? `      - name: Format & Lint\n        run: ${pmRun(pm, "check")}\n\n`
+			: "",
+		CHECK_WS_COMMAND: pmRun(pm, "check:ws"),
+		TYPECHECK_COMMAND: pmRun(pm, "typecheck"),
+		TEST_COMMAND: `${pm} run test`,
+	};
+}
+
 const githubCi = defineAddon<ResolvedForgeConfig, "github-ci">({
 	id: "github-ci",
 	name: "GitHub CI",
@@ -43,14 +55,7 @@ const githubCi = defineAddon<ResolvedForgeConfig, "github-ci">({
 			leafTextFile(
 				projectTarget(),
 				githubCiPaths.workflow,
-				templates.render(toolingRecipes["github/ci.yml"], {
-					CHECK_STEP: toolingFor(config)
-						? `      - name: Format & Lint\n        run: ${pmRun(pm, "check")}\n\n`
-						: "",
-					CHECK_WS_COMMAND: pmRun(pm, "check:ws"),
-					TYPECHECK_COMMAND: pmRun(pm, "typecheck"),
-					TEST_COMMAND: `${pm} run test`,
-				}),
+				templates.render(toolingRecipes["github/ci.yml"], ciCommands(config)),
 			),
 			leafTextFile(
 				projectTarget(),

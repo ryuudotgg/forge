@@ -53,11 +53,14 @@ const walks = new Map<string, ReadonlyArray<unknown>>([
 	["authPlugins", toggles(authPlugins)],
 	[
 		"addons",
-		toggles(optionalAddons).map((addons) =>
-			addons.includes("fly-api") || addons.includes("railway-api")
-				? ["docker-api", ...addons]
-				: addons,
-		),
+		toggles(optionalAddons).map((addons) => {
+			if (addons.includes("github-deploy"))
+				return ["github-ci", "vercel-web", ...addons];
+			if (addons.includes("fly-api") || addons.includes("railway-api"))
+				return ["docker-api", ...addons];
+
+			return addons;
+		}),
 	],
 	[
 		"webApps",

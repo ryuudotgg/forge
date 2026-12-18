@@ -16,6 +16,7 @@ import {
 	dockerApiFiles,
 	type ForgeConfig,
 	flyApiFiles,
+	githubDeployFiles,
 	hasUiPackage,
 	installChange,
 	type LoadedDefinitionRegistry,
@@ -61,6 +62,7 @@ const reservedAppFiles = new Map([
 const reservedRootFiles = new Map<string, ReadonlyArray<string>>([
 	["docker-api", dockerApiFiles],
 	["fly-api", flyApiFiles],
+	["github-deploy", githubDeployFiles],
 	["local-services", localServicesFiles],
 	["railway-api", railwayApiFiles],
 ]);

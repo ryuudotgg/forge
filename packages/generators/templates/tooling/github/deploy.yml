@@ -1,0 +1,71 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./tooling/github/setup
+
+__CHECK_STEP__      - name: Lint Workspace
+        run: __CHECK_WS_COMMAND__
+
+      - name: Type Check
+        run: __TYPECHECK_COMMAND__
+
+      - name: Test
+        run: |
+          has_test=$(node -p '
+            const test = require("./package.json").scripts?.test
+            typeof test === "string" && test.trim().length > 0 ? "yes" : "no"
+          ')
+          if [ "$has_test" = yes ]; then
+            __TEST_COMMAND__
+          fi
+
+  deploy:
+    needs: preflight
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+__INSTALL__
+      - name: Prepare deployment
+        working-directory: __DIRECTORY__
+        shell: bash
+        run: |
+          __SETUP__
+
+      - name: Deploy
+        working-directory: __DIRECTORY__
+        env:
+          __SETTINGS__
+        shell: bash
+        run: |
+          __REQUIRE__
+          if ! __COMMAND__ >/dev/null 2>&1; then
+            echo "::error::Deployment failed. Check the production credentials and the provider dashboard."
+            exit 1
+          fi

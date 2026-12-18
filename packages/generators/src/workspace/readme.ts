@@ -22,6 +22,7 @@ import { pmDlx, pmRun, pmRunIn } from "../pm";
 import { redisUrl } from "../required-env";
 import type { ResolvedForgeConfig } from "../resolved-config";
 import { localServiceNames } from "../tooling/availability";
+import { deploymentTarget } from "../tooling/deploy-targets";
 import { productionFields } from "../tooling/production-check";
 import { vercelConfig } from "../tooling/vercel-web";
 import { versions } from "../versions";
@@ -206,6 +207,7 @@ function renderReadme(
 		hasAddon(config, "fly-api") ? flyApiSection(config) : undefined,
 		hasAddon(config, "railway-api") ? railwayApiSection(config) : undefined,
 		hasAddon(config, "vercel-web") ? vercelSection(config, project) : undefined,
+		hasAddon(config, "github-deploy") ? githubDeploySection(config) : undefined,
 		forgeSection(),
 		hasAddon(config, "github-updates") ? githubUpdatesSection(pm) : undefined,
 	];
@@ -571,6 +573,24 @@ function forgeSection() {
 		"## Keeping it current",
 		"Forge manages this project. Run `forge update` to bring the files it generated up to date, and commit the `.forge` directory and every `forge.json` file, since they record what Forge generated.",
 		"Forge rewrites this README as the project changes until you edit it. After that, it leaves the file to you.",
+	].join("\n\n");
+}
+
+function githubDeploySection(config: ForgeConfig) {
+	const { target } = deploymentTarget(config);
+	if (!target) return;
+
+	const { token, variables, configure, verify } = target;
+	const names = listAnd.format(variables.map((key) => `\`${key}\``));
+
+	return [
+		"## Deploy from GitHub Actions",
+		"Commit the lockfile and `.github/workflows/deploy.yml` on the default branch. Disable automatic deployments from Git at the provider to avoid duplicate releases.",
+		"Before the first run, open **Settings > Environments** in GitHub. Create `production`, add **Required reviewers** and prevent self-review. Allow deployments only from the default branch. If you can't enforce these rules, leave the workflow disabled.",
+		configure,
+		`In \`production\`, add \`${token}\` as an environment secret.${names ? ` Set ${names} under **Environment variables**.` : ""} Keep credentials out of repository and organization secrets.`,
+		"Open **Actions > Deploy > Run workflow** and select the default branch. After the frozen install and root checks pass, have a reviewer verify the commit and approve the deployment. Check the provider dashboard for details if the command fails.",
+		verify,
 	].join("\n\n");
 }
 

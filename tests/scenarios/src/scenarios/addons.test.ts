@@ -63,6 +63,7 @@ describe("addons", () => {
 		"docker-api",
 		"expo-eas",
 		"fly-api",
+		"github-deploy",
 		"github-updates",
 		"local-services",
 		"production-check",

@@ -189,6 +189,15 @@ version. Run `shasum -a 256` on the fixture and update
 `engines.node` in Wrangler's package manifest against `wranglerMinimumNode`
 and the README. Install smoke verifies the digest and Node requirement.
 
+### Deployment CLI updates
+
+Update Fly and Railway manually. Renovate skips the release archives in
+`deploymentBinaries` in `packages/generators/src/versions.ts`. For each new
+Linux x86_64 release, check the archive against the publisher's SHA-256
+digest with `shasum -a 256`. Use `tar -tzf` to confirm the archive still
+contains `flyctl` or `railway` at its root. Update the URL and digest
+together. The deployment scenarios stub downloads and checksum checks.
+
 ### Install smoke snapshots
 
 The install smoke in `.depot/workflows/smoke.yml` scaffolds real projects and

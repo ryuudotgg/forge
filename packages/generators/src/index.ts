@@ -199,6 +199,7 @@ export {
 export { dockerApiFiles } from "./tooling/docker-api";
 export { flyApiFiles } from "./tooling/fly-api";
 export { adoptedCiFiles } from "./tooling/github-ci";
+export { githubDeployFiles } from "./tooling/github-deploy";
 export { default as gitignore } from "./tooling/gitignore";
 export { localServicesFiles } from "./tooling/local-services";
 export { railwayApiFiles } from "./tooling/railway-api";

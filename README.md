@@ -280,10 +280,14 @@ Config files accept these top level keys. Unknown keys are rejected. Choice valu
 | `style`                | Web styling framework. Takes `tailwind` or `none`.                                                                                                                  |
 | `nativeStyleFramework` | Mobile styling framework. Takes `nativewind` or `none`.                                                                                                             |
 | `uiLibrary`            | Primitive library for the shared UI components. Takes `base-ui` or `radix`.                                                                                         |
-| `addons`               | Optional addons. A list of `cloudflare-api`, `commitlint`, `docker-api`, `expo-eas`, `fly-api`, `github-ci`, `github-updates`, `lefthook`, `local-services`, `production-check`, `railway-api`, `redis-cache`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out. |
+| `addons`               | Optional addons. A list of `cloudflare-api`, `commitlint`, `docker-api`, `expo-eas`, `fly-api`, `github-ci`, `github-deploy`, `github-updates`, `lefthook`, `local-services`, `production-check`, `railway-api`, `redis-cache`, `shared`, `vercel-web`, `vitest`, `vscode`, or `worker`. An empty list leaves it out. |
 | `emailProvider`        | Email provider. Takes `resend`, `postmark`, `smtp`, or `none`.                                                                                                      |
 | `installDeps`          | Whether to install dependencies.                                                                                                                                    |
 | `gitInit`              | Whether to initialize Git, or the message for its first commit.                                                                                                     |
+
+### Deploy from GitHub Actions
+
+With `github-ci` and one deployment provider installed, run `forge add github-deploy`. Protect the `production` environment with required reviewers and restrict it to the default branch before adding credentials. Follow the generated README to run **Deploy** manually. Expo projects build an Android preview without submitting to a store.
 
 ### Run the Hono API on Cloudflare Workers
 
@@ -451,7 +455,7 @@ Every value below works today. Every project is strict TypeScript on Turborepo. 
 - **Styling**: Tailwind CSS and NativeWind.
 - **UI primitives**: Base UI and Radix UI.
 - **Linters**: Biome and Oxc.
-- **Addons**: Cloudflare API, commitlint, Docker API, Expo EAS, Fly.io API, GitHub CI, GitHub Updates, Lefthook, Local Services, Production Check, Railway API, Redis Cache, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
+- **Addons**: Cloudflare API, commitlint, Docker API, Expo EAS, Fly.io API, GitHub CI, GitHub Deploy, GitHub Updates, Lefthook, Local Services, Production Check, Railway API, Redis Cache, Shared Package, Vercel Web, Vitest, VS Code, and Worker.
 
 Elysia supports TanStack Router and Next.js clients. With Better Auth, Elysia supports email and password without plugins.
 

@@ -606,6 +606,21 @@ async function exercise(
 		true,
 	);
 
+	await page.getByLabel("GitHub Deploy", { exact: true }).check();
+	await blocked("addons");
+	await page.getByLabel("GitHub CI", { exact: true }).check();
+	await compare(
+		{
+			name: "my-app",
+			web: "nextjs",
+			rpc: "none",
+			database: "none",
+			addons: ["vercel-web", "github-deploy", "github-ci"],
+		},
+		"my-app",
+		true,
+	);
+
 	await field("authentication").selectOption("workos");
 	await blocked("addons");
 

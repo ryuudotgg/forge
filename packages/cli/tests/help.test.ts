@@ -72,7 +72,7 @@ describe("printHelp", () => {
 				"        --style <value>                Tailwind CSS · UnoCSS (soon) · None",
 				"        --native-style <value>         NativeWind · Tamagui (soon) · Unistyles (soon) · None",
 				"        --addon <value>                Include an optional addon. Repeat for each addon.",
-				"                                       Cloudflare API · commitlint · Docker API · Expo EAS · Fly.io API · GitHub CI · GitHub Updates · Lefthook · Local Services · Production Check · Railway API · Redis Cache · Shared Package · Vercel Web · Vitest · VS Code · Worker",
+				"                                       Cloudflare API · commitlint · Docker API · Expo EAS · Fly.io API · GitHub CI · GitHub Deploy · GitHub Updates · Lefthook · Local Services · Production Check · Railway API · Redis Cache · Shared Package · Vercel Web · Vitest · VS Code · Worker",
 				"        --email <value>                Resend · Postmark · SMTP · None",
 				"        --no-install                   Do not install dependencies.",
 				"        --no-git                       Do not initialize a Git repository.",
