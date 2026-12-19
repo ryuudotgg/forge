@@ -83,7 +83,7 @@ catalogs:
 
   # ===== NODE.JS ENVIRONMENT =====
   node:
-    minimatch: 11.0.13
+    minimatch: 11.0.17
     semver: 7.8.6
 
     # CLI Framework
