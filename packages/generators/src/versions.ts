@@ -111,7 +111,7 @@ export const versions = {
 	easCli: { name: "eas-cli", version: "28.5.0", group: "Tooling" },
 	wrangler: {
 		name: "wrangler",
-		version: "4.174.0",
+		version: "4.176.0",
 		group: "Tooling",
 		builds: ["esbuild", "workerd"],
 	},
@@ -461,7 +461,7 @@ export const versions = {
 
 	workosAuthkit: {
 		name: "@workos-inc/authkit-nextjs",
-		version: "4.6.4",
+		version: "4.7.0",
 		group: "Framework",
 	},
 	workosNode: {
