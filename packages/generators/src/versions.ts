@@ -100,7 +100,7 @@ export const versions = {
 	},
 	sherif: { name: "sherif", version: "^1.11.1", group: "Tooling" },
 	turbo: { name: "turbo", version: "^2.9.18", group: "Tooling" },
-	typescript: { name: "typescript", version: "7.0.2", group: "Tooling" },
+	typescript: { name: "typescript", version: "7.1.2", group: "Tooling" },
 	vitest: {
 		name: "vitest",
 		version: "^5.0.0",
