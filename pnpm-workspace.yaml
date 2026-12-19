@@ -6,7 +6,7 @@ packages:
 
 overrides:
   "@effect/platform-node-shared": "catalog:effect"
-  "@expo/fingerprint>minimatch@^10": ^11.0.13
+  "@expo/fingerprint>minimatch@^10": ^11.0.17
 
 catalogs:
   scaffold:
