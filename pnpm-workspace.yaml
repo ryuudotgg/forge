@@ -37,7 +37,7 @@ catalogs:
     "@types/mdx": ^2.0.14
     "@types/react": ^19.3.4
     "@types/react-dom": ^19.3.0
-    fumadocs-core: 16.15.17
+    fumadocs-core: 17.0.2
     fumadocs-mdx: 15.4.5
     fumadocs-ui: npm:@fumadocs/base-ui@16.15.17
     mdast-util-mdx-jsx: ^3.2.2
