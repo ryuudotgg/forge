@@ -368,7 +368,7 @@ catalogs:
 
 overrides:
   '@effect/platform-node-shared': 4.2.1
-  '@expo/fingerprint>minimatch@^10': ^11.0.17
+  '@expo/fingerprint>minimatch@^10': ^11.0.18
 
 importers:
 
