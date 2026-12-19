@@ -14,7 +14,7 @@ catalogs:
     "@biomejs/biome": 2.6.11
     "@orpc/server": 1.17.4
     "@polar-sh/better-auth": ^3.0.2
-    "@polar-sh/sdk": ^1.6.0
+    "@polar-sh/sdk": ^1.8.0
     better-auth: 1.7.30
     expo: 58.1.4
     oxfmt: 0.83.0

@@ -342,7 +342,7 @@ catalogs:
       specifier: ^3.0.2
       version: 3.0.2
     '@polar-sh/sdk':
-      specifier: ^1.6.0
+      specifier: ^1.8.0
       version: 1.8.0
     better-auth:
       specifier: 1.7.30
