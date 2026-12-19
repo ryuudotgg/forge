@@ -339,11 +339,11 @@ catalogs:
       specifier: 1.17.4
       version: 1.17.4
     '@polar-sh/better-auth':
-      specifier: ^3.0.2
-      version: 3.0.2
+      specifier: ^3.0.3
+      version: 3.0.3
     '@polar-sh/sdk':
-      specifier: ^1.8.0
-      version: 1.8.0
+      specifier: ^1.9.0
+      version: 1.9.0
     better-auth:
       specifier: 1.7.30
       version: 1.7.30
@@ -610,10 +610,10 @@ importers:
         version: 1.17.4(ws@8.23.3)
       '@polar-sh/better-auth':
         specifier: catalog:scaffold
-        version: 3.0.2(@polar-sh/sdk@1.8.0)(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(better-auth@1.7.30(next@16.5.3(@babel/core@7.29.20(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2))(react@19.3.1)(zod@4.6.7)
+        version: 3.0.3(@polar-sh/sdk@1.9.0)(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(better-auth@1.7.30(next@16.5.3(@babel/core@7.29.20(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2))(react@19.3.1)(zod@4.6.7)
       '@polar-sh/sdk':
         specifier: catalog:scaffold
-        version: 1.8.0
+        version: 1.9.0
       '@ryuugg/stanza':
         specifier: catalog:lint
         version: 0.5.2
@@ -2619,51 +2619,27 @@ packages:
     resolution: {integrity: sha512-C2Xj8FZ0uHWeCXXqX5B4/gVFQmtSkiuOolzAgutjTfseNOHT3pUjljDZsTSxXFGgio54bCzVFqmEOUrIVk8RDA==}
     engines: {node: '>=20.0.0'}
 
-  '@polar-sh/adapter-utils@1.2.0':
-    resolution: {integrity: sha512-Us8jxLpRZHP7Ng3MOa5tpFynqn6EhQTYmyvQmns3VuxzU4seHaoX49DTEcCNbMapTBwHiof77O0AnCss330eZQ==}
+  '@polar-sh/adapter-utils@1.2.1':
+    resolution: {integrity: sha512-mfL2CFwcPH0Vko2Ug83DRjp6U/irGl5Zr5yxGMp60Ia3+Qv7mSvjymAi+lC2HILiq6CHakZGkHC90Dl6rKdJbg==}
     engines: {node: '>=24'}
 
-  '@polar-sh/better-auth@3.0.2':
-    resolution: {integrity: sha512-uVHPa2CELz5N3D7gXIfet3zaVwffO8vgD32ctxSeYv40Uvogv7shFmzkU1JHBOnXf7vJIJcO0y2OEXuoVm8Q3w==}
+  '@polar-sh/better-auth@3.0.3':
+    resolution: {integrity: sha512-8MiB1qxeegGBwpKlE8wuhIJTy8UmIcib6Y8GMZ3r7Qjz3owx5xnc3QeUjcYt7zeLphuBONsT1GuAtuPfChxsaA==}
     engines: {node: '>=24'}
     peerDependencies:
-      '@polar-sh/sdk': ^1.6.0
+      '@polar-sh/sdk': ^1.9.0
       better-auth: ^1.7.0
       zod: ^3.25.0 || ^4.0.0
 
-  '@polar-sh/checkout@0.6.1':
-    resolution: {integrity: sha512-/+DW1EQqtLDBihd0A8FbvX1GuxJKWSipIzKad8AL1PjFctubcjoAJxnO5o1DqYipVFMt9JGGzCwkhRkJpewi4w==}
+  '@polar-sh/checkout@0.6.2':
+    resolution: {integrity: sha512-BfbMTXlPtPn6CcAJAPh71rxfOf5O78Ro9NSpQMyiaCWzGd0pH4n6DVQDEjJvU+HxiVV4fZtqfp/9Eix+SZkiMw==}
     peerDependencies:
-      '@stripe/react-stripe-js': ^3.6.0 || ^4.0.2 || ^5.6.1
-      '@stripe/stripe-js': ^7.1.0 || ^8.11.0
+      '@stripe/react-stripe-js': ^3.6.0 || ^4.0.2 || ^5.6.1 || ^6.12.0 || ^7.0.0 || ^8.0.1
+      '@stripe/stripe-js': ^7.7.0 || ^8.11.0 || ^9.17.0 || ^10.5.1
       react: ^18 || ^19
 
-  '@polar-sh/sdk@1.6.0':
-    resolution: {integrity: sha512-JVwhBzBYYiqxYzsaC4qx1wF6DwV8UnYm5H0NGFdGKJXY2Lf+R9RLtsFhalVmBYz3tLS2Pzj2kG5NG/h4a1pN0g==}
-    engines: {node: '>=24'}
-    peerDependencies:
-      '@opentelemetry/api': ^1.9.1
-      '@opentelemetry/otlp-transformer': ^0.223.0
-      '@opentelemetry/resources': ^2.12.0
-      '@opentelemetry/sdk-metrics': ^2.12.0
-      '@opentelemetry/sdk-trace': ^2.12.0
-      ioredis: ^5.11.0
-    peerDependenciesMeta:
-      '@opentelemetry/api':
-        optional: true
-      '@opentelemetry/otlp-transformer':
-        optional: true
-      '@opentelemetry/resources':
-        optional: true
-      '@opentelemetry/sdk-metrics':
-        optional: true
-      '@opentelemetry/sdk-trace':
-        optional: true
-      ioredis:
-        optional: true
-
-  '@polar-sh/sdk@1.8.0':
-    resolution: {integrity: sha512-XJEz/ijzB7DdUHMkkFR/4Ndi8EgPazp3t1AFQ8vESag5l2HyGv29z5M4O248TmXyKaReTm/gff/o33JIUzrZdw==}
+  '@polar-sh/sdk@1.9.0':
+    resolution: {integrity: sha512-XOxzqTlVRM2yV7/6Ptw4KRdOasyxjnBlshQNijST/D9MwmvJpxgSxTifu3yJCuM6L9WCnJpeP7AFZDByIrA05A==}
     engines: {node: '>=24'}
     peerDependencies:
       '@aws-sdk/client-sts': ^3.1185.0
@@ -8517,26 +8493,30 @@ snapshots:
       tslib: 2.9.1
       tsyringe: 4.10.0
 
-  '@polar-sh/adapter-utils@1.2.0':
+  '@polar-sh/adapter-utils@1.2.1':
     dependencies:
-      '@polar-sh/sdk': 1.6.0
+      '@polar-sh/sdk': 1.9.0
       zod: 4.6.7
     transitivePeerDependencies:
+      - '@aws-sdk/client-sts'
       - '@opentelemetry/api'
       - '@opentelemetry/otlp-transformer'
       - '@opentelemetry/resources'
       - '@opentelemetry/sdk-metrics'
       - '@opentelemetry/sdk-trace'
+      - '@vercel/oidc'
+      - google-auth-library
       - ioredis
 
-  '@polar-sh/better-auth@3.0.2(@polar-sh/sdk@1.8.0)(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(better-auth@1.7.30(next@16.5.3(@babel/core@7.29.20(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2))(react@19.3.1)(zod@4.6.7)':
+  '@polar-sh/better-auth@3.0.3(@polar-sh/sdk@1.9.0)(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(better-auth@1.7.30(next@16.5.3(@babel/core@7.29.20(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2))(react@19.3.1)(zod@4.6.7)':
     dependencies:
-      '@polar-sh/adapter-utils': 1.2.0
-      '@polar-sh/checkout': 0.6.1(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(react@19.3.1)
-      '@polar-sh/sdk': 1.8.0
+      '@polar-sh/adapter-utils': 1.2.1
+      '@polar-sh/checkout': 0.6.2(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(react@19.3.1)
+      '@polar-sh/sdk': 1.9.0
       better-auth: 1.7.30(next@16.5.3(@babel/core@7.29.20(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
       zod: 4.6.7
     transitivePeerDependencies:
+      - '@aws-sdk/client-sts'
       - '@opentelemetry/api'
       - '@opentelemetry/otlp-transformer'
       - '@opentelemetry/resources'
@@ -8544,19 +8524,19 @@ snapshots:
       - '@opentelemetry/sdk-trace'
       - '@stripe/react-stripe-js'
       - '@stripe/stripe-js'
+      - '@vercel/oidc'
+      - google-auth-library
       - ioredis
       - react
 
-  '@polar-sh/checkout@0.6.1(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(react@19.3.1)':
+  '@polar-sh/checkout@0.6.2(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@stripe/stripe-js@8.11.0)(react@19.3.1)':
     dependencies:
       '@stripe/react-stripe-js': 5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@stripe/stripe-js': 8.11.0
       date-fns: 4.4.0
       react: 19.3.1
 
-  '@polar-sh/sdk@1.6.0': {}
-
-  '@polar-sh/sdk@1.8.0': {}
+  '@polar-sh/sdk@1.9.0': {}
 
   '@quansync/fs@1.1.0':
     dependencies:
