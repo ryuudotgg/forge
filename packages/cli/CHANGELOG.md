@@ -1,3 +1,41 @@
+## 0.3.0
+
+_December 19, 2026_
+
+### ✨ New
+
+- **Cloudflare Workers for Hono** ([#885](https://github.com/ryuudotgg/forge/pull/885))\
+  Run `forge add cloudflare-api` to preview and deploy a stateless Hono API on Cloudflare Workers. Node and Workers share the routes in `apps/server/src/app.ts`.
+- **File ownership** ([#881](https://github.com/ryuudotgg/forge/pull/881))\
+  Run `forge inspect [path]` to see which addons contribute to a file, whether it has changed, and how Forge handles your edits. Omit the path to list all tracked files or add `--json` for scripts.
+- **Fly.io deployment for Hono** ([#893](https://github.com/ryuudotgg/forge/pull/893))\
+  Select `docker-api` and `fly-api` to generate `fly.toml` for a Hono API. The project README explains how to name the app, set secrets, deploy and roll back.
+- **Import a Forge config** ([#880](https://github.com/ryuudotgg/forge/pull/880))\
+  Open a local `forge.json` in Stack Builder to change your stack and download the updated config. Your file stays in the browser.
+- **Local project checks** ([#896](https://github.com/ryuudotgg/forge/pull/896))\
+  `forge doctor` checks local setup and suggests fixes without changing the project.
+- **Local services with Docker Compose** ([#879](https://github.com/ryuudotgg/forge/pull/879))\
+  Run `forge add local-services` to generate a Docker Compose file for local PostgreSQL, Redis with `redis-cache`, or both. The generated README explains how to connect, start and stop the services, and keep or delete their data.
+- **Railway for Hono APIs** ([#888](https://github.com/ryuudotgg/forge/pull/888))\
+  Add `railway-api` alongside `docker-api` to build your Hono API from the repository root on Railway. Forge writes `railway.json` and adds deployment and rollback instructions to your README.
+- **Share a stack link** ([#883](https://github.com/ryuudotgg/forge/pull/883))\
+  Use Share Stack Link in Stack Builder to copy a link to your stack choices and ports. The link omits project, recipe and app names, the slug and the path.
+- **Update previews as patches** ([#889](https://github.com/ryuudotgg/forge/pull/889))\
+  `forge update --diff` shows the text changes Forge would make without writing files. Add `--json` to get the patch, the files Forge keeps, and the paths it omits with a reason for each.
+- **Expo build profiles** ([#907](https://github.com/ryuudotgg/forge/pull/907))\
+  Run `forge add expo-eas` to generate `apps/mobile/eas.json` with profiles for internal previews and production builds on iOS and Android.
+- **File ownership** ([#901](https://github.com/ryuudotgg/forge/pull/901))\
+  Run `forge detach .vscode/settings.json` to keep your settings while Forge updates extension recommendations. Commit `.forge/lock.json` to share the decision. Older Forge versions cannot update a project after its first detachment.
+- **Manual deployments from GitHub Actions** ([#912](https://github.com/ryuudotgg/forge/pull/912))\
+  With `github-ci` and one deployment provider installed, run `forge add github-deploy` to deploy from the default branch after root checks pass. Expo projects build an Android preview. Set up required reviewers and credentials in the `production` environment before the first run.
+- **Updates for selected addons** ([#904](https://github.com/ryuudotgg/forge/pull/904))\
+  Use `forge update --only vscode` to update VS Code files and leave other addons pending. Repeat `--only` to select more addons. Forge records shared package keys in lock format 6, which older CLIs cannot read. If Forge cannot verify ownership, run a full `forge update` first. Forge saves one patch per file, so an older patch for a shared manifest may still include changes you accepted.
+
+### 🎨 Improved
+
+- **Forge documentation** ([#890](https://github.com/ryuudotgg/forge/pull/890))\
+  The docs now include searchable command and config references, guides for existing projects and updates, and a redesigned Stack Builder.
+
 ## 0.2.1
 
 _December 17, 2026_
