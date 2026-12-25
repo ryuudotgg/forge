@@ -247,8 +247,8 @@ catalogs:
       specifier: ^1.0.0-beta.12
       version: 1.0.0-beta.9-e89174b
     elysia:
-      specifier: 1.4.32
-      version: 1.4.32
+      specifier: 1.4.34
+      version: 1.4.34
     next:
       specifier: 16.5.3
       version: 16.5.3
@@ -386,7 +386,7 @@ importers:
         version: link:../../packages/trpc
       '@elysiajs/node':
         specifier: 'catalog:'
-        version: 1.4.5(elysia@1.4.32(@sinclair/typebox@0.34.52)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0)(openapi-types@12.1.3)(typescript@7.0.2))
+        version: 1.4.5(elysia@1.4.34(@sinclair/typebox@0.34.52)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0)(openapi-types@12.1.3)(typescript@7.0.2))
       '@libsql/client':
         specifier: 'catalog:'
         version: 0.18.0
@@ -407,7 +407,7 @@ importers:
         version: 11.1.0
       elysia:
         specifier: 'catalog:'
-        version: 1.4.32(@sinclair/typebox@0.34.52)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0)(openapi-types@12.1.3)(typescript@7.0.2)
+        version: 1.4.34(@sinclair/typebox@0.34.52)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0)(openapi-types@12.1.3)(typescript@7.0.2)
       srvx:
         specifier: 'catalog:'
         version: 1.0.10
@@ -2250,8 +2250,8 @@ packages:
   electron-to-chromium@1.5.506:
     resolution: {integrity: sha512-JhFskueBono6E/zOUXtRaCigBZ/jMcHXk5xhm3yIoQxTTSjmtff89uj8JbI7xUxRYuTJ5FhArUlfqF1MkD+wjw==}
 
-  elysia@1.4.32:
-    resolution: {integrity: sha512-pSWBPKJe0t24r6oQydL8xmFnbOOVs0bXN1ShIwSPxXJbE/z9NRRXs8FigQRhXyjdbi3YSuJgEKe22BVx4cU99w==}
+  elysia@1.4.34:
+    resolution: {integrity: sha512-Gqh7P/ZN/0edQPAFJhfWfqZGo5Y2mHfTAozxtQMmLv/xHG+kHWxWqsZiN2JLA7DbdGR9f9jgZUL7MxtyBpvvZA==}
     peerDependencies:
       '@sinclair/typebox': '>= 0.34.0 < 1'
       '@types/bun': '>= 1.2.0'
@@ -3087,10 +3087,10 @@ snapshots:
 
   '@drizzle-team/brocli@0.12.1': {}
 
-  '@elysiajs/node@1.4.5(elysia@1.4.32(@sinclair/typebox@0.34.52)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0)(openapi-types@12.1.3)(typescript@7.0.2))':
+  '@elysiajs/node@1.4.5(elysia@1.4.34(@sinclair/typebox@0.34.52)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0)(openapi-types@12.1.3)(typescript@7.0.2))':
     dependencies:
       crossws: 0.4.17(srvx@0.11.22)
-      elysia: 1.4.32(@sinclair/typebox@0.34.52)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0)(openapi-types@12.1.3)(typescript@7.0.2)
+      elysia: 1.4.34(@sinclair/typebox@0.34.52)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0)(openapi-types@12.1.3)(typescript@7.0.2)
       srvx: 0.11.22
 
   '@emnapi/runtime@1.11.3':
@@ -3980,7 +3980,7 @@ snapshots:
 
   electron-to-chromium@1.5.506: {}
 
-  elysia@1.4.32(@sinclair/typebox@0.34.52)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0)(openapi-types@12.1.3)(typescript@7.0.2):
+  elysia@1.4.34(@sinclair/typebox@0.34.52)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0)(openapi-types@12.1.3)(typescript@7.0.2):
     dependencies:
       '@sinclair/typebox': 0.34.52
       cookie: 1.1.1
