@@ -68,15 +68,15 @@ export const versions = {
 	yaml: { name: "yaml", version: "2.9.1", group: "Tooling" },
 	biome: {
 		name: "@biomejs/biome",
-		version: "2.6.11",
+		version: "2.6.12",
 		group: "Tooling",
 	},
 	oxlint: {
 		name: "oxlint",
-		version: "1.98.0",
+		version: "1.99.0",
 		group: "Tooling",
 	},
-	oxfmt: { name: "oxfmt", version: "0.83.0", group: "Tooling" },
+	oxfmt: { name: "oxfmt", version: "0.84.0", group: "Tooling" },
 	commitlintCli: {
 		name: "@commitlint/cli",
 		version: "^21.0.2",
@@ -100,7 +100,7 @@ export const versions = {
 	},
 	sherif: { name: "sherif", version: "^1.11.1", group: "Tooling" },
 	turbo: { name: "turbo", version: "^2.9.18", group: "Tooling" },
-	typescript: { name: "typescript", version: "7.0.2", group: "Tooling" },
+	typescript: { name: "typescript", version: "7.1.2", group: "Tooling" },
 	vitest: {
 		name: "vitest",
 		version: "^5.0.0",
@@ -243,13 +243,13 @@ export const versions = {
 
 	vite: {
 		name: "vite",
-		version: "8.4.4",
+		version: "8.4.6",
 		group: "Tooling",
 		builds: ["esbuild"],
 	},
 	viteReact: {
 		name: "@vitejs/plugin-react",
-		version: "6.3.1",
+		version: "6.4.0",
 		group: "Tooling",
 	},
 
