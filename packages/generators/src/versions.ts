@@ -107,11 +107,11 @@ export const versions = {
 		group: "Tooling",
 		builds: ["esbuild"],
 	},
-	vercelCli: { name: "vercel", version: "69.5.0", group: "Tooling" },
+	vercelCli: { name: "vercel", version: "69.10.0", group: "Tooling" },
 	easCli: { name: "eas-cli", version: "28.5.0", group: "Tooling" },
 	wrangler: {
 		name: "wrangler",
-		version: "4.174.0",
+		version: "4.177.0",
 		group: "Tooling",
 		builds: ["esbuild", "workerd"],
 	},
@@ -167,7 +167,7 @@ export const versions = {
 		version: "0.34.52",
 		group: "Framework",
 	},
-	elysia: { name: "elysia", version: "1.4.32", group: "Framework" },
+	elysia: { name: "elysia", version: "1.4.34", group: "Framework" },
 	elysiaNode: { name: "@elysiajs/node", version: "1.4.5", group: "Framework" },
 	fastify: { name: "fastify", version: "5.12.10", group: "Framework" },
 	fastifyCors: {
@@ -461,7 +461,7 @@ export const versions = {
 
 	workosAuthkit: {
 		name: "@workos-inc/authkit-nextjs",
-		version: "4.6.4",
+		version: "4.7.0",
 		group: "Framework",
 	},
 	workosNode: {
