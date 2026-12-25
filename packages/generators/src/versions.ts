@@ -481,7 +481,7 @@ export const versions = {
 	},
 	betterAuthPasskey: {
 		name: "@better-auth/passkey",
-		version: "1.7.30",
+		version: "1.7.32",
 		group: "Framework",
 	},
 	polarSdk: {
@@ -514,7 +514,7 @@ export type VersionKey = keyof typeof versions;
 
 const passkeyBetterAuth = {
 	name: "better-auth",
-	version: "1.7.30",
+	version: "1.7.32",
 	group: "Framework",
 } as const satisfies CatalogEntry;
 
